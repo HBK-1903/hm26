@@ -4,7 +4,8 @@ import React from 'react';
  * Phaser saha paketi (dinamik chunk) yüklenemediğinde gösterilen salla/boş saha.
  * Maç motoru ve akış saha görselinden bağımsızdır; kullanıcı maçı oynayıp bitirebilir.
  */
-export function PitchFallback() {
+export function PitchFallback({ onReady }: { onReady?: (available: boolean) => void }) {
+  React.useEffect(() => { onReady?.(false); }, [onReady]);
   return (
     <div className="w-full h-full flex items-center justify-center bg-[#234d32] text-[#cfe3d4]">
       <div className="text-center px-4">

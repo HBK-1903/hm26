@@ -1,5 +1,6 @@
 // Wave 14 — persistent club culture, supporter affairs and evidence-led FFP status.
 import type { CultureHonor, CultureIssueKind, OffPitchCulture, TransferLogEntry } from '../types';
+import { balanceM } from './clubDevelopment';
 
 const CHAIRMAN_NAMES = ['Sarp Erdem', 'Tunca Yalçın', 'Nehir Aksoy', 'Bora Keskin', 'Deren Arı'];
 const CHAIRMAN_STYLES: OffPitchCulture['chairmanStyle'][] = ['patient', 'ambitious', 'pragmatic', 'community'];
@@ -70,6 +71,12 @@ export function assessFfp(input: { payrollM: number; wageCapM: number; transferS
 }
 
 export type CultureChoice = 'stand_by' | 'apologize' | 'open_day' | 'defer' | 'meet_ultras' | 'firm_statement' | 'audit' | 'appeal';
+
+/** A free decision remains available in debt; a paid one cannot increase it. */
+export function canAffordCultureCost(transferBudgetM: number, costM: number): boolean {
+  return costM === 0 || (costM > 0 && transferBudgetM >= costM);
+}
+
 export interface CultureResolution {
   ok: boolean;
   reason?: string;
@@ -85,7 +92,7 @@ export function resolveCultureChoice(input: {
 }): CultureResolution {
   const costs: Partial<Record<CultureChoice, number>> = { apologize: 0.08, open_day: 0.12, meet_ultras: 0.10, audit: 0.15 };
   const cost = input.kind === 'scandal' && input.choice === 'apologize' ? 0.12 : costs[input.choice] ?? 0;
-  if (input.transferBudgetM < cost) return { ok: false, reason: `Bu karar ₺${cost.toFixed(2)}M gerektiriyor; transfer bütçesi yetersiz.` };
+  if (!canAffordCultureCost(input.transferBudgetM, cost)) return { ok: false, reason: `Bu karar ₺${cost.toFixed(2)}M gerektiriyor; transfer bütçesi yetersiz.` };
   const c = { ...input.culture, honors: [...input.culture.honors] };
   let boardDelta = 0, message = '';
   const addHonor = (id: string, title: string) => {
@@ -114,7 +121,9 @@ export function resolveCultureChoice(input: {
   } else if (input.kind === 'ffp' && input.choice === 'appeal') {
     c.fanTrust = clamp(c.fanTrust + 2); c.lastFfpReviewSeason = input.seasonNo; boardDelta = -3; message = 'Kulüp karara itiraz etti; inceleme sürerken yönetim güveni geriledi.';
   } else return { ok: false, reason: 'Bu olay için bu karar seçeneği geçerli değil.' };
-  return { ok: true, culture: c, budget: Math.round((input.transferBudgetM - cost) * 100) / 100, boardDelta, message };
+  // A free choice is not a cash transaction: preserve even historical balances
+  // that may have finer precision than the current thousand-lira model.
+  return { ok: true, culture: c, budget: cost === 0 ? input.transferBudgetM : balanceM(input.transferBudgetM - cost), boardDelta, message };
 }
 
 export function addSeasonCultureHonors(culture: OffPitchCulture, seasonNo: number, day: number): OffPitchCulture {

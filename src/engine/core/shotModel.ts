@@ -15,6 +15,8 @@ export interface ShotModelOptions {
   readonly saveShare?: number;
   /** Share of non-goal outcomes that strike the frame, in [0, 1]. */
   readonly woodworkShare?: number;
+  /** Share of non-goal outcomes blocked in ordinary defending, in [0, 1]. */
+  readonly blockShare?: number;
 }
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
@@ -25,14 +27,16 @@ export function makeShotProbabilities(rawGoalProbability: number, options: ShotM
   const clearanceChance = options.goalLineClearanceChance ?? 0;
   const saveShare = options.saveShare ?? 0.52;
   const woodworkShare = options.woodworkShare ?? 0.02;
-  for (const [value, name] of [[clearanceChance, 'goalLineClearanceChance'], [saveShare, 'saveShare'], [woodworkShare, 'woodworkShare']] as const) {
+  const blockShare = options.blockShare ?? 0;
+  for (const [value, name] of [[clearanceChance, 'goalLineClearanceChance'], [saveShare, 'saveShare'], [woodworkShare, 'woodworkShare'], [blockShare, 'blockShare']] as const) {
     if (!Number.isFinite(value) || value < 0 || value > 1) throw new Error(`${name} must be in [0, 1].`);
   }
-  if (saveShare + woodworkShare > 1) throw new Error('Save and woodwork shares cannot exceed the non-goal probability.');
+  if (saveShare + woodworkShare + blockShare > 1) throw new Error('Save, woodwork and block shares cannot exceed the non-goal probability.');
 
-  const pBlocked = rawGoalProbability * clearanceChance;
-  const pGoal = rawGoalProbability - pBlocked;
+  const lineBlock = rawGoalProbability * clearanceChance;
+  const pGoal = rawGoalProbability - lineBlock;
   const nonGoalProbability = 1 - rawGoalProbability;
+  const pBlocked = lineBlock + nonGoalProbability * blockShare;
   const pSave = nonGoalProbability * saveShare;
   const pWoodwork = nonGoalProbability * woodworkShare;
   // Derive the final bucket as the residual to avoid floating-point sum drift.

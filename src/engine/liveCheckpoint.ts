@@ -6,7 +6,7 @@ import type { InterviewOption } from '../data/interview';
 import type { HeatPoint } from '../components/assets/PhaserPitch';
 import type { ConsoleTab } from '../screens/liveMatchConsole';
 import type { PresentationSpeed } from './adapters/liveProjection';
-import type { SimulationInput } from './core/simulationInput';
+import { isMatchRuleset, type SimulationInput } from './core/simulationInput';
 import type { MatchCommand } from './core/input';
 import { deterministicReplayHash } from './core/commandLog';
 import { MatchSession } from './session';
@@ -58,7 +58,9 @@ const optionalStringList = (value: unknown) => value === undefined || stringList
 const isMatchEvent = (value: unknown): value is DemoMatchEvent => {
   if (!isObject(value) || typeof value.minute !== 'number' || !Number.isFinite(value.minute) || !isText(value.text) ||
       !['info', 'goal', 'card', 'chance', 'save', 'var', 'sub', 'half', 'injury', 'coach'].includes(value.kind as string) ||
-      (value.side !== undefined && value.side !== 'home' && value.side !== 'away') ||
+      // A historical second-yellow manager note explicitly used 'neutral'.
+      // Accept that real informational row without relaxing goal/card sides.
+      (value.side !== undefined && value.side !== 'home' && value.side !== 'away' && !(value.side === 'neutral' && value.kind === 'info')) ||
       !optionalStringList(value.path) || !optionalStringList(value.visualActors) ||
       !optionalText(value.playerId) || !optionalText(value.scorerId) || !optionalText(value.assisterId) || !optionalText(value.visualEvent)) return false;
   if (value.anim !== undefined) {
@@ -125,7 +127,7 @@ export function validLiveCheckpoint(value: unknown): value is LiveMatchCheckpoin
         (cp.view.interviewChoice !== null && !isInterviewChoice(cp.view.interviewChoice)) ||
         !Number.isSafeInteger(cp.fixture.day) || cp.fixture.day < 1 || cp.fixture.played !== false ||
         !['lig', 'hazirlik', 'kupa', 'kupa-ko', 'intl-grup', 'intl-ko'].includes(cp.fixture.comp) ||
-        cp.input.schema !== 'hm26-simulation-v1' || !isText(cp.input.matchId) || !cp.input.matchId || !Number.isSafeInteger(cp.input.seed) ||
+        cp.input.schema !== 'hm26-simulation-v1' || (cp.input.ruleset !== undefined && !isMatchRuleset(cp.input.ruleset)) || !isText(cp.input.matchId) || !cp.input.matchId || !Number.isSafeInteger(cp.input.seed) ||
         !Array.isArray(cp.input.homeSquad) || !Array.isArray(cp.input.awaySquad) || cp.input.homeSquad.length > 100 || cp.input.awaySquad.length > 100 ||
         (cp.input.userSide !== 'home' && cp.input.userSide !== 'away') ||
         cp.input.homeClub?.id !== cp.fixture.homeId || cp.input.awayClub?.id !== cp.fixture.awayId || cp.fixture.homeId === cp.fixture.awayId) return false;

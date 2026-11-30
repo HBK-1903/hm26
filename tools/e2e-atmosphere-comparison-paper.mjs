@@ -192,7 +192,7 @@ try {
   await page.getByRole('button', { name: /Kulübe & Tribün/ }).click();
   const scene = page.getByTestId('live-atmosphere');
   check('Deplasman maçında Kulübe & Tribün gerçek sahne olarak açılır', await scene.isVisible() && target.awayId === 'denizli_yesilova' && await scene.locator('[aria-label^="YEDEK:"]').count() >= 1);
-  check('Altı maç konsolu sekmesi ve manuel maç akışı korunur', await page.getByRole('tablist', { name: 'Maç konsolu sekmeleri' }).getByRole('tab').count() === 6 && await page.getByRole('button', { name: 'Maçı duraklat' }).isVisible());
+  check('Altı maç konsolu sekmesi ve manuel maç akışı korunur', await page.getByRole('tablist', { name: 'Maç konsolu sekmeleri' }).getByRole('tab').count() === 6 && await page.getByRole('button', { name: 'Maçı duraklat', exact: true }).isVisible());
   const consoleIcons = await page.getByRole('tablist', { name: 'Maç konsolu sekmeleri' }).evaluate((nav) => {
     const root = document.documentElement, original = root.classList.contains('m26-dark');
     const valid = (dark) => {
@@ -214,7 +214,9 @@ try {
   const visibleBench = scene.getByRole('group', { name: 'Sahnede görünen yedekler' });
   const firstBenchName = (await scene.locator('[aria-label^="YEDEK:"]').first().getAttribute('aria-label')).replace(/^YEDEK:\s*/, '');
   check('Sahnede görünen gerçek yedekler isimleriyle okunabilir', (await visibleBench.innerText()).includes(firstBenchName));
-  await page.getByRole('button', { name: 'Maçı duraklat' }).click();
+  const atmosphere = page.getByRole('dialog', { name: 'Kulübe & Tribün' });
+  await atmosphere.getByRole('button', { name: 'Atmosfer açıkken maçı duraklat' }).click();
+  await atmosphere.getByRole('button', { name: 'Sahaya Dön' }).click();
   await page.getByRole('tab', { name: 'Oyuncu Değişikliği' }).click();
   const subPanel = page.getByRole('tabpanel', { name: 'Oyuncu Değişikliği' });
   const subGroups = subPanel.locator('.grid.grid-cols-2.gap-1');
@@ -223,23 +225,33 @@ try {
   await subPanel.getByRole('button', { name: 'Onayla', exact: true }).click();
   const resume = page.getByRole('button', { name: 'Maça devam et' });
   check('Duraklatılmış maç, değişiklik onayından sonra kullanıcı kararını bekler', await resume.isVisible());
+  await page.getByRole('button', { name: '4 kat hız' }).click();
   await resume.click(); // queued substitution executes on the next real match step
+  await page.getByRole('button', { name: /Kulübe & Tribün/ }).click();
   await page.waitForFunction((name) => {
     const list = document.querySelector('[aria-label="Sahnede görünen yedekler"]');
     return !!list && !list.textContent.includes(name);
   }, firstBenchName, { timeout: 10000 });
   check('Gerçek oyuncu değişikliği sonrası kulübe isimleri güncellenir', !(await visibleBench.innerText()).includes(firstBenchName));
-  await page.getByRole('button', { name: '4 kat hız' }).click();
+  // A persistent atmosphere drawer is not a decision dialog. Only dismiss the
+  // named event sheets above it, otherwise the scene would be closed by mistake.
+  const resolveDecision = async () => {
+    for (const [title, choice] of [
+      [/Devre Arası/, /Sakinleştir/],
+      ['Sakatlık Kararı', /Dönüşünü bekle/],
+      ['VAR İncelemesi', /^Devam Et$/],
+      ['Karar Anı', /^Devam Et$/],
+    ]) {
+      const dialog = page.getByRole('dialog', { name: title });
+      if (await dialog.isVisible().catch(() => false)) { await dialog.getByRole('button', { name: choice }).click(); return true; }
+    }
+    return false;
+  };
   let saw = false;
   const deadline = Date.now() + 30000;
   while (Date.now() < deadline && !saw) {
     if (await scene.getAttribute('data-reaction') !== 'idle') { saw = true; break; }
-    const visibleDialog = page.locator('[role="dialog"]:visible').last();
-    if (await visibleDialog.count()) {
-      const text = await visibleDialog.innerText();
-      const choice = /Devre Arası/.test(text) ? visibleDialog.getByRole('button', { name: /Sakinleştir/ }) : visibleDialog.getByRole('button', { name: /Devam Et|Dönüşünü bekle|Kapat/ }).last();
-      if (await choice.count()) await choice.click().catch(() => {});
-    }
+    await resolveDecision();
     await page.waitForTimeout(120);
   }
   check('Gerçek motor gol/kurtarış/kart ürettiğinde kulübe ve tribün tepki verir', saw, saw ? `${await scene.getAttribute('data-reaction')} · ${await scene.getAttribute('data-mood')}` : '30 saniyede olay görülmedi');
@@ -247,12 +259,8 @@ try {
     const reactionKind = await scene.getAttribute('data-reaction');
     const sceneText = await scene.innerText();
     check('Tepki yalnız gerçek olay türü ve metniyle gösterilir', ['goal', 'save', 'card'].includes(reactionKind) && /\d+′/.test(sceneText) && !sceneText.includes('undefined'));
-    const dlg = page.locator('[role="dialog"]:visible').last();
-    if (await dlg.count()) {
-      const choice = dlg.getByRole('button', { name: /Devam Et|Dönüşünü bekle|Kapat/ }).last();
-      if (await choice.count()) await choice.click().catch(() => {});
-    }
-    const pauseButton = page.getByRole('button', { name: 'Maçı duraklat' });
+    while (await resolveDecision()) { /* decisions may follow each other at half-time */ }
+    const pauseButton = atmosphere.getByRole('button', { name: 'Atmosfer açıkken maçı duraklat' });
     if (await pauseButton.count()) await pauseButton.click();
     await page.waitForFunction(() => document.querySelector('[data-testid="live-atmosphere"]')?.getAttribute('data-motion') === 'paused');
     const beforeClock = await page.getByRole('timer').innerText();
@@ -265,13 +273,14 @@ try {
     const eventCard = scene.locator('.live-atmosphere__event');
     await eventCard.scrollIntoViewIfNeeded();
     const footerGeometry = () => page.evaluate(() => {
-      const a = document.querySelector('.live-atmosphere__event').getBoundingClientRect();
+      const card = document.querySelector('.live-atmosphere__event');
+      const a = card.getBoundingClientRect();
+      const hit = document.elementFromPoint((a.left + a.right) / 2, (a.top + a.bottom) / 2);
       const button = document.querySelector('button[aria-label="Kenar Talimatı"]');
-      const b = button.getBoundingClientRect();
-      return { overlaps: a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top, buttonInFooter: !!button.closest('footer') };
+      return { cardReceivesHit: !!hit && card.contains(hit), buttonInConsole: !!button.closest('nav[aria-label="Maç günü araçları"]') };
     });
     let geometry = await footerGeometry();
-    check('320 px olay kartını kenar talimatı düğmesi örtmez', !geometry.overlaps && geometry.buttonInFooter, JSON.stringify(geometry));
+    check('320 px olay kartını kenar talimatı düğmesi örtmez', geometry.cardReceivesHit && geometry.buttonInConsole, JSON.stringify(geometry));
     const iconContrast = await page.getByRole('button', { name: 'Kenar Talimatı' }).evaluate((button) => {
       const icon = button.querySelector('svg');
       const rgb = (color) => (color.match(/\d+(?:\.\d+)?/g) ?? []).slice(0, 3).map(Number);
@@ -289,46 +298,92 @@ try {
     const history = scene.getByTestId('live-reaction-history');
     await history.locator('summary').click();
     check('Son tepkiler açılabilir ve gerçek maç olayını korur', await history.getAttribute('open') !== null && (await history.innerText()).includes(sourceText));
+    await atmosphere.getByRole('button', { name: 'Sahaya Dön' }).click();
     await page.getByRole('tab', { name: 'Spiker ve Maç Günlüğü' }).click();
     check('Sahnedeki olay aynı gerçek maç günlüğünde bulunur', (await page.getByRole('log', { name: 'Maç olay akışı' }).innerText()).includes(sourceText));
-    await page.getByRole('tab', { name: 'Canlı Saha' }).click();
+    await page.getByRole('dialog', { name: 'Spiker ve Maç Günlüğü' }).getByRole('button', { name: 'Kapat', exact: true }).click();
+    await page.getByRole('button', { name: /Kulübe & Tribün/ }).click();
     check('Duraklatılmış maçta sekmeden dönünce kulübe ve olay korunur', await scene.getAttribute('data-motion') === 'paused' && (await scene.innerText()).includes(sourceText) && beforeClock === await page.getByRole('timer').innerText());
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.waitForFunction(() => document.querySelector('[data-testid="live-atmosphere"]')?.getAttribute('data-motion') === 'reduced');
-    const reducedAnimations = await scene.evaluate((element) => element.getAnimations({ subtree: true }).length);
-    check('Sistem azaltılmış hareket tercihi sahne animasyonlarını kapatır', reducedAnimations === 0, `animasyon=${reducedAnimations}`);
+    const readSceneAnimations = () => scene.evaluate((element) => element.getAnimations({ subtree: true }).map((animation) => ({
+      type: animation.constructor.name, name: animation.animationName ?? animation.transitionProperty ?? '', state: animation.playState,
+      duration: animation.effect?.getTiming?.().duration, time: animation.currentTime,
+      target: animation.effect?.target?.getAttribute?.('class') ?? animation.effect?.target?.tagName ?? '',
+    })));
+    const initialReducedAnimations = await readSceneAnimations();
+    // Record a later observation for diagnostics, but keep the original strict
+    // requirement: the first observation after the reduced attribute is zero.
+    const reducedSettled = await page.waitForFunction(() => {
+      const scene = document.querySelector('[data-testid="live-atmosphere"]');
+      return !!scene?.querySelector('.live-atmosphere.is-reduced') && scene.getAnimations({ subtree: true }).length === 0;
+    }, null, { timeout: 2000 }).then(() => true, () => false);
+    const reducedAnimations = await readSceneAnimations();
+    const describeAnimations = (list) => `${list.length}${list.length ? `; örnek=${JSON.stringify(list.slice(0, 5))}` : ''}`;
+    check('Sistem azaltılmış hareket tercihi sahne animasyonlarını kapatır', initialReducedAnimations.length === 0 && reducedSettled && reducedAnimations.length === 0, `ilk=${describeAnimations(initialReducedAnimations)}; son=${describeAnimations(reducedAnimations)}`);
+    // Exercise repeated preference changes while the actual match is paused.
+    // Do not accept a transient animation just because it settles later.
+    const motionSwitchFailures = [];
+    for (let i = 0; i < 10; i++) {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.waitForFunction(() => document.querySelector('[data-testid="live-atmosphere"]')?.getAttribute('data-motion') === 'paused');
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.waitForFunction(() => document.querySelector('[data-testid="live-atmosphere"]')?.getAttribute('data-motion') === 'reduced');
+      const animations = await readSceneAnimations();
+      if (animations.length) motionSwitchFailures.push({ attempt: i + 1, count: animations.length, examples: animations.slice(0, 5) });
+    }
+    check('Tekrarlanan hareket tercihi değişikliklerinde sahne hemen hareketsizdir', motionSwitchFailures.length === 0, JSON.stringify(motionSwitchFailures));
     await screenshot('10-dugout-reduced-320');
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.setViewportSize({ width: 390, height: 844 });
     box = await layout(scene);
     check('390 px duraklatılmış sahne taşmaz', fits(box), JSON.stringify(box));
     await eventCard.scrollIntoViewIfNeeded();
     geometry = await footerGeometry();
-    check('390 px olay kartını kenar talimatı düğmesi örtmez', !geometry.overlaps && geometry.buttonInFooter, JSON.stringify(geometry));
+    check('390 px olay kartını kenar talimatı düğmesi örtmez', geometry.cardReceivesHit && geometry.buttonInConsole, JSON.stringify(geometry));
     await screenshot('11-dugout-390');
-    const resume = page.getByRole('button', { name: 'Maça devam et' });
+    const resume = atmosphere.getByRole('button', { name: 'Atmosfer açıkken maça devam et' });
     if (await resume.count()) await resume.click();
     await page.waitForTimeout(600);
-    check('Devam düğmesi maç saatini yeniden çalıştırır', beforeClock !== await page.getByRole('timer').innerText());
+    const runningClock = await page.getByRole('timer').innerText();
+    const runningReducedAnimations = await readSceneAnimations();
+    await page.waitForTimeout(350);
+    const laterReducedAnimations = await readSceneAnimations();
+    check('Devam düğmesi maç saatini yeniden çalıştırır', beforeClock !== runningClock);
+    check('Azaltılmış hareket maç devam ederken de sahne animasyonlarını kapalı tutar', await scene.getAttribute('data-motion') === 'reduced' && runningReducedAnimations.length === 0 && laterReducedAnimations.length === 0, `ilk=${describeAnimations(runningReducedAnimations)}; son=${describeAnimations(laterReducedAnimations)}`);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
 
-    // Keep the new view open all the way to the whistle: it must not force a transition.
+    // Keep the view open all the way to the actual whistle. The newer live
+    // presentation renders each recorded possession action, so 60 seconds can
+    // expire while the match is still progressing even at 4×. Keep a bounded
+    // wait and require the real end button; a paused/stuck match still fails.
     const endButton = page.getByRole('button', { name: /Maç Sonu Röportajına Geç/ });
-    const finishDeadline = Date.now() + 60000;
+    const finishStarted = Date.now();
+    const finishStartClock = await page.getByRole('timer').innerText();
+    const finishDeadline = finishStarted + 120000;
     while (Date.now() < finishDeadline && !(await endButton.isVisible())) {
-      const visibleDialog = page.locator('[role="dialog"]:visible').last();
-      if (await visibleDialog.count()) {
-        const text = await visibleDialog.innerText();
-        const choice = /Devre Arası/.test(text) ? visibleDialog.getByRole('button', { name: /Sakinleştir/ }) : visibleDialog.getByRole('button', { name: /Devam Et|Dönüşünü bekle|Kapat/ }).last();
-        if (await choice.count()) await choice.click().catch(() => {});
-      }
+      await resolveDecision();
       await page.waitForTimeout(120);
     }
     const finished = await endButton.isVisible();
-    check('Kulübe görünümü açıkken maç son düdüğe ulaşır', finished);
+    const finishDiagnostic = finished ? '' : JSON.stringify(await page.evaluate(() => {
+      const visible = (el) => { const r = el.getBoundingClientRect(); const style = getComputedStyle(el); return r.width > 0 && r.height > 0 && style.visibility !== 'hidden' && style.display !== 'none'; };
+      const label = (el) => el.getAttribute('aria-label') || document.getElementById(el.getAttribute('aria-labelledby') ?? '')?.textContent?.trim() || '';
+      return {
+        clock: document.querySelector('[role="timer"]')?.textContent?.trim(),
+        sceneMotion: document.querySelector('[data-testid="live-atmosphere"]')?.getAttribute('data-motion'),
+        dialogs: [...document.querySelectorAll('[role="dialog"]')].filter(visible).map((el) => ({ label: label(el), text: el.textContent?.trim().slice(-650) })),
+        controls: [...document.querySelectorAll('button')].filter(visible).map((el) => label(el) || el.textContent?.trim())
+          .filter((text) => /devam|duraklat|hata|tekrar|röportaj/i.test(text)).slice(0, 20),
+      };
+    }));
+    check('Kulübe görünümü açıkken maç son düdüğe ulaşır', finished,
+      finished ? `başlangıç=${finishStartClock.replace(/\s+/g, ' ')}; süre=${Date.now() - finishStarted} ms` : finishDiagnostic);
+    if (!finished) await screenshot('whistle-timeout');
     if (finished) {
       const finalClock = await page.getByRole('timer').innerText();
       await page.waitForTimeout(1000);
       check('Son düdükte sahne ve saat durur; röportaj kendiliğinden açılmaz', await scene.isVisible() && await scene.getAttribute('data-motion') === 'paused' && finalClock === await page.getByRole('timer').innerText() && await page.getByTestId('post-match-interview').count() === 0);
+      await atmosphere.getByRole('button', { name: 'Sahaya Dön' }).click();
       await endButton.click();
       check('Röportaj yalnız kullanıcının düğmesiyle açılır', await page.getByTestId('post-match-interview').isVisible());
     }

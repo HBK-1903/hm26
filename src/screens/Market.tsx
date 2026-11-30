@@ -8,12 +8,15 @@ import { PlayerPortrait } from '../components/assets/Portrait';
 import { Crest } from '../components/assets/Crest';
 import { clubById, clubByIdSafe } from '../data/clubs';
 import { playerValue } from '../data/gen';
+import { balanceM } from '../data/clubDevelopment';
 import { marketSearchPlayers, resolveMarketShortlist, selectClubOpportunities } from '../data/marketOpportunities';
 import { currentMarketFreeAgents, marketRefreshDays } from '../data/playerComparison';
+import { marketFreeSnapshotForOffer } from '../data/wageBalance';
+import { assessSquadNeeds, explainRecommendation } from '../engine/squadPlanning';
 import { ComparisonDesk } from '../components/players/ComparisonDesk';
-import { FOREIGN_QUOTA } from '../data/market';
+import { availableIncomingWage, FOREIGN_QUOTA, isFreeClub, LOAN_RETURN_TERMS, loanWage } from '../data/market';
 import { inWindow } from '../data/calendar';
-import { counterCashAsk, sellOnCredit, transferLeakRisk, transferOfferLeaks } from '../data/transferNegotiation';
+import { counterCashAsk, defaultTransferStatus, formatTransferMoney, sellOnCredit, transferLeakRisk, transferOfferLeaks, transferWageDemand, transferWageRange, type TransferContractYears, type TransferPlayerStatus } from '../data/transferNegotiation';
 import { playerToneHints, respondToPlayerWithTone, respondToSellerWithTone, sellerToneHints, transferRevealForGen, type PlayerToneResult, type TransferTone } from '../data/transferPresentation';
 import { managerTransferLine, playerTransferLine, sellerTransferLine, signedTransferLine, signingReadyLine, transferAnnouncement, transferLeakLine } from '../data/transferVoices';
 import { TransferSubtitle, TransferTheatre } from '../components/transfer/TransferTheatre';
@@ -32,7 +35,7 @@ const MarketPlayerRow = React.memo(function MarketPlayerRow({ player, reason, pr
   player: Player; reason: string; price: number; inShort: boolean; alreadyOwn: boolean; onLoanNow: boolean; inWindow: boolean;
   onShort: (player: Player) => void; onOffer: (player: Player) => void; onLoan: (player: Player) => void; onCompare: (player: Player) => void;
 }) {
-  const isFree = player.id.startsWith('fa_') || player.clubId === 'FA';
+  const isFree = isFreeClub(player.clubId);
   const seller = isFree ? null : clubByIdSafe(player.clubId) ?? null;
   const IStar = inShort ? ICONS.starF : ICONS.star;
   return (
@@ -46,6 +49,7 @@ const MarketPlayerRow = React.memo(function MarketPlayerRow({ player, reason, pr
             <span className="truncate">{player.clubId === 'FA' ? '🔓 Bosman' : seller ? seller.name : 'Serbest'} · {G_SHORT[player.group] ?? player.group} · {player.age} yaş</span>
           </div>
           <div className="text-muted text-[9.5px] mt-0.5">{player.foreign ? 'Yabancı oyuncu' : 'Yerli oyuncu'}{onLoanNow ? ' · 🔁 kiralık' : ''}</div>
+          <div className="text-secondary text-[10px] mt-1" data-testid="market-reference-wage">{player.clubId === 'free' ? 'Ücret referansı' : isFree ? 'Son maaş' : 'Mevcut maaş'}: {Number.isFinite(player.wage) ? `₺${player.wage} bin/ay` : 'kayıt yok'}</div>
           <div className="text-amber/90 text-[10px] mt-1 leading-snug">⚑ {reason}</div>
         </div>
         <div className="shrink-0 flex flex-col items-center">
@@ -72,7 +76,7 @@ const MarketPlayerRow = React.memo(function MarketPlayerRow({ player, reason, pr
           {alreadyOwn ? 'Kadromuzda' : onLoanNow ? 'Kiralıkta' : seller && !inWindow ? 'Pencere Kapalı' : 'Teklif'}
         </Btn>
         {seller && !alreadyOwn && !onLoanNow && inWindow && (
-          <Btn variant="secondary" className="!min-h-[44px] !text-[12px] !px-3" onClick={() => onLoan(player)}>🔁</Btn>
+          <Btn variant="secondary" testId="loan-open" className="!min-h-[44px] !text-[12px] !px-3" onClick={() => onLoan(player)}><span aria-hidden="true">🔁</span><span className="sr-only">{player.name} için kiralama koşullarını incele</span></Btn>
         )}
       </div>
       <button type="button" onClick={() => onCompare(player)} aria-label={`${player.name} karşılaştır`}
@@ -89,6 +93,8 @@ export const MarketScreen: React.FC<{ go?: (s: Screen) => void }> = ({ go }) => 
   const [tab, setTab] = useState('firsat');
   const short = g.career.pending.marketShortlist ?? [];
   const [offer, setOffer] = useState<Player | null>(null);
+  const [loanTarget, setLoanTarget] = useState<Player | null>(null);
+  const [loanError, setLoanError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [searchLimit, setSearchLimit] = useState(24);
   const [posF, setPosF] = useState('all');
@@ -106,34 +112,34 @@ export const MarketScreen: React.FC<{ go?: (s: Screen) => void }> = ({ go }) => 
   const wageHeadroomB = wageCapB - wageUseB;
   const inWin = inWindow(g.career.day);
   const cycle = marketRefreshDays(g.career.settings.marketRefresh);
+  const needs = useMemo(() => assessSquadNeeds(g.mySquad, g.tactics[0].formation), [g.mySquad, g.tactics]);
+  const loanIds = useMemo(() => new Set((g.loans ?? []).map((loan) => loan.playerId)), [g.loans]);
 
   // §11.1: refresh bazında seed'li tarama; kulüp başına en fazla bir hedef ve çevrimler arasında rotasyon.
   const market = useMemo(() => {
     const cycleNo = Math.floor(g.career.day / cycle);
-    const pool: { p: Player; reason: string; league: string; rankScore: number }[] = [];
-    const reasons = ['Kadro ihtiyacına uygun fırsat', 'Yükselen potansiyel — gelişim odaklı', 'Sözleşme sonu yaklaşıyor, bedel uygun', 'Bölgesel ekiple yakından izleniyor', 'Fiyat/değer oranı güçlü', 'Kulübü dinlemeye açık'];
-    const clubPicks = selectClubOpportunities({ seed: g.career.seed, cycleNo, ownClubId: g.career.clubId, squads: g.squads });
-    clubPicks.forEach(({ player: p, clubId, rankScore }) => {
-      const league = clubByIdSafe(clubId)?.league ?? g.myLeague;
-      const value = playerValue(p, league);
-      if (value > g.budget.tb * 4.5) return;
-      const reason = p.potential - p.ratings.gen >= 6 ? reasons[1] : (p.contractYears ?? 3) <= 1 ? reasons[2] : reasons[(rankScore | 0) % reasons.length];
-      pool.push({ p, reason, league, rankScore });
-    });
-    // Gerçek Bosman oyuncuları korunur, fakat Fırsatlar listesinde tek kaynaktan yığılmayı önlemek için az sayıda gösterilir.
-    (g.squads['FA'] ?? []).slice(0, 5).forEach((p, index) => {
+    const pool: { p: Player; reason: string; rankScore: number }[] = [];
+    const add = (p: Player, valueM: number, tieBreaker: number) => {
       if (pool.some((item) => item.p.id === p.id)) return;
-      pool.push({ p, reason: 'Bosman: sözleşmesi bitti — bedelsiz', league: g.myLeague, rankScore: p.ratings.gen * 0.6 + 12 - index });
+      const explanation = explainRecommendation({ player: p, needs, squad: g.mySquad, league: g.myLeague, valueM, budgetM: g.budget.tb, wageHeadroomB, onLoan: loanIds.has(p.id), windowOpen: inWin });
+      pool.push({ p, reason: explanation.reason, rankScore: explanation.score + tieBreaker * 0.001 });
+    };
+    selectClubOpportunities({ seed: g.career.seed, cycleNo, ownClubId: g.career.clubId, squads: g.squads }).forEach(({ player: p, clubId, rankScore }) => {
+      const league = g.leagueOf[clubId] ?? clubByIdSafe(clubId)?.league ?? g.myLeague;
+      const value = playerValue(p, league);
+      if (value <= Math.max(0, g.budget.tb) * 4.5) add(p, value, rankScore);
     });
-    // Serbest oyuncu arşivi de genişletildi; her yenilemede oyuncu profilleri değişir, shortlist snapshot'ları etkilenmez.
-    currentMarketFreeAgents(g.career.seed, cycleNo, g.myLeague).forEach((fa, i) => {
-      if (pool.some((item) => item.p.id === fa.id)) return;
-      pool.push({ p: fa, reason: i < 3 ? 'Menajeri agresif satıyor — bedelsiz' : 'Serbest statüden anında katılabilir', league: g.myLeague, rankScore: fa.ratings.gen * 0.6 + (i % 5) * 2 });
+    // Never regenerate a signed (or retired) player as a free agent merely
+    // because their stable ID still starts with the original free-agent prefix.
+    const registered = new Set(Object.values(g.squads).flatMap((squad) => squad.map((player) => player.id)));
+    [...(g.squads['FA'] ?? []), ...(g.squads['free'] ?? [])].slice(0, 5).forEach((p, index) => add(p, 0, -index));
+    currentMarketFreeAgents(g.career.seed, cycleNo, g.myLeague).forEach((p, index) => {
+      if (!registered.has(p.id) && !g.removedPlayers.includes(p.id)) add(p, 0, -index);
     });
     return pool.sort((a, b) => b.rankScore - a.rankScore || a.p.id.localeCompare(b.p.id)).slice(0, 64);
-  }, [g.squads, g.career.seed, g.career.day, g.career.clubId, g.budget.tb, g.myLeague, cycle]);
+  }, [g.squads, g.mySquad, g.leagueOf, g.career.seed, g.career.day, g.career.clubId, g.budget.tb, g.myLeague, g.removedPlayers, cycle, needs, loanIds, inWin, wageHeadroomB]);
 
-  const priceOf = (p: Player) => (p.id.startsWith('fa_') || p.clubId === 'FA' ? 0 : playerValue(p, clubByIdSafe(p.clubId)?.league ?? g.myLeague));
+  const priceOf = (p: Player) => (isFreeClub(p.clubId) ? 0 : playerValue(p, g.leagueOf[p.clubId] ?? clubByIdSafe(p.clubId)?.league ?? g.myLeague));
   const nextRefresh = cycle - (g.career.day % cycle);
 
   const toggleShort = useCallback((player: Player) => {
@@ -147,7 +153,7 @@ export const MarketScreen: React.FC<{ go?: (s: Screen) => void }> = ({ go }) => 
     g.updateMarketShortlist(nextIds, nextSnapshots);
   }, [short, g.career.pending.marketShortlistPlayers, g.playerOf, g.updateMarketShortlist]);
 
-  const isFreeP = (p: Player) => p.id.startsWith('fa_') || p.clubId === 'FA';
+  const isFreeP = (p: Player) => isFreeClub(p.clubId);
   const priceOk = (p: Player) => {
     const v = priceOf(p);
     if (freeOnly && !isFreeP(p)) return false;
@@ -165,33 +171,38 @@ export const MarketScreen: React.FC<{ go?: (s: Screen) => void }> = ({ go }) => 
   // Discovery opportunities remain curated; search covers the entire current
   // world and cycle's free agents, including players outside that small pool.
   const searchPool = useMemo(() => {
-    const candidates = marketSearchPlayers(g.squads, g.career.clubId, currentMarketFreeAgents(g.career.seed, Math.floor(g.career.day / cycle), g.myLeague));
+    const candidates = marketSearchPlayers(g.squads, g.career.clubId, currentMarketFreeAgents(g.career.seed, Math.floor(g.career.day / cycle), g.myLeague).filter((player) => !g.removedPlayers.includes(player.id)));
     const opportunities = new Map(market.map((item) => [item.p.id, item]));
     return candidates.map((p) => opportunities.get(p.id) ?? { p, reason: isFreeP(p) ? 'Serbest oyuncu' : 'Kulüp kadrosundaki oyuncu' });
-  }, [g.squads, g.career.clubId, g.career.seed, g.career.day, g.myLeague, cycle, market]);
+  }, [g.squads, g.removedPlayers, g.career.clubId, g.career.seed, g.career.day, g.myLeague, cycle, market]);
   const filtered = searchPool.filter((m) => matchSearch(m.p) && priceOk(m.p));
   const visibleSearch = filtered.filter((m) => !budgetOnly || priceOf(m.p) <= g.budget.tb);
   const visibleOpportunities = market.filter((m) => !budgetOnly || priceOf(m.p) <= g.budget.tb).slice(0, 8);
   const filtersActive = !!searchTerm || posF !== 'all' || valF !== 'all' || freeOnly || budgetOnly;
   useEffect(() => { setSearchLimit(24); }, [search, posF, valF, freeOnly, budgetOnly]);
   const resetFilters = () => { setSearch(''); setPosF('all'); setValF('all'); setFreeOnly(false); setBudgetOnly(false); };
-  const savedShortlistPlayers = g.career.pending.marketShortlistPlayers ?? [];
+  // Only fallback snapshots are repriced; registered players always win lookup.
+  const savedShortlistPlayers = (g.career.pending.marketShortlistPlayers ?? []).map((player) => marketFreeSnapshotForOffer(player, g.myLeague));
   const shortlistRows = resolveMarketShortlist(short, savedShortlistPlayers, (id) => g.playerOf(id) ?? market.find((item) => item.p.id === id)?.p ?? null)
+    .filter((player) => !g.removedPlayers.includes(player.id))
     .map((player) => ({ p: player, reason: market.find((item) => item.p.id === player.id)?.reason ?? 'Kalıcı kısa liste hedefi' }));
 
-  const loanPlayer = useCallback((player: Player) => {
-    const result = g.loanIn(player);
-    show(result.ok ? `🔁 ${player.name} sezon sonuna dek kiralandı` : (result.reason ?? 'Kiralanamadı'), result.ok ? 'ok' : 'warn');
-  }, [g.loanIn, show]);
+  const requestLoan = useCallback((player: Player) => { setLoanError(null); setLoanTarget(player); }, []);
+  const confirmLoan = () => {
+    if (!loanTarget) return;
+    const result = g.loanIn(loanTarget);
+    if (!result.ok) { setLoanError(result.reason ?? 'Kiralanamadı.'); return; }
+    show(`🔁 ${loanTarget.name} sezon sonuna dek kiralandı`, 'ok');
+    setLoanTarget(null); setLoanError(null);
+  };
   const ownIds = useMemo(() => new Set(g.mySquad.map((player) => player.id)), [g.mySquad]);
-  const loanIds = useMemo(() => new Set((g.loans ?? []).map((loan) => loan.playerId)), [g.loans]);
   const renderRow = (m: { p: Player; reason: string }) => <MarketPlayerRow key={m.p.id}
     player={m.p} reason={m.reason} price={priceOf(m.p)} inShort={short.includes(m.p.id)}
     alreadyOwn={ownIds.has(m.p.id)} onLoanNow={loanIds.has(m.p.id)} inWindow={inWin}
-    onShort={toggleShort} onOffer={setOffer} onLoan={loanPlayer} onCompare={setCompare} />;
+    onShort={toggleShort} onOffer={setOffer} onLoan={requestLoan} onCompare={setCompare} />;
 
   return (
-    <div className="h-full flex flex-col">
+    <div className="m26-market h-full flex flex-col">
       <div className="px-4 pt-4 pb-2">
         <div className="flex items-center justify-between">
           <h1 className="text-primary font-bold text-[22px] tracking-tight">Piyasa</h1>
@@ -204,7 +215,7 @@ export const MarketScreen: React.FC<{ go?: (s: Screen) => void }> = ({ go }) => 
       <div className="mx-4 mb-2.5 flex items-center justify-between bg-surface border border-line rounded-lg px-3 py-2.5">
         <div>
           <div className="text-muted text-[8.5px] uppercase tracking-[0.1em] font-extrabold mb-0.5">Transfer bütçesi</div>
-          <div className="num text-primary font-extrabold text-[18px] leading-none">₺{g.budget.tb.toFixed(1)}M</div>
+          <div className="num text-primary font-extrabold text-[18px] leading-none">₺{g.budget.tb.toFixed(3)}M</div>
         </div>
         <span className="text-[10px] font-bold border border-line rounded-md px-2 py-1 text-muted" title="TFF 2026-27 kuralı: kadrodaki toplam yabancı sınırı">Yabancı: <b className="text-info num">{g.mySquad.filter((x) => x.foreign).length}/{FOREIGN_QUOTA[g.myLeague] ?? 8}</b></span>
       </div>
@@ -216,7 +227,7 @@ export const MarketScreen: React.FC<{ go?: (s: Screen) => void }> = ({ go }) => 
         <button onClick={() => setMoreOpen(true)} className={`shrink-0 min-h-[44px] px-3 rounded-lg text-[11px] font-bold border ${['gelen', 'sozlesme', 'gecmis'].includes(tab) ? 'text-amber border-amber/60 bg-amber/10' : 'text-muted border-line bg-surface'}`}>Diğer{openOffers ? ` ●${openOffers}` : ''}</button>
       </div>
 
-      <div className="flex-1 overflow-y-auto no-scrollbar px-4 pb-6 space-y-2.5">
+      <div className="m26-market-list flex-1 overflow-y-auto no-scrollbar px-4 pb-6 space-y-2.5">
         {['gelen', 'sozlesme', 'gecmis'].includes(tab) && (
           <button onClick={() => setTab('firsat')} className="text-amber text-[11px] font-bold min-h-[36px]">‹ Ana piyasaya dön</button>
         )}
@@ -228,6 +239,13 @@ export const MarketScreen: React.FC<{ go?: (s: Screen) => void }> = ({ go }) => 
         )}
         {tab === 'firsat' && (
           <>
+            <Card>
+              <div data-testid="market-needs" className="text-primary text-[12px] font-bold">Kadroya göre keşif · {g.tactics[0].formation}</div>
+              <p className="text-secondary text-[11px] mt-1 leading-snug">{needs.some((need) => need.shortfall > 0)
+                ? `Öncelik: ${needs.filter((need) => need.shortfall > 0).slice(0, 3).map((need) => `${need.label} (${need.available}/${need.target})`).join(' · ')}.`
+                : 'Bu planın her mevki grubunda hedeflenen seçenek sayısı var.'}</p>
+              <p className="text-muted text-[10px] mt-1 leading-snug">Çevrimde kulüp başına en fazla bir aday ve serbestler taranır; mevki açığı, değer ve kısıtlar sıralanır. İkinci mevkiler birden fazla grupta sayılabilir. Değer bir modeldir; anlaşma garantisi değildir.</p>
+            </Card>
             {visibleOpportunities.map(renderRow)}
             {visibleOpportunities.length === 0 && <p className="text-secondary text-[12px] text-center py-5">Bu bütçeyle eşleşen fırsat yok. Bütçe filtresini kapatmayı deneyebilirsin.</p>}
           </>
@@ -288,6 +306,25 @@ export const MarketScreen: React.FC<{ go?: (s: Screen) => void }> = ({ go }) => 
         </div>
       </Sheet>
 
+      <Sheet open={!!loanTarget} onClose={() => { setLoanTarget(null); setLoanError(null); }} title="Kiralama Koşulları">
+        {loanTarget && <div className="space-y-3 pb-3">
+          <p className="text-primary text-[13px] font-bold">{loanTarget.name} · {clubByIdSafe(loanTarget.clubId)?.name ?? 'Kulüp'}</p>
+          <div className="rounded-xl border border-line bg-surface p-3 text-[12px] text-secondary space-y-1">
+            <p>Bonservis: ₺0 · süre: sezon sonuna kadar.</p>
+            <p>Kulübünün aylık maaş payı: <b className="text-primary">₺{loanWage(loanTarget)}B/ay</b> · kullanılabilir: ₺{availableIncomingWage(wageHeadroomB)}B/ay.</p>
+            <p>{LOAN_RETURN_TERMS}</p>
+          </div>
+          {!inWin && <p role="alert" className="text-danger text-[12px]">Transfer penceresi kapalı.</p>}
+          {loanWage(loanTarget) > availableIncomingWage(wageHeadroomB) && <p role="alert" className="text-danger text-[12px]">Kiralık maaş payı, kullanılabilir maaş bütçesini aşıyor.</p>}
+          {loanError && <p role="alert" className="text-danger text-[12px]">{loanError}</p>}
+          <p className="text-muted text-[11px]">Kulüp onayı, kadro ve mali koşullar son onayda yeniden kontrol edilir.</p>
+          <div className="grid grid-cols-2 gap-2">
+            <Btn variant="secondary" onClick={() => { setLoanTarget(null); setLoanError(null); }}>Vazgeç</Btn>
+            <Btn variant="amber" testId="loan-confirm" disabled={!inWin || loanWage(loanTarget) > availableIncomingWage(wageHeadroomB)} onClick={confirmLoan}>Kiralamayı Onayla</Btn>
+          </div>
+        </div>}
+      </Sheet>
+
       <CinematicOverlay open={!!offer} onClose={() => setOffer(null)} title="Transfer Görüşmesi" reducedMotion={g.career.settings.reduceMotion}>
         {offer && (
           <OfferFlow
@@ -295,7 +332,7 @@ export const MarketScreen: React.FC<{ go?: (s: Screen) => void }> = ({ go }) => 
             price={priceOf(offer)}
             tb={g.budget.tb}
             wageHeadroom={wageHeadroomB}
-            inWindow={inWin || offer.id.startsWith('fa_') || offer.clubId === 'FA'}
+            inWindow={inWin || isFreeClub(offer.clubId)}
             onDone={(ok, msg) => { show(msg, ok ? 'ok' : 'warn'); if (ok) setOffer(null); }}
             onCancel={() => setOffer(null)}
             onHome={go ? () => go('hub') : undefined}
@@ -331,10 +368,11 @@ const IncomingOffers: React.FC = () => {
         if (!p) return null;
         const buyer = clubByIdSafe(o.fromClubId);
         if (!buyer) return null;
+        const invalidBuyer = buyer.id === g.career.clubId;
         const value = playerValue(p, g.myLeague);
         const fair = o.fee >= value * 0.9;
         return (
-          <Card key={o.id} accent={fair ? 'var(--c-ok)' : 'var(--c-warn)'}>
+          <Card key={o.id} accent={!invalidBuyer && fair ? 'var(--c-ok)' : 'var(--c-warn)'}>
             <div className="flex items-center gap-3">
               <div className="w-11 h-11 rounded-lg overflow-hidden bg-elevated border border-line"><PlayerPortrait player={p} size={44} /></div>
               <div className="flex-1 min-w-0">
@@ -348,10 +386,11 @@ const IncomingOffers: React.FC = () => {
             </div>
             <div className="flex items-center justify-between mt-2 text-[11px]">
               <span className="text-muted">Süre: {o.expiresDay - g.career.day > 0 ? `${o.expiresDay - g.career.day} gün kaldı` : 'bugün son gün'}</span>
-              <Badge kind={fair ? 'ok' : 'warn'}>{fair ? '✓ makul teklif' : '⚠ değerinin altında'}</Badge>
+              <Badge kind={!invalidBuyer && fair ? 'ok' : 'warn'}>{invalidBuyer ? '⚠ geçersiz teklif' : fair ? '✓ makul teklif' : '⚠ değerinin altında'}</Badge>
             </div>
+            {invalidBuyer && <p className="text-secondary text-[12px] mt-2">Geçersiz eski teklif: alıcı kendi kulübün görünüyor. Satış yapılamaz; teklifi reddederek kapatabilirsin.</p>}
             <div className="grid grid-cols-[1fr_auto] gap-2 mt-3">
-              <Btn variant="amber" testId={`sale-open-${o.id}`} className="!min-h-[44px] !text-[12px]" onClick={() => setActiveSale({ offer: o, player: p, buyer })}>Görüşmeyi Aç</Btn>
+              <Btn variant="amber" testId={`sale-open-${o.id}`} disabled={invalidBuyer} className="!min-h-[44px] !text-[12px]" onClick={() => setActiveSale({ offer: o, player: p, buyer })}>Görüşmeyi Aç</Btn>
               <Btn variant="secondary" className="!min-h-[44px] !text-[12px] text-danger" onClick={() => {
                 const result = g.respondOffer(o.id, false);
                 show(result.ok ? 'Teklif reddedildi.' : result.reason ?? 'Teklif işlenemedi.', result.ok ? 'ok' : 'warn');
@@ -392,11 +431,12 @@ const Contracts: React.FC = () => {
     <div className="space-y-2">
       <p className="text-[11.5px] text-muted leading-snug">Son 2 yılına giren kendi oyuncularınla sözleşme görüşmesi yapabilirsin. Başlangıç beklentisi mevcut maaşın %15 üzeridir; imza bonusu mevcut maaşın 6 ayıdır.</p>
       {squad.map((p) => {
-        const cy = p.contractYears ?? 3;
-        const expiring = cy <= 1;
+        const known = typeof p.contractYears === 'number' && Number.isFinite(p.contractYears);
+        const cy = known ? p.contractYears! : 3;
         const loaned = (g.loans ?? []).some((loan) => loan.playerId === p.id);
+        const expiring = known && !loaned && cy <= 1;
         return (
-          <Card key={p.id} className="!p-3" accent={expiring ? 'var(--c-danger)' : cy <= 2 ? 'var(--c-warn)' : undefined}>
+          <Card key={p.id} className="!p-3" accent={expiring ? 'var(--c-danger)' : known && !loaned && cy <= 2 ? 'var(--c-warn)' : undefined}>
             <div className="flex items-center gap-3" data-testid="contract-player" data-player-id={p.id}>
               <div className="w-10 h-10 rounded-lg overflow-hidden bg-elevated border border-line"><PlayerPortrait player={p} size={40} /></div>
               <div className="flex-1 min-w-0">
@@ -404,8 +444,9 @@ const Contracts: React.FC = () => {
                 <div className="text-muted text-[11px] mt-0.5">{G_SHORT[p.group]} · {p.ratings.gen} GEN · POT {Number.isFinite(p.potential) ? p.potential : '—'} · ₺{p.wage}B/ay · {p.age} yaş</div>
               </div>
               <div className="text-right shrink-0">
-                <Badge kind={expiring ? 'danger' : cy <= 2 ? 'warn' : 'muted'}>{cy <= 0 ? 'Sözleşme bitti!' : `${cy} yıl`}</Badge>
-                {loaned ? <div className="text-muted text-[10px] mt-1">Kiralık</div> : cy <= 2 && (
+                <Badge kind={expiring ? 'danger' : known && !loaned && cy <= 2 ? 'warn' : 'muted'}>{!known ? 'Süre kayıtlı değil' : cy <= 0 ? 'Sözleşme bitti!' : `${cy} yıl`}</Badge>
+                {!known && <div className="text-muted text-[10px] mt-1">Oyun 3 yıl varsayar</div>}
+                {loaned ? <div className="text-muted text-[10px] mt-1">Kiralık · asıl kulübünde</div> : known && cy <= 2 && (
                   <Btn variant="secondary" className="!min-h-[36px] !px-3 !text-[11.5px] mt-1.5 w-full" onClick={() => setConfirm(p)}>Yenile</Btn>
                 )}
               </div>
@@ -433,7 +474,7 @@ const TransferHistory: React.FC = () => {
           <div className="flex-1 min-w-0">
             <div className="text-primary font-bold truncate">{t.playerName} <span className="text-muted font-normal">· {G_SHORT[t.group]} · {t.age}y</span></div>
             <div className="text-secondary text-[12px] mt-0.5">{t.fromClubId && clubByIdSafe(t.fromClubId) ? clubByIdSafe(t.fromClubId)!.short : 'Serbest'} → {clubByIdSafe(t.toClubId)?.short ?? t.toClubId} · S{t.seasonNo} Gün {t.day}</div>
-            {(t.exchangePlayerName || t.sellOnPct || (t.sellOnPaid ?? 0) > 0) && <div className="text-muted text-[11px] mt-0.5">{t.exchangePlayerName ? `Takas: ${t.exchangePlayerName} · ` : ''}{t.sellOnPct ? `gelecek satış %${t.sellOnPct} · ` : ''}{(t.sellOnPaid ?? 0) > 0 ? `önceki kulüplere ₺${t.sellOnPaid!.toFixed(2)}M pay` : ''}</div>}
+            {(t.exchangePlayerName || t.sellOnPct || (t.sellOnPaid ?? 0) > 0) && <div className="text-muted text-[11px] mt-0.5">{t.exchangePlayerName ? `Takas: ${t.exchangePlayerName} · ` : ''}{t.sellOnPct ? `gelecek satış %${t.sellOnPct} · ` : ''}{(t.sellOnPaid ?? 0) > 0 ? `önceki kulüplere ${formatTransferMoney(t.sellOnPaid!)} pay` : ''}</div>}
           </div>
           <span className={`num font-bold ${t.kind === 'out' ? 'text-ok' : 'text-amber'}`}>{t.fee > 0 ? `₺${t.fee.toFixed(1)}M` : '—'}</span>
         </div>
@@ -444,30 +485,29 @@ const TransferHistory: React.FC = () => {
 
 // Hareketli transfer masası: sahne durumları yalnız bu açık görüşmenin belleğinde tutulur.
 type OfferStage = 'offer' | 'seller' | 'player' | 'review' | 'signed';
-type PlayerStatus = 'rotasyon' | 'ilk11' | 'yildiz';
 const TONES: { value: TransferTone; label: string }[] = [
   { value: 'calm', label: 'Sakin' }, { value: 'witty', label: 'Esprili' }, { value: 'firm', label: 'Sert' },
 ];
-const STATUS_MUL: Record<PlayerStatus, number> = { rotasyon: 0.95, ilk11: 1.08, yildiz: 1.22 };
-const YEAR_MUL: Record<number, number> = { 2: 1.10, 3: 1.0, 4: 0.97, 5: 0.95 };
 
 export const OfferFlow: React.FC<{
   p: Player; price: number; tb: number; wageHeadroom: number; inWindow: boolean;
   onDone: (ok: boolean, msg: string) => void;
   onCancel: () => void;
-  buy: (p: Player, fee: number, wage: number, years?: number, status?: PlayerStatus, swapPlayerId?: string, sellOnPct?: number) => { ok: boolean; reason?: string };
+  buy: (p: Player, fee: number, wage: number, years?: number, status?: TransferPlayerStatus, swapPlayerId?: string, sellOnPct?: number) => { ok: boolean; reason?: string };
   onHome?: () => void;
 }> = ({ p, price, tb, wageHeadroom, inWindow, onDone, onCancel, buy, onHome }) => {
   const g = useGame();
-  const seller = p.id.startsWith('fa_') || p.clubId === 'FA' ? null : clubByIdSafe(p.clubId) ?? null;
+  const seller = isFreeClub(p.clubId) ? null : clubByIdSafe(p.clubId) ?? null;
   const voice = useTransferSpeech();
   const [stage, setStage] = useState<OfferStage>('offer');
   const [fee, setFee] = useState(Math.round(price * 10) / 10);
   const [swapId, setSwapId] = useState('');
   const [sellOnPct, setSellOnPct] = useState(0);
-  const [years, setYears] = useState<2 | 3 | 4 | 5>(3);
-  const [status, setStatus] = useState<PlayerStatus>(p.ratings.gen >= 72 ? 'yildiz' : 'ilk11');
-  const [wage, setWage] = useState(() => Math.round(p.wage * (p.ratings.gen >= 72 ? 1.22 : 1.08)));
+  const validReferenceWage = Number.isSafeInteger(p.wage) && p.wage >= 0;
+  const referenceWage = validReferenceWage ? p.wage : 0;
+  const [years, setYears] = useState<TransferContractYears>(3);
+  const [status, setStatus] = useState<TransferPlayerStatus>(() => defaultTransferStatus(p.ratings.gen));
+  const [wage, setWage] = useState(() => transferWageDemand(referenceWage, defaultTransferStatus(p.ratings.gen), 3));
   const [sellerAsk, setSellerAsk] = useState(Math.round(price * 1.2 * 100) / 100);
   const [patience, setPatience] = useState(3);
   const [round, setRound] = useState(0);
@@ -499,17 +539,19 @@ export const OfferFlow: React.FC<{
 
   const swapPlayer = swapId ? g.mySquad.find((x) => x.id === swapId) ?? null : null;
   const swapVal = swapPlayer ? Math.round(playerValue(swapPlayer, g.myLeague) * 0.85 * 10) / 10 : 0;
-  const swapOptions = g.mySquad.filter((x) => !x.id.startsWith('fa_') && (x.injuredDays ?? 0) === 0 && !g.loans?.some((loan) => loan.playerId === x.id))
+  const swapOptions = g.mySquad.filter((x) => (x.injuredDays ?? 0) === 0 && !g.loans?.some((loan) => loan.playerId === x.id))
     .sort((a, b) => playerValue(b, g.myLeague) - playerValue(a, g.myLeague));
   const sellOnValue = seller ? sellOnCredit(price, sellOnPct) : 0;
   const offerValue = fee + swapVal + sellOnValue;
   const floor = Math.round(price * 0.92 * 100) / 100;
   const counterFee = counterCashAsk(sellerAsk, swapVal, sellOnValue);
   const leakRisk = transferLeakRisk({ playerGen: p.ratings.gen, price, offerValue, round: round + 1 });
-  const demandBase = Math.round(p.wage * STATUS_MUL[status] * YEAR_MUL[years] * (leaked ? 1.05 : 1));
+  const demandBase = transferWageDemand(referenceWage, status, years, leaked);
   const cappedPlayerDiscount = Math.min(playerDiscount, Math.floor(demandBase * 0.03));
   const demandWage = demandBase - cappedPlayerDiscount;
-  const wageBreach = wage > wageHeadroom;
+  const wageRange = transferWageRange(referenceWage);
+  const availableWage = availableIncomingWage(wageHeadroom, swapPlayer?.wage ?? 0);
+  const wageBreach = wage > availableWage;
   const quotaTeam = swapPlayer ? g.mySquad.filter((x) => x.id !== swapPlayer.id) : g.mySquad;
   const foreignCount = quotaTeam.filter((x) => x.foreign).length;
   const quota = FOREIGN_QUOTA[g.myLeague] ?? 8;
@@ -533,6 +575,11 @@ export const OfferFlow: React.FC<{
   const theatre = <TransferTheatre mode={theatreMode} player={p} club={g.myClub} seller={seller} manager={g.career.manager}
     speaking={voice.speaking} cinematic cameraCue={cameraCue} beat={stage} />;
   const clearPlayerResponse = () => { setPlayerResponse(null); setPlayerTone(null); playerSubmitted.current = false; voice.clear(); };
+  const chooseTerms = (nextStatus: TransferPlayerStatus, nextYears: TransferContractYears) => {
+    const base = transferWageDemand(referenceWage, nextStatus, nextYears, leaked);
+    const discount = Math.min(playerDiscount, Math.floor(base * 0.03));
+    setStatus(nextStatus); setYears(nextYears); setWage(base - discount); clearPlayerResponse();
+  };
   const goOffer = () => { sellerSubmitted.current = false; setSellerTone(null); setAgreedFee(null); voice.clear(); setStage('offer'); };
   const goPlayer = (finalFee: number) => { setAgreedFee(finalFee); clearPlayerResponse(); setStage('player'); };
 
@@ -569,7 +616,7 @@ export const OfferFlow: React.FC<{
     }
   };
   const sendPlayerOffer = () => {
-    if (playerSubmitted.current || !playerTone || wageBreach || agreedFee === null) return;
+    if (playerSubmitted.current || !validReferenceWage || !playerTone || wageBreach || agreedFee === null) return;
     playerSubmitted.current = true;
     const response = respondToPlayerWithTone({ baseDemand: demandBase, offeredWage: wage, usedDiscount: playerDiscount,
       tone: playerTone, alreadyTried: triedPlayerTones.includes(playerTone), seed: g.career.seed, day: g.career.day, playerId: p.id });
@@ -581,13 +628,13 @@ export const OfferFlow: React.FC<{
     voice.play(playerTransferLine(response.accepted, `${voiceKey}|player|${playerRound + 1}`));
   };
   const signDeal = () => {
-    if (signedOnce.current || agreedFee === null || !playerResponse?.accepted || wageBreach || quotaBreach || squadFull || !inWindow || agreedFee > tb) return;
+    if (signedOnce.current || !validReferenceWage || agreedFee === null || !playerResponse?.accepted || wageBreach || quotaBreach || squadFull || !inWindow || agreedFee > tb) return;
     signedOnce.current = true;
     const result = buy(p, agreedFee, wage, years, status, swapPlayer?.id, seller ? sellOnPct : 0);
     if (!result.ok) { signedOnce.current = false; onDone(false, result.reason ?? 'İmza tamamlanamadı.'); return; }
     setSignedFee(agreedFee);
     setSignedSwap(swapPlayer);
-    setSignedBudget(Math.round((tb - agreedFee) * 10) / 10);
+    setSignedBudget(balanceM(tb - agreedFee));
     setSignedWageRoom(wageHeadroom - wage + (swapPlayer?.wage ?? 0));
     setShowReveal(false);
     setStage('signed');
@@ -627,7 +674,7 @@ export const OfferFlow: React.FC<{
   };
   const termsFacts = (finalFee: number) => <div className="transfer-facts">
     <div><span>Nakit bonservis</span><strong>{!seller ? 'Bedelsiz · ₺0M' : `₺${finalFee.toFixed(2)}M`}</strong></div>
-    <div><span>Aylık maaş</span><strong>₺{wage}B / ay</strong></div>
+    <div><span>Aylık maaş</span><strong>₺{wage} bin/ay</strong></div>
     <div><span>Süre / rol</span><strong>{years} yıl · {playerLabel}</strong></div>
     <div><span>Sabit maaş toplamı</span><strong>₺{(wage * 12 * years / 1000).toFixed(2)}M</strong></div>
   </div>;
@@ -650,8 +697,8 @@ export const OfferFlow: React.FC<{
         <div>
           <div className="flex justify-between text-[13px] mb-1.5"><span className="text-primary font-semibold">Nakit bonservis</span><span className={`num font-bold ${fee > tb ? 'text-danger' : 'text-amber'}`}>₺{fee.toFixed(2)}M</span></div>
           <input aria-label="Nakit bonservis teklifi" type="range" min={0} max={Math.max(1, price * 1.6, tb)} step={0.1} value={fee} onChange={(e) => { setFee(+e.target.value); setSellerTone(null); voice.clear(); }} className="w-full accent-amber h-6" />
-          <div className="text-secondary text-[12px] leading-relaxed">{fee > tb ? 'Bütçe aşılıyor' : offerValue >= sellerAsk ? 'Toplam teklif satıcı beklentisine ulaşıyor' : 'Satıcıdan karşı teklif gelebilir'} · Transfer bütçesi ₺{tb.toFixed(1)}M</div>
-          <div className={`text-[12px] mt-1 font-semibold ${tb - fee >= 0 ? 'text-ok' : 'text-danger'}`}>Teklif sonrası bütçe: ₺{(Math.round((tb - fee) * 10) / 10).toFixed(1)}M</div>
+          <div className="text-secondary text-[12px] leading-relaxed">{fee > tb ? 'Bütçe aşılıyor' : offerValue >= sellerAsk ? 'Toplam teklif satıcı beklentisine ulaşıyor' : 'Satıcıdan karşı teklif gelebilir'} · Transfer bütçesi ₺{tb.toFixed(3)}M</div>
+          <div className={`text-[12px] mt-1 font-semibold ${tb - fee >= 0 ? 'text-ok' : 'text-danger'}`}>Teklif sonrası bütçe: ₺{balanceM(tb - fee).toFixed(3)}M</div>
         </div>
         <div className="space-y-3 rounded-xl border border-line bg-surface p-3">
           <div className="m26-overline">Oyuncu + nakit takası</div>
@@ -660,7 +707,7 @@ export const OfferFlow: React.FC<{
             {swapOptions.map((x) => <option key={x.id} value={x.id}>{x.name} · {x.group} · takas değeri ₺{(playerValue(x, g.myLeague) * 0.85).toFixed(1)}M</option>)}
           </select>
           {swapPlayer && <p className="text-secondary text-[12px] leading-relaxed">{swapPlayer.name}, {seller.short} kadrosuna geçer; ₺{swapVal.toFixed(1)}M takas değeri sayılır.</p>}
-          <div><div className="m26-overline mb-2">Sonraki satış payı</div><div className="grid grid-cols-5 gap-1.5">{([0, 10, 15, 20, 25] as const).map((pct) => <button type="button" key={pct} aria-pressed={sellOnPct === pct} onClick={() => { setSellOnPct(pct); setSellerTone(null); voice.clear(); }} className={`min-h-touch rounded-lg border text-[12px] font-bold ${sellOnPct === pct ? 'bg-amber text-base border-amber' : 'bg-base text-secondary border-line'}`}>{pct}%</button>)}</div>
+          <div><div className="m26-overline mb-2">Sonraki satış payı</div><div className="grid grid-cols-5 gap-1.5">{([0, 10, 15, 20, 25] as const).map((pct) => <button type="button" key={pct} aria-pressed={sellOnPct === pct} onClick={() => { setSellOnPct(pct); setSellerTone(null); voice.clear(); }} className={`min-h-touch rounded-lg border text-[12px] font-bold ${sellOnPct === pct ? 'bg-amber text-on-accent border-amber' : 'bg-base text-secondary border-line'}`}>{pct}%</button>)}</div>
             <p className="text-secondary text-[12px] mt-1.5 leading-relaxed">{sellOnPct ? `İlerideki satış bedelinin %${sellOnPct}’i satıcıya gider; bugün yaklaşık ₺${sellOnValue.toFixed(2)}M pazarlık kredisi sayılır.` : 'Satış payı yok. Bu madde yalnızca kulüplü oyuncu transferinde sunulur.'}</p>
           </div>
         </div>
@@ -684,17 +731,25 @@ export const OfferFlow: React.FC<{
     {stage === 'player' && <div className="space-y-4">
       {leakNotice}
       <div className="rounded-xl border border-line bg-surface p-3 text-[12px] text-secondary">{seller ? `${seller.name} ile nakit ₺${(agreedFee ?? 0).toFixed(2)}M üzerinde anlaşıldı.` : 'Serbest oyuncu ile sözleşme görüşmesi · bonservis ₺0M.'} İmza henüz atılmadı.</div>
-      <div><div className="flex justify-between text-[13px] mb-1.5"><span className="text-primary font-semibold">Aylık maaş teklifi</span><span className="num text-amber font-bold">₺{wage}B</span></div>
-        <input aria-label="Aylık maaş teklifi" type="range" min={p.wage} max={Math.max(p.wage, Math.ceil(p.wage * 2.5))} step={1} value={wage} onChange={(e) => { setWage(+e.target.value); clearPlayerResponse(); }} className="w-full accent-amber h-6" />
-        <div className="text-secondary text-[12px]">Oyuncunun güncel beklentisi ₺{demandWage}B/ay · bütçe tavanı ₺{wageHeadroom}B/ay</div>
+      <div className="rounded-xl border border-line bg-surface p-3 space-y-2" data-testid="transfer-wage-panel">
+        <div className="flex justify-between gap-2 text-[13px]"><span className="text-primary font-semibold">Aylık maaş teklifi</span><span className="num text-amber font-bold">{validReferenceWage ? `₺${wage} bin/ay` : '—'}</span></div>
+        <input aria-label="Aylık maaş teklifi" aria-describedby="transfer-wage-explanation" aria-valuetext={`${wage} bin Türk lirası aylık`} type="range" min={wageRange.min} max={wageRange.max} step={1} value={wage} disabled={!validReferenceWage} onChange={(e) => { setWage(+e.target.value); clearPlayerResponse(); }} className="w-full accent-amber h-6" />
+        <div id="transfer-wage-explanation" className="text-secondary text-[12px] leading-relaxed">
+          <div>{seller ? 'Mevcut maaş' : p.clubId === 'FA' ? 'Son maaş' : 'Ücret referansı'}: {validReferenceWage ? `₺${referenceWage} bin/ay` : 'kayıt yok'}.</div>
+          <div>Güncel beklenti: <b className="text-primary">{validReferenceWage ? `₺${demandWage} bin/ay` : 'bilinmiyor'}</b> · Kullanılabilir maaş alanı: <b className="text-primary">₺{availableWage} bin/ay</b>{swapPlayer ? ' (takas maaşı dahil)' : ''}.</div>
+        </div>
+        <button type="button" data-testid="transfer-match-wage" disabled={!validReferenceWage || wage === demandWage} onClick={() => { setWage(demandWage); clearPlayerResponse(); }} className="min-h-[40px] px-3 rounded-lg border border-amber/40 text-amber text-[11px] font-bold disabled:opacity-50">Teklifi beklentiye eşitle</button>
+        {validReferenceWage && demandWage > availableWage && <p className="text-warn text-[11px] leading-relaxed">Güncel beklenti maaş alanını ₺{demandWage - availableWage} bin/ay aşıyor. Rolü veya süreyi değiştirmeyi{seller ? ', takasla' : ''} ya da finans bölümünden alan açmayı deneyebilirsin.</p>}
+        {wageHeadroom < 0 && <p className="text-warn text-[11px]">Mevcut bordro tavanın üzerinde; işlem toplam maaşı artıramaz.</p>}
+        {!validReferenceWage && <p role="alert" className="text-danger text-[11px]">Oyuncunun ücret kaydı geçersiz veya eksik; sözleşme teklifi sunulamaz.</p>}
       </div>
-      <div><div className="m26-overline mb-2">Sözleşme süresi</div><div className="grid grid-cols-4 gap-1.5">{([2, 3, 4, 5] as const).map((year) => <button type="button" key={year} aria-pressed={years === year} onClick={() => { setYears(year); setWage(Math.max(p.wage, Math.round(p.wage * STATUS_MUL[status] * YEAR_MUL[year] * (leaked ? 1.05 : 1)))); clearPlayerResponse(); }} className={`min-h-touch rounded-lg text-[12px] font-bold border ${years === year ? 'bg-amber text-base border-amber' : 'bg-base text-secondary border-line'}`}>{year} yıl</button>)}</div></div>
-      <div><div className="m26-overline mb-2">Oyuncu rolü</div><div className="grid grid-cols-3 gap-1.5">{([['rotasyon', 'Rotasyon'], ['ilk11', 'İlk 11'], ['yildiz', 'Yıldız']] as const).map(([value, label]) => <button type="button" key={value} aria-pressed={status === value} onClick={() => { setStatus(value); setWage(Math.max(p.wage, Math.round(p.wage * STATUS_MUL[value] * YEAR_MUL[years] * (leaked ? 1.05 : 1)))); clearPlayerResponse(); }} className={`min-h-touch rounded-lg text-[12px] font-bold border ${status === value ? 'bg-amber text-base border-amber' : 'bg-base text-secondary border-line'}`}>{label}</button>)}</div><p className="text-secondary text-[12px] mt-1.5 leading-relaxed">Yıldız rolü 10 maçlık süre sözüyle kaydedilir. Maaş talebi role ve süreye göre değişir.</p></div>
+      <div><div className="m26-overline mb-2">Sözleşme süresi</div><div className="grid grid-cols-4 gap-1.5">{([2, 3, 4, 5] as const).map((year) => <button type="button" key={year} aria-pressed={years === year} onClick={() => chooseTerms(status, year)} className={`min-h-touch rounded-lg text-[12px] font-bold border ${years === year ? 'bg-amber text-on-accent border-amber' : 'bg-base text-secondary border-line'}`}>{year} yıl</button>)}</div></div>
+      <div><div className="m26-overline mb-2">Oyuncu rolü</div><div className="grid grid-cols-3 gap-1.5">{([['rotasyon', 'Rotasyon'], ['ilk11', 'İlk 11'], ['yildiz', 'Yıldız']] as const).map(([value, label]) => <button type="button" key={value} aria-pressed={status === value} onClick={() => chooseTerms(value, years)} className={`min-h-touch rounded-lg text-[12px] font-bold border ${status === value ? 'bg-amber text-on-accent border-amber' : 'bg-base text-secondary border-line'}`}>{label}</button>)}</div><p className="text-secondary text-[12px] mt-1.5 leading-relaxed">Yıldız rolü 10 maçlık süre sözüyle kaydedilir. Rol veya süre değişince teklif güncel beklentiye ayarlanır; son tutarı sen seçersin.</p></div>
       {wageBreach && <p role="alert" className="text-danger text-[12px]">Maaş bütçesi aşılıyor — Kulüp → Finans bölümünden tavanı yükselt.</p>}
-      {playerResponse && <div role="status" className={`rounded-xl p-3 text-[12.5px] border ${playerResponse.accepted ? 'bg-ok/10 border-ok/40 text-ok' : 'bg-warn/10 border-warn/40 text-warn'}`}>{playerResponse.accepted ? `Oyuncu ₺${wage}B/ay teklifini kabul etti. İmzadan önce sözleşmeyi inceleyebilirsin.` : `Oyuncu şu anda en az ₺${playerResponse.demand}B/ay bekliyor; teklifini veya rolü gözden geçir.`}</div>}
+      {playerResponse && <div role="status" className={`rounded-xl p-3 text-[12.5px] border ${playerResponse.accepted ? 'bg-ok/10 border-ok/40 text-ok' : 'bg-warn/10 border-warn/40 text-warn'}`}>{playerResponse.accepted ? `Oyuncu ₺${wage} bin/ay teklifini kabul etti. İmzadan önce sözleşmeyi inceleyebilirsin.` : `Oyuncu şu anda en az ₺${playerResponse.demand} bin/ay bekliyor; teklifini veya rolü gözden geçir.`}</div>}
       {playerResponse?.accepted ? <Btn variant="amber" testId="transfer-review" className="w-full" onClick={() => { voice.play(signingReadyLine); setStage('review'); }}>Sözleşmeyi Gözden Geçir</Btn> : <>
         <div><h3 className="text-primary text-[14px] font-bold mb-2">Oyuncuya ne söyleyeceksin?</h3>{replyChoices('player')}<p className="text-muted text-[11px] mt-2">Her üslup bir kez etkili olabilir; toplam ücret indirimi beklentinin en fazla %3’üdür.</p></div>
-        <Btn variant="amber" testId="transfer-send-player" className="w-full" disabled={!playerTone || wageBreach} onClick={sendPlayerOffer}>Sözleşme Teklifini Sun</Btn>
+        <Btn variant="amber" testId="transfer-send-player" className="w-full" disabled={!validReferenceWage || !playerTone || wageBreach} onClick={sendPlayerOffer}>Sözleşme Teklifini Sun</Btn>
       </>}
       {seller && <Btn variant="secondary" className="w-full" onClick={goOffer}>Kulüp Şartlarına Dön</Btn>}
     </div>}
@@ -702,7 +757,7 @@ export const OfferFlow: React.FC<{
     {stage === 'review' && agreedFee !== null && <div className="space-y-4">
       <div className="rounded-xl border border-line bg-surface p-3 space-y-3"><h3 className="font-display text-primary text-[17px] font-bold">İmza öncesi son kontrol</h3><p className="text-secondary text-[12px]">{p.name} · {seller?.name ?? 'Serbest statü'} → {g.myClub.name}</p>{termsFacts(agreedFee)}
         {swapPlayer && <p className="text-secondary text-[12px]">Takas: {swapPlayer.name} → {seller?.name}.</p>}{sellOnPct > 0 && <p className="text-secondary text-[12px]">Sonraki satıştan %{sellOnPct} satıcı kulübe.</p>}
-        <p className="text-secondary text-[12px]">İmzadan sonra transfer bütçesi: ₺{(Math.round((tb - agreedFee) * 10) / 10).toFixed(1)}M · Yabancı kadrosu (takas sonrası): {foreignCount}/{quota}.</p>
+        <p className="text-secondary text-[12px]">İmzadan sonra transfer bütçesi: ₺{balanceM(tb - agreedFee).toFixed(3)}M · Yabancı kadrosu (takas sonrası): {foreignCount}/{quota}.</p>
         <p className="text-muted text-[11px]">İmzaya basmadan oyuncu kadroya eklenmez ve transfer bütçesi düşmez.</p>
       </div>
       {quotaBreach && <p role="alert" className="text-danger text-[12px]">Yabancı kotası dolu ({foreignCount}/{quota}). Bir yabancıyla yolları ayır veya yabancı oyuncu takas et.</p>}
@@ -718,7 +773,7 @@ export const OfferFlow: React.FC<{
         <div className="text-ok font-display text-[18px] font-bold">{p.name} · sözleşme imzalandı</div>
         <p className="text-secondary text-[12px]">İmza atıldı, oyuncu kadroya katıldı. Tanıtıma ne zaman geçeceğine sen karar verirsin.</p>
         {termsFacts(signedFee)}
-        <div className="transfer-facts"><div><span>Kalan transfer bütçesi</span><strong>₺{signedBudget.toFixed(1)}M</strong></div><div><span>Kalan maaş alanı</span><strong>₺{signedWageRoom}B / ay</strong></div></div>
+        <div className="transfer-facts"><div><span>Kalan transfer bütçesi</span><strong>₺{signedBudget.toFixed(3)}M</strong></div><div><span>Kalan maaş alanı</span><strong>₺{signedWageRoom} bin/ay</strong></div></div>
         {signedSwap && <p className="text-secondary text-[12px]">Takas: {signedSwap.name} → {seller?.short ?? 'satıcı kulüp'}.</p>}
       </div>
       <CinematicActionGuard><Btn variant="amber" testId="transfer-open-reveal" className="w-full" onClick={openReveal}>Tanıtıma Geç →</Btn></CinematicActionGuard>
@@ -727,7 +782,7 @@ export const OfferFlow: React.FC<{
       <div className="rounded-2xl border border-ok/40 bg-ok/10 p-4 space-y-3">
         <div className="flex items-center gap-3"><PlayerPortrait player={{ ...p, clubId: g.myClub.id }} size={52} /><div><div className="text-ok font-display text-[18px] font-bold">{p.name} · imza atıldı</div><div className="text-secondary text-[12px]">{seller?.name ?? 'Serbest statü'} → {g.myClub.name}</div></div></div>
         {termsFacts(signedFee)}
-        <div className="transfer-facts"><div><span>Kalan transfer bütçesi</span><strong>₺{signedBudget.toFixed(1)}M</strong></div><div><span>Kalan maaş alanı</span><strong>₺{signedWageRoom}B / ay</strong></div></div>
+        <div className="transfer-facts"><div><span>Kalan transfer bütçesi</span><strong>₺{signedBudget.toFixed(3)}M</strong></div><div><span>Kalan maaş alanı</span><strong>₺{signedWageRoom} bin/ay</strong></div></div>
         <div className="rounded-lg bg-base/70 p-2"><div className="m26-overline">Geri alım</div><div className="text-primary font-bold">Yok</div></div>
         {signedSwap && <p className="text-secondary text-[12px]">Takas: {signedSwap.name} → {seller?.short ?? 'satıcı kulüp'}.</p>}
         {sellOnPct > 0 && <p className="text-secondary text-[12px]">Sonraki satışta %{sellOnPct} pay {seller?.short ?? 'satıcı kulüp'} lehine kaydedildi.</p>}

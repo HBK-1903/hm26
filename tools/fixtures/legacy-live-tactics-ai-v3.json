@@ -1,0 +1,2169 @@
+{
+  "schema": "hm26-live-checkpoint-v1",
+  "fixture": {
+    "day": 3,
+    "round": 1,
+    "homeId": "ist_halic",
+    "awayId": "ist_kule",
+    "comp": "lig",
+    "played": false
+  },
+  "seasonNo": 1,
+  "tacticIdx": 0,
+  "input": {
+    "schema": "hm26-simulation-v1",
+    "ruleset": "tactics-ai-v3",
+    "matchId": "legacy-ist_halic-ist_kule-45003",
+    "seed": 45003,
+    "homeClub": {
+      "id": "ist_halic",
+      "name": "İstanbul Haliç SK",
+      "short": "HS",
+      "city": "İstanbul",
+      "league": "zirve",
+      "color1": "#07545B",
+      "color2": "#F3E0B2",
+      "color3": "#C58A50",
+      "founded": 1932,
+      "stadium": "Tersane Miras",
+      "capacity": 42500,
+      "strength": 75,
+      "transferBudget": 52,
+      "wageBudget": 4.8,
+      "facilities": {
+        "training": 4,
+        "health": 4,
+        "academy": 3,
+        "analysis": 4
+      },
+      "story": "Köklü şampiyonluk adayı; baskı ilk 3 ve kupa finali.",
+      "boardGoal": "İlk 3 + Miras Kupası finali",
+      "derby": "Haliç–Boğaz derbisi",
+      "rivalIds": [
+        "ist_bogaz"
+      ]
+    },
+    "awayClub": {
+      "id": "ist_kule",
+      "name": "İstanbul Kule FK",
+      "short": "KU",
+      "city": "İstanbul",
+      "league": "gecit",
+      "color1": "#542A62",
+      "color2": "#F4E0B6",
+      "color3": "#CF965E",
+      "founded": 1987,
+      "stadium": "Kulekent",
+      "capacity": 16000,
+      "strength": 67,
+      "transferBudget": 18,
+      "wageBudget": 1.6,
+      "facilities": {
+        "training": 3,
+        "health": 3,
+        "academy": 4,
+        "analysis": 4
+      },
+      "story": "Büyük şehir gölgesinden çıkmak istiyor; play-off hedefi.",
+      "boardGoal": "Yükselme yarışı (ilk 4)",
+      "derby": "Boğaz–Kule derbisi",
+      "rivalIds": [
+        "ist_bogaz"
+      ]
+    },
+    "homeSquad": [
+      {
+        "id": "ist_halic_GK_0",
+        "clubId": "ist_halic",
+        "name": "Kofi Costa",
+        "age": 30,
+        "group": "GK",
+        "side": "ANY",
+        "secondary": [],
+        "ratings": {
+          "gen": 74,
+          "tek": 76,
+          "att": 0,
+          "def": 74,
+          "fiz": 74,
+          "men": 72,
+          "kal": 75
+        },
+        "potential": 74,
+        "wage": 113,
+        "foreign": true,
+        "form": 84,
+        "fitness": 95,
+        "sharpness": 79,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 3
+      },
+      {
+        "id": "ist_halic_GK_1",
+        "clubId": "ist_halic",
+        "name": "Calvin Volkov",
+        "age": 23,
+        "group": "GK",
+        "side": "C",
+        "secondary": [],
+        "ratings": {
+          "gen": 84,
+          "tek": 82,
+          "att": 0,
+          "def": 84,
+          "fiz": 77,
+          "men": 79,
+          "kal": 87
+        },
+        "potential": 88,
+        "wage": 116,
+        "foreign": true,
+        "form": 73,
+        "fitness": 98,
+        "sharpness": 61,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 3
+      },
+      {
+        "id": "ist_halic_GK_2",
+        "clubId": "ist_halic",
+        "name": "Marko Ferrand",
+        "age": 26,
+        "group": "GK",
+        "side": "ANY",
+        "secondary": [],
+        "ratings": {
+          "gen": 79,
+          "tek": 79,
+          "att": 0,
+          "def": 81,
+          "fiz": 73,
+          "men": 82,
+          "kal": 79
+        },
+        "potential": 81,
+        "wage": 134,
+        "foreign": true,
+        "form": 77,
+        "fitness": 80,
+        "sharpness": 55,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 3
+      },
+      {
+        "id": "ist_halic_CB_0",
+        "clubId": "ist_halic",
+        "name": "Volkan Perçem",
+        "age": 26,
+        "group": "CB",
+        "side": "C",
+        "secondary": [
+          "DM"
+        ],
+        "ratings": {
+          "gen": 75,
+          "tek": 75,
+          "att": 77,
+          "def": 77,
+          "fiz": 74,
+          "men": 73
+        },
+        "potential": 78,
+        "wage": 112,
+        "foreign": false,
+        "form": 69,
+        "fitness": 83,
+        "sharpness": 67,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 3,
+        "role": "fb_att"
+      },
+      {
+        "id": "ist_halic_CB_1",
+        "clubId": "ist_halic",
+        "name": "Ismael Kovach",
+        "age": 22,
+        "group": "CB",
+        "side": "ANY",
+        "secondary": [
+          "DM"
+        ],
+        "ratings": {
+          "gen": 77,
+          "tek": 75,
+          "att": 70,
+          "def": 81,
+          "fiz": 74,
+          "men": 74
+        },
+        "potential": 79,
+        "wage": 130,
+        "foreign": true,
+        "form": 84,
+        "fitness": 87,
+        "sharpness": 54,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 4,
+        "role": "fb_def"
+      },
+      {
+        "id": "ist_halic_CB_2",
+        "clubId": "ist_halic",
+        "name": "Ismael Osei",
+        "age": 24,
+        "group": "CB",
+        "side": "C",
+        "secondary": [
+          "DM"
+        ],
+        "ratings": {
+          "gen": 84,
+          "tek": 85,
+          "att": 81,
+          "def": 87,
+          "fiz": 83,
+          "men": 80
+        },
+        "potential": 89,
+        "wage": 120,
+        "foreign": true,
+        "form": 64,
+        "fitness": 86,
+        "sharpness": 59,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 3,
+        "role": "fb_att"
+      },
+      {
+        "id": "ist_halic_CB_3",
+        "clubId": "ist_halic",
+        "name": "Uygar Ceylan",
+        "age": 27,
+        "group": "CB",
+        "side": "C",
+        "secondary": [
+          "DM"
+        ],
+        "ratings": {
+          "gen": 77,
+          "tek": 72,
+          "att": 80,
+          "def": 75,
+          "fiz": 80,
+          "men": 80
+        },
+        "potential": 82,
+        "wage": 104,
+        "foreign": false,
+        "form": 87,
+        "fitness": 91,
+        "sharpness": 81,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 3,
+        "role": "fb_def"
+      },
+      {
+        "id": "ist_halic_FB_0",
+        "clubId": "ist_halic",
+        "name": "Rhit Ceylan",
+        "age": 35,
+        "group": "FB",
+        "side": "R",
+        "secondary": [
+          "WB"
+        ],
+        "ratings": {
+          "gen": 81,
+          "tek": 78,
+          "att": 78,
+          "def": 83,
+          "fiz": 84,
+          "men": 79
+        },
+        "potential": 81,
+        "wage": 116,
+        "foreign": false,
+        "form": 94,
+        "fitness": 98,
+        "sharpness": 52,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 3,
+        "role": "fb_def"
+      },
+      {
+        "id": "ist_halic_FB_1",
+        "clubId": "ist_halic",
+        "name": "Kaan Hıra",
+        "age": 24,
+        "group": "FB",
+        "side": "L",
+        "secondary": [
+          "WB"
+        ],
+        "ratings": {
+          "gen": 86,
+          "tek": 86,
+          "att": 84,
+          "def": 91,
+          "fiz": 87,
+          "men": 78
+        },
+        "potential": 90,
+        "wage": 122,
+        "foreign": false,
+        "form": 58,
+        "fitness": 86,
+        "sharpness": 50,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 2,
+        "role": "fb_att"
+      },
+      {
+        "id": "ist_halic_WB_0",
+        "clubId": "ist_halic",
+        "name": "Cenk Demirtaş",
+        "age": 34,
+        "group": "WB",
+        "side": "R",
+        "secondary": [
+          "FB"
+        ],
+        "ratings": {
+          "gen": 77,
+          "tek": 79,
+          "att": 72,
+          "def": 79,
+          "fiz": 79,
+          "men": 72
+        },
+        "potential": 77,
+        "wage": 113,
+        "foreign": false,
+        "form": 77,
+        "fitness": 87,
+        "sharpness": 71,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 4,
+        "role": "fb_att"
+      },
+      {
+        "id": "ist_halic_WB_1",
+        "clubId": "ist_halic",
+        "name": "Müslüm Malkoç",
+        "age": 26,
+        "group": "WB",
+        "side": "L",
+        "secondary": [
+          "FB"
+        ],
+        "ratings": {
+          "gen": 80,
+          "tek": 79,
+          "att": 78,
+          "def": 82,
+          "fiz": 79,
+          "men": 83
+        },
+        "potential": 83,
+        "wage": 119,
+        "foreign": false,
+        "form": 91,
+        "fitness": 80,
+        "sharpness": 61,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 4,
+        "role": "fb_def"
+      },
+      {
+        "id": "ist_halic_DM_0",
+        "clubId": "ist_halic",
+        "name": "Ulaş Tekdal",
+        "age": 25,
+        "group": "DM",
+        "side": "C",
+        "secondary": [
+          "CB"
+        ],
+        "ratings": {
+          "gen": 86,
+          "tek": 89,
+          "att": 80,
+          "def": 89,
+          "fiz": 84,
+          "men": 81
+        },
+        "potential": 89,
+        "wage": 133,
+        "foreign": false,
+        "form": 94,
+        "fitness": 79,
+        "sharpness": 60,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 4,
+        "role": "cm_b2b"
+      },
+      {
+        "id": "ist_halic_DM_1",
+        "clubId": "ist_halic",
+        "name": "Emirhan Sağdıç",
+        "age": 29,
+        "group": "DM",
+        "side": "ANY",
+        "secondary": [
+          "CB"
+        ],
+        "ratings": {
+          "gen": 83,
+          "tek": 86,
+          "att": 85,
+          "def": 80,
+          "fiz": 81,
+          "men": 86
+        },
+        "potential": 83,
+        "wage": 124,
+        "foreign": false,
+        "form": 73,
+        "fitness": 81,
+        "sharpness": 48,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 4,
+        "role": "cm_dlp"
+      },
+      {
+        "id": "ist_halic_CM_0",
+        "clubId": "ist_halic",
+        "name": "Bora Feyzi",
+        "age": 25,
+        "group": "CM",
+        "side": "C",
+        "secondary": [
+          "DM"
+        ],
+        "ratings": {
+          "gen": 76,
+          "tek": 81,
+          "att": 72,
+          "def": 72,
+          "fiz": 77,
+          "men": 77
+        },
+        "potential": 80,
+        "wage": 130,
+        "foreign": false,
+        "form": 84,
+        "fitness": 87,
+        "sharpness": 56,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 3,
+        "role": "cm_b2b"
+      },
+      {
+        "id": "ist_halic_CM_1",
+        "clubId": "ist_halic",
+        "name": "Polat Döndü",
+        "age": 31,
+        "group": "CM",
+        "side": "C",
+        "secondary": [
+          "DM"
+        ],
+        "ratings": {
+          "gen": 76,
+          "tek": 78,
+          "att": 72,
+          "def": 73,
+          "fiz": 71,
+          "men": 79
+        },
+        "potential": 76,
+        "wage": 128,
+        "foreign": false,
+        "form": 84,
+        "fitness": 93,
+        "sharpness": 77,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 4,
+        "role": "cm_b2b"
+      },
+      {
+        "id": "ist_halic_CM_2",
+        "clubId": "ist_halic",
+        "name": "Serkan Güneş",
+        "age": 35,
+        "group": "CM",
+        "side": "C",
+        "secondary": [
+          "DM"
+        ],
+        "ratings": {
+          "gen": 73,
+          "tek": 71,
+          "att": 74,
+          "def": 69,
+          "fiz": 71,
+          "men": 77
+        },
+        "potential": 73,
+        "wage": 118,
+        "foreign": false,
+        "form": 61,
+        "fitness": 98,
+        "sharpness": 51,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 2,
+        "role": "cm_b2b"
+      },
+      {
+        "id": "ist_halic_AM_0",
+        "clubId": "ist_halic",
+        "name": "Samir Haddad",
+        "age": 23,
+        "group": "AM",
+        "side": "C",
+        "secondary": [
+          "CM"
+        ],
+        "ratings": {
+          "gen": 87,
+          "tek": 91,
+          "att": 88,
+          "def": 85,
+          "fiz": 87,
+          "men": 80
+        },
+        "potential": 87,
+        "wage": 127,
+        "foreign": false,
+        "form": 72,
+        "fitness": 80,
+        "sharpness": 59,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 3,
+        "role": "cm_b2b",
+        "important": true,
+        "bio": "Yaratıcı On Numara; kilit pas istatistiğinde ligin zirvesinde gezen yabancı koz."
+      },
+      {
+        "id": "ist_halic_AM_1",
+        "clubId": "ist_halic",
+        "name": "Gökhan Mardinli",
+        "age": 28,
+        "group": "AM",
+        "side": "C",
+        "secondary": [
+          "CM"
+        ],
+        "ratings": {
+          "gen": 77,
+          "tek": 80,
+          "att": 78,
+          "def": 78,
+          "fiz": 72,
+          "men": 76
+        },
+        "potential": 77,
+        "wage": 131,
+        "foreign": false,
+        "form": 67,
+        "fitness": 91,
+        "sharpness": 41,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 3,
+        "role": "cm_anchor"
+      },
+      {
+        "id": "ist_halic_WG_0",
+        "clubId": "ist_halic",
+        "name": "Bora Okcu",
+        "age": 29,
+        "group": "WG",
+        "side": "R",
+        "secondary": [
+          "AM"
+        ],
+        "ratings": {
+          "gen": 74,
+          "tek": 76,
+          "att": 76,
+          "def": 70,
+          "fiz": 73,
+          "men": 70
+        },
+        "potential": 74,
+        "wage": 124,
+        "foreign": false,
+        "form": 61,
+        "fitness": 91,
+        "sharpness": 53,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 3,
+        "role": "wg_inverted"
+      },
+      {
+        "id": "ist_halic_WG_1",
+        "clubId": "ist_halic",
+        "name": "Batuhan Kabadayı",
+        "age": 28,
+        "group": "WG",
+        "side": "R",
+        "secondary": [
+          "AM"
+        ],
+        "ratings": {
+          "gen": 80,
+          "tek": 85,
+          "att": 79,
+          "def": 75,
+          "fiz": 76,
+          "men": 76
+        },
+        "potential": 80,
+        "wage": 112,
+        "foreign": false,
+        "form": 66,
+        "fitness": 81,
+        "sharpness": 82,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 3,
+        "role": "wg_inverted"
+      },
+      {
+        "id": "ist_halic_ST_0",
+        "clubId": "ist_halic",
+        "name": "Rhit Mardinli",
+        "age": 27,
+        "group": "ST",
+        "side": "ANY",
+        "secondary": [
+          "WG"
+        ],
+        "ratings": {
+          "gen": 74,
+          "tek": 73,
+          "att": 78,
+          "def": 75,
+          "fiz": 68,
+          "men": 70
+        },
+        "potential": 80,
+        "wage": 101,
+        "foreign": false,
+        "form": 74,
+        "fitness": 86,
+        "sharpness": 48,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 2,
+        "role": "wg_winger"
+      },
+      {
+        "id": "ist_halic_ST_1",
+        "clubId": "ist_halic",
+        "name": "Rüstem Kabadayı",
+        "age": 30,
+        "group": "ST",
+        "side": "C",
+        "secondary": [
+          "WG"
+        ],
+        "ratings": {
+          "gen": 86,
+          "tek": 81,
+          "att": 90,
+          "def": 85,
+          "fiz": 80,
+          "men": 89
+        },
+        "potential": 86,
+        "wage": 123,
+        "foreign": false,
+        "form": 76,
+        "fitness": 86,
+        "sharpness": 87,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 3,
+        "role": "wg_winger",
+        "important": true,
+        "bio": "Miras Zirve Ligi’nin son üç sezondaki en skorer isimlerinden; tersane tribünlerinin efsanesi."
+      }
+    ],
+    "awaySquad": [
+      {
+        "id": "ist_kule_GK_0",
+        "clubId": "ist_kule",
+        "name": "Kwame Vidal",
+        "age": 24,
+        "group": "GK",
+        "side": "C",
+        "secondary": [],
+        "ratings": {
+          "gen": 70,
+          "tek": 70,
+          "att": 0,
+          "def": 63,
+          "fiz": 64,
+          "men": 68,
+          "kal": 74
+        },
+        "potential": 75,
+        "wage": 38,
+        "foreign": true,
+        "form": 58,
+        "fitness": 84,
+        "sharpness": 49,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 4
+      },
+      {
+        "id": "ist_kule_GK_1",
+        "clubId": "ist_kule",
+        "name": "Ulaş Fidan",
+        "age": 19,
+        "group": "GK",
+        "side": "ANY",
+        "secondary": [],
+        "ratings": {
+          "gen": 66,
+          "tek": 66,
+          "att": 0,
+          "def": 59,
+          "fiz": 57,
+          "men": 66,
+          "kal": 69
+        },
+        "potential": 74,
+        "wage": 31,
+        "foreign": false,
+        "form": 58,
+        "fitness": 90,
+        "sharpness": 53,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 2
+      },
+      {
+        "id": "ist_kule_GK_2",
+        "clubId": "ist_kule",
+        "name": "Fırat Aksoy",
+        "age": 29,
+        "group": "GK",
+        "side": "ANY",
+        "secondary": [],
+        "ratings": {
+          "gen": 73,
+          "tek": 76,
+          "att": 0,
+          "def": 72,
+          "fiz": 72,
+          "men": 73,
+          "kal": 73
+        },
+        "potential": 73,
+        "wage": 34,
+        "foreign": false,
+        "form": 75,
+        "fitness": 88,
+        "sharpness": 61,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 3
+      },
+      {
+        "id": "ist_kule_CB_0",
+        "clubId": "ist_kule",
+        "name": "Fırat Inanır",
+        "age": 29,
+        "group": "CB",
+        "side": "ANY",
+        "secondary": [
+          "DM"
+        ],
+        "ratings": {
+          "gen": 65,
+          "tek": 61,
+          "att": 63,
+          "def": 66,
+          "fiz": 69,
+          "men": 62
+        },
+        "potential": 65,
+        "wage": 30,
+        "foreign": false,
+        "form": 62,
+        "fitness": 80,
+        "sharpness": 81,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 4,
+        "role": "fb_def"
+      },
+      {
+        "id": "ist_kule_CB_1",
+        "clubId": "ist_kule",
+        "name": "Kerem Acaröz",
+        "age": 27,
+        "group": "CB",
+        "side": "C",
+        "secondary": [
+          "DM"
+        ],
+        "ratings": {
+          "gen": 73,
+          "tek": 70,
+          "att": 74,
+          "def": 75,
+          "fiz": 73,
+          "men": 70
+        },
+        "potential": 77,
+        "wage": 36,
+        "foreign": false,
+        "form": 86,
+        "fitness": 85,
+        "sharpness": 44,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 2,
+        "role": "fb_def"
+      },
+      {
+        "id": "ist_kule_CB_2",
+        "clubId": "ist_kule",
+        "name": "Talat Zaim",
+        "age": 26,
+        "group": "CB",
+        "side": "ANY",
+        "secondary": [
+          "DM"
+        ],
+        "ratings": {
+          "gen": 79,
+          "tek": 78,
+          "att": 76,
+          "def": 80,
+          "fiz": 82,
+          "men": 76
+        },
+        "potential": 84,
+        "wage": 41,
+        "foreign": false,
+        "form": 72,
+        "fitness": 98,
+        "sharpness": 44,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 4,
+        "role": "fb_def"
+      },
+      {
+        "id": "ist_kule_CB_3",
+        "clubId": "ist_kule",
+        "name": "Tamer Tanrıkulu",
+        "age": 32,
+        "group": "CB",
+        "side": "ANY",
+        "secondary": [
+          "DM"
+        ],
+        "ratings": {
+          "gen": 65,
+          "tek": 61,
+          "att": 62,
+          "def": 63,
+          "fiz": 70,
+          "men": 64
+        },
+        "potential": 65,
+        "wage": 31,
+        "foreign": false,
+        "form": 59,
+        "fitness": 83,
+        "sharpness": 66,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 3,
+        "role": "fb_def"
+      },
+      {
+        "id": "ist_kule_FB_0",
+        "clubId": "ist_kule",
+        "name": "Canberk Erim",
+        "age": 30,
+        "group": "FB",
+        "side": "L",
+        "secondary": [
+          "WB"
+        ],
+        "ratings": {
+          "gen": 66,
+          "tek": 67,
+          "att": 68,
+          "def": 65,
+          "fiz": 64,
+          "men": 67
+        },
+        "potential": 66,
+        "wage": 31,
+        "foreign": false,
+        "form": 56,
+        "fitness": 87,
+        "sharpness": 50,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 4,
+        "role": "fb_att"
+      },
+      {
+        "id": "ist_kule_FB_1",
+        "clubId": "ist_kule",
+        "name": "Deniz Demirtaş",
+        "age": 24,
+        "group": "FB",
+        "side": "R",
+        "secondary": [
+          "WB"
+        ],
+        "ratings": {
+          "gen": 77,
+          "tek": 78,
+          "att": 75,
+          "def": 74,
+          "fiz": 82,
+          "men": 72
+        },
+        "potential": 80,
+        "wage": 38,
+        "foreign": false,
+        "form": 64,
+        "fitness": 90,
+        "sharpness": 72,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 3,
+        "role": "fb_def"
+      },
+      {
+        "id": "ist_kule_WB_0",
+        "clubId": "ist_kule",
+        "name": "Orkun Ceylan",
+        "age": 27,
+        "group": "WB",
+        "side": "R",
+        "secondary": [
+          "FB"
+        ],
+        "ratings": {
+          "gen": 73,
+          "tek": 71,
+          "att": 74,
+          "def": 74,
+          "fiz": 74,
+          "men": 68
+        },
+        "potential": 76,
+        "wage": 37,
+        "foreign": false,
+        "form": 59,
+        "fitness": 96,
+        "sharpness": 43,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 4,
+        "role": "fb_def"
+      },
+      {
+        "id": "ist_kule_WB_1",
+        "clubId": "ist_kule",
+        "name": "Arda Hıra",
+        "age": 25,
+        "group": "WB",
+        "side": "R",
+        "secondary": [
+          "FB"
+        ],
+        "ratings": {
+          "gen": 67,
+          "tek": 65,
+          "att": 63,
+          "def": 73,
+          "fiz": 67,
+          "men": 63
+        },
+        "potential": 70,
+        "wage": 30,
+        "foreign": false,
+        "form": 76,
+        "fitness": 90,
+        "sharpness": 54,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 3,
+        "role": "fb_att"
+      },
+      {
+        "id": "ist_kule_DM_0",
+        "clubId": "ist_kule",
+        "name": "Kuzey Yörük",
+        "age": 30,
+        "group": "DM",
+        "side": "C",
+        "secondary": [
+          "CB"
+        ],
+        "ratings": {
+          "gen": 74,
+          "tek": 74,
+          "att": 72,
+          "def": 76,
+          "fiz": 71,
+          "men": 75
+        },
+        "potential": 74,
+        "wage": 38,
+        "foreign": false,
+        "form": 58,
+        "fitness": 80,
+        "sharpness": 72,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 2,
+        "role": "cm_anchor"
+      },
+      {
+        "id": "ist_kule_DM_1",
+        "clubId": "ist_kule",
+        "name": "Hakan Demirtaş",
+        "age": 34,
+        "group": "DM",
+        "side": "C",
+        "secondary": [
+          "CB"
+        ],
+        "ratings": {
+          "gen": 71,
+          "tek": 68,
+          "att": 62,
+          "def": 75,
+          "fiz": 66,
+          "men": 74
+        },
+        "potential": 71,
+        "wage": 37,
+        "foreign": false,
+        "form": 76,
+        "fitness": 88,
+        "sharpness": 64,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 3,
+        "role": "cm_dlp"
+      },
+      {
+        "id": "ist_kule_CM_0",
+        "clubId": "ist_kule",
+        "name": "Şenol Ceylan",
+        "age": 24,
+        "group": "CM",
+        "side": "C",
+        "secondary": [
+          "DM"
+        ],
+        "ratings": {
+          "gen": 67,
+          "tek": 66,
+          "att": 67,
+          "def": 64,
+          "fiz": 62,
+          "men": 72
+        },
+        "potential": 73,
+        "wage": 33,
+        "foreign": false,
+        "form": 63,
+        "fitness": 82,
+        "sharpness": 53,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 3,
+        "role": "cm_dlp"
+      },
+      {
+        "id": "ist_kule_CM_1",
+        "clubId": "ist_kule",
+        "name": "Oğuz Hıra",
+        "age": 20,
+        "group": "CM",
+        "side": "C",
+        "secondary": [
+          "DM"
+        ],
+        "ratings": {
+          "gen": 72,
+          "tek": 75,
+          "att": 65,
+          "def": 67,
+          "fiz": 72,
+          "men": 76
+        },
+        "potential": 83,
+        "wage": 34,
+        "foreign": false,
+        "form": 61,
+        "fitness": 86,
+        "sharpness": 41,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 4,
+        "role": "cm_anchor"
+      },
+      {
+        "id": "ist_kule_CM_2",
+        "clubId": "ist_kule",
+        "name": "Fırat Malkoç",
+        "age": 22,
+        "group": "CM",
+        "side": "C",
+        "secondary": [
+          "DM"
+        ],
+        "ratings": {
+          "gen": 72,
+          "tek": 71,
+          "att": 74,
+          "def": 69,
+          "fiz": 74,
+          "men": 73
+        },
+        "potential": 77,
+        "wage": 36,
+        "foreign": false,
+        "form": 78,
+        "fitness": 94,
+        "sharpness": 45,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 2,
+        "role": "cm_dlp"
+      },
+      {
+        "id": "ist_kule_AM_0",
+        "clubId": "ist_kule",
+        "name": "Kuzey Kumcu",
+        "age": 28,
+        "group": "AM",
+        "side": "C",
+        "secondary": [
+          "CM"
+        ],
+        "ratings": {
+          "gen": 67,
+          "tek": 71,
+          "att": 66,
+          "def": 66,
+          "fiz": 66,
+          "men": 65
+        },
+        "potential": 67,
+        "wage": 38,
+        "foreign": false,
+        "form": 60,
+        "fitness": 92,
+        "sharpness": 49,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 4,
+        "role": "cm_dlp"
+      },
+      {
+        "id": "ist_kule_AM_1",
+        "clubId": "ist_kule",
+        "name": "Haluk Sancaktar",
+        "age": 22,
+        "group": "AM",
+        "side": "ANY",
+        "secondary": [
+          "CM"
+        ],
+        "ratings": {
+          "gen": 74,
+          "tek": 77,
+          "att": 76,
+          "def": 71,
+          "fiz": 69,
+          "men": 73
+        },
+        "potential": 80,
+        "wage": 39,
+        "foreign": false,
+        "form": 83,
+        "fitness": 98,
+        "sharpness": 71,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 2,
+        "role": "cm_b2b"
+      },
+      {
+        "id": "ist_kule_WG_0",
+        "clubId": "ist_kule",
+        "name": "Ataç Karaer",
+        "age": 19,
+        "group": "WG",
+        "side": "R",
+        "secondary": [
+          "AM"
+        ],
+        "ratings": {
+          "gen": 69,
+          "tek": 71,
+          "att": 73,
+          "def": 66,
+          "fiz": 64,
+          "men": 64
+        },
+        "potential": 86,
+        "wage": 37,
+        "foreign": false,
+        "form": 67,
+        "fitness": 82,
+        "sharpness": 87,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 3,
+        "role": "wg_inverted"
+      },
+      {
+        "id": "ist_kule_WG_1",
+        "clubId": "ist_kule",
+        "name": "Rüzgar Dalgıç",
+        "age": 27,
+        "group": "WG",
+        "side": "L",
+        "secondary": [
+          "AM"
+        ],
+        "ratings": {
+          "gen": 73,
+          "tek": 78,
+          "att": 71,
+          "def": 70,
+          "fiz": 70,
+          "men": 70
+        },
+        "potential": 78,
+        "wage": 33,
+        "foreign": false,
+        "form": 69,
+        "fitness": 95,
+        "sharpness": 57,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 3,
+        "role": "st_poacher"
+      },
+      {
+        "id": "ist_kule_ST_0",
+        "clubId": "ist_kule",
+        "name": "Batuhan Okcu",
+        "age": 32,
+        "group": "ST",
+        "side": "ANY",
+        "secondary": [
+          "WG"
+        ],
+        "ratings": {
+          "gen": 64,
+          "tek": 63,
+          "att": 64,
+          "def": 61,
+          "fiz": 65,
+          "men": 68
+        },
+        "potential": 64,
+        "wage": 31,
+        "foreign": false,
+        "form": 81,
+        "fitness": 87,
+        "sharpness": 51,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 4,
+        "role": "st_target"
+      },
+      {
+        "id": "ist_kule_ST_1",
+        "clubId": "ist_kule",
+        "name": "Alper Biler",
+        "age": 25,
+        "group": "ST",
+        "side": "C",
+        "secondary": [
+          "WG"
+        ],
+        "ratings": {
+          "gen": 69,
+          "tek": 72,
+          "att": 68,
+          "def": 66,
+          "fiz": 66,
+          "men": 71
+        },
+        "potential": 75,
+        "wage": 30,
+        "foreign": false,
+        "form": 61,
+        "fitness": 87,
+        "sharpness": 50,
+        "injuredDays": 0,
+        "suspendedMatches": 0,
+        "contractYears": 3,
+        "role": "st_poacher"
+      }
+    ],
+    "homeTactic": {
+      "id": "ai-ist_halic",
+      "name": "AI Planı",
+      "formation": "4-3-3",
+      "plan": "dengeli",
+      "press": "mid",
+      "tempo": "mid",
+      "direction": "balanced",
+      "defLine": "normal",
+      "passRisk": "mid",
+      "width": 50,
+      "fbAdvanced": true,
+      "midLine": "mid",
+      "strikerSupport": "mid",
+      "setPieces": {
+        "captain": null,
+        "penalty": null,
+        "cornerL": null,
+        "cornerR": null,
+        "fkShort": null,
+        "fkLong": null
+      }
+    },
+    "awayTactic": {
+      "id": "ai-ist_kule",
+      "name": "AI Planı",
+      "formation": "4-4-2",
+      "plan": "hizliKontra",
+      "press": "low",
+      "tempo": "mid",
+      "direction": "balanced",
+      "defLine": "deep",
+      "passRisk": "direct",
+      "width": 50,
+      "fbAdvanced": false,
+      "midLine": "mid",
+      "strikerSupport": "mid",
+      "setPieces": {
+        "captain": null,
+        "penalty": null,
+        "cornerL": null,
+        "cornerR": null,
+        "fkShort": null,
+        "fkLong": null
+      }
+    },
+    "goalPace": "dengeli",
+    "randomness": "normal",
+    "userSide": "home"
+  },
+  "step": 64,
+  "commands": [
+    {
+      "issuedAtSecond": 465,
+      "issuedAtStep": 8,
+      "side": "home",
+      "type": "TACTIC_CHANGE",
+      "payload": {
+        "plan": {
+          "id": "ai-ist_halic",
+          "name": "AI Planı",
+          "formation": "4-3-3",
+          "plan": "dengeli",
+          "press": "mid",
+          "tempo": "mid",
+          "direction": "balanced",
+          "defLine": "normal",
+          "passRisk": "mid",
+          "width": 50,
+          "fbAdvanced": true,
+          "midLine": "high",
+          "strikerSupport": "high",
+          "setPieces": {
+            "captain": null,
+            "penalty": null,
+            "cornerL": null,
+            "cornerR": null,
+            "fkShort": null,
+            "fkLong": null
+          }
+        }
+      },
+      "id": "legacy-ist_halic-ist_kule-45003:cmd:000001"
+    },
+    {
+      "issuedAtSecond": 465,
+      "issuedAtStep": 8,
+      "side": "home",
+      "type": "SUB_REQUEST",
+      "payload": {
+        "outId": "ist_halic_FB_1",
+        "inId": "ist_halic_AM_0",
+        "halfTime": false
+      },
+      "id": "legacy-ist_halic-ist_kule-45003:cmd:000002"
+    },
+    {
+      "issuedAtSecond": 465,
+      "issuedAtStep": 8,
+      "side": "home",
+      "type": "TOUCHLINE_SHOUT",
+      "payload": {
+        "command": "pump"
+      },
+      "id": "legacy-ist_halic-ist_kule-45003:cmd:000003"
+    },
+    {
+      "issuedAtSecond": 2727,
+      "issuedAtStep": 43,
+      "side": "home",
+      "type": "TEAM_TALK",
+      "payload": {
+        "choice": "calm"
+      },
+      "id": "legacy-ist_halic-ist_kule-45003:cmd:000004"
+    }
+  ],
+  "commandHash": "25b6b118",
+  "stateHash": "4e076697",
+  "view": {
+    "events": [
+      {
+        "minute": 0,
+        "text": "Maç başladı — İstanbul Haliç SK AI Planı ile sahada. Hakem: Hakem A (yumuşak).",
+        "kind": "info"
+      },
+      {
+        "minute": 2,
+        "text": "Kabadayı'ın şutunda Aksoy güçlükle tokatladı!",
+        "kind": "save",
+        "side": "home",
+        "path": [
+          "C-D",
+          "C-M",
+          "C-A",
+          "R-A",
+          "R-A"
+        ],
+        "anim": {
+          "eventType": "shot",
+          "attackingTeamId": "ist_halic",
+          "path": [
+            "C-D",
+            "C-M",
+            "C-A",
+            "R-A",
+            "R-A"
+          ],
+          "actors": [
+            "ist_halic_ST_1"
+          ],
+          "outcome": "save"
+        }
+      },
+      {
+        "minute": 4,
+        "text": "Malkoç sağ kanatta bindirdi — Biler ortaya hareketlendi.",
+        "kind": "info",
+        "side": "away",
+        "path": [
+          "L-D",
+          "C-D",
+          "C-M",
+          "R-M",
+          "R-A",
+          "C-A",
+          "R-A"
+        ]
+      },
+      {
+        "minute": 7,
+        "text": "Hıra oyunu çevirdi — Okcu ters kanatta boşluğu gördü.",
+        "kind": "info",
+        "side": "home",
+        "path": [
+          "C-D",
+          "R-D",
+          "C-D",
+          "L-D",
+          "L-M",
+          "C-M",
+          "R-M"
+        ]
+      },
+      {
+        "minute": 7,
+        "text": "Yüklenin! Pres ve tempo yükseldi; kondisyon tüketimi 1,5×.",
+        "kind": "info",
+        "side": "home"
+      },
+      {
+        "minute": 9,
+        "text": "HS: AI Planı planına geçildi.",
+        "kind": "info",
+        "side": "home"
+      },
+      {
+        "minute": 9,
+        "text": "Değişiklik: Kaan Hıra ≠ Samir Haddad oyunda. (1/5 · durak 1/3)",
+        "kind": "sub",
+        "side": "home"
+      },
+      {
+        "minute": 9,
+        "text": "Döndü sol kanatta bindirdi — Haddad ortaya hareketlendi.",
+        "kind": "info",
+        "side": "home",
+        "path": [
+          "R-D",
+          "C-D",
+          "C-M",
+          "C-A",
+          "R-A",
+          "C-A",
+          "L-A"
+        ]
+      },
+      {
+        "minute": 14,
+        "text": "Demirtaş oyunu çevirdi — Hıra ters kanatta boşluğu gördü.",
+        "kind": "info",
+        "side": "away",
+        "path": [
+          "C-D",
+          "L-D",
+          "C-D",
+          "R-D",
+          "C-D",
+          "C-M",
+          "R-M"
+        ]
+      },
+      {
+        "minute": 19,
+        "text": "Malkoç'un pası rakibe gitti.",
+        "kind": "info",
+        "side": "away",
+        "path": [
+          "L-D",
+          "C-D",
+          "C-M",
+          "R-M",
+          "R-A",
+          "C-A",
+          "L-A"
+        ]
+      },
+      {
+        "minute": 20,
+        "text": "GOOOL! Tekdal ters topu açtı, Döndü boş durumda affetmedi!",
+        "kind": "goal",
+        "side": "home",
+        "path": [
+          "C-D",
+          "C-M",
+          "R-M"
+        ],
+        "scorerId": "ist_halic_CM_1",
+        "assisterId": "ist_halic_DM_0",
+        "anim": {
+          "eventType": "shot",
+          "attackingTeamId": "ist_halic",
+          "path": [
+            "C-D",
+            "C-M",
+            "R-M"
+          ],
+          "actors": [
+            "ist_halic_CM_1"
+          ],
+          "outcome": "goal"
+        }
+      },
+      {
+        "minute": 21,
+        "text": "Ceylan ağır kaldı, top kaybı.",
+        "kind": "info",
+        "side": "home",
+        "path": [
+          "R-D",
+          "R-D",
+          "C-D",
+          "R-D",
+          "R-M",
+          "R-M",
+          "C-M"
+        ]
+      },
+      {
+        "minute": 22,
+        "text": "Kabadayı merkezde bindirdi — Feyzi ortaya hareketlendi.",
+        "kind": "info",
+        "side": "home",
+        "path": [
+          "C-D",
+          "R-D",
+          "C-D",
+          "C-M",
+          "C-A",
+          "L-A",
+          "C-A"
+        ]
+      },
+      {
+        "minute": 23,
+        "text": "Tekdal'ın şutunda Aksoy güçlükle tokatladı!",
+        "kind": "save",
+        "side": "home",
+        "path": [
+          "R-D",
+          "C-D"
+        ],
+        "anim": {
+          "eventType": "shot",
+          "attackingTeamId": "ist_halic",
+          "path": [
+            "R-D",
+            "C-D"
+          ],
+          "actors": [
+            "ist_halic_DM_0"
+          ],
+          "outcome": "save"
+        }
+      },
+      {
+        "minute": 24,
+        "text": "Kabadayı vurdu — savunmaya çarpıp kornere çıktı.",
+        "kind": "chance",
+        "side": "home",
+        "path": [
+          "C-D",
+          "C-M",
+          "L-M",
+          "L-A"
+        ],
+        "anim": {
+          "eventType": "shot",
+          "attackingTeamId": "ist_halic",
+          "path": [
+            "C-D",
+            "C-M",
+            "L-M",
+            "L-A"
+          ],
+          "actors": [
+            "ist_halic_ST_1"
+          ],
+          "outcome": "miss"
+        }
+      },
+      {
+        "minute": 27,
+        "text": "Zaim, Kabadayı'ı durdurmak için faul yaptı — serbest vuruş.",
+        "kind": "info",
+        "side": "home",
+        "path": [
+          "L-M"
+        ],
+        "visualActors": [
+          "ist_kule_CB_2"
+        ]
+      },
+      {
+        "minute": 27,
+        "text": "Hakem serbest vuruş verdi — Samir Haddad kullanacak.",
+        "kind": "info",
+        "side": "home",
+        "path": [
+          "L-M"
+        ],
+        "playerId": "ist_halic_AM_0"
+      },
+      {
+        "minute": 28,
+        "text": "Ceylan vurdu — savunmaya çarpıp kornere çıktı.",
+        "kind": "chance",
+        "side": "home",
+        "path": [
+          "C-D",
+          "C-D",
+          "L-D"
+        ],
+        "anim": {
+          "eventType": "shot",
+          "attackingTeamId": "ist_halic",
+          "path": [
+            "C-D",
+            "C-D",
+            "L-D"
+          ],
+          "actors": [
+            "ist_halic_FB_0"
+          ],
+          "outcome": "miss"
+        }
+      },
+      {
+        "minute": 29,
+        "text": "KU yön değiştirdi: Acaröz → Zaim → Dalgıç → Demirtaş.",
+        "kind": "info",
+        "side": "away",
+        "path": [
+          "C-D",
+          "R-D",
+          "C-D",
+          "R-D",
+          "C-D",
+          "C-M",
+          "L-M"
+        ]
+      },
+      {
+        "minute": 30,
+        "text": "Sol kanatta boşluk açıldı... Kabadayı vurdu, Aksoy parmaklarının ucuyla çıkardı!",
+        "kind": "save",
+        "side": "home",
+        "path": [
+          "R-D",
+          "R-M",
+          "R-A",
+          "C-A",
+          "L-A"
+        ],
+        "anim": {
+          "eventType": "shot",
+          "attackingTeamId": "ist_halic",
+          "path": [
+            "R-D",
+            "R-M",
+            "R-A",
+            "C-A",
+            "L-A"
+          ],
+          "actors": [
+            "ist_halic_ST_1"
+          ],
+          "outcome": "save"
+        }
+      },
+      {
+        "minute": 34,
+        "text": "Demirtaş oyunu çevirdi — Hıra ters kanatta boşluğu gördü.",
+        "kind": "info",
+        "side": "away",
+        "path": [
+          "C-D",
+          "L-D",
+          "C-D",
+          "C-M",
+          "L-M",
+          "L-A",
+          "C-A"
+        ]
+      },
+      {
+        "minute": 35,
+        "text": "Kabadayı sağ kanatta bindirdi — Kabadayı ortaya hareketlendi.",
+        "kind": "info",
+        "side": "home",
+        "path": [
+          "R-D",
+          "R-M",
+          "C-M",
+          "C-A",
+          "R-A",
+          "C-A",
+          "R-A"
+        ]
+      },
+      {
+        "minute": 37,
+        "text": "Ceylan kapanan savunma karşısında çıkışı bulamadı.",
+        "kind": "info",
+        "side": "home",
+        "path": [
+          "C-D",
+          "R-D",
+          "R-M",
+          "R-A",
+          "C-A",
+          "R-A",
+          "C-A"
+        ]
+      },
+      {
+        "minute": 40,
+        "text": "Ceylan merkezde bindirdi — Kabadayı ortaya hareketlendi.",
+        "kind": "info",
+        "side": "home",
+        "path": [
+          "C-D",
+          "L-D",
+          "L-M",
+          "L-A",
+          "C-A",
+          "L-A",
+          "C-A"
+        ]
+      },
+      {
+        "minute": 41,
+        "text": "GOOOL! Ceylan ters topu açtı, Kabadayı soğukkanlı bitirdi — tribünler ayakta!",
+        "kind": "goal",
+        "side": "home",
+        "path": [
+          "C-A",
+          "L-A",
+          "C-A",
+          "L-A",
+          "C-A",
+          "R-A"
+        ],
+        "scorerId": "ist_halic_ST_1",
+        "assisterId": "ist_halic_FB_0",
+        "anim": {
+          "eventType": "shot",
+          "attackingTeamId": "ist_halic",
+          "path": [
+            "C-A",
+            "L-A",
+            "C-A",
+            "L-A",
+            "C-A",
+            "R-A"
+          ],
+          "actors": [
+            "ist_halic_ST_1"
+          ],
+          "outcome": "goal"
+        }
+      },
+      {
+        "minute": 45,
+        "text": "İlk yarı sona erdi.",
+        "kind": "half"
+      },
+      {
+        "minute": 45,
+        "text": "Dalgıç'ın pası rakibe gitti.",
+        "kind": "info",
+        "side": "away",
+        "path": [
+          "R-D",
+          "R-M",
+          "R-A",
+          "C-A",
+          "R-A",
+          "C-A",
+          "L-A"
+        ]
+      },
+      {
+        "minute": 45,
+        "text": "Devre arası konuşması: takım sakinleşti, pas oyununa odaklandı.",
+        "kind": "info",
+        "side": "home"
+      },
+      {
+        "minute": 48,
+        "text": "Haddad ağır kaldı, top kaybı.",
+        "kind": "info",
+        "side": "home",
+        "path": [
+          "C-D",
+          "R-D",
+          "R-M",
+          "R-A",
+          "C-A",
+          "L-A",
+          "C-A"
+        ]
+      },
+      {
+        "minute": 54,
+        "text": "Malkoç yakın mesafeden vurdu — Volkov gole izin vermedi!",
+        "kind": "save",
+        "side": "away",
+        "path": [
+          "R-D",
+          "R-M",
+          "R-A",
+          "C-A",
+          "C-A",
+          "L-A"
+        ],
+        "anim": {
+          "eventType": "shot",
+          "attackingTeamId": "ist_kule",
+          "path": [
+            "R-D",
+            "R-M",
+            "R-A",
+            "C-A",
+            "C-A",
+            "L-A"
+          ],
+          "actors": [
+            "ist_kule_CM_2"
+          ],
+          "outcome": "save"
+        }
+      },
+      {
+        "minute": 56,
+        "text": "Hıra merkezde bindirdi — Malkoç ortaya hareketlendi.",
+        "kind": "info",
+        "side": "away",
+        "path": [
+          "C-D",
+          "R-D",
+          "R-M",
+          "R-A",
+          "C-A",
+          "L-A",
+          "C-A"
+        ]
+      },
+      {
+        "minute": 58,
+        "text": "Malkoç pasını verdi, Demirtaş vurdu — top az farkla yandan auta.",
+        "kind": "chance",
+        "side": "away",
+        "path": [
+          "R-D",
+          "C-D"
+        ],
+        "anim": {
+          "eventType": "shot",
+          "attackingTeamId": "ist_kule",
+          "path": [
+            "R-D",
+            "C-D"
+          ],
+          "actors": [
+            "ist_kule_FB_1"
+          ],
+          "outcome": "miss"
+        }
+      },
+      {
+        "minute": 60,
+        "text": "Teknik direktör kararı: Oğuz Hıra ≠ Haluk Sancaktar oyunda (hücum profili).",
+        "kind": "sub",
+        "side": "away"
+      },
+      {
+        "minute": 60,
+        "text": "Teknik direktör kararı: Canberk Erim ≠ Orkun Ceylan oyunda (takım profili).",
+        "kind": "sub",
+        "side": "away"
+      },
+      {
+        "minute": 60,
+        "text": "Ceylan oyunu çevirdi — Tekdal ters kanatta boşluğu gördü.",
+        "kind": "info",
+        "side": "home",
+        "path": [
+          "C-D",
+          "R-D",
+          "C-D",
+          "R-D",
+          "R-M",
+          "C-M",
+          "L-M"
+        ]
+      },
+      {
+        "minute": 61,
+        "text": "Tekdal kontrolünde top uzaklaştı — taç rakibin.",
+        "kind": "info",
+        "side": "home",
+        "path": [
+          "C-D",
+          "L-D",
+          "C-D",
+          "L-D",
+          "C-D",
+          "L-D",
+          "C-D"
+        ]
+      },
+      {
+        "minute": 63,
+        "text": "Malkoç yakın mesafeden vurdu — Volkov gole izin vermedi!",
+        "kind": "save",
+        "side": "away",
+        "path": [
+          "L-D",
+          "L-M",
+          "L-A",
+          "C-A",
+          "L-A",
+          "C-A"
+        ],
+        "anim": {
+          "eventType": "shot",
+          "attackingTeamId": "ist_kule",
+          "path": [
+            "L-D",
+            "L-M",
+            "L-A",
+            "C-A",
+            "L-A",
+            "C-A"
+          ],
+          "actors": [
+            "ist_kule_CM_2"
+          ],
+          "outcome": "save"
+        }
+      },
+      {
+        "minute": 65,
+        "text": "KU: AI: Tam Hücum planına geçti.",
+        "kind": "info",
+        "side": "away"
+      },
+      {
+        "minute": 65,
+        "text": "Döndü ters topu açtı, Tekdal vurdu — top az farkla yandan auta.",
+        "kind": "chance",
+        "side": "home",
+        "path": [
+          "L-D",
+          "C-D",
+          "C-M",
+          "L-M"
+        ],
+        "anim": {
+          "eventType": "shot",
+          "attackingTeamId": "ist_halic",
+          "path": [
+            "L-D",
+            "C-D",
+            "C-M",
+            "L-M"
+          ],
+          "actors": [
+            "ist_halic_DM_0"
+          ],
+          "outcome": "miss"
+        }
+      },
+      {
+        "minute": 65,
+        "text": "Dalgıç'ın şutunda Volkov güçlükle tokatladı!",
+        "kind": "save",
+        "side": "away",
+        "path": [
+          "C-D",
+          "R-D",
+          "R-M",
+          "R-A",
+          "C-A",
+          "R-A"
+        ],
+        "anim": {
+          "eventType": "shot",
+          "attackingTeamId": "ist_kule",
+          "path": [
+            "C-D",
+            "R-D",
+            "R-M",
+            "R-A",
+            "C-A",
+            "R-A"
+          ],
+          "actors": [
+            "ist_kule_WG_1"
+          ],
+          "outcome": "save"
+        }
+      },
+      {
+        "minute": 67,
+        "text": "Merkezde boşluk açıldı... Sancaktar vurdu, Volkov parmaklarının ucuyla çıkardı!",
+        "kind": "save",
+        "side": "away",
+        "path": [
+          "R-D",
+          "C-D",
+          "C-M"
+        ],
+        "anim": {
+          "eventType": "shot",
+          "attackingTeamId": "ist_kule",
+          "path": [
+            "R-D",
+            "C-D",
+            "C-M"
+          ],
+          "actors": [
+            "ist_kule_AM_1"
+          ],
+          "outcome": "save"
+        }
+      }
+    ],
+    "speed": "x2",
+    "paused": true,
+    "activeTab": "pitch",
+    "pitchView": "pitch",
+    "heatEnabled": false,
+    "heatTeam": "all",
+    "heatSamples": [],
+    "showTouchline": false,
+    "showTeamTalk": false,
+    "teamTalkPromptShown": true,
+    "crowdShoutUsed": false,
+    "decision": null,
+    "lastDecisionShown": "",
+    "showSubPicker": false,
+    "showTacticPicker": false,
+    "coachFired": [
+      45
+    ],
+    "phase": "live",
+    "interviewChoice": null,
+    "managerSuspendedAtStart": false,
+    "managerCards": 0
+  },
+  "checksum": "54fb6389"
+}

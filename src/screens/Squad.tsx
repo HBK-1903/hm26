@@ -11,9 +11,11 @@ import { clinicRemainingDays } from '../engine/medical';
 import { boardToEngine, engineToBoard } from '../engine/lineupOrder';
 import { Crest } from '../components/assets/Crest';
 import { clubById } from '../data/clubs';
+import { LOAN_RETURN_TERMS } from '../data/market';
 import { fitnessBreakdown, formTrend, recentRatings, rotationAdvice, type FormTrend } from '../engine/squadInsights';
 import { playerMatchLog, summarizePlayerLog, ratingTrend } from '../engine/playerInsights';
 import { seasonRatings } from '../engine/seasonRatings';
+import { assessContracts, assessSquadNeeds } from '../engine/squadPlanning';
 import { RatingSparkline } from '../components/ui/charts';
 import { COMP_LABEL } from '../data/newsroom';
 
@@ -22,13 +24,14 @@ const G_GROUP: Record<string, string> = { GK: 'GK', CB: 'DF', FB: 'DF', WB: 'DF'
 
 const FORM_TIER = (f: number) => (f >= 85 ? ['Çok İyi', 'ok'] : f >= 65 ? ['İyi', 'info'] : f >= 50 ? ['Orta', 'warn'] : ['Zayıf', 'danger']) as [string, 'ok' | 'info' | 'warn' | 'danger'];
 
-export const SquadScreen: React.FC<{ goXI: (p: Player) => void }> = ({ goXI }) => { // v0.9.7: zorunlu — 'İlk 11'e Al' her zaman yuva atama akışını başlatır
+export const SquadScreen: React.FC<{ goXI: (p: Player) => void; goMarket?: () => void }> = ({ goXI, goMarket }) => { // v0.9.7: zorunlu — 'İlk 11'e Al' her zaman yuva atama akışını başlatır
   const g = useGame();
   const [filter, setFilter] = useState('all');
   const [sort, setSort] = useState('gen');
   const [search, setSearch] = useState('');
   // The desk is intentionally collapsed on entry so the squad remains usable on small screens.
   const [rotationOpen, setRotationOpen] = useState(false);
+  const [planningOpen, setPlanningOpen] = useState(false);
   const [quick, setQuick] = useState<Player | null>(null);
   const [compare, setCompare] = useState<Player | 'empty' | null>(null);
   const [mentorSel, setMentorSel] = useState('');
@@ -61,6 +64,8 @@ export const SquadScreen: React.FC<{ goXI: (p: Player) => void }> = ({ goXI }) =
   // XI / YDK badges describe the first plan's actual match selection, not just
   // saved preferences. The engine fills up to nine available, unique substitutes.
   const plan0 = g.tactics[0];
+  const needs = useMemo(() => assessSquadNeeds(squad, plan0.formation), [squad, plan0.formation]);
+  const contracts = useMemo(() => assessContracts(squad, g.loans ?? [], g.career.clubId), [squad, g.loans, g.career.clubId]);
   const xiAuto = useMemo(() => autoLineup(g.mySquad, plan0.formation, undefined, new Set(g.riskPlayIds ?? [])), [g.mySquad, plan0.formation, g.riskPlayIds]);
   const matchLineup = useMemo(() => autoLineup(
     g.mySquad, plan0.formation,
@@ -99,7 +104,7 @@ export const SquadScreen: React.FC<{ goXI: (p: Player) => void }> = ({ goXI }) =
   }, [squad]);
 
   return (
-    <div className="h-full flex flex-col">
+    <div className={`m26-squad${planningOpen || rotationOpen ? ' m26-squad--expanded' : ''} h-full flex flex-col`}>
       <div className="px-4 pt-4 pb-2">
         <div className="mb-3 flex items-center justify-between gap-2">
           <div className="min-w-0"><h1 className="text-primary font-bold text-[22px] tracking-tight">Kadro</h1>
@@ -126,6 +131,27 @@ export const SquadScreen: React.FC<{ goXI: (p: Player) => void }> = ({ goXI }) =
             <span className="text-ok">● Formda {breakdown.green}</span>
             <span className="text-amber">● Yorgun {breakdown.amber}</span>
             <span className="text-danger">● Riskli {breakdown.red}</span>
+          </div>
+        </div>
+        <div className="mb-3 rounded-xl border border-amber/35 bg-surface overflow-hidden" data-testid="squad-planning">
+          <button type="button" onClick={() => setPlanningOpen((open) => !open)} aria-expanded={planningOpen} aria-controls="squad-planning-content"
+            className="w-full min-h-touch px-3 flex items-center justify-between gap-2 text-left">
+            <span className="text-[10.5px] font-extrabold tracking-[0.08em] text-primary">KADRO PLANI</span>
+            <span className="ml-auto text-[10.5px] text-secondary">{needs.filter((need) => need.shortfall > 0).length} mevki · {contracts.expiring.length} sözleşme uyarısı</span>
+            <span aria-hidden="true" className="text-amber text-lg leading-none">{planningOpen ? '−' : '+'}</span>
+          </button>
+          <div id="squad-planning-content" hidden={!planningOpen} className="px-3 pb-3 border-t border-line/50">
+            <p className="text-muted text-[10.5px] mt-2 leading-snug">{plan0.name} · {plan0.formation}. Her mevki için dizilişteki yuvalar + bir yedek hedeflenir. Sakat, cezalı ve kondisyonu 40'ın altındaki oyuncular uygun sayılmaz. İkinci mevkiler gruplar arasında çakışabilir.</p>
+            <div className="mt-2 space-y-1">
+              {needs.map((need) => <div key={need.id} data-need={need.id} className="flex justify-between gap-2 text-[11px]"><span className={need.shortfall ? 'text-warn' : 'text-secondary'}>{need.label}{need.temporary ? ' · geçici eksik' : ''}</span><span className="text-primary num">{need.available}/{need.target} uygun · {need.slots} yuva</span></div>)}
+            </div>
+            <div className="mt-2 pt-2 border-t border-line/50 text-[11px] leading-snug">
+              <div className="text-primary font-bold">Sözleşmesi 1 yıl veya daha az kalanlar</div>
+              {contracts.expiring.length ? <div className="text-warn mt-1">{contracts.expiring.map((p) => `${p.name} (${p.contractYears} yıl)`).join(' · ')}</div> : <div className="text-secondary mt-1">Kayıtlı süreye göre uyarı yok.</div>}
+              {contracts.borrowed.length > 0 && <p className="text-muted mt-1">{contracts.borrowed.length} kiralık oyuncunun sözleşmesi asıl kulübüne aittir.</p>}
+              {contracts.unknown.length > 0 && <p className="text-muted mt-1">{contracts.unknown.length} oyuncuda süre kayıtlı değil; oyun 3 yıl varsayar.</p>}
+            </div>
+            {goMarket && <Btn variant="secondary" className="w-full mt-2 !min-h-[40px] !text-[11px]" onClick={goMarket}>Gerekçeli piyasa önerilerine git →</Btn>}
           </div>
         </div>
         {/* Dalga 3: rotasyon masası — yalnız gerçek sinyaller; veri yoksa sakin durum metni */}
@@ -169,7 +195,7 @@ export const SquadScreen: React.FC<{ goXI: (p: Player) => void }> = ({ goXI }) =
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto no-scrollbar px-4 pb-6 space-y-2">
+      <div className="m26-squad-list flex-1 overflow-y-auto no-scrollbar px-4 pb-6 space-y-2">
         {list.length === 0 && (
           <div className="text-muted text-center py-8 border border-dashed border-line rounded-xl text-[12px] leading-relaxed">Bu filtrede oyuncu bulunamadı.</div>
         )}
@@ -269,6 +295,7 @@ export const SquadScreen: React.FC<{ goXI: (p: Player) => void }> = ({ goXI }) =
               );
             })()}
             {quick.bio && <p className="text-secondary text-[12.5px] leading-snug mt-3 bg-base/70 rounded-xl p-3 italic">“{quick.bio}”</p>}
+            {!g.loans?.some((loan) => loan.playerId === quick.id) && <p className="text-muted text-[11px] mt-3">Kiraya verilirse ₺{quick.wage}B/ay maaşı kiralayan kulüp karşılar. {LOAN_RETURN_TERMS}</p>}
             <div className="grid grid-cols-2 gap-2 mt-4">
               <Btn variant="secondary" className="!text-[12.5px]" onClick={() => { goXI(quick); setQuick(null); }}>İlk 11'e Al</Btn>
               <Btn variant="secondary" className="!text-[12.5px]" onClick={() => { g.toggleTransferList(quick.id); setQuick(null); }}>{g.transferListed.includes(quick.id) ? 'Listeden Çıkar' : 'Satış Listesine Koy'}</Btn>
@@ -411,7 +438,7 @@ export const SquadScreen: React.FC<{ goXI: (p: Player) => void }> = ({ goXI }) =
               <div className="text-[11px] text-muted uppercase mb-2">Sözleşme · yenileme Piyasa → Sözleşmeler</div>
 
               <div className="flex justify-between text-[13px]"><span className="text-secondary">Aylık maaş</span><span className="num text-primary font-bold">₺{full.wage}B</span></div>
-              <div className="flex justify-between text-[13px] mt-1.5"><span className="text-secondary">Kalan sözleşme</span><Badge kind={(full.contractYears ?? 3) <= 1 ? 'danger' : (full.contractYears ?? 3) <= 2 ? 'warn' : 'muted'}>{(full.contractYears ?? 3)} yıl</Badge></div>
+              <div className="flex justify-between text-[13px] mt-1.5"><span className="text-secondary">Kalan sözleşme</span><Badge kind={(full.contractYears ?? 3) <= 1 ? 'danger' : (full.contractYears ?? 3) <= 2 ? 'warn' : 'muted'}>{typeof full.contractYears === 'number' && Number.isFinite(full.contractYears) ? `${full.contractYears} yıl` : 'Kayıt yok · oyun 3 yıl varsayar'}</Badge></div>
               <div className="flex justify-between text-[13px] mt-1.5"><span className="text-secondary">Statü</span><Badge kind="info">{full.ratings.gen >= 72 ? 'Yıldız Oyuncu' : full.ratings.gen >= 64 ? 'İlk 11 Oyuncusu' : full.age <= 21 ? 'Gelişim Oyuncusu' : 'Rotasyon Oyuncusu'}</Badge></div>
             </Card>
             {/* Gerçek arşivden maç maç performans günlüğü (yeni kalıcı alan yok) */}

@@ -35,7 +35,7 @@ export interface MatchStats {
   wideAttH: number; wideAttA: number; centralAttH: number; centralAttA: number;
   pressWinsH: number; pressWinsA: number;
   /** §13.2 oyuncu istatistikleri */
-  playerRows: Record<string, { min: number; g: number; a: number; shots: number; saves: number; yellow: number; red: number; posGroup: string; endFit: number; rating: number; conceded: number }>; // v0.9.5: conceded = GK gol yeme
+  playerRows: Record<string, { min: number; g: number; a: number; shots: number; saves: number; yellow: number; red: number; posGroup: string; endFit: number; rating: number; conceded: number }>; // conceded/saves include an active temporary keeper
 }
 
 /** Dalga 5: IFAB 2022 kalıcı kuralı — takım başına 5 değişiklik hakkı, en fazla 3 durakta (devre arası serbest) */

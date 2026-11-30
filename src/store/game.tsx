@@ -3,9 +3,11 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { PlayerInjury, Career, Club, Player, DemoFixture, TableRow, TacticPlan, InboxMsg, LeagueId, IncomingOffer, TransferLogEntry, SellOnClause, MatchArchiveEntry, CultureIssueKind } from '../types';
 import { clubById, clubByIdSafe, CLUBS, INTERNATIONAL_CLUBS, LEAGUES } from '../data/clubs';
 import { genSquad, genYouthRegen, genAcademyDay, mulberry32, playerValue } from '../data/gen';
-import { computeJobOffers, evaluateUltimatum } from '../data/jobs';
+import { academyCandidateForOffer } from '../data/wageBalance';
+import { clubWithLeagueEconomy, leagueWageBudgetB, monthlyClubFinance } from '../data/clubEconomy';
+import { careerOpportunities as computeCareerOpportunities, computeJobOffers, evaluateUltimatum, jobMoveMessageId, parseJobMoveMessage, type CareerOpportunityResult } from '../data/jobs';
 import { applyTrainingWeek, TrainingFocus } from '../data/training';
-import { canAddForeign, clubAcceptsLoan, aiAcceptsInboundLoan, loanWage, expiringLoans, activeLoans, onLoan, FREE_CLUB, LoanEntry } from '../data/market';
+import { availableIncomingWage, canAddForeign, clubAcceptsLoan, aiAcceptsInboundLoan, loanWage, expiringLoans, activeLoans, onLoan, isFreeClub, FREE_CLUB, LOAN_RETURN_TERMS, LoanEntry } from '../data/market';
 import { computeSeasonAwards, SeasonAwards } from '../data/awards';
 import { minuteGrievance, grievanceLabel, evalPromise, newPromise, MinutePromise, minuteRole } from '../data/minutes';
 import type { MatchStateEvent } from '../engine/engine';
@@ -19,17 +21,19 @@ import { compactMatchEvents } from '../engine/matchEvents';
 import { seasonSummary } from '../engine/teamInsights';
 import { activeRiskPlayIds, CLINIC_COST_M, clinicRemainingDays, needleOutcome } from '../engine/medical';
 import { applyMatchHealthEvidence } from '../engine/postMatchHealth';
-import { Cup, CupTie, buildCup, buildFriendlies, buildLeagueFixtures, cupGroupTable, dayToDate, inWindow, weekdayOf, ACADEMY_INTAKE_DAY } from '../data/calendar';
+import { Cup, CupTie, buildCup, buildFriendlies, buildLeagueFixtures, cupGroupTable, dayToDate, inWindow, weekdayOf, ACADEMY_INTAKE_DAY, CUP_R16_DAY, CUP_QF_DAY, CUP_SF_DAY, CUP_FINAL_DAY } from '../data/calendar';
+import { cupCancellationMessageId, hasConflictingCupSemifinals, hasConfirmedCupCancellation, makeCupCancellationMessage } from '../data/domesticCupRecovery';
 import { writeSave, writeSaveRetry, SaveBlob, SaveConflictError, SAVE_VERSION } from './persist';
 import { applyComfortSettings } from '../utils/comfort';
 import { consumeManagerBan, registerManagerYellow as registerManagerYellowRule } from '../engine/discipline';
-import { normalizeSellOnClauses, withSellOnClause, calculateSellOnSettlement, type SellOnSettlement } from '../data/transferNegotiation';
+import { normalizeSellOnClauses, withSellOnClause, calculateSellOnSettlement, formatTransferMoney, type SellOnSettlement } from '../data/transferNegotiation';
 import { evaluateIncomingCounter } from '../data/saleNegotiation';
 import { evaluateRenewalOffer, renewalBonus, renewalDemand, RENEWAL_YEARS, type RenewalTerms } from '../data/contractNegotiation';
 import type { TransferTone } from '../data/transferPresentation';
 import { academyIntakeExpired, evaluateAcademySigning, normalizeAcademyIntake } from '../data/academy';
 import { addSeasonCultureHonors, assessFfp, clubSeasonTransferTotals, normalizeClubCulture, resolveCultureChoice, type CultureChoice } from '../data/culture';
 import { assessBoardBudget, boardBudgetMessageId, type BoardBudgetAssessment } from '../data/boardBudget';
+import { balanceM, completeFacilityProject, FACILITY_LABELS, facilityProjectQuote, matchdayGate, recordGateReceipt, stadiumStatus, type FacilityKind } from '../data/clubDevelopment';
 import { applyInterviewEffect, INTERVIEW_INBOX_TITLE, type InterviewOption } from '../data/interview';
 import { bumpFamiliarity } from '../engine/tacticsStudio';
 import type { LiveMatchCheckpoint } from '../engine/liveCheckpoint';
@@ -58,7 +62,7 @@ export interface RenewalQuote {
   budgetAfter?: number;
 }
 
-export interface DemoMatchEvent { minute: number; text: string; kind: 'info' | 'goal' | 'card' | 'chance' | 'save' | 'var' | 'sub' | 'half' | 'injury' | 'coach'; side?: 'home' | 'away'; path?: string[]; anim?: MatchStateEvent['anim']; playerId?: string; scorerId?: string; assisterId?: string; visualEvent?: 'free_kick' | 'brawl' | 'woodwork' | 'volley'; visualActors?: string[]; }
+export interface DemoMatchEvent { minute: number; text: string; kind: 'info' | 'goal' | 'card' | 'chance' | 'save' | 'var' | 'sub' | 'half' | 'injury' | 'coach'; side?: 'home' | 'away' | 'neutral'; path?: string[]; anim?: MatchStateEvent['anim']; playerId?: string; scorerId?: string; assisterId?: string; visualEvent?: 'free_kick' | 'brawl' | 'woodwork' | 'volley'; visualActors?: string[]; }
 // Dalga 2 (§5-D): vuruş haritası noktası — dikey saha yüzde koordinatı (ev üst yarı, dep alt yarı)
 export interface ShotDot { minute: number; side: 'home' | 'away'; x: number; y: number; xg: number; outcome: 'goal' | 'save' | 'miss' | 'clearance' | 'woodwork' }
 export interface MatchCardRow { min: number; g: number; a: number; shots: number; saves: number; yellow: number; red: number; posGroup: string; rating: number }
@@ -110,8 +114,8 @@ interface PersistedState {
   playerStats?: Record<string, {
     playerId: string; clubId: string;
     goals: number; assists: number; yellows: number; reds: number; ratingSum: number; apps: number;
-    conceded?: number;    // v0.9.5: kaleci gol yeme (GK)
-    cleanSheets?: number; // v0.9.5: gol yememe (GK, min>0 & conceded==0)
+    conceded?: number;    // gol yeme: aktif kaleci veya kaleye geçen saha oyuncusu
+    cleanSheets?: number; // gol yememe (GK pozisyonu, min>0 & conceded==0)
     saves?: number;       // Dalga 1: kaleci kurtarışları (kurtarış yüzdesi için; eski kayıtlarda yok → 0)
   }>;
   // Aşama 2 — kalıcı dünya modeli
@@ -130,6 +134,81 @@ interface PersistedState {
   minuteNoted?: Record<string, number>;      // Dalga 6: son dakika-şikayeti bildirimi günü (30g soğuma)
   riskPlayIds?: string[];                    // v0.9.9: iğneyle oynatma onayı verilen sakat oyuncular (tek maçlık kumar)
   liveMatchCheckpoint?: LiveMatchCheckpoint; // v5: saved atomically with the career, absent outside a live match
+}
+
+type CareerTrophy = NonNullable<Career['trophyCabinet']>[number];
+const seasonLabel = (seasonNo: number) => `${2025 + seasonNo}–${String(26 + seasonNo).padStart(2, '0')}`;
+const addCareerTrophy = (trophies: CareerTrophy[], trophy: CareerTrophy): CareerTrophy[] =>
+  trophies.some((row) => row.season === trophy.season && row.type === trophy.type && row.title === trophy.title)
+    ? trophies : [...trophies, trophy];
+
+function hasUnplayedClubFixtureToday(s: PersistedState): boolean {
+  const mine = (fixture: { homeId: string; awayId: string }) => fixture.homeId === s.career.clubId || fixture.awayId === s.career.clubId;
+  const fixtures = [...s.fixtures, ...s.friendlies, ...s.cup.fixtures, ...internationalFixtures(s.international.cups)];
+  return fixtures.some((fixture) => !fixture.played && fixture.day === s.career.day && mine(fixture))
+    || (!s.cup.champion && s.cup.rounds.some((round) => round.day <= s.career.day && round.ties.some((tie) => !tie.winner && mine(tie))));
+}
+
+// A draw may be recovered from an older in-progress save after its nominal
+// date. New matches must be in the future: today's AI fixtures were already
+// simulated before the draw. Avoid colliding with the participants' fixtures.
+// Existing rounds and their recorded scores/dates are never rewritten here.
+function nextCupRoundDay(s: PersistedState, nominalDay: number, clubs: string[]): number {
+  let day = Math.max(nominalDay, s.career.day + 1);
+  const participants = new Set(clubs);
+  const fixtures = [...s.fixtures, ...s.friendlies, ...s.cup.fixtures, ...internationalFixtures(s.international.cups)];
+  while (fixtures.some((fixture) => fixture.day === day && (participants.has(fixture.homeId) || participants.has(fixture.awayId)))) day++;
+  return day;
+}
+
+/** Resolve ownership from the current state, including legacy/academy players.
+ * One player ID is one world record, even if an older save contains duplicates. */
+function resolveWorldSquads(baseSquads: Record<string, Player[]>, state: PersistedState): Record<string, Player[]> {
+  const merged: Record<string, Player[]> = {};
+  const records = new Map<string, { base: Player; originalClub: string }>();
+  const removed = new Set(state.removedPlayers);
+  const record = (base: Player, originalClub = base.clubId) => {
+    if (base.id && !removed.has(base.id)) records.set(base.id, { base, originalClub });
+  };
+  Object.values(baseSquads).forEach((players) => players.forEach((player) => record(player)));
+  state.extraPlayers.forEach((player) => record(player));
+  // Legacy extraSquads are overrides, not additional copies of seeded players.
+  Object.entries(state.extraSquads).forEach(([clubId, players]) => players.forEach((player) => record(player, clubId)));
+  for (const { base, originalClub } of records.values()) {
+    const patch = state.playerPatch[base.id];
+    let player = patch ? { ...base, ...patch } : base;
+    // JSON omits `injury: undefined`; do not resurrect an old healed diagnosis.
+    if (player.injuredDays <= 0 && player.injury) player = { ...player, injury: undefined };
+    const clubId = state.playerClub[player.id] ?? originalClub;
+    (merged[clubId] ??= []).push({ ...player, clubId });
+  }
+  return merged;
+}
+
+/** The squad must come from the current transaction state, not a rendered
+ * closure: multiple actions can happen before React has rendered again. */
+function incomingWageAllowance(state: PersistedState, squad: Player[], releasedWage = 0): number {
+  const club = clubById(state.career.clubId);
+  const baseM = leagueWageBudgetB(club, state.leagueOf[club.id] ?? club.league) / 1000;
+  const cap = Math.round((baseM + (state.budget.wbExtra ?? 0)) * 1000);
+  const payroll = squad.reduce((sum, player) => sum + player.wage, 0);
+  return availableIncomingWage(cap - payroll, releasedWage);
+}
+
+/** These records describe the managed club's relationship with a player,
+ * not permanent properties that should follow them to their next club. */
+function clearPlayerClubContext(state: PersistedState, playerIds: Iterable<string>): Partial<PersistedState> {
+  const departed = new Set(playerIds);
+  const promises = state.promises ? { ...state.promises } : undefined;
+  const minuteNoted = state.minuteNoted ? { ...state.minuteNoted } : undefined;
+  for (const id of departed) { if (promises) delete promises[id]; if (minuteNoted) delete minuteNoted[id]; }
+  return {
+    ...(promises ? { promises } : {}),
+    ...(minuteNoted ? { minuteNoted } : {}),
+    ...(state.riskPlayIds ? { riskPlayIds: state.riskPlayIds.filter((id) => !departed.has(id)) } : {}),
+    transferListed: state.transferListed.filter((id) => !departed.has(id)),
+    incomingOffers: state.incomingOffers.map((offer) => departed.has(offer.playerId) && offer.state === 'open' ? { ...offer, state: 'expired' as const } : offer),
+  };
 }
 
 function resolveNeedleRisk(cur: PersistedState, playedIds: string[], worldSeed: number, playerOf: (id: string) => Player | null): { state: PersistedState; aggravated: string[] } {
@@ -166,6 +245,7 @@ interface GameState extends PersistedState {
   unread: number;
   effectiveStrength: (clubId: string) => number;
   boardBudgetRequest: BoardBudgetAssessment;
+  careerOpportunities: CareerOpportunityResult;
   saveNow: (silent?: boolean) => Promise<boolean>;
   saveError: string | null;
   snapshotForBackup: () => SaveBlob;
@@ -174,6 +254,8 @@ interface GameState extends PersistedState {
 
 interface GameActions {
   clearSeasonFinale: () => void;
+  /** The confirmation UI must pass true; all eligibility checks are repeated at transaction time. */
+  cancelConflictingDomesticCup: (confirmed: boolean) => { ok: boolean; reason?: string };
   advanceDay: () => AdvanceResult;
   buildDemoMatch: (homeId: string, awayId: string, tacticName: string, tacticIdx?: number) => DemoMatchResult;
   playLeagueMatch: (fx: DemoFixture, overrideResult?: DemoMatchResult, tacticIdx?: number, interview?: InterviewOption, live?: { managerCards: number; managerSuspendedAtStart: boolean }) => DemoMatchResult;
@@ -186,6 +268,8 @@ interface GameActions {
   recordManagerYellow: () => { yellows: number; banned: boolean };
   consumeManagerSuspension: (wasSuspended: boolean) => void;
   setBudget: (fn: (b: { tb: number; wbExtra?: number }) => { tb: number; wbExtra?: number }) => void;
+  transferToWageBudget: (amountM: number) => { ok: boolean; reason?: string };
+  startFacilityProject: (kind: FacilityKind) => { ok: boolean; reason?: string };
   requestBoardBudget: () => { ok: boolean; approved?: boolean; amount?: number; reason?: string };
   addSquadPlayer: (p: Player, fee: number) => void;
   // Aşama 2
@@ -211,6 +295,7 @@ interface GameActions {
   signAcademyCandidate: (playerId: string) => { ok: boolean; reason?: string };
   passAcademyCandidate: (playerId: string) => void;
   acceptJob: (clubId: string) => { ok: boolean; reason?: string };
+  acceptCareerOpportunity: (clubId: string) => { ok: boolean; reason?: string };
   // Dalga 2/3 (v0.5.2): kiralık paketi
   loanIn: (p: Player) => { ok: boolean; reason?: string };
   loanOut: (playerId: string) => { ok: boolean; reason?: string };
@@ -355,6 +440,13 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
   const [saveError, setSaveError] = useState<string | null>(null);
   useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; }; }, []);
   stateRef.current = st;
+  // Keep functional updates and ref-based transactions in the same synchronous
+  // sequence, even when React batches several actions in a single event.
+  const commitUpdate = useCallback((update: (current: PersistedState) => PersistedState) => {
+    const current = stateRef.current;
+    const next = update(current);
+    if (next !== current) { stateRef.current = next; setSt(next); }
+  }, []);
   useEffect(() => { applyComfortSettings(st.career.settings); }, []); // girişte konfor ayarları uygulanır
 
   const worldSeed = st.career.seed;
@@ -387,39 +479,9 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
     return out;
   }, [worldSeed]);
 
-  // Aşama 2 kalıcı dünya modeli:
-  // - baseSquads: seed üretimi başlangıç dünyası (transferler bu dizileri değiştirmez;
-  //   her oyuncu playerClub override'ı ve removed listesiyle doğru kulübe dağıtılır)
-  // - playerPatch: form/kondisyon/gelişim gibi dinamik alanların son hâli
-  const squads = useMemo(() => {
-    const merged: Record<string, Player[]> = {};
-    const withPatch = (base: Player) => {
-      const patch = st.playerPatch[base.id];
-      const player = patch ? { ...base, ...patch } : base;
-      // JSON omits `injury: undefined`. If a transferred or legacy base player
-      // was injured, do not resurrect that old diagnosis after they have healed.
-      return player.injuredDays <= 0 && player.injury ? { ...player, injury: undefined } : player;
-    };
-    const push = (p0: Player) => {
-      const p = withPatch(p0);
-      if (st.removedPlayers.includes(p.id)) return;
-      const cid = st.playerClub[p.id] ?? p.clubId;
-      (merged[cid] ??= []).push({ ...p, clubId: cid });
-    };
-    Object.values(baseSquads).forEach((arr) => arr.forEach(push));
-    st.extraPlayers.forEach(push);
-    // Aşama 1 kayıtlarından taşınan extraSquads (varsa) — treat as overrides
-    Object.entries(st.extraSquads).forEach(([cid, arr]) => {
-      arr.forEach((p0) => {
-        if (st.removedPlayers.includes(p0.id)) return;
-        const p = withPatch(p0);
-        // Migrated / academy players must follow the same transfer override as base squads.
-        const targetClub = st.playerClub[p.id] ?? cid;
-        (merged[targetClub] ??= []).push({ ...p, clubId: targetClub });
-      });
-    });
-    return merged;
-  }, [baseSquads, st.playerPatch, st.playerClub, st.extraPlayers, st.removedPlayers, st.extraSquads]);
+  // Seed-generated players plus the saved ownership and development overrides.
+  const squads = useMemo(() => resolveWorldSquads(baseSquads, st),
+    [baseSquads, st.playerPatch, st.playerClub, st.extraPlayers, st.removedPlayers, st.extraSquads]);
 
   // Oyuncu lookup (base squad + overrides).
   const playerOf = useCallback((playerId: string): Player | null => {
@@ -439,19 +501,33 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
     return Math.max(40, Math.min(95, base + (eraMods[clubId] ?? 0)));
   }, [squads, eraMods]);
 
-  const myClub = useMemo(() => ({ ...clubById(st.career.clubId), league: st.leagueOf[st.career.clubId] }), [st.career.clubId, st.leagueOf]);
+  const myClub = useMemo(() => {
+    const club = clubById(st.career.clubId);
+    const effective = clubWithLeagueEconomy(club, st.leagueOf[club.id] ?? club.league);
+    return { ...effective, capacity: stadiumStatus(club, st.career.clubDevelopments?.[club.id]).capacity };
+  }, [st.career.clubId, st.career.clubDevelopments, st.leagueOf]);
   const myLeague = myClub.league;
   const mySquad = squads[st.career.clubId] ?? [];
-  const evaluateBoardBudget = useCallback((state: PersistedState): BoardBudgetAssessment => {
-    const club = clubById(state.career.clubId);
+  const evaluateBoardBudget = useCallback((state: PersistedState, renderedSquad?: Player[]): BoardBudgetAssessment => {
+    const original = clubById(state.career.clubId);
+    const club = clubWithLeagueEconomy(original, state.leagueOf[original.id] ?? original.league);
     return assessBoardBudget({
       career: state.career, club, seasonNo: state.seasonNo,
-      leagueTable: state.table[state.leagueOf[club.id] ?? club.league] ?? [],
-      squad: squads[club.id] ?? [], transferLog: state.transferLog ?? [], inbox: state.inbox,
+      leagueTable: state.table[club.league] ?? [],
+      // Transaction-time callers may run before React renders a new squad.
+      squad: renderedSquad ?? resolveWorldSquads(baseSquads, state)[club.id] ?? [], transferLog: state.transferLog ?? [], inbox: state.inbox,
       budget: state.budget,
     });
-  }, [squads]);
-  const boardBudgetRequest = evaluateBoardBudget(st);
+  }, [baseSquads]);
+  const boardBudgetRequest = evaluateBoardBudget(st, mySquad);
+  const evaluateCareerOpportunities = useCallback((state: PersistedState): CareerOpportunityResult => {
+    if (state.career.jobSearch) return { offers: [], reason: 'İşsizken gelen teklifleri değerlendir.', upperLeagueUnlocked: false };
+    if (state.liveMatchCheckpoint) return { offers: [], reason: 'Devam eden maç tamamlanmadan kulüp değiştirilemez.', upperLeagueUnlocked: false };
+    if (hasUnplayedClubFixtureToday(state)) return { offers: [], reason: 'Önce bugünkü kulüp maçını tamamla.', upperLeagueUnlocked: false };
+    return computeCareerOpportunities({ clubs: CLUBS, leagueOf: state.leagueOf, table: state.table, currentClubId: state.career.clubId,
+      confidence: state.career.boardConfidence ?? 70, seasonNo: state.seasonNo, day: state.career.day, inbox: state.inbox, reports: state.matchReports, cooldownDays: state.career.jobCooldownDays });
+  }, []);
+  const careerOpportunityOptions = evaluateCareerOpportunities(st);
 
   // Kullanıcının tüm resmi maçları (lig + kupa + hazırlık), gün sıralı
   const allMyFixtures = useMemo(() => {
@@ -460,9 +536,14 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
       ...st.cup.fixtures.filter(mine),
       ...st.friendlies.filter(mine),
       ...internationalFixtures(st.international?.cups ?? []).filter(mine),
-      ...st.cup.rounds.flatMap((r) => r.ties.filter((t) => mine(t as unknown as DemoFixture)).map((t) => ({ ...(t as unknown as Record<string, unknown>), round: 0, played: !!t.winner, day: r.day, comp: 'kupa-ko' as const, koRound: r.name }) as DemoFixture))]
+      ...st.cup.rounds.flatMap((r) => r.ties.filter((t) => mine(t as unknown as DemoFixture) && (t.winner || !st.cup.champion)).map((t) => ({
+        ...(t as unknown as Record<string, unknown>), round: 0, played: !!t.winner,
+        // Only an unplayed overdue tie is offered today. The stored round and
+        // any completed results retain their original dates and scores.
+        day: t.winner ? r.day : Math.max(r.day, st.career.day), comp: 'kupa-ko' as const, koRound: r.name,
+      }) as DemoFixture))]
       .sort((a, b) => a.day - b.day);
-  }, [st.fixtures, st.cup, st.friendlies, st.international, st.career.clubId, st.leagueOf]);
+  }, [st.fixtures, st.cup, st.friendlies, st.international, st.career.clubId, st.career.day, st.leagueOf]);
 
   const nextFixture = useMemo(() => allMyFixtures.find((f) => !f.played) ?? null, [allMyFixtures]);
 
@@ -715,7 +796,9 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
     // Kupa KO turları (AI)
     const mineId = s.career.clubId;
     const newRounds = cup.rounds.map((r) => {
-      if (r.day !== day || r.ties.every((t) => t.winner)) return r;
+      // Do not change an already recorded champion. For an in-progress old
+      // save, resolve only still-unplayed AI ties whose scheduled day passed.
+      if (cup.champion || r.day > day || r.ties.every((t) => t.winner)) return r;
       const ties = r.ties.map((t) => {
         if (t.winner || (!includeMine && (t.homeId === mineId || t.awayId === mineId))) return t;
         const [hg, ag] = simGoals(effectiveStrength(t.homeId), effectiveStrength(t.awayId), rng);
@@ -841,7 +924,7 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
   // ── Aşama 2: AI gelen teklif üretimi (§11.3) — pencere içinde, haftada 0-2 teklif ──
   const maybeSpawnOffer = useCallback((s: PersistedState, newDay: number): { offers: IncomingOffer[]; notes: string[] } => {
     const notes: string[] = [];
-    if (!inWindow(newDay)) return { offers: s.incomingOffers, notes };
+    if (s.career.jobSearch || !inWindow(newDay)) return { offers: s.incomingOffers, notes };
     const rng = mulberry32(worldSeed + newDay * 6617);
     if (rng() > 0.16) return { offers: s.incomingOffers, notes };
     const squad = (squads[s.career.clubId] ?? []).filter((p) => !s.removedPlayers.includes(p.id));
@@ -852,8 +935,12 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
     const target = pool[Math.floor(rng() * pool.length)];
     if (s.incomingOffers.some((o) => o.playerId === target.id && o.state === 'open')) return { offers: s.incomingOffers, notes };
     if (target.wage < 500 && !listed.length && rng() < 0.5) return { offers: s.incomingOffers, notes }; // düşük profil oyuncuya seyrek ilgi
-    const buyers = CLUBS.filter((c) => c.id !== s.career.clubId && c.strength >= target.ratings.gen - 6);
-    const buyer = buyers[Math.floor(rng() * buyers.length)] ?? CLUBS[Math.floor(rng() * CLUBS.length)];
+    const otherClubs = CLUBS.filter((c) => c.id !== s.career.clubId);
+    const buyers = otherClubs.filter((c) => c.strength >= target.ratings.gen - 6);
+    // A star can exceed every club's strength filter. Keep the same RNG draws,
+    // but never let the fallback make the selling club its own buyer.
+    const buyer = buyers[Math.floor(rng() * buyers.length)] ?? otherClubs[Math.floor(rng() * otherClubs.length)];
+    if (!buyer) return { offers: s.incomingOffers, notes };
     const value = playerValue(target, s.leagueOf[s.career.clubId]);
     const fee = Math.round(value * (0.75 + rng() * 0.7) * 10) / 10;
     const of: IncomingOffer = {
@@ -869,8 +956,8 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
   const buildKnockouts = useCallback((s: PersistedState): { s: PersistedState; notes: string[] } => {
     const notes: string[] = [];
     const cup = s.cup;
-    if (cup.rounds.length > 0) return { s, notes };
-    const allPlayed = cup.fixtures.every((f) => f.played);
+    if (cup.champion || cup.rounds.length > 0) return { s, notes };
+    const allPlayed = cup.fixtures.length > 0 && cup.fixtures.every((f) => f.played);
     if (!allPlayed) return { s, notes };
     const winners: string[] = [];
     const seconds: { id: string; pts: number; gd: number; gf: number }[] = [];
@@ -880,60 +967,83 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
       seconds.push({ id: t[1].clubId, pts: t[1].pts, gd: t[1].gf - t[1].ga, gf: t[1].gf });
     });
     seconds.sort((a, b) => b.pts - a.pts || b.gd - a.gd || b.gf - a.gf);
-    const qualified = [...winners, ...seconds.slice(0, 7).map((x) => x.id)];
     const rng = mulberry32(worldSeed + 9999);
-    // Eşleştirme: grup liderleri seribaşı avantajıyla karıştır
-    const seeds = [...winners].sort(() => rng() - 0.5);
-    const unseeds = [...seconds.slice(0, 7).map((x) => x.id)].sort(() => rng() - 0.5);
-    const ties: CupTie[] = [];
-    const pool = [...qualified];
-    for (let i = 0; i < 8; i++) {
-      const home = seeds[i] ?? pool.splice(Math.floor(rng() * pool.length), 1)[0];
-      const away = unseeds[i] ?? pool.splice(Math.floor(rng() * pool.length), 1)[0];
-      if (home && away) ties.push({ id: `r16-${i}`, homeId: home, awayId: away });
-    }
+    const shuffle = (items: string[]) => {
+      for (let i = items.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [items[i], items[j]] = [items[j], items[i]];
+      }
+      return items;
+    };
+    const seeds = shuffle([...winners]);
+    const unseeds = shuffle(seconds.slice(0, 7).map((x) => x.id));
+    // Nine group winners and seven runners-up make seven mixed ties plus one
+    // winner-v-winner tie. Never draw the last opponent from an unreduced pool.
+    const qualified = [...seeds, ...unseeds];
+    if (seeds.length !== 9 || unseeds.length !== 7 || new Set(qualified).size !== 16) return { s, notes };
+    const ties: CupTie[] = unseeds.map((awayId, i) => ({ id: `r16-${i}`, homeId: seeds[i], awayId }));
+    ties.push({ id: 'r16-7', homeId: seeds[7], awayId: seeds[8] });
+    const day = nextCupRoundDay(s, CUP_R16_DAY, qualified);
     const userIn = ties.some((t) => t.homeId === s.career.clubId || t.awayId === s.career.clubId);
     notes.push(userIn
       ? 'Miras Kupası: Son 16 turuna yükseldin! Eşleşmen Müsabakalar → Miras Kupası ekranında.'
       : 'Miras Kupası grup aşaması tamamlandı. Son 16 kura yapıldı.');
-    return { s: { ...s, cup: { ...cup, rounds: [{ name: 'Son 16', day: 149, ties, played: false }] } }, notes };
+    return { s: { ...s, cup: { ...cup, rounds: [{ name: 'Son 16', day, ties, played: false }] } }, notes };
   }, [worldSeed]);
 
   const advanceKnockouts = useCallback((s: PersistedState): { s: PersistedState; notes: string[] } => {
     const notes: string[] = [];
     const cup = s.cup;
-    if (!cup.rounds.length) return { s, notes };
-    const idx = cup.rounds.findIndex((r) => !r.played);
-    if (idx === -1) {
-      if (!cup.champion && cup.rounds.every((r) => r.played)) {
-        const final = cup.rounds[cup.rounds.length - 1];
-        const t = final.ties[0];
-        if (t?.winner) {
-          notes.push(`${clubById(t.winner).name} Miras Kupası'nı kazandı! Final: Birlik Miras Stadyumu.`);
-          return { s: { ...s, cup: { ...cup, champion: t.winner } }, notes };
-        }
-      }
-      return { s, notes };
-    }
+    // A recorded champion, including one from an old save, is historical data.
+    // A confirmed cancellation has no winner and must not be redrawn.
+    if (cup.champion || !cup.rounds.length || hasConfirmedCupCancellation(cup, s.inbox, s.seasonNo, s.career.day)) return { s, notes };
+    const idx = cup.rounds.length - 1;
     const r = cup.rounds[idx];
-    if (!r.ties.every((t) => t.winner)) return { s, notes };
-    // Sonraki tur
-    const winners = r.ties.map((t) => t.winner!);
-    const sched: Record<string, { name: string; day: number }> = {
-      'Son 16': { name: 'Çeyrek Final', day: 223 },
-      'Çeyrek Final': { name: 'Yarı Final', day: 265 },
-      'Yarı Final': { name: 'Final', day: 300 },
+    // Winners, not the cached `played` flag, are the evidence for advancement.
+    // An incomplete earlier round must not be skipped or silently fabricated.
+    const complete = (round: typeof r) => round.ties.length > 0 && round.ties.every((tie) =>
+      !!tie.winner && (tie.winner === tie.homeId || tie.winner === tie.awayId));
+    if (!cup.rounds.every(complete)) return { s, notes };
+    if (r.name === 'Final') {
+      const tie = r.ties.length === 1 ? r.ties[0] : undefined;
+      if (!tie?.winner || tie.homeId === tie.awayId) return { s, notes };
+      notes.push(`${clubById(tie.winner).name} Miras Kupası'nı kazandı! Final: Birlik Miras Stadyumu.`);
+      return { s: { ...s, cup: { ...cup, champion: tie.winner } }, notes };
+    }
+    const sched: Record<string, { name: string; day: number; ties: number }> = {
+      'Son 16': { name: 'Çeyrek Final', day: CUP_QF_DAY, ties: 8 },
+      'Çeyrek Final': { name: 'Yarı Final', day: CUP_SF_DAY, ties: 4 },
+      'Yarı Final': { name: 'Final', day: CUP_FINAL_DAY, ties: 2 },
     };
     const nxt = sched[r.name];
-    if (!nxt) return { s, notes };
+    if (!nxt || r.ties.length !== nxt.ties) return { s, notes };
     const rng = mulberry32(worldSeed + idx * 137 + 55);
-    const shuffled = [...winners].sort(() => rng() - 0.5);
-    const ties: CupTie[] = [];
-    for (let i = 0; i < shuffled.length; i += 2) {
-      if (shuffled[i + 1]) ties.push({ id: `${nxt.name}-${i / 2}`, homeId: shuffled[i], awayId: shuffled[i + 1] });
+    const winners = r.ties.map((tie) => tie.winner!);
+    for (let i = winners.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [winners[i], winners[j]] = [winners[j], winners[i]];
     }
-    notes.push(`Miras Kupası: ${nxt.name} kurası ${dayToDate(nxt.day).split(' ').slice(0, 2).join(' ')} tarihinde.`);
-    return { s: { ...s, cup: { ...cup, rounds: [...cup.rounds, { ...nxt, ties, played: false }] } }, notes };
+    // Some old draws contained a duplicate club. Preserve their actual results
+    // and avoid self-matches whenever a legitimate pairing is still possible.
+    const pair = (remaining: string[]): [string, string][] | null => {
+      if (!remaining.length) return [];
+      const [home, ...rest] = remaining;
+      for (let i = 0; i < rest.length; i++) {
+        if (home === rest[i]) continue;
+        const tail = pair([...rest.slice(0, i), ...rest.slice(i + 1)]);
+        if (tail) return [[home, rest[i]], ...tail];
+      }
+      return null;
+    };
+    const pairs = pair(winners);
+    if (!pairs) {
+      notes.push('Miras Kupası: Eski kurada aynı kulüp birden fazla kez tur atlamış; mevcut sonuçlar değiştirilmeden yeni eşleşme oluşturulamıyor.');
+      return { s, notes };
+    }
+    const ties: CupTie[] = pairs.map(([homeId, awayId], i) => ({ id: `${nxt.name}-${i}`, homeId, awayId }));
+    const day = nextCupRoundDay(s, nxt.day, winners);
+    notes.push(`Miras Kupası: ${nxt.name} kurası ${dayToDate(day).split(' ').slice(0, 2).join(' ')} tarihinde.`);
+    return { s: { ...s, cup: { ...cup, rounds: [...cup.rounds, { name: nxt.name, day, ties, played: false }] } }, notes };
   }, [worldSeed]);
 
   // Kullanıcı maçını sonuca işle (tüm resmi/comp varyantları dahil)
@@ -948,7 +1058,18 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
     if (fx.comp === 'lig') fixtures = add(fixtures);
     else if (fx.comp === 'hazirlik') friendlies = add(friendlies);
     else if (fx.comp === 'kupa') cup = { ...cup, fixtures: cup.fixtures.map((f) => (f.day === fx.day && f.homeId === fx.homeId && f.awayId === fx.awayId ? { ...f, played: true, hg, ag, ...xgBlock } : f)) };
-    else if (fx.comp === 'kupa-ko') cup = { ...cup, rounds: cup.rounds.map((r) => r.day === fx.day ? { ...r, ties: r.ties.map((t) => ((t.homeId === fx.homeId && t.awayId === fx.awayId) ? { ...t, hg, ag, pens: hg === ag, winner: (() => { if (hg > ag) return fx.homeId; if (ag > hg) return fx.awayId; const pSeed = (s.career.seed + fx.day * 197 + hg * 13 + ag * 7) >>> 0; return mulberry32(pSeed)() < 0.5 ? fx.homeId : fx.awayId; })() } : t)), played: r.ties.every((t) => t.winner || (t.homeId === fx.homeId && t.awayId === fx.awayId)) } : r) };
+    else if (fx.comp === 'kupa-ko' && !cup.champion) cup = { ...cup, rounds: cup.rounds.map((r) => {
+      // An overdue tie can be played today without changing the stored round's
+      // historic date. Match the round and teams; never overwrite a winner.
+      const sameRound = (!fx.koRound || fx.koRound === r.name) && (r.day === fx.day || (r.day < fx.day && fx.koRound === r.name));
+      if (!sameRound || !r.ties.some((t) => !t.winner && t.homeId === fx.homeId && t.awayId === fx.awayId)) return r;
+      const ties = r.ties.map((t) => (!t.winner && t.homeId === fx.homeId && t.awayId === fx.awayId) ? {
+        ...t, hg, ag, pens: hg === ag,
+        winner: hg > ag ? fx.homeId : ag > hg ? fx.awayId
+          : mulberry32((s.career.seed + fx.day * 197 + hg * 13 + ag * 7) >>> 0)() < 0.5 ? fx.homeId : fx.awayId,
+      } : t);
+      return { ...r, ties, played: ties.every((t) => !!t.winner) };
+    }) };
     else if (fx.comp === 'intl-grup' || fx.comp === 'intl-ko') international = { ...international, cups: recordInternationalResult(international.cups, fx, hg, ag, s.career.seed + fx.day * 313) };
     return { ...s, table, fixtures, friendlies, cup, international };
   }, [applyResultToTable]);
@@ -956,33 +1077,56 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
   // Sezon sonu: yükselme/düşme + yeni sezon (§4.3, §14)
   const startNewSeason = useCallback((s: PersistedState): { s: PersistedState; notes: string[] } => {
     const notes: string[] = [];
+    // Resolve the actual state being closed, including any transaction batched
+    // before React rendered. Every registered player is processed exactly once.
+    const seasonSquads = resolveWorldSquads(baseSquads, s);
+    const seasonPlayers = new Map(Object.values(seasonSquads).flat().map((player) => [player.id, player]));
+    const jobless = !!s.career.jobSearch;
     const lid = s.leagueOf[s.career.clubId];
     const myTable = s.table[lid];
     const myRank = myTable.findIndex((r) => r.clubId === s.career.clubId) + 1;
     const myPts = myTable.find((r) => r.clubId === s.career.clubId)?.pts ?? 0;
-    const cupReach = !s.cup.rounds.length ? 'Grup Aşaması' : s.cup.champion === s.career.clubId ? 'Şampiyon' : (s.cup.rounds[s.cup.rounds.length - 1].ties.some((t) => t.homeId === s.career.clubId || t.awayId === s.career.clubId) ? s.cup.rounds[s.cup.rounds.length - 1].name : 'Tur');
-    const season = `${2025 + s.seasonNo}–${String(26 + s.seasonNo).padStart(2, '0')}`;
+    const cupCancelled = hasConfirmedCupCancellation(s.cup, s.inbox, s.seasonNo, s.career.day);
+    const cupReach = cupCancelled ? 'İptal edildi' : !s.cup.rounds.length ? 'Grup Aşaması' : s.cup.champion === s.career.clubId ? 'Şampiyon' : (s.cup.rounds[s.cup.rounds.length - 1].ties.some((t) => t.homeId === s.career.clubId || t.awayId === s.career.clubId) ? s.cup.rounds[s.cup.rounds.length - 1].name : 'Tur');
+    const season = seasonLabel(s.seasonNo);
+    if (cupCancelled) notes.push('Miras Kupası onayınla iptal edildi; şampiyon ve finalist belirlenmedi. Önceki sonuçlar Gelen Kutusu arşivinde korunuyor.');
     // v4: kapanan sezonun xG/şut/korner özeti arşivden türetilir (yeni maç oynanmaz)
     const summary = seasonSummary(s.matchReports ?? [], s.career.clubId, s.seasonNo);
-    const history = [...s.seasonHistory, {
+    const history = jobless ? s.seasonHistory : [...s.seasonHistory, {
       season, clubId: s.career.clubId, leagueId: lid, rank: myRank, pts: myPts, cup: cupReach,
       ...(summary.matches > 0 ? { xgf: summary.xgf, xga: summary.xga, shotAccuracy: summary.shotAccuracy ?? undefined, cornersPerMatch: summary.cornersPerMatch ?? undefined } : {}),
     }];
-    // Sistem F: sezon sonunda kupa müzesine ekleme
+    // A cup might have been won by an AI manager before an appointment. Only
+    // credit it to this career when its final is present in the user's archive.
+    const managedFinal = (day: number, homeId: string, awayId: string, comp: MatchArchiveEntry['comp'], mayBeOverdue = false) => (s.matchReports ?? []).some((report) =>
+      report.seasonNo === s.seasonNo && (report.day === day || (mayBeOverdue && report.day > day && report.day <= s.career.day))
+      && report.comp === comp && report.homeId === homeId && report.awayId === awayId);
+    const domesticFinal = s.cup.rounds.find((round) => round.name === 'Final');
+    const wonDomesticFinal = s.cup.champion === s.career.clubId && !!domesticFinal?.ties.some((tie) =>
+      tie.winner === s.career.clubId && managedFinal(domesticFinal.day, tie.homeId, tie.awayId, 'kupa-ko', true));
+    const arrivals = s.inbox.map(parseJobMoveMessage).filter((move) => move && move.seasonNo === s.seasonNo && move.clubId === s.career.clubId && move.day <= s.career.day);
+    const appointmentDay = Math.max(0, ...arrivals.map((move) => move!.day));
+    const managedLeague = (s.matchReports ?? []).some((report) => report.seasonNo === s.seasonNo && report.comp === 'lig'
+      && report.day >= appointmentDay && report.day <= s.career.day && (report.homeId === s.career.clubId || report.awayId === s.career.clubId));
     let trophies = [...(s.career.trophyCabinet ?? [])];
-    if (myRank === 1) trophies = [...trophies, { season, type: 'lig', title: `${LEAGUES[lid].name} Şampiyonluğu` }];
-    if (cupReach === 'Şampiyon') trophies = [...trophies, { season, type: 'kupa', title: 'Miras Kupası' }];
-    (s.international?.cups ?? []).filter((competition) => competition.champion === s.career.clubId).forEach((competition) => { trophies = [...trophies, { season, type: 'kupa', title: competition.name }]; });
-    if (myRank <= 2 && lid !== 'zirve') trophies = [...trophies, { season, type: 'yukse', title: `${LEAGUES[lid].name}'den yükselme` }];
+    if (!jobless) {
+      if (myRank === 1 && managedLeague) trophies = addCareerTrophy(trophies, { season, type: 'lig', title: `${LEAGUES[lid].name} Şampiyonluğu` });
+      if (wonDomesticFinal) trophies = addCareerTrophy(trophies, { season, type: 'kupa', title: 'Miras Kupası' });
+      (s.international?.cups ?? []).filter((competition) => competition.champion === s.career.clubId && competition.rounds.some((round) =>
+        round.name === 'Final' && round.ties.some((tie) => tie.winner === s.career.clubId && managedFinal(round.day, tie.homeId, tie.awayId, 'intl-ko'))))
+        .forEach((competition) => { trophies = addCareerTrophy(trophies, { season, type: 'kupa', title: competition.name }); });
+      if (myRank <= 2 && lid !== 'zirve' && managedLeague) trophies = addCareerTrophy(trophies, { season, type: 'yukse', title: `${LEAGUES[lid].name}'den yükselme` });
+    }
     // SeasonFinale hesaplaması myNewLeague sonrasında yapılacak
 
     // Ödül (§12.2 öneri tablosu)
     const prizeTable: Record<LeagueId, number[]> = { zirve: [25, 15, 10, 8, 5, 2], gecit: [9, 6.5, 4.5, 3.5, 2, 0.8], kok: [4.5, 3, 2.2, 1.6, 0.8, 0.3] };
     const prizeBand = prizeTable[lid];
-    const prize = myRank <= 6 ? prizeBand[Math.min(myRank - 1, 5)] : prizeBand[lid === 'zirve' ? 5 : 5];
+    const prize = jobless ? 0 : myRank <= 6 ? prizeBand[Math.min(myRank - 1, 5)] : prizeBand[5];
     const champ = myTable[0].clubId;
-    notes.push(`2026–27 sezonu kapandı: ${clubById(champ).name} ${LEAGUES[lid].short} şampiyonu.`);
-    notes.push(`Takımın ${myRank}. bitirdi (${myPts} puan). Ödül: ₺${prize}M.`);
+    notes.push(`${season} sezonu kapandı: ${clubById(champ).name} ${LEAGUES[lid].short} şampiyonu.`);
+    if (jobless) notes.push('İş arayışı sürüyor; eski kulübün sezon sonucu kariyer başarısı olarak yazılmadı.');
+    else notes.push(`Kulübün ${myRank}. bitirdi (${myPts} puan). Ödül: ₺${prize}M.`);
 
     // FAZ 4: yeni sezonda oyuncu istatistik merkezi sıfırlanır
     // (sezona ait gol kralı/asist kralı ayrıldığı için sezonsal; sonraki genişleme: kariyer toplamı)
@@ -995,10 +1139,13 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
     gc.slice(-2).forEach((r) => { leagueOf[r.clubId] = 'kok'; notes.push(`${clubById(r.clubId).name} Kök Bölge'ye düştü.`); });
     kk.slice(0, 2).forEach((r) => { leagueOf[r.clubId] = 'gecit'; notes.push(`${clubById(r.clubId).name} Geçit Ulusal'a yükseldi!`); });
     const myNewLeague = leagueOf[s.career.clubId];
-    if (myNewLeague !== lid) notes.push(myNewLeague === 'zirve' ? `🎉 KULÜBÜN MİRAS ZİRVE LİGİ'NE YÜKSELDİ!` : myNewLeague > lid ? `Kulübün düştü: ${LEAGUES[myNewLeague].name}.` : `Kulübün yükseldi: ${LEAGUES[myNewLeague].name}.`);
+    if (!jobless && myNewLeague !== lid) {
+      const order: LeagueId[] = ['zirve', 'gecit', 'kok'];
+      notes.push(order.indexOf(myNewLeague) < order.indexOf(lid) ? `Kulübün yükseldi: ${LEAGUES[myNewLeague].name}.` : `Kulübün düştü: ${LEAGUES[myNewLeague].name}.`);
+    }
 
     const ratedSeason = seasonRatings(s.playerStats ?? {}, s.matchReports ?? [], s.seasonNo);
-    const seasonFinale: SeasonFinaleState = {
+    const seasonFinale: SeasonFinaleState | null = jobless ? null : {
       season, clubId: s.career.clubId, leagueId: lid, rank: myRank, pts: myPts, cup: cupReach,
       championId: champ, cupWinnerId: s.cup.champion ?? null,
       promoted: myNewLeague === 'zirve' && lid !== 'zirve' || (lid === 'kok' && myNewLeague === 'gecit'),
@@ -1006,7 +1153,7 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
       champion: champ === s.career.clubId,
       cupWon: s.cup.champion === s.career.clubId,
       // Dalga 4: ödüller — playerStats aşağıda sıfırlanmadan ÖNCE hesaplanır
-      awards: computeSeasonAwards(s.playerStats ?? {}, (pid) => playerOf(pid)?.age ?? null, 8, ratedSeason),
+      awards: computeSeasonAwards(s.playerStats ?? {}, (pid) => seasonPlayers.get(pid)?.age ?? null, 8, ratedSeason),
     };
 
     const newSeasonNo = s.seasonNo + 1;
@@ -1030,22 +1177,26 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
     const returnedLoans: { id: string; name: string }[] = [];
     expiringLoans(loansBefore, newSeasonNo).forEach((l) => {
       backHome[l.playerId] = l.fromClub;
-      const nm = playerPatch[l.playerId]?.name ?? squads[l.toClub]?.find((x) => x.id === l.playerId)?.name ?? l.playerId;
+      // The borrowing club only paid a share. Restore the exact saved parent
+      // wage, never infer an unknown original amount for pre-feature loans.
+      if (typeof l.parentWage === 'number' && Number.isFinite(l.parentWage) && l.parentWage >= 0) {
+        playerPatch[l.playerId] = { ...(playerPatch[l.playerId] ?? {}), wage: l.parentWage };
+      }
+      const nm = playerPatch[l.playerId]?.name ?? seasonSquads[l.toClub]?.find((x) => x.id === l.playerId)?.name ?? l.playerId;
       returnedLoans.push({ id: l.playerId, name: String(nm) });
     });
-    const myReturners = returnedLoans.filter((l) => (loansBefore.find((x) => x.playerId === l.id)?.toClub) === s.career.clubId);
-    if (myReturners.length) notes.push(`🔁 Kiralık dönüşü: ${myReturners.map((l) => l.name).join(', ')} kulüplerine geri döndü.`);
-    const myLoanOutBack = returnedLoans.filter((l) => (loansBefore.find((x) => x.playerId === l.id)?.fromClub) === s.career.clubId);
-    if (myLoanOutBack.length) notes.push(`🔁 Kiralık oyuncuların kadroya döndü: ${myLoanOutBack.map((l) => l.name).join(', ')}.`);
+    // Loan-return messages are emitted after contract expiry and retirement are
+    // resolved; a player who becomes free cannot also be said to have returned.
     // Dalga 3: Bosman — sözleşmesi 0'a düşenler serbest
     const bosmanFA: Record<string, string> = {};
     const myLeavers: string[] = [];
     const allLeavers: { cid: string; name: string }[] = [];
-    Object.entries(squads).forEach(([cid, arr]) => {
+    Object.entries(seasonSquads).forEach(([cid, arr]) => {
       arr.forEach((p0) => {
         if (removedPlayers.includes(p0.id)) return;
-        const cur = { ...p0, ...(playerPatch[p0.id] ?? {}) };
-        if (cur.clubId !== cid) return;
+        // playerClub/seasonSquads is the authoritative owner; an old patch can
+        // still name the borrower after a loan has already returned home.
+        const cur = { ...p0, ...(playerPatch[p0.id] ?? {}), clubId: cid };
         const age = cur.age + 1;
         const r = { ...cur.ratings };
         // Gelişim: <24 potansiyele doğru; 31+ doğal düşüş (§8.6)
@@ -1060,12 +1211,15 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
           r.gen = clampAge(r.gen - drop, 30, 97); r.fiz = clampAge(r.fiz - drop - 1, 30, 97);
           r.att = clampAge((r.att ?? 50) - Math.floor(drop * 0.7), 30, 97);
         }
-        const cy = Math.max(0, (cur.contractYears ?? 3) - 1);
-        // Dalga 3 (Bosman): sözleşme bitti → bedelsiz serbest (transferListed temizliği aşağıda)
-        if (cy === 0 && !backHome[p0.id]) {
+        const owner = backHome[p0.id] ?? cid;
+        const free = isFreeClub(owner);
+        const cy = free ? 0 : Math.max(0, (cur.contractYears ?? 3) - 1);
+        // Loan return happens first; an expiring parent contract must still
+        // become free in this same season rather than linger at zero years.
+        if (!free && cy === 0) {
           bosmanFA[p0.id] = FREE_CLUB;
-          allLeavers.push({ cid, name: cur.name });
-          if (cid === s.career.clubId) myLeavers.push(cur.name);
+          allLeavers.push({ cid: owner, name: cur.name });
+          if (owner === s.career.clubId) myLeavers.push(cur.name);
           // serbest oyuncu yaşlanmaya devam eder; formu piyasaya göre düşer
           playerPatch[p0.id] = { ...(playerPatch[p0.id] ?? {}), age: cur.age + 1, contractYears: 0, form: Math.max(45, cur.form - 8), fitness: Math.max(70, cur.fitness - 10), clubId: FREE_CLUB };
           return;
@@ -1084,28 +1238,42 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
           injuredDays: 0, suspendedMatches: 0,
         };
       });
-      // Emekli/sözleşme boşluğu gençle dolar: kadro < 19 ise gençler üret
-      const alive = arr.filter((p0) => !removedPlayers.includes(p0.id));
-      if (alive.length < 19) {
-        const club = clubById(cid);
-        for (let i = 0; i < 19 - alive.length; i++) {
-          const y = genYouthRegen(club, worldSeed, newSeasonNo, i);
-          extraPlayers.push(y);
-          youths.push({ cid, p: y });
-        }
+    });
+    const retiredIds = new Set(removedPlayers);
+    const reallyReturned = returnedLoans.filter((row) => !bosmanFA[row.id] && !retiredIds.has(row.id));
+    const myReturners = reallyReturned.filter((row) => loansBefore.find((loan) => loan.playerId === row.id)?.toClub === s.career.clubId);
+    const myLoanOutBack = reallyReturned.filter((row) => loansBefore.find((loan) => loan.playerId === row.id)?.fromClub === s.career.clubId);
+    if (!jobless && myReturners.length) notes.push(`🔁 Kiralık dönüşü: ${myReturners.map((row) => row.name).join(', ')} kulüplerine geri döndü.`);
+    if (!jobless && myLoanOutBack.length) notes.push(`🔁 Kiralık oyuncuların kadroya döndü: ${myLoanOutBack.map((row) => row.name).join(', ')}.`);
+    // Replenish actual clubs only, after retirement, Bosman and loan returns
+    // establish each player's new owner. FA/free are not clubs or academies.
+    const occupiedIds = new Set([...seasonPlayers.keys(), ...extraPlayers.map((player) => player.id), ...removedPlayers]);
+    const rosterSizes: Record<string, number> = Object.fromEntries(Object.keys(baseSquads).map((id) => [id, 0]));
+    Object.entries(seasonSquads).forEach(([cid, arr]) => arr.forEach((player) => {
+      if (retiredIds.has(player.id)) return;
+      const owner = bosmanFA[player.id] ?? backHome[player.id] ?? cid;
+      if (Object.prototype.hasOwnProperty.call(rosterSizes, owner)) rosterSizes[owner]++;
+    }));
+    Object.entries(rosterSizes).forEach(([cid, size]) => {
+      const club = clubByIdSafe(cid);
+      if (!club) return;
+      let needed = Math.max(0, 19 - size), index = 0;
+      while (needed > 0) {
+        const y = genYouthRegen(club, worldSeed, newSeasonNo, index++, leagueOf[cid] ?? club.league);
+        if (occupiedIds.has(y.id)) continue;
+        occupiedIds.add(y.id);
+        extraPlayers.push(y);
+        youths.push({ cid, p: y });
+        needed--;
       }
     });
-    if (retirees) notes.push(`👴 Sezon sonunda ${retirees} oyuncu profesyonel futbolu bıraktı; boşluklar altyapıdan gençlerle doldu.`);
+    if (retirees) notes.push(`👴 Sezon sonunda ${retirees} oyuncu profesyonel futbolu bıraktı.`);
     if (allLeavers.length) notes.push(`📝 Bosman: ${allLeavers.length} oyuncunun sözleşmesi bitti — bedelsiz serbest piyasasında; ${allLeavers.slice(0, 3).map((l) => `${l.name} (${clubById(l.cid)?.short ?? l.cid})`).join(', ')}${allLeavers.length > 3 ? '…' : ''}`);
-    if (myLeavers.length) notes.push(`⚠️ Yenileme yapmadığın ${myLeavers.length} oyuncun serbest kaldı: ${myLeavers.join(', ')} — tekrar almak istersen bedelsiz ama piyasada kapışılır.`);
+    if (!jobless && myLeavers.length) notes.push(`⚠️ Yenileme yapmadığın ${myLeavers.length} oyuncun serbest kaldı: ${myLeavers.join(', ')} — tekrar almak istersen bedelsiz ama piyasada kapışılır.`);
     const myYouths = youths.filter((y) => y.cid === s.career.clubId);
-    if (myYouths.length) notes.push(`🎓 Akademiden ${myYouths.length} genç A takıma çıktı: ${myYouths.slice(0, 2).map((y) => y.p.name).join(', ')}${myYouths.length > 2 ? '…' : ''}`);
-    // extraPlayers içindeki önceki regen'ler de yaşlanır (patch iledier)
-    extraPlayers.forEach((y) => {
-      if (removedPlayers.includes(y.id)) return;
-      const cur = { ...y, ...(playerPatch[y.id] ?? {}) };
-      playerPatch[y.id] = { ...(playerPatch[y.id] ?? {}), age: cur.age + 1, contractYears: Math.max(1, (cur.contractYears ?? 3) - 1) };
-    });
+    if (!jobless && myYouths.length) notes.push(`🎓 Akademiden ${myYouths.length} genç A takıma çıktı: ${myYouths.slice(0, 2).map((y) => y.p.name).join(', ')}${myYouths.length > 2 ? '…' : ''}`);
+    // Existing extraPlayers were already in seasonSquads; newly generated
+    // youngsters start their first season at their generated age and contract.
     // v0.9.5 Şartname FAZ A: kariyer dökümü arşivi — sezon istatistikleri sıfırlanmadan oyuncu yamalarına yaz
     // (sahte veri yok: sadece maça çıkmış (apps>0) oyuncu satır alır)
     Object.values(s.playerStats ?? {}).forEach((row) => {
@@ -1123,9 +1291,18 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
       });
       playerPatch[row.playerId] = { ...prev, careerHistory: hist };
     });
+    const endedOwnership = new Set([...Object.keys(bosmanFA), ...removedPlayers]);
+    const sellOnClauses = normalizeSellOnClauses(s.sellOnClauses);
+    endedOwnership.forEach((id) => { delete sellOnClauses[id]; });
+    const returnedFromMyClub = returnedLoans.filter((row) => loansBefore.find((loan) => loan.playerId === row.id)?.toClub === s.career.clubId).map((row) => row.id);
+    const clubContext = clearPlayerClubContext(s, [...endedOwnership, ...returnedFromMyClub]);
     return {
       s: {
         ...s,
+        ...clubContext,
+        sellOnClauses,
+        // Offer days reset with the season; no old negotiation remains open.
+        incomingOffers: s.incomingOffers.map((offer) => offer.state === 'open' ? { ...offer, state: 'expired' as const } : offer),
         leagueOf,
         seasonNo: newSeasonNo,
         seasonHistory: history,
@@ -1136,25 +1313,45 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
         friendlies: buildFriendlies(s.career.clubId, worldSeed + newSeasonNo * 31),
         cup,
         international, internationalArchive,
-        budget: { ...s.budget, tb: Math.round((s.budget.tb + prize) * 10) / 10 },
+        budget: { ...s.budget, tb: balanceM(s.budget.tb + prize) },
         playerPatch, removedPlayers, extraPlayers,
         playerClub: { ...s.playerClub, ...backHome, ...bosmanFA },
-        transferListed: s.transferListed.filter((id) => !bosmanFA[id]),
         loans: activeLoans(loansBefore, newSeasonNo),
         career: {
           ...s.career, day: 1, week: 1, managerYellowCards: 0, academyIntake: undefined,
-          culture: addSeasonCultureHonors(normalizeClubCulture(s.career.culture, s.career.seed, s.career.clubId, clubById(s.career.clubId).rivalIds ?? []), newSeasonNo, s.career.day),
+          trophyCabinet: trophies,
+          culture: jobless ? s.career.culture : addSeasonCultureHonors(normalizeClubCulture(s.career.culture, s.career.seed, s.career.clubId, clubById(s.career.clubId).rivalIds ?? []), newSeasonNo, s.career.day),
+          ...(s.career.jobSearch ? { jobSearch: { ...s.career.jobSearch, offers: computeJobOffers(CLUBS, leagueOf, s.career.jobSearch.firedFrom, s.career.seed, 1).map((offer) => offer.club.id) } } : {}),
         },
         inbox: [...s.inbox,
-          { id: `szn-${newSeasonNo}`, kind: 'lig', title: `Yeni sezon: ${2026 + s.seasonNo}–${26 + newSeasonNo}`, body: `${season} arşivi kaydedildi. Yeni fikstürler, yeni Miras Kupası kuraları hazır. Hedef yenilendi: yönetim brifingini bekle. Geçen sezon: ${myRank}. sıra, ${myPts}p, kupa: ${cupReach}.`, day: 1, read: false },
+          { id: `szn-${newSeasonNo}`, kind: 'lig', title: `Yeni sezon: ${2026 + s.seasonNo}–${26 + newSeasonNo}`, body: jobless ? `Yeni fikstürler ve kupa kuraları hazır. İş arayışın devam ediyor; teklifler güncel liglere göre yenilendi.` : `${season} kulüp sezon sonucu arşivlendi. Yeni fikstürler ve Miras Kupası kuraları hazır. Geçen sezon: ${myRank}. sıra, ${myPts}p, kupa: ${cupReach}.`, day: 1, read: false },
         ],
       },
       notes,
     };
-  }, [worldSeed, squads]);
+  }, [worldSeed, baseSquads]);
 
   // ── GÜN İLERLETME MOTORU ──
-  const clearSeasonFinale = useCallback(() => { setSt((s) => ({ ...s, seasonFinale: null })); setTimeout(() => { void saveNow(); }, 150); }, [saveNow]);
+  const clearSeasonFinale = useCallback(() => { commitUpdate((s) => ({ ...s, seasonFinale: null })); setTimeout(() => { void saveNow(); }, 150); }, [saveNow]);
+
+  const cancelConflictingDomesticCup = useCallback((confirmed: boolean): { ok: boolean; reason?: string } => {
+    if (confirmed !== true) return { ok: false, reason: 'İptal için açık onayın gerekiyor.' };
+    const s = stateRef.current;
+    if (s.liveMatchCheckpoint) return { ok: false, reason: 'Önce devam eden maçını tamamla.' };
+    if (hasConfirmedCupCancellation(s.cup, s.inbox, s.seasonNo, s.career.day)) return { ok: false, reason: 'Bu kupa zaten iptal edildi.' };
+    if (!hasConflictingCupSemifinals(s.cup, s.career.day)) return { ok: false, reason: 'Bu kupada iptal gerektiren çelişkili yarı final yok.' };
+    if (s.inbox.some((item) => item.id === cupCancellationMessageId(s.seasonNo))) {
+      return { ok: false, reason: 'Bu sezonun iptal arşivi okunamıyor; mevcut kaydı değiştirmeden yedeğini koru.' };
+    }
+    // One synchronous transition stores the full pre-cancellation cup inside an
+    // existing inbox message; two rapid confirmations cannot duplicate it.
+    const message = makeCupCancellationMessage(s.cup, s.seasonNo, s.career.day, seasonLabel(s.seasonNo));
+    const next = { ...s, inbox: [message, ...s.inbox] };
+    stateRef.current = next; setSt(next);
+    // Save immediately; the shared save-error banner/backup path remains active.
+    void saveNow();
+    return { ok: true };
+  }, [saveNow]);
 
   const advanceDay = useCallback((): AdvanceResult => {
     const s = stateRef.current;
@@ -1169,20 +1366,29 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
       return { blocked: true, reason: `Bugün ${matchName} var — Maç Merkezinden sonucu işlemeden gün ilerlemez.`, summary: [] };
     }
     const summary: string[] = [];
-    let next: PersistedState = { ...s, career: { ...s.career, day: stDay + 1, week: Math.ceil((stDay + 1) / 7) } };
+    const start = jobless && hasUnplayedClubFixtureToday(s) ? simulateDayFixtures(s, stDay, 0, true).s : s;
+    const cooldown = Number.isSafeInteger(start.career.jobCooldownDays) ? Math.max(0, Math.min(30, start.career.jobCooldownDays! - 1)) : undefined;
+    let next: PersistedState = { ...start, career: { ...start.career, day: stDay + 1, week: Math.ceil((stDay + 1) / 7), ...(cooldown !== undefined ? { jobCooldownDays: cooldown } : {}) } };
     const academyIntake = next.career.academyIntake;
     if (academyIntake && academyIntakeExpired(academyIntake, next.career.day)) {
       const decided = new Set([...academyIntake.signed, ...academyIntake.passed]);
-      const passed = [...academyIntake.passed, ...academyIntake.candidates.map((candidate) => candidate.id).filter((id) => !decided.has(id))];
-      next = { ...next, career: { ...next.career, academyIntake: { ...academyIntake, passed } }, inbox: [{ id: `academy-expired-${academyIntake.seasonNo}`, kind: 'kadro', title: 'Akademi seçmeleri kapandı', body: 'Teklif süresi doldu; imza almayan adaylar başka kulüplere yöneldi. Altyapıya katılan gençler kadro ve kayıt geçmişinde tutuluyor.', day: next.career.day, read: false }, ...next.inbox] };
-      summary.push('Akademi adayları için 10 günlük teklif süresi kapandı; kararsız adaylar ayrıldı.');
+      const undecided = academyIntake.candidates.map((candidate) => candidate.id).filter((id) => !decided.has(id));
+      if (undecided.length) {
+        const passed = [...academyIntake.passed, ...undecided];
+        next = { ...next, career: { ...next.career, academyIntake: { ...academyIntake, passed } }, inbox: [{ id: `academy-expired-${next.career.clubId}-${academyIntake.seasonNo}`, kind: 'kadro', title: 'Akademi seçmeleri kapandı', body: 'Teklif süresi doldu; imzalanmayan adaylar artık sözleşmeye açık değil. Altyapıya katılan gençler kadro ve kayıt geçmişinde tutuluyor.', day: next.career.day, read: false }, ...next.inbox] };
+        summary.push('Akademi adayları için 10 günlük teklif süresi kapandı; kararsız adaylar ayrıldı.');
+      }
     }
     const culture = normalizeClubCulture(next.career.culture, next.career.seed, next.career.clubId, clubById(next.career.clubId).rivalIds ?? []);
-    if (!next.career.pendingCultureIssue) {
-      const club = clubById(next.career.clubId);
-      const squad = squads[next.career.clubId] ?? [];
+    if (!jobless && !next.career.pendingCultureIssue) {
+      const original = clubById(next.career.clubId);
+      const club = clubWithLeagueEconomy(original, next.leagueOf[original.id] ?? original.league);
+      // Reviews happen on a 30-day boundary; use transaction state even if a
+      // transfer and the day advance were batched before a React render.
+      const squad = next.career.day % 30 === 0
+        ? resolveWorldSquads(baseSquads, next)[club.id] ?? [] : squads[club.id] ?? [];
       const payrollM = squad.reduce((sum, player) => sum + (player.wage ?? 0), 0) / 1000;
-      const wageCapM = club.wageBudget + (next.budget.wbExtra ?? 0);
+      const wageCapM = Math.round((club.wageBudget + (next.budget.wbExtra ?? 0)) * 1000) / 1000;
       const totals = clubSeasonTransferTotals(next.transferLog, club.id, next.seasonNo);
       const ffp = assessFfp({ payrollM, wageCapM, transferSpendM: totals.spendM, transferIncomeM: totals.incomeM, baseBudgetM: club.transferBudget });
       let issue: Career['pendingCultureIssue'];
@@ -1239,20 +1445,44 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
       summary.push(...spawned.notes);
     }
 
-    // Proje gün sayacı (P1 SPEC Böl.I/3: bitişte seviye career.clubFacilities'e işlenir)
-    if (next.career.pending.activeProject) {
-      const proj = next.career.pending.activeProject;
+    // Projects remain with their club. A former club's project keeps progressing
+    // while the manager is elsewhere; its assets are restored if they return.
+    const developments = { ...(next.career.clubDevelopments ?? {}) };
+    let developmentChanged = false;
+    for (const [clubId, development] of Object.entries(developments)) {
+      if (clubId === next.career.clubId || !development?.activeProject) continue;
+      const club = clubByIdSafe(clubId);
+      if (!club) continue;
+      const project = development.activeProject;
+      const daysLeft = project.daysLeft - 1;
+      if (daysLeft > 0) {
+        developments[clubId] = { ...development, activeProject: { ...project, daysLeft } };
+      } else {
+        const completed = completeFacilityProject(club, development.facilities ?? club.facilities, development, project);
+        developments[clubId] = { ...completed.development, facilities: completed.facilities, activeProject: null };
+      }
+      developmentChanged = true;
+    }
+    const proj = next.career.pending.activeProject;
+    if (proj) {
       const left = proj.daysLeft - 1;
       if (left <= 0) {
-        const facs = { ...(next.career.clubFacilities ?? { ...clubById(next.career.clubId).facilities }) };
-        if (proj.kind !== 'stadium') facs[proj.kind] = Math.min(5, (facs[proj.kind] ?? 1) + 1);
-        next = { ...next, career: { ...next.career, clubFacilities: facs, pending: { ...next.career.pending, activeProject: null } } };
-        summary.push(`Tesis yatırımı tamamlandı: ${proj.fromTo} — yeni seviye canlıda.`);
+        const club = clubById(next.career.clubId);
+        const completed = completeFacilityProject(club, next.career.clubFacilities ?? club.facilities, developments[club.id], proj);
+        if (proj.kind === 'stadium') {
+          developments[club.id] = completed.development;
+          developmentChanged = true;
+        }
+        next = { ...next, career: { ...next.career, clubFacilities: completed.facilities, pending: { ...next.career.pending, activeProject: null } } };
+        summary.push(completed.changed
+          ? `Tesis yatırımı tamamlandı: ${proj.fromTo} — yeni seviye canlıda.`
+          : `Tesis projesi kapandı: ${proj.fromTo} — tesis zaten en yüksek seviyede.`);
       } else {
         next = { ...next, career: { ...next.career, pending: { ...next.career.pending, activeProject: { ...proj, daysLeft: left } } } };
         summary.push(`Proje ilerliyor: ${proj.fromTo} — kalan ${left} gün.`);
       }
     }
+    if (developmentChanged) next = { ...next, career: { ...next.career, clubDevelopments: developments } };
 
     // Dalga 1 (v0.5) — Haftalık antrenman (pazartesi): odak × yoğunluk × tesis gerçek rating gelişimi üretir
     if (weekdayOf(next.career.day) === 'Pazartesi' && !next.career.jobSearch) {
@@ -1312,7 +1542,7 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
     if (next.career.day === ACADEMY_INTAKE_DAY && !next.career.jobSearch) {
       const cObj2 = clubById(next.career.clubId);
       const facs = next.career.clubFacilities ?? cObj2.facilities;
-      const candidates = genAcademyDay(cObj2, next.career.seed, next.seasonNo, facs.academy ?? 2);
+      const candidates = genAcademyDay(cObj2, next.career.seed, next.seasonNo, facs.academy ?? 2, next.leagueOf[cObj2.id] ?? cObj2.league);
       next = {
         ...next,
         career: { ...next.career, academyIntake: { day: next.career.day, expiresDay: next.career.day + 10, seasonNo: next.seasonNo, academyLevel: facs.academy ?? 2, candidates, signed: [], passed: [], signingFees: {} } },
@@ -1329,47 +1559,41 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
     if (inWindow(next.career.day) && !inWindow(next.career.day - 1)) summary.push('Transfer penceresi açıldı — Piyasa akışı serbest.');
 
     // Sistem A — Aylık finansal nakit akışı (her 30 günde bir)
-    if (next.career.day % 30 === 0 && next.career.day > 1) {
-      const cObj = clubById(next.career.clubId);
-      const facs = next.career.clubFacilities ?? cObj.facilities;
-      // squads already includes academy/legacy players and respects playerClub transfers.
-      // Appending extraSquads again double-counted wages and kept charging sold players.
-      const totalWageM = (squads[next.career.clubId] ?? []).reduce((sum, p) => sum + (p.wage ?? 0), 0) / 1000;
-      const facCostM = Object.values(facs).reduce((sum, l) => sum + (l ?? 1) * 0.05, 0);
-      const expenses = totalWageM + facCostM;
-      const sponsorM = cObj.strength * 0.02;
-      const net = Math.round((sponsorM - expenses) * 100) / 100;
-      const tbNew = Math.round((next.budget.tb + net) * 10) / 10;
+    if (!jobless && next.career.day % 30 === 0 && next.career.day > 1) {
+      const club = clubById(next.career.clubId);
+      const facs = next.career.clubFacilities ?? club.facilities;
+      // Resolve the authoritative transaction state: it already includes
+      // academy players, transfers and loans, even before React re-renders.
+      const currentSquad = resolveWorldSquads(baseSquads, next)[club.id] ?? [];
+      const finance = monthlyClubFinance(club, next.leagueOf[club.id] ?? club.league, currentSquad, facs);
+      const netM = finance.netB / 1000;
+      const tbNew = balanceM(next.budget.tb + netM);
       next = {
         ...next,
         budget: { ...next.budget, tb: tbNew },
-        inbox: [{ id: `fin-${next.career.day}`, kind: 'yonetim', title: `Aylık Finans Raporu`, body: `Gelirler: ₺${sponsorM.toFixed(2)}M · Giderler (Maaş+Tesis): ₺${expenses.toFixed(2)}M · Net: ${net >= 0 ? '+' : ''}₺${net.toFixed(2)}M. Kasa: ₺${tbNew.toFixed(1)}M.`, day: next.career.day, read: false }, ...next.inbox],
+        inbox: [{ id: `fin-${next.career.day}`, kind: 'yonetim', title: 'Aylık Finans Raporu', body: `Sponsorluk: ₺${(finance.sponsorB / 1000).toFixed(3)}M · Maaş: ₺${(finance.payrollB / 1000).toFixed(3)}M · Tesis: ₺${(finance.facilitiesB / 1000).toFixed(3)}M · Net: ${netM >= 0 ? '+' : '−'}₺${Math.abs(netM).toFixed(3)}M. Kasa: ₺${tbNew.toFixed(3)}M.`, day: next.career.day, read: false }, ...next.inbox],
       };
-      summary.push(`Nakit akışı: ${net >= 0 ? '+' : ''}₺${net.toFixed(2)}M (maaş+tesis ödendi).`);
+      summary.push(`Nakit akışı: ${netM >= 0 ? '+' : '−'}₺${Math.abs(netM).toFixed(3)}M (maaş+tesis ödendi).`);
       if (tbNew < 0) summary.push('UYARI: kasa negatif — transfer kısıtlaması etkinleşti.');
     }
 
-    // Sezon sonu tetikleyici: lig bitti + kupa final oynandı
+    // A new champion is set only from a completed Final above. Existing saved
+    // champions remain valid history. Only the explicit, archived recovery may
+    // close without one; all other season completion requirements still apply.
     const leagueDone = next.fixtures.every((f) => f.played || !(f.homeId === next.career.clubId || f.awayId === next.career.clubId));
     const internationalDone = next.international.cups.every((competition) => !!competition.champion);
-    if (leagueDone && next.cup.champion && internationalDone) {
+    const cupDone = !!next.cup.champion || hasConfirmedCupCancellation(next.cup, next.inbox, next.seasonNo, next.career.day);
+    if (leagueDone && cupDone && internationalDone) {
       const nw = startNewSeason(next);
       summary.push(...nw.notes);
       next = nw.s;
-    } else {
-      const myLeagueDone = next.fixtures.filter((f) => f.league === next.leagueOf[next.career.clubId]).every((f) => f.played);
-      if (myLeagueDone && next.cup.fixtures.every((f) => f.played) && next.cup.rounds.every((r) => r.ties.every((t) => t.winner)) && internationalDone) {
-        const nw = startNewSeason(next);
-        summary.push(...nw.notes);
-        next = nw.s;
-      }
     }
 
     setSt(next);
     stateRef.current = next;
     setTimeout(() => { void saveNow(); }, 150);
     return { blocked: false, summary };
-  }, [allMyFixtures, simulateDayFixtures, buildKnockouts, advanceKnockouts, startNewSeason, saveNow, evolvePlayers, maybeSpawnOffer, squads]);
+  }, [allMyFixtures, simulateDayFixtures, buildKnockouts, advanceKnockouts, startNewSeason, saveNow, evolvePlayers, maybeSpawnOffer, squads, baseSquads]);
 
   // ── Hızlı maç sonucu üretici: MatchSession sonucu, post-score müdahalesi olmadan ──
   const buildDemoMatch = useCallback((homeId: string, awayId: string, tacticName: string, tacticIdx?: number): DemoMatchResult => {
@@ -1404,6 +1628,7 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
   const playLeagueMatch = useCallback((fx: DemoFixture, overrideResult?: DemoMatchResult, tacticIdx = 0, interview?: InterviewOption, live?: { managerCards: number; managerSuspendedAtStart: boolean }): DemoMatchResult => {
     // P0 (SPEC Böl.I/1): canlı maçtan gelen sonuç varsa DIRECT kullan — aksi halde bağımsız re-simülasyon skoru çöpe atardı
     const s = stateRef.current;
+    if (s.career.jobSearch) throw new Error('İşsizken eski kulübün maçını yönetemezsin.');
     if (!live && s.liveMatchCheckpoint) throw new Error('Devam eden canlı maç tamamlanmadan yeni maç başlatılamaz.');
     const reportId = `report-${fx.comp}-${fx.day}-${fx.homeId}-${fx.awayId}`;
     const alreadyCommitted = !live && (s.matchReports ?? []).some((report) => report.id === reportId && report.seasonNo === s.seasonNo);
@@ -1450,6 +1675,31 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
       // Fixture IDs repeat in later seasons. Keep older-season reports rather
       // than deleting a real match that happened on the same calendar day.
       next = { ...next, matchReports: [matchReport, ...(next.matchReports ?? []).filter((report) => report.id !== reportId || report.seasonNo !== s.seasonNo)].slice(0, 256) };
+      // A final won under this manager is already a career achievement, even
+      // if dismissal or a job move happens before the world season closes.
+      const wonFinal = (round: { name: string; day: number; ties: { homeId: string; awayId: string; winner?: string }[] }, mayBeOverdue = false) =>
+        round.name === 'Final' && (round.day === fx.day || (mayBeOverdue && fx.koRound === 'Final' && round.day < fx.day))
+        && round.ties.some((tie) => tie.homeId === fx.homeId && tie.awayId === fx.awayId && tie.winner === s.career.clubId);
+      const userInFinal = fx.homeId === s.career.clubId || fx.awayId === s.career.clubId;
+      const wonTitle = !userInFinal ? undefined : fx.comp === 'kupa-ko' && next.cup.rounds.some((round) => wonFinal(round, true)) ? 'Miras Kupası'
+        : fx.comp === 'intl-ko' ? next.international.cups.find((competition) => competition.id === fx.internationalCupId && competition.rounds.some((round) => wonFinal(round)))?.name : undefined;
+      if (wonTitle) next = { ...next, career: { ...next.career, trophyCabinet: addCareerTrophy(next.career.trophyCabinet ?? [], { season: seasonLabel(s.seasonNo), type: 'kupa', title: wonTitle }) } };
+      // Credited exactly once with the result, including quick and live matches.
+      // The receipt is an explicit simple model, not an invented attendance feed.
+      const gateId = `gate-${s.seasonNo}-${fx.comp}-${fx.day}-${fx.homeId}-${fx.awayId}`;
+      const neutralDomesticFinal = fx.comp === 'kupa-ko' && fx.koRound === 'Final';
+      if (fx.homeId === s.career.clubId && !neutralDomesticFinal && !s.inbox.some((message) => message.id === gateId)) {
+        const club = clubById(s.career.clubId);
+        const development = s.career.clubDevelopments?.[club.id];
+        const stadium = stadiumStatus(club, development);
+        const gate = matchdayGate(stadium.capacity);
+        next = {
+          ...next,
+          budget: { ...next.budget, tb: balanceM(next.budget.tb + gate.incomeM) },
+          career: { ...next.career, clubDevelopments: { ...next.career.clubDevelopments, [club.id]: recordGateReceipt(development, s.seasonNo, gate.incomeM) } },
+          inbox: [{ id: gateId, kind: 'yonetim', title: 'Maç günü bilet geliri', body: `Model: ${stadium.capacity.toLocaleString('tr-TR')} kapasitenin %65'i, bilet ₺50. ${gate.attendance.toLocaleString('tr-TR')} seyirci × ₺50 ≈ ₺${gate.incomeM.toFixed(2)}M (₺0,01M'ye yuvarlandı) kasaya işlendi.`, day: s.career.day, read: false }, ...next.inbox],
+        };
+      }
       // Dalga 2: maçta kullanılan planın taktiksel uyum sayacı (formasyon değiştiyse sayaç 1'e döner)
       const usedPlanIdx = Math.max(0, Math.min(tacticIdx ?? 0, next.tactics.length - 1));
       next = { ...next, tactics: next.tactics.map((t, i) => (i === usedPlanIdx ? { ...t, ...bumpFamiliarity(t) } : t)) };
@@ -1576,18 +1826,22 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
   }, [buildDemoMatch, finishUserFixture, saveNow, digestEngineRows, squads, worldSeed, playerOf]);
 
   const updateTactic = useCallback((idx: number, t: TacticPlan) => {
-    setSt((s) => ({ ...s, tactics: s.tactics.map((x, i) => (i === idx ? t : x)) }));
+    commitUpdate((s) => s.career.jobSearch ? s : ({ ...s, tactics: s.tactics.map((x, i) => (i === idx ? t : x)) }));
     setTimeout(() => { void saveNow(); }, 300);
   }, [saveNow]);
 
 
   const setInbox = useCallback((fn: (m: InboxMsg[]) => InboxMsg[]) => {
-    setSt((s) => ({ ...s, inbox: fn(s.inbox) }));
+    const s = stateRef.current;
+    const next = { ...s, inbox: fn(s.inbox) };
+    stateRef.current = next; setSt(next);
     scheduleSave();
   }, [scheduleSave]);
 
   const setCareer = useCallback((fn: (c: Career) => Career) => {
-    setSt((s) => ({ ...s, career: fn(s.career) }));
+    const s = stateRef.current;
+    const next = { ...s, career: fn(s.career) };
+    stateRef.current = next; setSt(next);
     scheduleSave();
   }, [scheduleSave]);
 
@@ -1621,8 +1875,59 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
   }, [saveNow]);
 
   const setBudget = useCallback((fn: (b: { tb: number; wbExtra?: number }) => { tb: number; wbExtra?: number }) => {
-    setSt((s) => ({ ...s, budget: fn(s.budget) }));
+    const s = stateRef.current;
+    if (s.career.jobSearch) return;
+    const next = { ...s, budget: fn({ ...s.budget }) };
+    stateRef.current = next; setSt(next);
     scheduleSave();
+  }, [scheduleSave]);
+
+  // Cash and the wage ceiling are different things. Record the one-off cost,
+  // increase to the ceiling, and receipt in one transaction using current
+  // state, so a stale screen cannot spend money the club no longer has.
+  const transferToWageBudget = useCallback((amountM: number): { ok: boolean; reason?: string } => {
+    const s = stateRef.current;
+    if (s.career.jobSearch) return { ok: false, reason: 'İşsizken kulüp bütçesi aktarılamaz.' };
+    if (!Number.isFinite(amountM) || amountM < 0.1 || amountM > 5 || Math.abs(amountM * 10 - Math.round(amountM * 10)) > 1e-8) {
+      return { ok: false, reason: 'Aktarım ₺0,1M adımlarla en fazla ₺5M olabilir.' };
+    }
+    if (s.budget.tb + 1e-9 < amountM + 1) return { ok: false, reason: 'Aktarımdan sonra kasada en az ₺1M kalmalı.' };
+    const club = clubById(s.career.clubId);
+    const extra = balanceM((s.budget.wbExtra ?? 0) + amountM * 0.05);
+    const capB = Math.round((leagueWageBudgetB(club, s.leagueOf[club.id] ?? club.league) / 1000 + extra) * 1000);
+    const prefix = `fx-${club.id}-${s.seasonNo}-${s.career.day}-`;
+    let sequence = 1;
+    while (s.inbox.some((item) => item.id === `${prefix}${sequence}`)) sequence++;
+    const next: PersistedState = {
+      ...s,
+      budget: { ...s.budget, tb: balanceM(s.budget.tb - amountM), wbExtra: extra },
+      inbox: [{ id: `${prefix}${sequence}`, kind: 'yonetim', title: 'Bütçe aktarımı onaylandı', body: `Kasadan bir kez ₺${amountM.toFixed(1)}M düşüldü; aylık maaş tavanı ₺${(amountM * 0.05).toFixed(3)}M artırıldı. Yeni tavan: ₺${(capB / 1000).toFixed(3)}M/ay. Tavan artışının otomatik bitişi yoktur; gerçek maaşlar her ay kasadan ayrıca ödenir.`, day: s.career.day, read: false }, ...s.inbox],
+    };
+    stateRef.current = next; setSt(next);
+    scheduleSave();
+    return { ok: true };
+  }, [scheduleSave]);
+
+  const startFacilityProject = useCallback((kind: FacilityKind): { ok: boolean; reason?: string } => {
+    const s = stateRef.current;
+    if (s.career.jobSearch) return { ok: false, reason: 'İşsizken kulüp yatırımı başlatamazsın.' };
+    if (s.career.pending.activeProject) return { ok: false, reason: 'Önce devam eden projeyi tamamla.' };
+    if (!Object.prototype.hasOwnProperty.call(FACILITY_LABELS, kind)) return { ok: false, reason: 'Geçersiz tesis.' };
+    const club = clubById(s.career.clubId);
+    const quote = facilityProjectQuote(club, s.career.clubFacilities ?? club.facilities, s.career.clubDevelopments?.[club.id], kind);
+    if (!quote) return { ok: false, reason: 'Tesis zaten en yüksek seviyede.' };
+    if (s.budget.tb < quote.costM) return { ok: false, reason: 'Transfer bütçesi yetersiz.' };
+    const fromTo = `${FACILITY_LABELS[kind]} ${quote.level}→${quote.nextLevel}`;
+    const next: PersistedState = {
+      ...s,
+      budget: { ...s.budget, tb: balanceM(s.budget.tb - quote.costM) },
+      career: { ...s.career, pending: { ...s.career.pending, activeProject: { kind, daysLeft: quote.days, fromTo } } },
+      inbox: [{ id: `project-${club.id}-${s.seasonNo}-${s.career.day}-${kind}`, kind: 'yonetim', title: `${FACILITY_LABELS[kind]} yatırımı başladı`, body: `${fromTo}. Maliyet: ₺${quote.costM.toFixed(2)}M; süre: ${quote.days} gün.`, day: s.career.day, read: false }, ...s.inbox],
+    };
+    // Cost and project are a single state transition; rapid clicks cannot charge twice.
+    stateRef.current = next; setSt(next);
+    scheduleSave();
+    return { ok: true };
   }, [scheduleSave]);
 
   const requestBoardBudget = useCallback((): { ok: boolean; approved?: boolean; amount?: number; reason?: string } => {
@@ -1630,10 +1935,10 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
     const assessment = evaluateBoardBudget(s);
     if (!assessment.canRequest) return { ok: false, reason: assessment.blockedReason ?? 'Talep şu anda gönderilemez.' };
     const amount = assessment.approved ? assessment.amount : 0;
-    const balance = Math.round((s.budget.tb + amount) * 100) / 100;
+    const balance = balanceM(s.budget.tb + amount);
     const evidence = `Yönetim güveni %${assessment.confidence} · lig ${assessment.rank === null ? 'henüz sıralama yok' : `${assessment.rank}. sıra`} (${assessment.matches} maç) · mali durum ${assessment.ffp.status === 'clear' ? 'uyumlu' : assessment.ffp.status === 'watch' ? 'izlemede' : 'ihlal riski'}.`;
     const body = assessment.approved
-      ? `Yönetim ₺${amount.toFixed(1)}M ek transfer bütçesini onayladı. Yeni bakiye ₺${balance.toFixed(1)}M. ${evidence} Bu kulüpte bu sezon başka ek bütçe onayı verilmez.`
+      ? `Yönetim ₺${amount.toFixed(1)}M ek transfer bütçesini onayladı. Yeni bakiye ₺${balance.toFixed(3)}M. ${evidence} Bu kulüpte bu sezon başka ek bütçe onayı verilmez.`
       : `Yönetim ek transfer bütçesini reddetti; bakiye değişmedi. ${assessment.reasons.join(' ')} ${evidence} 30 gün sonra yeniden talep edebilirsin.`;
     const next: PersistedState = {
       ...s,
@@ -1648,6 +1953,7 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
 
   const resolveCultureIssue = useCallback((issueId: string, choice: CultureChoice): { ok: boolean; reason?: string } => {
     const s = stateRef.current;
+    if (s.career.jobSearch) return { ok: false, reason: 'İşsizken kulüp kararı veremezsin.' };
     const issue = s.career.pendingCultureIssue;
     if (!issue || issue.id !== issueId) return { ok: false, reason: 'Bu kulüp kültürü kararı artık beklemede değil.' };
     const culture = normalizeClubCulture(s.career.culture, s.career.seed, s.career.clubId, clubById(s.career.clubId).rivalIds ?? []);
@@ -1667,124 +1973,199 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
   }, [saveNow]);
 
   const addSquadPlayer = useCallback((p: Player, fee: number) => {
-    setSt((s) => ({ ...s, extraSquads: { ...s.extraSquads, [s.career.clubId]: [...(s.extraSquads[s.career.clubId] ?? []), p] }, budget: { ...s.budget, tb: Math.round((s.budget.tb - fee) * 10) / 10 }, transfers: [...s.transfers, { id: p.id, name: p.name, fee, wage: p.wage, day: s.career.day }] }));
+    commitUpdate((s) => s.career.jobSearch ? s : ({ ...s, extraSquads: { ...s.extraSquads, [s.career.clubId]: [...(s.extraSquads[s.career.clubId] ?? []), p] }, budget: { ...s.budget, tb: balanceM(s.budget.tb - fee) }, transfers: [...s.transfers, { id: p.id, name: p.name, fee, wage: p.wage, day: s.career.day }] }));
     setTimeout(() => { void saveNow(); }, 150);
   }, [saveNow]);
 
   // Dalga 1 (v0.5) — Haftalık antrenman odağı
   const setTrainingFocus = useCallback((f: TrainingFocus) => {
-    setSt((s) => ({ ...s, career: { ...s.career, trainingFocus: f } }));
+    commitUpdate((s) => s.career.jobSearch ? s : ({ ...s, career: { ...s.career, trainingFocus: f } }));
     setTimeout(() => { void saveNow(); }, 200);
   }, [saveNow]);
 
   // Dalga 1 (v0.5) — Akademi adayına sözleşme (kadro 30 limiti geçerli)
   const signAcademyCandidate = useCallback((playerId: string): { ok: boolean; reason?: string } => {
     const s = stateRef.current;
+    if (s.career.jobSearch) return { ok: false, reason: 'İşsizken kulüp adına sözleşme imzalayamazsın.' };
     const intake = s.career.academyIntake;
     if (!intake) return { ok: false, reason: 'Aktif akademi günü yok' };
     if (academyIntakeExpired(intake, s.career.day)) return { ok: false, reason: 'Akademi sözleşme süresi doldu.' };
-    const cand = intake.candidates.find((c) => c.id === playerId);
-    if (!cand) return { ok: false, reason: 'Aday bulunamadı' };
+    const savedCandidate = intake.candidates.find((c) => c.id === playerId);
+    if (!savedCandidate) return { ok: false, reason: 'Aday bulunamadı' };
     if (intake.signed.includes(playerId) || intake.passed.includes(playerId)) return { ok: false, reason: 'Bu aday için karar verilmiş' };
-    const cur = squads[s.career.clubId] ?? [];
-    if (cur.some((player) => player.id === playerId)) return { ok: false, reason: 'Aday zaten kulübün kayıtlı kadrosunda.' };
+    const world = resolveWorldSquads(baseSquads, s);
+    const cur = world[s.career.clubId] ?? [];
+    if (Object.values(world).some((players) => players.some((player) => player.id === playerId))) return { ok: false, reason: 'Aday zaten kayıtlı bir kadroda.' };
     const club = clubById(s.career.clubId);
-    const wageCap = Math.round(((club.wageBudget + (s.budget.wbExtra ?? 0)) * 1000));
+    const league = s.leagueOf[club.id] ?? club.league;
+    const cand = academyCandidateForOffer(intake, savedCandidate, club.id, league);
+    const wageCap = Math.round((leagueWageBudgetB(club, league) / 1000 + (s.budget.wbExtra ?? 0)) * 1000);
     const currentWage = cur.reduce((sum, player) => sum + (player.wage ?? 0), 0);
     const signing = evaluateAcademySigning({ player: cand, academyLevel: intake.academyLevel ?? (s.career.clubFacilities ?? club.facilities).academy, transferBudgetM: s.budget.tb, currentMonthlyWage: currentWage, monthlyWageCap: wageCap, rosterSize: cur.length });
     if (!signing.ok) return { ok: false, reason: signing.reason };
     const next: PersistedState = {
       ...s,
       extraSquads: { ...s.extraSquads, [s.career.clubId]: [...(s.extraSquads[s.career.clubId] ?? []), { ...cand, clubId: s.career.clubId }] },
-      budget: { ...s.budget, tb: Math.round((s.budget.tb - signing.fee) * 100) / 100 },
+      budget: { ...s.budget, tb: balanceM(s.budget.tb - signing.fee) },
       transferLog: [{ id: `academy-${playerId}`, day: s.career.day, seasonNo: s.seasonNo, playerName: cand.name, age: cand.age, group: cand.group, fromClubId: null, toClubId: s.career.clubId, fee: signing.fee, kind: 'youth' }, ...s.transferLog],
-      career: { ...s.career, academyIntake: { ...intake, signed: [...intake.signed, playerId], signingFees: { ...(intake.signingFees ?? {}), [playerId]: signing.fee } } },
-      inbox: [{ id: `aks-${playerId}`, kind: 'kadro', title: 'Akademi sözleşmesi', body: `${cand.name} (${cand.age}) profesyonel sözleşmeyle kadroya katıldı. Pot ${cand.potential} · Gen ${cand.ratings.gen}. Kayıt bedeli ₺${signing.fee.toFixed(2)}M; maaş ₺${cand.wage}B/ay.`, day: s.career.day, read: false }, ...s.inbox],
+      career: { ...s.career, academyIntake: { ...intake, candidates: intake.candidates.map((candidate) => candidate.id === playerId ? cand : candidate), signed: [...intake.signed, playerId], signingFees: { ...(intake.signingFees ?? {}), [playerId]: signing.fee } } },
+      inbox: [{ id: `aks-${playerId}`, kind: 'kadro', title: 'Akademi sözleşmesi', body: `${cand.name} (${cand.age}) profesyonel sözleşmeyle kadroya katıldı. Pot ${cand.potential} · Gen ${cand.ratings.gen}. Kayıt bedeli ₺${signing.fee.toFixed(2)}M; maaş ₺${cand.wage} bin/ay.`, day: s.career.day, read: false }, ...s.inbox],
     };
     setSt(next); stateRef.current = next;
     setTimeout(() => { void saveNow(); }, 150);
     return { ok: true };
-  }, [squads, saveNow]);
+  }, [baseSquads, saveNow]);
 
   const passAcademyCandidate = useCallback((playerId: string) => {
-    setSt((s) => {
+    commitUpdate((s) => {
       const intake = s.career.academyIntake;
-      if (!intake || academyIntakeExpired(intake, s.career.day) || intake.signed.includes(playerId) || intake.passed.includes(playerId)) return s;
+      if (s.career.jobSearch || !intake || academyIntakeExpired(intake, s.career.day) || intake.signed.includes(playerId) || intake.passed.includes(playerId)) return s;
       return { ...s, career: { ...s.career, academyIntake: { ...intake, passed: [...intake.passed, playerId] } } };
     });
     setTimeout(() => { void saveNow(); }, 200);
   }, [saveNow]);
 
-  // Dalga 1 (v0.5) — İş teklifini kabul et (kovulma sonrası kariyer devamı)
-  const acceptJob = useCallback((clubId: string): { ok: boolean; reason?: string } => {
-    const s = stateRef.current;
-    const js = s.career.jobSearch;
-    if (!js) return { ok: false, reason: 'Aktif iş araması yok' };
-    if (!js.offers.includes(clubId)) return { ok: false, reason: 'Bu kulüpten teklif yok' };
-    const nc = clubById(clubId);
+  // Club assets stay at their club; the manager's plans may travel, player
+  // assignments and pending obligations may not. Switching is one transition.
+  const moveToClub = useCallback((s: PersistedState, nc: Club): { ok: boolean } => {
+    const clubId = nc.id;
+    const oldClub = clubById(s.career.clubId);
+    const previous = s.career.clubDevelopments ?? {};
+    const incoming = previous[clubId];
+    const developments = {
+      ...previous,
+      [oldClub.id]: {
+        ...previous[oldClub.id],
+        facilities: { ...(s.career.clubFacilities ?? oldClub.facilities) },
+        budget: { ...s.budget },
+        activeProject: s.career.pending.activeProject,
+        culture: normalizeClubCulture(s.career.culture, s.career.seed, oldClub.id, oldClub.rivalIds ?? []),
+        pendingCultureIssue: s.career.pendingCultureIssue,
+        cultureHistory: s.career.cultureHistory ?? [],
+        academyIntake: s.career.academyIntake,
+      },
+      // A project's canonical copy for the managed club is in career.pending.
+      [clubId]: { ...incoming, activeProject: null },
+    };
+    const savedBudget = incoming?.budget;
+    const hasSavedBudget = !!savedBudget && Number.isFinite(savedBudget.tb);
+    const budget = hasSavedBudget ? { ...savedBudget! } : { tb: nc.transferBudget };
+    const intake = incoming?.academyIntake?.seasonNo === s.seasonNo ? incoming.academyIntake : undefined;
     const next: PersistedState = {
       ...s,
-      career: { ...s.career, clubId, boardConfidence: 60, jobSearch: undefined, ultimatum: undefined },
-      inbox: [{ id: `job-${s.career.day}`, kind: 'yonetim', title: `${nc.short} ile sözleşme imzalandı`, body: `${nc.name} teknik direktörlüğüne getirildin. Yönetim güveni %60'tan başlar. Hedef: ${nc.boardGoal}. Kulüp kadrosu ve tesisleri devralındı — Hikâye: ${nc.story}`, day: s.career.day, read: false }, ...s.inbox],
+      budget,
+      tactics: s.tactics.map((plan) => ({ ...plan, customLineup: undefined, customBench: undefined, familiarityMatches: 0, familiarityFormation: undefined, setPieces: { captain: null, penalty: null, cornerL: null, cornerR: null, fkShort: null, fkLong: null } })),
+      incomingOffers: s.incomingOffers.map((offer) => offer.state === 'open' ? { ...offer, state: 'expired' as const } : offer),
+      promises: {}, minuteNoted: {}, riskPlayIds: [],
+      career: {
+        ...s.career, clubId, boardConfidence: 60, jobSearch: undefined, ultimatum: undefined, jobCooldownDays: 30,
+        clubDevelopments: developments,
+        clubFacilities: { ...(incoming?.facilities ?? nc.facilities) },
+        pending: { ...s.career.pending, activeProject: incoming?.activeProject ?? null },
+        culture: normalizeClubCulture(incoming?.culture, s.career.seed, nc.id, nc.rivalIds ?? []),
+        pendingCultureIssue: incoming?.pendingCultureIssue,
+        cultureHistory: incoming?.cultureHistory ?? [],
+        academyIntake: intake,
+      },
+      inbox: [{ id: jobMoveMessageId(s.seasonNo, s.career.day, clubId), kind: 'yonetim', title: `${nc.short} ile sözleşme imzalandı`, body: `${nc.name} teknik direktörlüğüne getirildin. Yönetim güveni %60; hedef ${nc.boardGoal}. ${hasSavedBudget ? 'Daha önce ayrılırken kaydedilen kulüp bütçesi devralındı; aradaki AI finansı hesaplanmaz.' : 'Kulübün başlangıç bütçesi modeli ve tesisleri devralındı.'} Eski kulübün varlıkları ve projesi orada kaldı; açık satış teklifleri ve süre sözleri kapatıldı, kadro atamaları temizlendi.`, day: s.career.day, read: false }, ...s.inbox.map((message) => message.id === s.career.pendingCultureIssue?.id || message.id.startsWith('sack-') ? { ...message, read: true } : message)],
     };
-    setSt(next); stateRef.current = next;
-    setTimeout(() => { void saveNow(); }, 150);
+    stateRef.current = next; setSt(next);
+    scheduleSave();
     return { ok: true };
-  }, [saveNow]);
+  }, [scheduleSave]);
 
+  const acceptJob = useCallback((clubId: string): { ok: boolean; reason?: string } => {
+    const current = stateRef.current;
+    const js = current.career.jobSearch;
+    if (!js) return { ok: false, reason: 'Aktif iş araması yok' };
+    const nc = clubByIdSafe(clubId);
+    if (!nc || clubId === current.career.clubId || !js.offers.includes(clubId)) return { ok: false, reason: 'Bu kulüpten geçerli teklif yok' };
+    if (current.liveMatchCheckpoint) return { ok: false, reason: 'Devam eden maç tamamlanmadan kulüp değiştirilemez.' };
+    // A dismissal can leave another fixture on the same day; the old club must
+    // play it under AI before it stops being the managed side.
+    const s = hasUnplayedClubFixtureToday(current) ? simulateDayFixtures(current, current.career.day, 0, true).s : current;
+    return moveToClub(s, nc);
+  }, [moveToClub, simulateDayFixtures]);
+
+  const acceptCareerOpportunity = useCallback((clubId: string): { ok: boolean; reason?: string } => {
+    const s = stateRef.current;
+    const options = evaluateCareerOpportunities(s);
+    const candidate = options.offers.find((offer) => offer.club.id === clubId);
+    if (!candidate) return { ok: false, reason: options.reason ?? 'Bu kariyer fırsatı artık geçerli değil.' };
+    return moveToClub(s, candidate.club);
+  }, [evaluateCareerOpportunities, moveToClub]);
 
   // ── Aşama 2: Transfer aksiyonları ──
   const buyPlayer = useCallback((p: Player, fee: number, wage: number, years: number = 3, status: 'rotasyon' | 'ilk11' | 'yildiz' = 'ilk11', swapPlayerId?: string, sellOnPct: number = 0): { ok: boolean; reason?: string } => {
     const s = stateRef.current;
+    if (s.career.jobSearch) return { ok: false, reason: 'İşsizken transfer yapılamaz.' };
     const myId = s.career.clubId;
-    const fromId = clubOfPlayer(p.id) ?? p.clubId;
+    // A previous action in the same React batch may have changed ownership,
+    // roster size or the foreign quota before the rendered squads catch up.
+    const world = resolveWorldSquads(baseSquads, s);
+    const currentPlayer = Object.values(world).flat().find((player) => player.id === p.id);
+    const fromId = currentPlayer?.clubId ?? p.clubId;
+    const myLive = world[myId] ?? [];
+    if (!p.id || s.removedPlayers.includes(p.id) || (!currentPlayer && !isFreeClub(p.clubId))) return { ok: false, reason: 'Oyuncu artık piyasada değil.' };
+    if (currentPlayer && currentPlayer.clubId === myId) return { ok: false, reason: 'Oyuncu zaten kadronuzda.' };
+    if (currentPlayer && (!(currentPlayer.clubId === p.clubId || (isFreeClub(currentPlayer.clubId) && isFreeClub(p.clubId)))
+      || currentPlayer.wage !== p.wage || currentPlayer.contractYears !== p.contractYears)) {
+      return { ok: false, reason: 'Oyuncunun kulübü veya sözleşmesi değişti; görüşmeyi güncel koşullarla yeniden aç.' };
+    }
+    const acquiredPlayer = currentPlayer ?? p;
     const inWin = inWindow(s.career.day);
-    const already = fromId === myId;
-    const isFree = !fromId || p.id.startsWith('fa_') || fromId === FREE_CLUB;
+    const isFree = isFreeClub(fromId);
     const normalizedSellOnPct = Math.round(Number(sellOnPct) * 10) / 10;
-    if (!Number.isFinite(fee) || fee < 0 || !Number.isFinite(wage) || wage < 0) return { ok: false, reason: 'Bonservis ve maaş geçerli, negatif olmayan tutarlar olmalı.' };
+    if (!Number.isFinite(fee) || fee < 0 || !Number.isSafeInteger(wage) || wage < 0) return { ok: false, reason: 'Bonservis ve maaş geçerli, negatif olmayan tutarlar olmalı (maaş ₺B tam sayı).' };
+    if (isFree && fee !== 0) return { ok: false, reason: 'Serbest oyuncu için kulüp bonservisi ödenmez.' };
     if (![2, 3, 4, 5].includes(years)) return { ok: false, reason: 'Sözleşme süresi 2–5 yıl arasında olmalı.' };
+    if (!['rotasyon', 'ilk11', 'yildiz'].includes(status)) return { ok: false, reason: 'Oyuncu statüsü geçersiz.' };
     if (!Number.isFinite(normalizedSellOnPct) || normalizedSellOnPct < 0 || normalizedSellOnPct > 30) return { ok: false, reason: 'Satış payı %0–30 arasında olmalı.' };
     if (isFree && normalizedSellOnPct > 0) return { ok: false, reason: 'Serbest oyuncu için satış payı anlaşması yapılamaz.' };
     const priorClauses = normalizeSellOnClauses(s.sellOnClauses)[p.id] ?? [];
-    if (priorClauses.reduce((sum, row) => sum + row.pct, 0) + normalizedSellOnPct > 50) return { ok: false, reason: 'Bu oyuncudaki toplam sonraki-satış payı %50 sınırını aşar.' };
-    if (already) return { ok: false, reason: 'Oyuncu zaten kadronuzda.' };
     // Dalga 3: serbest statü genişletildi — 'FA' (Bosman serbesti) pencere dışında da alınabilir
-    if (!inWin && fromId && fromId !== FREE_CLUB && !p.id.startsWith('fa_')) return { ok: false, reason: 'Transfer penceresi kapalı — pencere dışında yalnız serbest oyuncu alınabilir.' };
+    if (!inWin && !isFree) return { ok: false, reason: 'Transfer penceresi kapalı — pencere dışında yalnız serbest oyuncu alınabilir.' };
     // Dalga 3: kiralık oyuncu kalıcı alınamaz
-    if (onLoan(s.loans ?? [], p.id)) return { ok: false, reason: 'Oyuncu şu an kiralık — sezon sonu kulübüne döner; kalıcı transfer konuşulamaz.' };
-    if (s.budget.tb < fee) return { ok: false, reason: `Transfer bütçesi yetersiz: ₺${s.budget.tb.toFixed(1)}M < ₺${fee.toFixed(1)}M.` };
-    if ((squads[myId]?.length ?? 0) >= 30 && !swapPlayerId) return { ok: false, reason: 'Kadro üst sınırı 30 — önce satış yapın (veya takasla yer açın).' };
+    if (onLoan(s.loans ?? [], p.id)) return { ok: false, reason: 'Oyuncu şu an kiralık; kiralık süresi bitmeden kalıcı transfer konuşulamaz.' };
+    if (s.budget.tb < fee) return { ok: false, reason: `Transfer bütçesi yetersiz: ₺${s.budget.tb.toFixed(3)}M < ₺${fee.toFixed(3)}M.` };
+    if (myLive.length >= 30 && !swapPlayerId) return { ok: false, reason: 'Kadro üst sınırı 30 — önce satış yapın (veya takasla yer açın).' };
     // v0.9.9 takas: verilecek oyuncu doğrulaması
     let swapP: Player | null = null;
     if (swapPlayerId) {
-      const sp = playerOf(swapPlayerId);
-      if (!sp || clubOfPlayer(swapPlayerId) !== myId && sp?.clubId !== myId) return { ok: false, reason: 'Takas oyuncusu kadronuzda değil.' };
-      if (!fromId || fromId === FREE_CLUB) return { ok: false, reason: 'Serbest oyuncuyla takas olmaz — bedelsiz imzalanır.' };
+      const sp = myLive.find((player) => player.id === swapPlayerId);
+      if (!sp) return { ok: false, reason: 'Takas oyuncusu kadronuzda değil.' };
+      if (isFree) return { ok: false, reason: 'Serbest oyuncuyla takas olmaz — bedelsiz imzalanır.' };
       if (onLoan(s.loans ?? [], swapPlayerId)) return { ok: false, reason: 'Kiralık oyuncu takasa verilemez.' };
       swapP = sp;
     }
     // Kotayı takas sonrası kadroya göre denetle (yabancı oyuncu çıkıyorsa yeri açılır).
-    const myLive = squads[myId] ?? [];
     const quotaSquad = swapP ? myLive.filter((x) => x.id !== swapP!.id) : myLive;
-    const quotaChk = canAddForeign(quotaSquad, s.leagueOf[myId] ?? 'zirve', p);
+    const quotaChk = canAddForeign(quotaSquad, s.leagueOf[myId] ?? 'zirve', acquiredPlayer);
     if (!quotaChk.ok) return { ok: false, reason: quotaChk.reason };
+    const maxWage = incomingWageAllowance(s, myLive, swapP?.wage ?? 0);
+    if (wage > maxWage) return { ok: false, reason: `Maaş bütçesi aşılıyor: bu işlem için en fazla ₺${maxWage}B/ay kullanılabilir.` };
+    // Any old clause belongs to the seller's completed resale, not the new
+    // owner. AI club balances are not modelled; the cash paid by us is gross.
+    const sellerSettlement = calculateSellOnSettlement(isFree ? 0 : fee, priorClauses);
     const entry: TransferLogEntry = {
       id: `tr-${p.id}-${s.career.day}`, day: s.career.day, seasonNo: s.seasonNo,
-      playerName: p.name, age: p.age, group: p.group,
+      playerName: acquiredPlayer.name, age: acquiredPlayer.age, group: acquiredPlayer.group,
       fromClubId: fromId, toClubId: myId, fee, kind: 'in',
+      ...(sellerSettlement.totalPaid > 0 ? { sellOnPaid: sellerSettlement.totalPaid } : {}),
       ...(normalizedSellOnPct > 0 ? { sellOnPct: normalizedSellOnPct } : {}),
       ...(swapP ? { exchangePlayerName: swapP.name } : {}),
     };
-    setSt((cur) => {
+    commitUpdate((cur) => {
       const patch = { ...cur.playerPatch };
       const currentSellOn = normalizeSellOnClauses(cur.sellOnClauses);
-      const sellOnClauses = normalizedSellOnPct > 0 && fromId && fromId !== FREE_CLUB
+      delete currentSellOn[p.id];
+      // The existing model values the outgoing swap as a zero-cash sale. Its
+      // old next-sale obligations settle on that zero cash, not a later resale.
+      if (swapP) delete currentSellOn[swapP.id];
+      const sellOnClauses = normalizedSellOnPct > 0 && fromId && !isFreeClub(fromId)
         ? withSellOnClause(currentSellOn, p.id, { beneficiaryClubId: fromId, pct: normalizedSellOnPct, signedFee: fee, signedDay: cur.career.day })
         : currentSellOn;
-      if (isFree && !cur.extraPlayers.some((x) => x.id === p.id)) {
-        // serbest oyuncu kaydı: oyuncu zaten extraPlayers içinde (piyasa sekmesinden geldi) veya eklenmeli
-      }
+      const clubContext = clearPlayerClubContext(cur, [p.id, ...(swapP ? [swapP.id] : [])]);
       patch[p.id] = { ...(patch[p.id] ?? {}), wage, clubId: myId, contractYears: years } as Partial<Player>;
       if (swapP && fromId) {
         // v0.9.9 takas: benim oyuncum satıcı kulübe gider
@@ -1792,41 +2173,46 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
       }
       return {
         ...cur,
+        ...clubContext,
         playerClub: { ...cur.playerClub, [p.id]: myId, ...(swapP && fromId ? { [swapP.id]: fromId } : {}) },
         playerPatch: patch,
         sellOnClauses,
-        extraPlayers: isFree && !cur.extraPlayers.some((x) => x.id === p.id) && !Object.values(baseSquads).some((a) => a.some((x) => x.id === p.id))
-          ? [...cur.extraPlayers, { ...p, clubId: myId, contractYears: years }] : cur.extraPlayers,
-        budget: { ...cur.budget, tb: Math.round((cur.budget.tb - fee) * 10) / 10 },
+        // Academy and migrated players already live in extraSquads; signing a
+        // Bosman moves that existing record instead of creating a duplicate.
+        extraPlayers: isFree && !currentPlayer
+          ? [...cur.extraPlayers, { ...acquiredPlayer, clubId: myId, contractYears: years }] : cur.extraPlayers,
+        budget: { ...cur.budget, tb: balanceM(cur.budget.tb - fee) },
         transferLog: [...(swapP && fromId ? [{ id: `sw-${swapP.id}-${cur.career.day}`, day: cur.career.day, seasonNo: cur.seasonNo, playerName: swapP.name, age: swapP.age, group: swapP.group, fromClubId: myId, toClubId: fromId, fee: 0, kind: 'out' as const }] : []), entry, ...cur.transferLog],
-        transfers: [...cur.transfers, { id: p.id, name: p.name, fee, wage, day: cur.career.day }],
+        transfers: [...cur.transfers, { id: p.id, name: acquiredPlayer.name, fee, wage, day: cur.career.day }],
         // Dalga 10 Pazarlık: statü + yıl; yıldız ise söz kaydı
         ...(status === 'yildiz' ? (() => {
           const playedLeague = cur.fixtures.filter((f) => f.played && f.comp === 'lig' && (f.homeId === cur.career.clubId || f.awayId === cur.career.clubId)).length;
           const apps = (cur.playerStats ?? {})[p.id]?.apps ?? 0;
-          return { promises: { ...(cur.promises ?? {}), [p.id]: newPromise(cur.career.day, playedLeague, apps) } };
+          return { promises: { ...(clubContext.promises ?? cur.promises ?? {}), [p.id]: newPromise(cur.career.day, playedLeague, apps) } };
         })() : {}),
-        inbox: [{ id: `ti-${p.id}`, kind: 'transfer', title: `Transfer: ${p.name}`, body: `${p.name}, ${fromId && clubByIdSafe(fromId) ? clubById(fromId).name + ' kulübünden' : 'serbest statüden'} ₺${fee.toFixed(1)}M bonservisle kadrona katıldı (${years} yıl). Statü: ${status === 'yildiz' ? '⭐ Yıldız (ilk 11 garantisi — 10 maçlık süre sözü kaydedildi)' : status === 'ilk11' ? 'İlk 11' : 'Rotasyon'}. Maaş: ₺${wage}B/ay.${swapP && fromId ? ` Takas: ${swapP.name} ${clubByIdSafe(fromId)?.name ?? fromId} kulübüne geçti.` : ''}${normalizedSellOnPct > 0 && fromId ? ` Sonraki satış gelirinin %${normalizedSellOnPct}’i ${clubByIdSafe(fromId)?.name ?? fromId} kulübüne ödenecek.` : ''}`, day: cur.career.day, read: false }, ...cur.inbox],
+        inbox: [{ id: `ti-${p.id}`, kind: 'transfer', title: `Transfer: ${acquiredPlayer.name}`, body: `${acquiredPlayer.name}, ${fromId && clubByIdSafe(fromId) ? clubById(fromId).name + ' kulübünden' : 'serbest statüden'} ₺${fee.toFixed(3)}M bonservisle kadrona katıldı (${years} yıl). Statü: ${status === 'yildiz' ? '⭐ Yıldız (ilk 11 garantisi — 10 maçlık süre sözü kaydedildi)' : status === 'ilk11' ? 'İlk 11' : 'Rotasyon'}. Maaş: ₺${wage}B/ay.${swapP && fromId ? ` Takas: ${swapP.name} ${clubByIdSafe(fromId)?.name ?? fromId} kulübüne geçti.` : ''}${normalizedSellOnPct > 0 && fromId ? ` Sonraki satış gelirinin %${normalizedSellOnPct}’i ${clubByIdSafe(fromId)?.name ?? fromId} kulübüne ödenecek.` : ''}`, day: cur.career.day, read: false }, ...cur.inbox],
       };
     });
     setTimeout(() => { void saveNow(); }, 150);
     return { ok: true };
-  }, [clubOfPlayer, playerOf, baseSquads, squads, saveNow]);
+  }, [baseSquads, commitUpdate, saveNow]);
 
   // v0.9.9 — Avrupa Kliniği sevki (₺0,3M → 14 gün kısaltma, sakatlık başına 1 hakk)
   const clinicTreat = useCallback((playerId: string): { ok: boolean; reason?: string } => {
     const s = stateRef.current;
+    if (s.career.jobSearch) return { ok: false, reason: 'İşsizken kulüp adına tedavi yaptıramazsın.' };
     const p = playerOf(playerId);
-    if (!p || (p.injuredDays ?? 0) <= 0 || !p.injury) return { ok: false, reason: 'Oyuncu sakat değil.' };
+    if (!p || (s.playerClub[playerId] ?? p.clubId) !== s.career.clubId) return { ok: false, reason: 'Oyuncu kadronuzda değil.' };
+    if ((p.injuredDays ?? 0) <= 0 || !p.injury) return { ok: false, reason: 'Oyuncu sakat değil.' };
     if (p.injury.clinicUsed || clinicInFlightRef.current.has(playerId)) return { ok: false, reason: 'Bu sakatlıkta klinik hakkı zaten kullanıldı.' };
     if (s.budget.tb < CLINIC_COST_M) return { ok: false, reason: 'Kasa yetersiz — klinik sevki ₺0,3M gerektirir.' };
     clinicInFlightRef.current.add(playerId);
     const newDays = clinicRemainingDays(p.injuredDays);
-    setSt((cur) => ({
+    commitUpdate((cur) => ({
       ...cur,
       playerPatch: { ...cur.playerPatch, [playerId]: { ...(cur.playerPatch[playerId] ?? {}), injuredDays: newDays, injury: newDays > 0 ? { ...(cur.playerPatch[playerId]?.injury ?? p.injury!), daysRemaining: newDays, clinicUsed: true } : undefined } },
       ...(newDays === 0 && cur.riskPlayIds ? { riskPlayIds: cur.riskPlayIds.filter((id) => id !== playerId) } : {}),
-      budget: { ...cur.budget, tb: Math.round((cur.budget.tb - CLINIC_COST_M) * 100) / 100 },
+      budget: { ...cur.budget, tb: balanceM(cur.budget.tb - CLINIC_COST_M) },
       inbox: [{ id: `clin-${playerId}-${cur.career.day}`, kind: 'kadro', title: `Avrupa Kliniği: ${p.name}`, body: `${p.name}, özel kliniğe sevk edildi — tedavi süresi 14 gün kısaldı (kalan ≈${newDays} gün). Maliyet kasadan karşılandı: ₺0,3M.`, day: cur.career.day, read: false }, ...cur.inbox],
     }));
     setTimeout(() => { clinicInFlightRef.current.delete(playerId); void saveNow(); }, 150);
@@ -1835,11 +2221,12 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
 
   // v0.9.9 — İğneyle oynatma: risk izni verilen sakat oyuncu bir maçlığına kadroya girer
   const setRiskPlay = useCallback((playerId: string, on: boolean) => {
+    if (stateRef.current.career.jobSearch) return;
     if (on) {
       const p = playerOf(playerId);
       if (!p || p.clubId !== stateRef.current.career.clubId || p.injuredDays <= 0 || !p.injury?.canPlayWithRisk) return;
     }
-    setSt((cur) => {
+    commitUpdate((cur) => {
       const cur0 = cur.riskPlayIds ?? [];
       const next = on ? [...new Set([...cur0, playerId])] : cur0.filter((x) => x !== playerId);
       return { ...cur, riskPlayIds: next };
@@ -1859,6 +2246,7 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
   const setMentor = useCallback((youngId: string, seniorId: string | null): { ok: boolean; reason?: string } => {
     const y = playerOf(youngId);
     const s0 = stateRef.current;
+    if (s0.career.jobSearch) return { ok: false, reason: 'İşsizken kulüp kadrosunu yönetemezsin.' };
     if (!y || y.clubId !== s0.career.clubId) return { ok: false, reason: 'Genç oyuncu kulübünüzde değil.' };
     if (seniorId !== null) {
       const m = playerOf(seniorId);
@@ -1869,13 +2257,14 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
       if (y.age > 21) return { ok: false, reason: 'Mentorluk yalnızca 21 ve altı oyunculara atanır.' };
       if (seniorId === youngId) return { ok: false, reason: 'Oyuncu kendi kendine ağabey olamaz.' };
     }
-    setSt((cur) => ({ ...cur, playerPatch: { ...cur.playerPatch, [youngId]: { ...(cur.playerPatch[youngId] ?? {}), mentorId: seniorId } } }));
+    commitUpdate((cur) => ({ ...cur, playerPatch: { ...cur.playerPatch, [youngId]: { ...(cur.playerPatch[youngId] ?? {}), mentorId: seniorId } } }));
     setTimeout(() => { void saveNow(); }, 150);
     return { ok: true };
   }, [playerOf, squads, saveNow]);
 
   const respondOffer = useCallback((offerId: string, accept: boolean, counterFee?: number, options?: { tone?: TransferTone; previewCounter?: boolean }): IncomingOfferResponse => {
     const s = stateRef.current;
+    if (s.career.jobSearch) return { ok: false, reason: 'İşsizken kulüp tekliflerini yönetemezsin.' };
     const offer = s.incomingOffers.find((item) => item.id === offerId);
     if (!offer || offer.state !== 'open') return { ok: false, reason: 'Bu teklif artık açık değil.' };
     if (options?.previewCounter && (accept || counterFee === undefined)) return { ok: false, reason: 'Karşı teklif bedeli gerekli.' };
@@ -1922,13 +2311,14 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
     const clauses = normalizeSellOnClauses(s.sellOnClauses);
     const settlement = calculateSellOnSettlement(fee, clauses[offer.playerId] ?? []);
     delete clauses[offer.playerId];
-    const nextBudget = Math.round((s.budget.tb + settlement.retainedFee) * 100) / 100;
+    const nextBudget = balanceM(s.budget.tb + settlement.retainedFee);
     const entry: TransferLogEntry = { id: `to-${offerId}${isCounter ? '-c' : ''}`, day: s.career.day, seasonNo: s.seasonNo,
       playerName: player.name, age: player.age, group: player.group, fromClubId: s.career.clubId, toClubId: buyer.id,
       fee, kind: 'out', sellOnPaid: settlement.totalPaid };
-    const paidTo = settlement.payouts.map((row) => `${clubByIdSafe(row.clubId)?.short ?? row.clubId} ₺${row.amount.toFixed(2)}M`).join(', ');
+    const paidTo = settlement.payouts.map((row) => `${clubByIdSafe(row.clubId)?.short ?? row.clubId} ${formatTransferMoney(row.amount)}`).join(', ');
     const next: PersistedState = {
       ...s,
+      ...clearPlayerClubContext(s, [offer.playerId]),
       // Other offers for a transferred player are no longer actionable.
       incomingOffers: s.incomingOffers.map((item) => item.id === offerId ? { ...item, state: 'accepted' as const, fee }
         : item.playerId === offer.playerId && item.state === 'open' ? { ...item, state: 'expired' as const } : item),
@@ -1938,7 +2328,7 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
       transferLog: [entry, ...s.transferLog],
       transferListed: s.transferListed.filter((id) => id !== offer.playerId),
       inbox: [{ id: `ts-${offerId}`, kind: 'transfer', title: `Satış: ${player.name}`,
-        body: `${player.name}, ₺${fee.toFixed(2)}M brüt bedelle ${buyer.name} kulübüne satıldı.${settlement.totalPaid > 0 ? ` Önceki satış payı: ₺${settlement.totalPaid.toFixed(2)}M (${paidTo}); bütçeye net ₺${settlement.retainedFee.toFixed(2)}M eklendi.` : ''} Transfer bütçen ₺${nextBudget.toFixed(2)}M oldu.`,
+        body: `${player.name}, ${formatTransferMoney(fee)} brüt bedelle ${buyer.name} kulübüne satıldı.${settlement.totalPaid > 0 ? ` Önceki satış payı: ${formatTransferMoney(settlement.totalPaid)} (${paidTo}); bütçeye net ${formatTransferMoney(settlement.retainedFee)} eklendi.` : ''} Transfer bütçen ₺${nextBudget.toFixed(3)}M oldu.`,
         day: s.career.day, read: false }, ...s.inbox],
     };
     // Synchronous ref update prevents two clicks or another stale offer selling twice.
@@ -1948,7 +2338,8 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
   }, [playerOf, saveNow]);
 
   const toggleTransferList = useCallback((playerId: string) => {
-    setSt((cur) => {
+    commitUpdate((cur) => {
+      if (cur.career.jobSearch) return cur;
       const listed = cur.transferListed.includes(playerId);
       const p = playerOf(playerId);
       return {
@@ -1964,11 +2355,14 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
   // The quote is ephemeral; only the existing wage/contract fields are saved on signature.
   const quoteRenewal = useCallback((playerId: string, years: number, terms?: RenewalTerms): RenewalQuote => {
     const s = stateRef.current;
-    const found = playerOf(playerId);
-    if (!found || s.removedPlayers.includes(playerId)) return { ok: false, reason: 'Oyuncu bulunamadı.' };
-    // A previous action in this same event can have changed the ref before React rerenders.
-    const p = { ...found, ...(s.playerPatch[playerId] ?? {}), clubId: s.playerClub[playerId] ?? found.clubId };
+    if (s.career.jobSearch) return { ok: false, reason: 'İşsizken sözleşme görüşemezsin.' };
+    // Resolve the whole roster from the ref: a purchase, sale, or renewal may
+    // have happened earlier in this event before React rendered new squads.
+    const world = resolveWorldSquads(baseSquads, s);
+    const p = Object.values(world).flat().find((player) => player.id === playerId);
+    if (!p || s.removedPlayers.includes(playerId)) return { ok: false, reason: 'Oyuncu bulunamadı.' };
     if (p.clubId !== s.career.clubId) return { ok: false, reason: 'Oyuncu kadronuzda değil.' };
+    const myLive = world[s.career.clubId] ?? [];
     if (onLoan(s.loans ?? [], playerId)) return { ok: false, reason: 'Kiralık oyuncunun sözleşmesi kendi kulübüne aittir.' };
     if ((p.contractYears ?? 3) > 2) return { ok: false, reason: 'Sözleşme yenileme son 2 yılda açılır.' };
     if (!RENEWAL_YEARS.some((value) => value === years)) return { ok: false, reason: 'Süre 3, 4 veya 5 yıl olmalı.' };
@@ -1978,10 +2372,7 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
     if (!Number.isSafeInteger(offer.wage) || offer.wage < 0 || offer.wage > maxWage || !['calm', 'witty', 'firm'].includes(offer.tone)) {
       return { ok: false, reason: 'Maaş veya görüşme üslubu geçersiz.' };
     }
-    const byGen = (squads[s.career.clubId] ?? [])
-      .filter((player) => (s.playerClub[player.id] ?? player.clubId) === s.career.clubId && !s.removedPlayers.includes(player.id))
-      .map((player) => ({ ...player, ...(s.playerPatch[player.id] ?? {}) }))
-      .sort((a, b) => b.ratings.gen - a.ratings.gen);
+    const byGen = [...myLive].sort((a, b) => b.ratings.gen - a.ratings.gen);
     const rank = byGen.findIndex((player) => player.id === playerId);
     const playedLeague = s.fixtures.filter((f) => f.played && f.comp === 'lig' && (f.homeId === s.career.clubId || f.awayId === s.career.clubId)).length;
     const apps = (s.playerStats ?? {})[playerId]?.apps ?? 0;
@@ -1990,9 +2381,11 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
     }
     const bonus = renewalBonus(p.wage); // ₺M, mevcut maaşın altı ayı
     if (s.budget.tb < bonus) return { ok: false, reason: `İmza bonusu için bütçe yetersiz (₺${bonus.toFixed(3)}M gerekli).` };
+    const allowedWage = incomingWageAllowance(s, myLive, p.wage);
+    if (offer.wage > allowedWage) return { ok: false, reason: `Maaş bütçesi aşılıyor: yenileme için en fazla ₺${allowedWage}B/ay kullanılabilir.` };
     const response = evaluateRenewalOffer({ currentWage: p.wage, offeredWage: offer.wage, tone: offer.tone, seed: s.career.seed, day: s.career.day, playerId });
-    return { ok: true, accepted: response.accepted, demand: response.demand, wage: offer.wage, years, bonus, budgetAfter: Math.round((s.budget.tb - bonus) * 1000) / 1000 };
-  }, [playerOf, squads]);
+    return { ok: true, accepted: response.accepted, demand: response.demand, wage: offer.wage, years, bonus, budgetAfter: balanceM(s.budget.tb - bonus) };
+  }, [baseSquads]);
 
   const renewContract = useCallback((playerId: string, years: number, terms?: RenewalTerms): RenewalQuote => {
     const quote = quoteRenewal(playerId, years, terms);
@@ -2015,58 +2408,68 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
   // ── Dalga 3: Kiralık alma (AI kulübünden, pencere içinde, kapı ücreti yok, maaş yarı yarıya) ──
   const loanIn = useCallback((p: Player): { ok: boolean; reason?: string } => {
     const s = stateRef.current;
+    if (s.career.jobSearch) return { ok: false, reason: 'İşsizken kiralama yapılamaz.' };
     const myId = s.career.clubId;
-    const fromId = clubOfPlayer(p.id) ?? p.clubId;
+    const world = resolveWorldSquads(baseSquads, s);
+    const player = Object.values(world).flat().find((item) => item.id === p.id);
+    if (!player) return { ok: false, reason: 'Oyuncu artık piyasada değil.' };
+    const fromId = player.clubId;
     if (!fromId || fromId === myId) return { ok: false, reason: 'Oyuncu zaten kadronuzda veya kulüpsüz — kiralık olamaz.' };
-    if (fromId === FREE_CLUB || p.id.startsWith('fa_')) return { ok: false, reason: 'Serbest oyuncu kiralık olmaz — direkt imzala.' };
+    if (fromId !== p.clubId || player.wage !== p.wage || player.contractYears !== p.contractYears) return { ok: false, reason: 'Oyuncunun kulübü veya sözleşmesi değişti; kiralık teklifini yeniden aç.' };
+    if (isFreeClub(fromId)) return { ok: false, reason: 'Serbest oyuncu kiralık olmaz — direkt imzala.' };
     if (!inWindow(s.career.day)) return { ok: false, reason: 'Kiralık işlemi yalnız transfer penceresinde yapılır.' };
     if (onLoan(s.loans ?? [], p.id)) return { ok: false, reason: 'Oyuncu zaten kiralık (üst üste kiralık yok).' };
-    if ((squads[myId]?.length ?? 0) >= 30) return { ok: false, reason: 'Kadro üst sınırı 30.' };
-    const q = canAddForeign(squads[myId] ?? [], s.leagueOf[myId] ?? 'zirve', p);
+    if ((world[myId]?.length ?? 0) >= 30) return { ok: false, reason: 'Kadro üst sınırı 30.' };
+    const q = canAddForeign(world[myId] ?? [], s.leagueOf[myId] ?? 'zirve', player);
     if (!q.ok) return { ok: false, reason: q.reason };
-    const parent = clubById(fromId);
-    if (!clubAcceptsLoan(parent.strength, squads[fromId]?.length ?? 0, p, false))
-      return { ok: false, reason: `${parent.name} bu oyuncuyu kiralık vermiyor (ilk 11 önceliği veya kadro derinliği az).` };
-    const wageShare = loanWage(p);
-    setSt((cur) => ({
+    const parent = clubByIdSafe(fromId);
+    if (!parent || !clubAcceptsLoan(parent.strength, world[fromId]?.length ?? 0, player, false))
+      return { ok: false, reason: `${parent?.name ?? 'Kulüp'} bu oyuncuyu kiralık vermiyor (ilk 11 önceliği veya kadro derinliği az).` };
+    const wageShare = loanWage(player);
+    const maxWage = incomingWageAllowance(s, world[myId] ?? []);
+    if (wageShare > maxWage) return { ok: false, reason: `Maaş bütçesi aşılıyor: kiralık için en fazla ₺${maxWage}B/ay kullanılabilir.` };
+    commitUpdate((cur) => ({
       ...cur,
+      ...clearPlayerClubContext(cur, [p.id]),
       playerClub: { ...cur.playerClub, [p.id]: myId },
       playerPatch: { ...cur.playerPatch, [p.id]: { ...(cur.playerPatch[p.id] ?? {}), clubId: myId, wage: wageShare } },
-      loans: [...(cur.loans ?? []), { playerId: p.id, fromClub: fromId, toClub: myId, seasonNo: cur.seasonNo }],
-      inbox: [{ id: `ln-${p.id}-${cur.career.day}`, kind: 'transfer', title: `Kiralık: ${p.name}`, body: `${p.name}, ${parent.name} kulübünden sezon sonuna kadar kiralandı. Kapı ücreti ₺0; maaş yarı paylaşımı: ₺${wageShare}B/ay. Sezon bitiminde kulübüne döner.`, day: cur.career.day, read: false }, ...cur.inbox],
+      loans: [...(cur.loans ?? []), { playerId: p.id, fromClub: fromId, toClub: myId, seasonNo: cur.seasonNo, parentWage: player.wage }],
+      inbox: [{ id: `ln-${p.id}-${cur.career.day}`, kind: 'transfer', title: `Kiralık: ${p.name}`, body: `${p.name}, ${parent.name} kulübünden sezon sonuna kadar kiralandı. Bonservis ₺0; kulübünün maaş payı ₺${wageShare}B/ay. ${LOAN_RETURN_TERMS}`, day: cur.career.day, read: false }, ...cur.inbox],
     }));
     setTimeout(() => { void saveNow(); }, 150);
     return { ok: true };
-  }, [clubOfPlayer, squads, saveNow]);
+  }, [baseSquads, commitUpdate, saveNow]);
 
   // ── Dalga 3: Kiralık gönderme (kendi oyuncum → alt/aynı lig AI kulübü, deterministik hedef) ──
   const loanOut = useCallback((playerId: string): { ok: boolean; reason?: string } => {
     const s = stateRef.current;
+    if (s.career.jobSearch) return { ok: false, reason: 'İşsizken kiralama yapılamaz.' };
     const myId = s.career.clubId;
-    const p = playerOf(playerId);
-    if (!p || (clubOfPlayer(playerId) ?? p.clubId) !== myId) return { ok: false, reason: 'Oyuncu kadronuzda değil.' };
+    const world = resolveWorldSquads(baseSquads, s);
+    const p = world[myId]?.find((player) => player.id === playerId);
+    if (!p) return { ok: false, reason: 'Oyuncu kadronuzda değil.' };
     if (!inWindow(s.career.day)) return { ok: false, reason: 'Kiralık işlemi yalnız transfer penceresinde yapılır.' };
     if (onLoan(s.loans ?? [], playerId)) return { ok: false, reason: 'Oyuncu zaten kiralık.' };
-    if ((squads[myId]?.length ?? 0) <= 19) return { ok: false, reason: 'Kadro 19 oyuncunun altına düşemez.' };
+    if ((world[myId]?.length ?? 0) <= 19) return { ok: false, reason: 'Kadro 19 oyuncunun altına düşemez.' };
     // hedef kulüp: aynı veya alt ligde, kadrosu yer olan ilk uygun kulüp (deterministik sıra: lig sırası + kulüp id)
     const ORDER: LeagueId[] = ['zirve', 'gecit', 'kok'];
     const myLeagueIx = ORDER.indexOf(s.leagueOf[myId] ?? 'zirve');
     const cands = CLUBS.filter((c) => c.id !== myId && ORDER.indexOf(s.leagueOf[c.id] ?? c.league) >= myLeagueIx)
       .sort((a, b) => a.id.localeCompare(b.id))
-      .filter((c) => aiAcceptsInboundLoan(c.strength, squads[c.id]?.length ?? 22, p));
+      .filter((c) => aiAcceptsInboundLoan(c.strength, world[c.id]?.length ?? 22, p));
     const target = cands[0];
     if (!target) return { ok: false, reason: 'Uygun kulüp bulunamadı (kadro dolu veya oyuncu profili uymuyor).' };
-    setSt((cur) => ({
+    commitUpdate((cur) => ({
       ...cur,
-      transferListed: cur.transferListed.filter((x) => x !== playerId),
+      ...clearPlayerClubContext(cur, [playerId]),
       playerClub: { ...cur.playerClub, [playerId]: target.id },
       playerPatch: { ...cur.playerPatch, [playerId]: { ...(cur.playerPatch[playerId] ?? {}), clubId: target.id } },
       loans: [...(cur.loans ?? []), { playerId, fromClub: myId, toClub: target.id, seasonNo: cur.seasonNo }],
-      inbox: [{ id: `lo-${playerId}-${cur.career.day}`, kind: 'transfer', title: `Kiraya verildi: ${p.name}`, body: `${p.name}, sezon sonuna dek ${target.name} kulübüne kiralandı. Maç ritmi kazanacak; sezon bitiminde döner. Satış listesinden çıkarıldı.`, day: cur.career.day, read: false }, ...cur.inbox],
+      inbox: [{ id: `lo-${playerId}-${cur.career.day}`, kind: 'transfer', title: `Kiraya verildi: ${p.name}`, body: `${p.name}, sezon sonuna dek ${target.name} kulübüne kiralandı. ₺${p.wage}B/ay maaşı kiralayan kulüp karşılar. ${LOAN_RETURN_TERMS} Satış listesinden çıkarıldı.`, day: cur.career.day, read: false }, ...cur.inbox],
     }));
     setTimeout(() => { void saveNow(); }, 150);
     return { ok: true };
-  }, [playerOf, clubOfPlayer, squads, saveNow]);
+  }, [baseSquads, commitUpdate, saveNow]);
 
   // ── Dalga 6: Süre sözü ──
   const minuteState = useCallback((playerId: string, rank: number, age: number) => {
@@ -2081,13 +2484,14 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
 
   const promiseMinutes = useCallback((playerId: string): { ok: boolean; reason?: string } => {
     const s = stateRef.current;
+    if (s.career.jobSearch) return { ok: false, reason: 'İşsizken kulüp adına söz veremezsin.' };
     const p = playerOf(playerId);
     if (!p || (clubOfPlayer(playerId) ?? p.clubId) !== s.career.clubId) return { ok: false, reason: 'Oyuncu kadronuzda değil.' };
     if ((s.promises ?? {})[playerId]) return { ok: false, reason: 'Bu oyuncuya hâlihazırda aktif bir söz verilmiş — pencere kapanmadan yeni söz verilemez.' };
     const playedLeague = s.fixtures.filter((f) => f.played && f.comp === 'lig' && (f.homeId === s.career.clubId || f.awayId === s.career.clubId)).length;
     const apps = (s.playerStats ?? {})[playerId]?.apps ?? 0;
     const pr = newPromise(s.career.day, playedLeague, apps);
-    setSt((cur) => ({
+    commitUpdate((cur) => ({
       ...cur,
       promises: { ...(cur.promises ?? {}), [playerId]: pr },
       inbox: [{ id: `pm-v-${playerId}-${cur.career.day}`, kind: 'kadro', title: `Süre sözü: ${p.name}`, body: `${p.name}'e önümüzdeki ${pr.window} maçta en az %${Math.round(pr.share * 100)} kadro payı sözü verildi. Tutarsa güven + form yükselir; bozulursa oyuncu kırılır (form -6).`, day: cur.career.day, read: false }, ...cur.inbox],
@@ -2102,9 +2506,9 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
     // when opening an older save with stale injury approvals.
     riskPlayIds: st.riskPlayIds ? activeRiskPlayIds(st.riskPlayIds, mySquad) : st.riskPlayIds,
     myClub, myLeague, mySquad, squads, nextFixture, unread,
-    effectiveStrength, boardBudgetRequest, saveNow, saveError, snapshotForBackup, restoreBackup,
-    advanceDay, buildDemoMatch, playLeagueMatch, saveLiveCheckpoint, discardLiveCheckpoint, updateTactic, setInbox, setCareer, updateMarketShortlist, recordManagerYellow, consumeManagerSuspension, setBudget, requestBoardBudget, addSquadPlayer, clearSeasonFinale,
-    setTrainingFocus, signAcademyCandidate, passAcademyCandidate, acceptJob,
+    effectiveStrength, boardBudgetRequest, careerOpportunities: careerOpportunityOptions, saveNow, saveError, snapshotForBackup, restoreBackup,
+    advanceDay, buildDemoMatch, playLeagueMatch, saveLiveCheckpoint, discardLiveCheckpoint, updateTactic, setInbox, setCareer, updateMarketShortlist, recordManagerYellow, consumeManagerSuspension, setBudget, transferToWageBudget, startFacilityProject, requestBoardBudget, addSquadPlayer, clearSeasonFinale, cancelConflictingDomesticCup,
+    setTrainingFocus, signAcademyCandidate, passAcademyCandidate, acceptJob, acceptCareerOpportunity,
     buyPlayer, clinicTreat, setRiskPlay, applyRiskOutcome, setMentor, respondOffer, toggleTransferList, playerOf, clubOfPlayer, quoteRenewal, renewContract,
     loanIn, loanOut, promiseMinutes, minuteState, resolveCultureIssue,
   };

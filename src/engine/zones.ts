@@ -23,6 +23,13 @@ export const ZONE_XY: Record<ZoneId, { x: number; y: number }> = {
 export const laneOf = (z: ZoneId): LaneId => z[0] as LaneId;
 export const bandOf = (z: ZoneId): BandId => z[2] as BandId;
 
+/** Same coarse stadium region from the other team's attacking perspective. */
+export function oppositeZone(zone: ZoneId): ZoneId {
+  const lane = { L: 'R', C: 'C', R: 'L' } as const;
+  const band = { D: 'A', M: 'M', A: 'D' } as const;
+  return `${lane[laneOf(zone)]}-${band[bandOf(zone)]}` as ZoneId;
+}
+
 /** Komşuluk: aynı bantta komşu şerit veya aynı şeritte komşu bant */
 export function neighbors(z: ZoneId): ZoneId[] {
   const laneX = { L: 0, C: 1, R: 2 } as const;

@@ -1,5 +1,7 @@
 # Maç dengesi — önce/sonra kontrolü
 
+> **Tarihsel karşılaştırma:** Aşağıdaki ana metin, v5/v6 maç akışı uygulanmadan önceki ayrı gol kalibrasyonunu anlatır; “penaltı değiştirilmedi” ve eski faul sıklığı yalnız o çalışma için geçerlidir. Dönemin v6 sonuçları `TEST-DEFTERI.md` ve `MATCH-TRANSFORMATION-PLAN.md` bölüm 11’dedir. v6 sentetik taramasında 10.000 maçta 0,1518 penaltı/maç, 500 eşlenik üçlüde v5→v6 0,404→0,176 penaltı/maç gözlendi; bunlar gerçek lig kalibrasyonu veya sonraki v7 için yeni ölçüm değildir.
+
 ## Sorun ve değişiklik
 
 Eski modelde çok büyük güç farkı, şutun konumu ne olursa olsun neredeyse her şutu net gol fırsatı sayabiliyordu. Ayrıca düşük rastlantısallıkta zayıf takım bazı eşleşmelerde hiç top kazanamıyordu. Artık canlı kadro ve taktikten türetilen güç farkı ile şut bölgesi dikkate alınıyor: savunmanın kapattığı alan bazı net fırsatları daha baskılı şuta dönüştürüyor. Zayıf takımın duran toplar ve boşta kalan toplarla az da olsa top kazanma imkânı var. Bunlar maç sırasında uygulanır; bitmiş skor değiştirilmez, gol sayısına tavan konmaz. Penaltı ve duran top kuralları değiştirilmedi.

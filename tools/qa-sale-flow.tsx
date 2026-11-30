@@ -30,6 +30,7 @@ import { GameProvider, useGame } from '../src/store/game';
 import { MarketScreen } from '../src/screens/Market';
 import { readSave, SAVE_VERSION, type SaveBlob } from '../src/store/persist';
 import { mulberry32 } from '../src/data/gen';
+import { balanceM } from '../src/data/clubDevelopment';
 import { evaluateIncomingCounter } from '../src/data/saleNegotiation';
 import { ALL_TRANSFER_VOICES } from '../src/data/transferVoices';
 import { clubById } from '../src/data/clubs';
@@ -78,6 +79,8 @@ offer.playerId = originalPlayer.id;
 const buyer = clubById(offer.fromClubId);
 const snapshot = (gen = 79, paid = true): SaveBlob & Record<string, any> => {
   const s = structuredClone(initial) as SaveBlob & Record<string, any>;
+  // Signing bonuses can leave a thousandth of a million in the balance.
+  s.budget.tb = balanceM(s.budget.tb + 0.003);
   s.incomingOffers = [{ ...offer }, { ...offer, id: 'qa-second', fromClubId: 'mugla_gokova', fee: 1.8 }];
   s.playerPatch[originalPlayer.id] = { ...(s.playerPatch[originalPlayer.id] ?? {}), ratings: { ...originalPlayer.ratings, gen } };
   s.sellOnClauses = paid ? { [originalPlayer.id]: [{ beneficiaryClubId: 'aydin_efe', pct: 20, signedFee: 1, signedDay: 0 }] } : {};
@@ -131,6 +134,7 @@ await clickId('sale-original');
 check('Alıcı yanıtı ayrı aşama; bütçe ve teklif hâlâ değişmedi', stage() === 'response' && g.budget.tb === startingBudget && g.incomingOffers[0].state === 'open');
 await clickId('sale-review');
 check('Son kontrolde brüt, önceki kulüp payı, net ve bütçe açıkça görülüyor', stage() === 'review' && body().includes('₺2.00M') && body().includes('₺0.40M') && body().includes('₺1.60M') && body().includes('Aydın Efe'));
+check('Satış önizlemesi küsuratlı bakiyeyi kaybetmeden gösterir', body().includes(`₺${balanceM(startingBudget + 1.6).toFixed(3)}M`));
 await clickText('Vazgeç · Teklif Açık Kalsın');
 check('Son kontrolden vazgeçmek satış veya ret yapmaz', !q('[data-testid="sale-flow"]') && g.mySquad.some((p) => p.id === originalPlayer.id) && g.budget.tb === startingBudget && g.incomingOffers[0].state === 'open');
 await clickId('sale-open-qa-sale');
@@ -139,7 +143,7 @@ const confirm = button('sale-confirm');
 if (!confirm) throw new Error('Son onay yok');
 await act(async () => { confirm.click(); confirm.click(); });
 const closed = g.incomingOffers.find((item) => item.id === offer.id);
-check('Çift son onay tek satış ve tek bütçe hareketi yapar', g.transferLog.length === startingLog + 1 && g.budget.tb === Math.round((startingBudget + 1.6) * 100) / 100 && closed?.state === 'accepted');
+check('Çift son onay tek satış ve tek bütçe hareketi yapar', g.transferLog.length === startingLog + 1 && g.budget.tb === balanceM(startingBudget + 1.6) && closed?.state === 'accepted');
 check('Oyuncu alıcı kadrosuna geçer, diğer açık teklif geçersizleşir', !g.mySquad.some((p) => p.id === originalPlayer.id) && g.squads[buyer.id].some((p) => p.id === originalPlayer.id) && g.incomingOffers.find((item) => item.id === 'qa-second')?.state === 'expired');
 check('Önceki satış payı yalnız bir kez ödenir ve transfer geçmişine yazılır', g.transferLog[0]?.sellOnPaid === 0.4 && !g.sellOnClauses?.[originalPlayer.id]);
 check('Satış imza masasında kalır ve tanıtımı kullanıcı açar', stage() === 'signed' && !!button('sale-open-reveal') && q('[data-testid="transfer-theatre"]')?.getAttribute('data-beat') === 'signed' && !q('[data-testid="sale-complete"]'));
@@ -151,10 +155,27 @@ await act(async () => { await g.saveNow(); });
 const soldSave = (await readSave(career.slot))?.blob as SaveBlob & Record<string, any>;
 check('Satış kaydı sürüm 5; sahne veya üslup için yeni kalıcı alan yok', !!soldSave && soldSave.version === SAVE_VERSION && SAVE_VERSION === 5 && !Object.keys(soldSave).some((key) => /saleFlow|saleStage|dialogueTone|negotiationStage/i.test(key)));
 await mount(soldSave);
-check('Kaydı yeniden açınca satılan oyuncu, net bütçe ve geçmiş korunur', g.squads[buyer.id].some((p) => p.id === originalPlayer.id) && !g.mySquad.some((p) => p.id === originalPlayer.id) && g.budget.tb === Math.round((startingBudget + 1.6) * 100) / 100 && g.transferLog[0]?.sellOnPaid === 0.4);
+check('Kaydı yeniden açınca satılan oyuncu, net bütçe ve geçmiş korunur', g.squads[buyer.id].some((p) => p.id === originalPlayer.id) && !g.mySquad.some((p) => p.id === originalPlayer.id) && g.budget.tb === balanceM(startingBudget + 1.6) && g.transferLog[0]?.sellOnPaid === 0.4);
 let duplicate: ReturnType<typeof g.respondOffer>;
 await act(async () => { duplicate = g.respondOffer('qa-second', true); });
 check('Eski ikinci teklif satışı tekrarlayamaz', !duplicate!.ok && g.transferLog.length === startingLog + 1);
+
+// The career ledger retains thousandths of ₺M; small clauses must not look
+// rounded to a different amount at review, signature, inbox or reload.
+const smallSale = snapshot();
+smallSale.incomingOffers[0].fee = 0.1;
+smallSale.sellOnClauses[originalPlayer.id][0].pct = 5;
+await mount(smallSale);
+const smallBudget = g.budget.tb;
+await openSale(); await toReview();
+check('Küçük satış payı ve net tutar son kontrolde ₺0,001M hassasiyetle görünür', body().includes('₺0.005M') && body().includes('₺0.095M') && body().includes('₺0.10M'));
+await clickId('sale-confirm');
+check('Küçük satışın imzası, gelir kaydı ve posta kutusu aynı gerçek tutarları gösterir', stage() === 'signed' && g.transferLog[0]?.sellOnPaid === 0.005 && g.budget.tb === balanceM(smallBudget + 0.095)
+  && body().includes('₺0.005M') && body().includes('₺0.095M') && (g.inbox[0]?.body ?? '').includes('₺0.005M') && (g.inbox[0]?.body ?? '').includes('₺0.095M'));
+await act(async () => { await g.saveNow(); });
+const smallSaved = (await readSave(career.slot))?.blob;
+await mount(smallSaved);
+check('Küçük satışın net bütçesi ve gerçek payı yeniden yüklenir', g.budget.tb === balanceM(smallBudget + 0.095) && g.transferLog[0]?.sellOnPaid === 0.005);
 
 // Accepted counter needs an additional explicit confirmation.
 await mount(snapshot(80, true));
@@ -163,7 +184,7 @@ check('Önceki kulübün satış payı kayıt yüklenirken korunur', g.sellOnCla
 await openSale(); await setCounter(2.4); await selectTone('firm'); await clickId('sale-counter');
 check('Kabul edilen karşı teklif yalnız ön anlaşmadır', stage() === 'response' && g.budget.tb === beforeCounter && g.incomingOffers[0].state === 'open' && g.mySquad.some((p) => p.id === originalPlayer.id));
 await clickId('sale-review'); await clickId('sale-confirm');
-check('Onaylanan karşı teklifte pay gerçek bedelden düşülür ve bütçeye net tutar eklenir', g.transferLog[0]?.fee === 2.4 && g.transferLog[0]?.sellOnPaid === 0.48 && g.budget.tb === Math.round((beforeCounter + 1.92) * 100) / 100 && !g.sellOnClauses?.[originalPlayer.id]);
+check('Onaylanan karşı teklifte pay gerçek bedelden düşülür ve bütçeye net tutar eklenir', g.transferLog[0]?.fee === 2.4 && g.transferLog[0]?.sellOnPaid === 0.48 && g.budget.tb === balanceM(beforeCounter + 1.92) && !g.sellOnClauses?.[originalPlayer.id]);
 await clickId('sale-open-reveal');
 check('80 GEN alıcı kulübün stadyumunda tanıtılır', q('[data-testid="sale-complete"]')?.getAttribute('data-reveal-tier') === 'stadium' && body().includes(buyer.stadium));
 
@@ -215,14 +236,37 @@ for (const fixture of [...monthly.fixtures, ...monthly.friendlies, ...monthly.cu
 await mount(monthly);
 const club = clubById(career.clubId);
 const facilities = g.career.clubFacilities ?? club.facilities;
-const expectedExpenses = g.mySquad.reduce((sum, p) => sum + (p.wage ?? 0), 0) / 1000
-  + Object.values(facilities).reduce((sum, level) => sum + (level ?? 1) * 0.05, 0);
-const expectedNet = Math.round((club.strength * 0.02 - expectedExpenses) * 100) / 100;
-const expectedBudget = Math.round((g.budget.tb + expectedNet) * 10) / 10;
+const expectedPayroll = g.mySquad.reduce((sum, p) => sum + (p.wage ?? 0), 0) / 1000;
+const expectedFacilities = Object.values(facilities).reduce((sum, level) => sum + (level ?? 1) * 0.03, 0);
+const expectedNet = Math.round((club.strength * 0.018 - expectedPayroll - expectedFacilities) * 1000) / 1000;
+const expectedBudget = balanceM(g.budget.tb + expectedNet);
 let advanced: ReturnType<typeof g.advanceDay>;
 await act(async () => { advanced = g.advanceDay(); });
 const finance = g.inbox.find((item) => item.id === 'fin-30');
-check('Aylık maaşta satılan altyapı oyuncusu sayılmaz, kalan oyuncu bir kez sayılır', !advanced!.blocked && g.budget.tb === expectedBudget && (finance?.body ?? '').includes(`₺${expectedExpenses.toFixed(2)}M`));
+check('Aylık maaşta satılan altyapı oyuncusu sayılmaz, kalan oyuncu bir kez sayılır', !advanced!.blocked && g.budget.tb === expectedBudget
+  && (finance?.body ?? '').includes(`Maaş: ₺${expectedPayroll.toFixed(3)}M`)
+  && (finance?.body ?? '').includes(`Tesis: ₺${expectedFacilities.toFixed(3)}M`));
+
+// A pre-fix save can contain an offer from the manager's own club. Do not
+// invent a buyer or alter history: explain why it cannot be sold, and let the
+// player explicitly reject it. This is a synthetic legacy-save fixture.
+const legacySelfOffer = snapshot();
+legacySelfOffer.incomingOffers = [{ ...offer, fromClubId: career.clubId }];
+await mount(legacySelfOffer);
+const legacyBudget = g.budget.tb, legacyLogLength = g.transferLog.length;
+await openIncoming();
+check('Eski kendine teklif için açıklama görünür ve satış görüşmesi açılmaz',
+  body().includes('Geçersiz eski teklif') && !!button('sale-open-qa-sale')?.disabled
+  && g.incomingOffers[0].fromClubId === career.clubId);
+await clickText('Reddet');
+check('Eski geçersiz teklif yalnız kullanıcının reddiyle kapanır; kasa ve kadro korunur',
+  g.incomingOffers[0].state === 'rejected' && g.incomingOffers[0].fromClubId === career.clubId
+  && g.budget.tb === legacyBudget && g.transferLog.length === legacyLogLength && g.mySquad.some((p) => p.id === originalPlayer.id));
+await act(async () => { await g.saveNow(); });
+const rejectedLegacy = (await readSave(career.slot))?.blob;
+await mount(rejectedLegacy);
+check('Eski geçersiz teklifin reddi ve kariyer bakiyesi kayıtta korunur',
+  g.incomingOffers[0].state === 'rejected' && g.incomingOffers[0].fromClubId === career.clubId && g.budget.tb === legacyBudget);
 
 console.log(`\nSALE-FLOW: ${pass}/${pass + failures.length} geçti`);
 if (failures.length) { console.error('Başarısız:', failures.join(', ')); process.exitCode = 1; }

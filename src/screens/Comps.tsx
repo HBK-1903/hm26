@@ -1,6 +1,6 @@
 // HM26 — §5.8 Müsabakalar (Aşama 1: 3 lig puan tablosu + Miras Kupası grupları + eleme ağacı)
 import React, { useMemo, useState } from 'react';
-import { Card, Badge } from '../components/ui/kit';
+import { Card, Badge, Btn, Sheet } from '../components/ui/kit';
 import { ExpandableRanking } from '../components/ui/ExpandableRanking';
 import { ExpandableRecords } from '../components/ui/ExpandableRecords';
 import { Crest } from '../components/assets/Crest';
@@ -10,6 +10,7 @@ import { PlayerPortrait } from '../components/assets/Portrait';
 import { clubById, clubByIdSafe, LEAGUES } from '../data/clubs';
 import { LeagueId, TableRow } from '../types';
 import { cupGroupTable, dayToDate } from '../data/calendar';
+import { hasConflictingCupSemifinals, hasConfirmedCupCancellation } from '../data/domesticCupRecovery';
 import { internationalGroupTable, type InternationalCupId } from '../data/international';
 import { seasonRatings } from '../engine/seasonRatings';
 
@@ -20,7 +21,11 @@ export const CompsScreen: React.FC = () => {
   const [tab, setTab] = useState<Tab>('ligler');
   const [league, setLeague] = useState<LeagueId>(g.myLeague);
   const [cupGroup, setCupGroup] = useState('A');
+  const [cupRecoveryOpen, setCupRecoveryOpen] = useState(false);
+  const [cupRecoveryError, setCupRecoveryError] = useState('');
   const [internationalCupId, setInternationalCupId] = useState<InternationalCupId>('champions');
+  const cupCancelled = hasConfirmedCupCancellation(g.cup, g.inbox, g.seasonNo, g.career.day);
+  const cupConflict = hasConflictingCupSemifinals(g.cup, g.career.day);
   const internationalCup = g.international?.cups.find((competition) => competition.id === internationalCupId);
   const internationalScorers = Object.values(internationalCup?.scorers ?? {}).sort((a, b) => b.goals - a.goals || a.playerId.localeCompare(b.playerId));
   const ratings = useMemo(() => seasonRatings(g.playerStats ?? {}, g.matchReports ?? [], g.seasonNo), [g.playerStats, g.matchReports, g.seasonNo]);
@@ -61,7 +66,7 @@ export const CompsScreen: React.FC = () => {
         <div className="grid grid-cols-3 bg-base rounded-xl p-1 gap-1" role="group" aria-label="Müsabaka bölümleri">
           {([['ligler', 'Ligler'], ['fikstur', 'Fikstür'], ['kupa', 'Miras'], ['agac', 'Eleme'], ['istatistik', 'Krallıklar'], ['uluslararasi', 'Kıtalar']] as [Tab, string][]).map(([value, label]) => (
             <button key={value} type="button" onClick={() => setTab(value)} aria-pressed={tab === value}
-              className={`min-h-touch rounded-lg text-[12px] font-bold transition-colors ${tab === value ? 'bg-elevated text-amber shadow-inner' : 'text-secondary'}`}>
+              className={`min-h-touch rounded-lg text-[12px] font-bold ${tab === value ? 'bg-elevated text-amber shadow-inner' : 'text-secondary'}`}>
               {label}
             </button>
           ))}
@@ -248,6 +253,19 @@ export const CompsScreen: React.FC = () => {
                   <div className="text-primary font-bold text-[14px]">{r.name}</div>
                   <span className="text-[11px] text-muted">{r.day}. gün · {dayToDate(r.day)}</span>
                 </div>
+                {!g.cup.champion && r.day < g.career.day && r.ties.some((tie) => !tie.winner) && (
+                  <p className="text-warn text-[11px] mb-2">Eski takvimde geciken maçlar şimdi oynanır; tamamlanmış sonuçlar korunur.</p>
+                )}
+                {!g.cup.champion && !cupCancelled && r === g.cup.rounds[g.cup.rounds.length - 1] && r.name === 'Yarı Final'
+                  && r.ties.length === 2 && r.ties[0].winner && r.ties[0].winner === r.ties[1].winner && (
+                  <div className="mb-3 space-y-2">
+                    <p className="text-warn text-[11px] leading-relaxed" role="alert">Eski kurada aynı kulüp iki kez finale yükselmiş. Geçmiş sonuçlar değiştirilmeden final oluşturulamıyor; lütfen kariyer yedeğini sakla.</p>
+                    {cupConflict && <Btn variant="secondary" className="w-full !text-[12px]" onClick={() => { setCupRecoveryError(''); setCupRecoveryOpen(true); }}>İptal seçeneğini incele</Btn>}
+                  </div>
+                )}
+                {cupCancelled && r === g.cup.rounds[g.cup.rounds.length - 1] && (
+                  <p className="text-warn text-[11px] mb-2 leading-relaxed" role="status">Miras Kupası onayınla iptal edildi. Şampiyon veya finalist yok; eski sonuçlar Gelen Kutusu arşivinde korunuyor.</p>
+                )}
                 <div className="space-y-2">
                   {r.ties.map((t) => {
                     const h = clubById(t.homeId), a = clubById(t.awayId);
@@ -343,6 +361,22 @@ export const CompsScreen: React.FC = () => {
           </div>
         )}
       </div>
+      <Sheet open={cupRecoveryOpen} onClose={() => setCupRecoveryOpen(false)} title="Miras Kupası iptal edilsin mi?">
+        <div className="space-y-3 pb-4">
+          <p className="text-primary text-[13px] leading-relaxed">Aynı kulüp iki yarı finalin de kayıtlı galibi. Sonuçları değiştirmeden geçerli bir final kurulamıyor.</p>
+          <p className="text-secondary text-[12px] leading-relaxed">Onaylarsan bu sezonun kupası <b>şampiyon ve finalist belirlenmeden</b> iptal edilir; kupa verilmez, kıta kupası yerleri lig sırasından doldurulur. Diğer müsabakalar da tamamlandığında sezon devam eder.</p>
+          <p className="text-secondary text-[12px] leading-relaxed">Eski kura, skor ve tarihler Gelen Kutusu'ndaki arşive aynen kaydedilir. Bu karar geri alınamaz; devam etmeden Yedekleme bölümünden kariyer dosyanı indirmeni öneririz.</p>
+          {cupRecoveryError && <p role="alert" className="text-danger text-[12px]">{cupRecoveryError}</p>}
+          <div className="flex flex-col gap-2 pt-1">
+            <Btn variant="danger" className="w-full" onClick={() => {
+              const result = g.cancelConflictingDomesticCup(true);
+              if (result.ok) setCupRecoveryOpen(false);
+              else setCupRecoveryError(result.reason ?? 'Kupa iptal edilemedi.');
+            }}>Kupayı İptal Et ve Devam Et</Btn>
+            <Btn variant="secondary" className="w-full" onClick={() => setCupRecoveryOpen(false)}>Vazgeç</Btn>
+          </div>
+        </div>
+      </Sheet>
     </div>
   );
 };

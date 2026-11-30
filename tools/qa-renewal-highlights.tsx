@@ -229,6 +229,31 @@ await act(async () => { g.respondOffer('qa-at-review', true); });
 await clickId('renewal-sign');
 check('İncelemeden sonra oyuncu satılırsa son imza reddedilir', stage() === 'review' && /kadronuzda değil/i.test(q('[role="alert"]')?.textContent ?? '') && g.playerOf(player.id)?.clubId === 'sakarya_vadi' && g.playerOf(player.id)?.contractYears === 1);
 
+// Wage room can change between agreement and final signature, just like cash.
+await mount('market', withContract());
+await click(all<HTMLButtonElement>('button').find((b) => (b.textContent ?? '').startsWith('Diğer')) ?? null, 'Diğer');
+await click(buttonText('Sözleşmeler'), 'Sözleşmeler'); await click(openTarget(), 'Yenile');
+await clickId('renewal-reply-calm'); await clickId('renewal-send'); await clickId('renewal-review');
+const currentRoom = Math.round((g.myClub.wageBudget + (g.budget.wbExtra ?? 0)) * 1000) - g.mySquad.reduce((sum, item) => sum + item.wage, 0);
+if (currentRoom <= 23) throw new Error(`Yenileme maaş değişikliği senaryosunda alan yetersiz: ${currentRoom}`);
+const newSigning: Player = { ...player, id: 'fa-renewal-wage-room', clubId: 'FA', name: 'Maaş Alanı Oyuncusu', foreign: false, wage: 1 };
+let roomPurchase: ReturnType<typeof g.buyPlayer>;
+await act(async () => { roomPurchase = g.buyPlayer(newSigning, 0, currentRoom - 10); });
+await clickId('renewal-sign');
+check('Son kontrolden sonra gerçek transfer maaş alanını tüketirse yenileme imzası yeniden reddedilir', roomPurchase!.ok && stage() === 'review' && /maaş bütçesi/i.test(q('[role="alert"]')?.textContent ?? '') && g.playerOf(player.id)?.contractYears === 1);
+
+// At the offer stage, explain a full cap before making the user try to send.
+await mount('none', withContract());
+const used = g.mySquad.reduce((sum, item) => sum + item.wage, 0);
+const cap = Math.round((g.myClub.wageBudget + (g.budget.wbExtra ?? 0)) * 1000);
+const fullWage = withContract();
+const filler: Player = { ...player, id: 'qa-renewal-filler', name: 'Bordro Dolgusu', wage: Math.max(0, cap - used), foreign: false };
+fullWage.extraSquads[career.clubId] = [...(fullWage.extraSquads[career.clubId] ?? []), filler];
+await mount('market', fullWage);
+await click(all<HTMLButtonElement>('button').find((b) => (b.textContent ?? '').startsWith('Diğer')) ?? null, 'Diğer');
+await click(buttonText('Sözleşmeler'), 'Sözleşmeler'); await click(openTarget(), 'Yenile'); await clickId('renewal-reply-calm');
+check('Maaş tavanı dolu yenilemede teklif önceden engellenir ve mevcut ücretin yerine geçeceği açıklanır', !!byId('renewal-send')?.disabled && /maaş bütçesi aşılıyor/i.test(body()) && /mevcut maaşın yerine geçer/i.test(body()));
+
 // Paths and score: no made-up geometry, no cancelled VAR goal counted.
 const events: DemoMatchEvent[] = [
   { minute: 10, kind: 'goal', side: 'home', text: 'Gerçek ev sahibi golü', path: ['L-D', 'C-M', 'C-A'] },
@@ -321,7 +346,8 @@ const originalTimeout = dom.window.setTimeout.bind(dom.window);
 const originalClearTimeout = dom.window.clearTimeout.bind(dom.window);
 const playbackTimers = new Set<number>();
 (dom.window as any).setTimeout = (callback: TimerHandler, delay?: number, ...args: any[]) => {
-  const id = originalTimeout(callback, delay, ...args); if (delay === 2600) playbackTimers.add(id); return id;
+  // A resumed moment uses its remaining dwell time rather than a fresh 2600 ms.
+  const id = originalTimeout(callback, delay, ...args); if (typeof delay === 'number' && delay >= 1000 && delay <= 2600) playbackTimers.add(id); return id;
 };
 (dom.window as any).clearTimeout = (id: number) => { playbackTimers.delete(id); originalClearTimeout(id); };
 await clickId('highlight-play');

@@ -1,26 +1,37 @@
 // Production match simulation: pure domain state, deterministic commands/events.
 // No React, DOM, timers, persistence or UI callbacks; adapters own scheduling.
 
-import { tickFatigue, isActiveOnPitch, resolveKeeper, type LineupSlot } from '../profiles';
+import { tickFatigue, isActiveOnPitch, keeperAbility, lineupWithKeeperRole, resolveKeeper, type LineupSlot } from '../profiles';
 import { pickSlot, resolvePossessionOwner, resolveStartZone, runPossession, type PossessionContext } from '../possession';
+import { copyPossessionTrace, traceResolvedPossession, type PossessionTrace } from '../possessionTrace';
 import { narrate, shotVisualCue } from '../narrate';
 import { aiDefaultTactic, chooseAiTacticDecision } from '../tactics';
+import { chooseSubstitution } from '../substitutionAi';
 import type { MatchResult, MatchStateEvent, MatchStats, Weather, EngineShot } from './contracts';
-import { normalizeSimulationInput, type SimulationInput } from './simulationInput';
+import { hasManagerV3, hasMatchFlowV5, hasMatchFlowV6, hasMatchFlowV7, hasMatchFlowV8, hasPossessionV4, normalizeSimulationInput, substitutionEntryFitness, type SimulationInput } from './simulationInput';
 import { buildInsights } from '../insights';
 import { autoLineup, teamProfile, type TeamMatchProfile } from '../profiles';
 import { boardToEngine } from '../lineupOrder';
 import type { Player, TacticPlan } from '../../types';
-import { ZONE_XY, type ZoneId } from '../zones';
+import { oppositeZone, ZONE_XY, type ZoneId } from '../zones';
 import { goalLineClearanceCandidate } from '../pitch-ai';
 import { MatchCommandLog } from './commandLog';
 import { EventLog } from './eventLog';
 import { assertMatchStatInvariants, reduceMatchEvents } from './statReducer';
 import type { MatchCommand } from './input';
-import type { AiDecisionTrace, CoreMatchEvent, MatchSide, ShotOutcome, ShotType } from './types';
+import type { AiDecisionTrace, BallControlReason, CoreMatchEvent, MatchSide, ShotOutcome, ShotType } from './types';
 import { makeShotProbabilities, sampleShotOutcome, type ShotProbabilitySet } from './shotModel';
 import { assignReferee, refereeCardProbability, refereePenaltyProbability, type RefereeProfile } from '../referee';
 import { selectSetPieceTaker, type SetPieceRole } from '../setPieces';
+import { boundedMatchRating, cornerShotChance, foulCardBaseChance, penaltyBaseChance, selectCornerReceiver } from '../matchFlow';
+
+const MIN_POSSESSION_SECONDS = 30;
+const POSSESSION_SECONDS_SPREAD = 70;
+const MAX_POSSESSION_TIME_FACTOR = 1.28;
+// Older replays drop a queued request if the next step ends the match. Use
+// the largest possible step to avoid offering that unsafe action, without
+// consuming RNG or altering the historical simulation/command replay.
+const MAX_POSSESSION_STEP_SECONDS = Math.ceil((MIN_POSSESSION_SECONDS + POSSESSION_SECONDS_SPREAD - 1) * MAX_POSSESSION_TIME_FACTOR);
 
 function mulberry32(seed: number) {
   return function () {
@@ -92,16 +103,24 @@ export class SimulationCore {
   private shoutAvailableAt = { home: { pump: 0, cool: 0 }, away: { pump: 0, cool: 0 } };
   private shoutActiveUntil = { home: { pump: -1, cool: -1 }, away: { pump: -1, cool: -1 } };
   private momentumHistory: { minute: number; owner: 'home' | 'away'; pressWin: 'home' | 'away' | null; shot: boolean; xg: number }[] = [];
+  /** Transient: the deterministic replay reconstructs these, never the save schema. */
+  private pendingPressRecovery: { side: MatchSide; zone: ZoneId; playerId: string; eventId: string } | null = null;
+  private pendingBallControl: { side: MatchSide; zone: ZoneId; playerId: string; eventId: string; reason: BallControlReason } | null = null;
+  private pendingHalfKickoff = false;
   private ballZone: ZoneId = 'C-M';
   private ballOwner: 'home' | 'away' = 'home';
   private ballOwnerId: string | null = null;
   private ballHeight = 0;
   private ballPath: ZoneId[] = ['C-M'];
   private ballActorIds: string[] = [];
+  // Presentation observation only: never included in a checkpoint, result or hash.
+  private lastPossessionTrace: PossessionTrace | null = null;
   private lastSubMinute = { home: -1, away: -1 };
-  private pendingSubs: Partial<Record<'home' | 'away', { outId: string; inId: string; halfTime: boolean }[]>> = {};
+  private pendingSubs: Partial<Record<'home' | 'away', { outId: string; inId: string; halfTime: boolean; reuseWindow?: boolean }[]>> = {};
   private pendingTactics: Partial<Record<'home' | 'away', TacticPlan>> = {};
   private aiTacticDecisionBand: Record<'home' | 'away', number> = { home: 0, away: 0 };
+  // Transient replay-derived state: never added to career or checkpoint schema.
+  private aiSubDecisionBand: Record<'home' | 'away', number> = { home: 0, away: 0 };
   private aiDecisionTraces: AiDecisionTrace[] = [];
   private stepContext: { fresh: MatchStateEvent[]; elapsedSeconds: number; stage: 'tactics' | 'home-subs' | 'away-subs' | 'simulate' } | null = null;
   private finished = false;
@@ -132,8 +151,8 @@ export class SimulationCore {
     this.awayLine = autoLineup(input.awaySquad, this.awayTactic.formation, awayIds, riskSet, this.awayTactic.customBench);
     // v0.9.9: iğneyle oynatılanlar %50 kondisyonla başlar (types.ts canPlayWithRisk yorumu)
     for (const l of [this.homeLine, this.awayLine]) for (const sl of l.slots) if (sl && riskSet.has(sl.player.id)) sl.liveFitness = Math.min(50, sl.liveFitness ?? sl.player.fitness);
-    this.homeProf = teamProfile(this.homeLine.slots, this.homeTactic, { home: true, derby: !!input.derby });
-    this.awayProf = teamProfile(this.awayLine.slots, this.awayTactic, { home: false, derby: !!input.derby });
+    this.homeProf = teamProfile(this.homeLine.slots, this.homeTactic, { home: true, derby: !!input.derby, ruleset: input.ruleset });
+    this.awayProf = teamProfile(this.awayLine.slots, this.awayTactic, { home: false, derby: !!input.derby, ruleset: input.ruleset });
     for (const line of [this.homeLine, this.awayLine]) {
       for (const slot of line.slots) this.playerClocks.set(slot.player.id, { playedSeconds: 0, activeSinceSecond: 0, fitnessCurrent: slot.liveFitness });
       for (const player of line.bench) this.playerClocks.set(player.id, { playedSeconds: 0, activeSinceSecond: null, fitnessCurrent: player.fitness });
@@ -152,6 +171,42 @@ export class SimulationCore {
     }
     const refereeTone = this.referee.strictness === 'strict' ? 'katı' : this.referee.strictness === 'lenient' ? 'yumuşak' : 'dengeli';
     this.events.push({ minute: 0, text: `Maç başladı — ${input.homeClub.name} ${this.homeTactic.name} ile sahada. Hakem: ${this.referee.label} (${refereeTone}).`, kind: 'info' });
+    if (hasMatchFlowV5(input.ruleset)) this.prepareKickoff('home', false);
+  }
+
+  /** Record actual control for the next possession; replay reconstructs it from the seed and commands. */
+  private establishBallControl(side: MatchSide, zone: ZoneId, player: LineupSlot | null | undefined, reason: BallControlReason): void {
+    if (!hasMatchFlowV5(this.input.ruleset) || !player || !isActiveOnPitch(player)) return;
+    const slots = side === 'home' ? this.homeLine.slots : this.awayLine.slots;
+    // v7 may pass a temporary goalkeeper-role view; validate against the real
+    // active lineup rather than treating that detached view as a new player.
+    const actual = hasMatchFlowV7(this.input.ruleset)
+      ? slots.find((slot) => slot.player.id === player.player.id && isActiveOnPitch(slot))
+      : slots.includes(player) ? player : undefined;
+    if (!actual) throw new Error('Ball control must belong to an active player on the owning team.');
+    const fact = this.coreEventLog.append({ type: 'BALL_CONTROL', side, playerId: player.player.id, zone, reason, second: this.clockSec, minute: this.minute });
+    this.pendingPressRecovery = null;
+    this.pendingBallControl = { side, zone, playerId: player.player.id, eventId: fact.id, reason };
+    this.ballOwner = side; this.ballOwnerId = player.player.id; this.ballZone = zone;
+    this.ballPath = [zone]; this.ballActorIds = [player.player.id]; this.ballHeight = 0;
+  }
+
+  private prepareKickoff(side: MatchSide, append: boolean): void {
+    if (!hasMatchFlowV5(this.input.ruleset)) return;
+    if (append) this.coreEventLog.append({ type: 'KICK_OFF', side, second: this.clockSec, minute: this.minute });
+    const slots = side === 'home' ? this.homeLine.slots : this.awayLine.slots;
+    const player = slots.find((slot) => isActiveOnPitch(slot) && slot.slotGroup === 'ST')
+      ?? pickSlot(slots, 'C-M') ?? slots.find(isActiveOnPitch);
+    this.establishBallControl(side, 'C-M', player, 'kickoff');
+  }
+
+  private prepareGoalKick(side: MatchSide): void {
+    if (!hasMatchFlowV5(this.input.ruleset)) return;
+    const slots = side === 'home' ? this.homeLine.slots : this.awayLine.slots;
+    const player = (hasMatchFlowV7(this.input.ruleset) ? resolveKeeper(slots, this.input.ruleset)
+      : slots.find((slot) => isActiveOnPitch(slot) && slot.slotGroup === 'GK'))
+      ?? pickSlot(slots, 'C-D') ?? slots.find(isActiveOnPitch);
+    this.establishBallControl(side, 'C-D', player, 'goal_kick');
   }
 
   private startPlayerClock(slot: LineupSlot, second: number): void {
@@ -198,6 +253,17 @@ export class SimulationCore {
       && (this.subWindows[owner] > 0 || this.lastSubMinute[owner] === this.minute || this.htWindowOpen);
   }
 
+  /** Historical replay rules can discard a request when the next boundary
+   * crosses the last used minute or reaches full time. Keep those command
+   * semantics for saved replays, but do not offer an unsafe new UI action. */
+  canOfferSubstitution(owner: MatchSide): boolean {
+    if (!this.canQueueSub(owner)) return false;
+    if (hasMatchFlowV8(this.input.ruleset)) return true;
+    const safeWindow = this.subWindows[owner] > 0 || this.htWindowOpen;
+    const safelyBeforeWhistle = this.clockSec + MAX_POSSESSION_STEP_SECONDS < this.endMinute * 60;
+    return safeWindow && safelyBeforeWhistle;
+  }
+
   /** §11.1 — Queue only a legal player exchange; apply it at the next simulation boundary. */
   queueSub(owner: 'home' | 'away', outId: string, inId: string): boolean {
     if (!this.canQueueSub(owner)) return false;
@@ -208,7 +274,12 @@ export class SimulationCore {
     const halfTime = this.htWindowOpen;
     const queue = this.pendingSubs[owner] ?? [];
     if (queue.some((request) => request.outId === outId || request.inId === inId)) return false;
-    queue.push({ outId, inId, halfTime });
+    // A request accepted in the current opportunity must remain legal even if
+    // the next possession boundary crosses a minute. This flag is derived on
+    // replay from the command's original boundary, not added to the save schema.
+    // Historical rules deliberately retain their original behavior.
+    const reuseWindow = hasMatchFlowV8(this.input.ruleset) && !halfTime && this.lastSubMinute[owner] === this.minute;
+    queue.push({ outId, inId, halfTime, ...(reuseWindow ? { reuseWindow: true } : {}) });
     this.pendingSubs[owner] = queue;
     this.recordCommand(owner, 'SUB_REQUEST', { outId, inId, halfTime });
     return true;
@@ -289,6 +360,55 @@ export class SimulationCore {
     }
   }
 
+  /** Evaluate the opponent at predictable match boundaries and on injury.
+   * Grouping up to two exchanges at the same boundary preserves IFAB windows. */
+  private applyAiSubstitutions(fresh: MatchStateEvent[]): void {
+    const band = this.minute >= 80 ? 80 : this.minute >= 70 ? 70 : this.minute >= 60 ? 60 : 0;
+    for (const side of ['home', 'away'] as const) {
+      if (this.input.userSide === side) continue;
+      const line = side === 'home' ? this.homeLine : this.awayLine;
+      const scheduled = band > this.aiSubDecisionBand[side];
+      if (scheduled) this.aiSubDecisionBand[side] = band;
+      const injury = line.slots.some((slot) => slot.injured && !slot.sentOff);
+      if ((!scheduled && !injury) || !this.canQueueSub(side)) continue;
+      // Emergency decisions can happen outside the three scheduled bands;
+      // normal rotations are grouped so the manager can use more than 3 subs.
+      const limit = scheduled ? 2 : 1;
+      for (let count = 0; count < limit && this.canQueueSub(side); count++) {
+        const home = side === 'home';
+        const selection = chooseSubstitution({
+          slots: line.slots, bench: line.bench, tactic: home ? this.homeTactic : this.awayTactic,
+          minute: this.minute, goalsFor: home ? this.stats.hg : this.stats.ag,
+          goalsAgainst: home ? this.stats.ag : this.stats.hg,
+          home, derby: !!this.input.derby, ruleset: this.input.ruleset, injuryOnly: !scheduled,
+        });
+        if (!selection) break;
+        const outIndex = line.slots.findIndex((slot) => slot.player.id === selection.outId);
+        const replacement = line.bench.find((player) => player.id === selection.inId);
+        if (outIndex < 0 || !replacement) break;
+        const outgoing = line.slots[outIndex];
+        this.stopPlayerClock(outgoing, this.clockSec);
+        this.injuryReturnAt.delete(outgoing.player.id);
+        const incoming: LineupSlot = {
+          player: replacement, slotGroup: outgoing.slotGroup, liveFitness: substitutionEntryFitness(replacement, this.riskIds, this.input.ruleset),
+          yellows: 0, subMinute: this.clockSec / 60,
+          offs: { g: 0, a: 0, shots: 0, saves: 0, yellow: 0, red: 0 },
+        };
+        line.slots[outIndex] = incoming;
+        this.startPlayerClock(incoming, this.clockSec);
+        line.bench = line.bench.filter((player) => player.id !== replacement.id);
+        this.subs[side]--;
+        if (!this.htWindowOpen && this.lastSubMinute[side] !== this.minute) {
+          this.subWindows[side]--; this.lastSubMinute[side] = this.minute;
+        }
+        this.stats.playerRows[replacement.id] = { min: 0, g: 0, a: 0, shots: 0, saves: 0, yellow: 0, red: 0, posGroup: outgoing.slotGroup, endFit: incoming.liveFitness, rating: 6.4, conceded: 0 };
+        this.coreEventLog.append({ type: 'SUBSTITUTION', side, playerOutId: outgoing.player.id, playerInId: replacement.id, second: Math.floor(this.clockSec), minute: this.minute });
+        const reasons = { injury: 'sakatlık', fitness: 'kondisyon', card: 'sarı kart', attack: 'hücum profili', defence: 'savunma profili', quality: 'takım profili' } as const;
+        fresh.push({ minute: this.minute, side, text: `Teknik direktör kararı: ${outgoing.player.name} ≠ ${replacement.name} oyunda (${reasons[selection.reason]}).`, kind: 'sub' });
+      }
+    }
+  }
+
   getInput(): SimulationInput { return this.input; }
   getStepCount(): number { return this.stepCount; }
   getCommandLog(): readonly MatchCommand[] { return this.commandLog.readAll(); }
@@ -307,6 +427,8 @@ export class SimulationCore {
     const p = ZONE_XY[this.ballZone] ?? ZONE_XY['C-M'];
     return { x: p.x, y: p.y, z: this.ballHeight, zone: this.ballZone, owner: this.ballOwner, ownerId: this.ballOwnerId, activeIds: [...this.ballActorIds], path: [...this.ballPath] };
   }
+  /** Last completed possession only; callers cannot mutate the core's copy. */
+  getLastPossessionTrace(): PossessionTrace | null { return copyPossessionTrace(this.lastPossessionTrace); }
   getMomentum(): number {
     const recent = this.momentumHistory.filter((x) => x.minute >= this.minute - 5);
     if (recent.length < 2) return 50;
@@ -369,11 +491,45 @@ export class SimulationCore {
     return true;
   }
   getBench(side: 'home' | 'away'): Player[] { return [...(side === 'home' ? this.homeLine.bench : this.awayLine.bench)]; }
+  /** Derived from the command ledger on replay; never persisted as a new field. */
+  getPendingSubstitutions(side: MatchSide): readonly { outId: string; inId: string }[] {
+    return (this.pendingSubs[side] ?? []).map(({ outId, inId }) => ({ outId, inId }));
+  }
+  /** Recover older checkpoints whose injury prompt was lost before a choice. */
+  getInjuriesAwaitingDecision(side: MatchSide): readonly string[] {
+    const line = side === 'home' ? this.homeLine : this.awayLine;
+    const pendingOut = new Set((this.pendingSubs[side] ?? []).map(({ outId }) => outId));
+    return line.slots.filter((slot) => slot.injured && !slot.sentOff && !this.injuryReturnAt.has(slot.player.id) && !pendingOut.has(slot.player.id))
+      .map((slot) => slot.player.id);
+  }
+  /** Read-only advice; no command, random draw or checkpoint field is created. */
+  getSubstitutionSuggestion(side: MatchSide) {
+    if (!this.canOfferSubstitution(side)) return null;
+    const home = side === 'home';
+    const line = home ? this.homeLine : this.awayLine;
+    const reserved = this.pendingSubs[side] ?? [];
+    const reservedIn = new Set(reserved.map((request) => request.inId));
+    return chooseSubstitution({
+      slots: line.slots, bench: line.bench.filter((player) => !reservedIn.has(player.id)),
+      excludedOutIds: reserved.map((request) => request.outId),
+      tactic: home ? this.homeTactic : this.awayTactic, minute: this.minute,
+      goalsFor: home ? this.stats.hg : this.stats.ag, goalsAgainst: home ? this.stats.ag : this.stats.hg,
+      home, derby: !!this.input.derby, ruleset: this.input.ruleset,
+    });
+  }
   subsLeft(side: 'home' | 'away'): number { return this.subs[side]; }
   windowsLeft(side: 'home' | 'away'): number { return this.subWindows[side]; }
 
+  private addPlayerRating(playerId: string, delta: number): void {
+    const row = this.stats.playerRows[playerId];
+    row.rating += delta;
+    // Ratings are a presentation/statistical scale, not a score correction.
+    // Earlier checkpoint replays retain their original unbounded values.
+    if (hasMatchFlowV6(this.input.ruleset)) row.rating = boundedMatchRating(row.rating);
+  }
+
   private resolveRestartShot(args: {
-    side: MatchSide; zone: ZoneId; taker: LineupSlot; keeper?: LineupSlot;
+    side: MatchSide; zone: ZoneId; taker: LineupSlot; keeper?: LineupSlot; assister?: LineupSlot;
     shotType: 'free_kick' | 'penalty' | 'corner'; rawGoalProbability: number; saveShare: number; fresh: MatchStateEvent[];
   }): { shotId: string; outcome: ShotOutcome } {
     const probabilities = makeShotProbabilities(args.rawGoalProbability, { saveShare: args.saveShare, woodworkShare: 0.02 });
@@ -382,9 +538,10 @@ export class SimulationCore {
     else { this.stats.shotsA++; this.stats.xgA += probabilities.pGoal; }
     this.stats.playerRows[args.taker.player.id].shots++;
     const shotId = this.recordShotFact({
-      // Core log yalnız sahadaki aktörleri yazar: GK tedavi/kırmızı kart nedeniyle dışarıdaysa aktör kimliği yok;
-      // istatistiksel sorumluluk ise birincil GK slotunda kalır (keeperOfRecordId).
+      // v1–v6 preserve their historical keeper-of-record. In v7 the selected
+      // keeper is an active player, including a temporary outfield replacement.
       side: args.side, shooterId: args.taker.player.id,
+      ...(args.assister && args.assister.player.id !== args.taker.player.id ? { assisterId: args.assister.player.id } : {}),
       goalkeeperId: args.keeper && isActiveOnPitch(args.keeper) ? args.keeper.player.id : undefined,
       keeperOfRecordId: args.keeper?.player.id,
       shotType: args.shotType, zone: args.zone, probabilities, outcome,
@@ -397,21 +554,45 @@ export class SimulationCore {
     if (outcome === 'goal') {
       this.stats[args.side === 'home' ? 'hg' : 'ag']++;
       if (args.side === 'home') this.stats.onH++; else this.stats.onA++;
-      const scorer = this.stats.playerRows[args.taker.player.id]; scorer.g++; scorer.rating += 0.8;
+      const scorer = this.stats.playerRows[args.taker.player.id]; scorer.g++; this.addPlayerRating(args.taker.player.id, 0.8);
+      const assister = args.assister && args.assister.player.id !== args.taker.player.id ? args.assister : undefined;
+      if (assister) { const row = this.stats.playerRows[assister.player.id]; row.a++; this.addPlayerRating(assister.player.id, 0.4); }
       if (args.keeper) this.stats.playerRows[args.keeper.player.id].conceded++;
-      args.fresh.push({ minute: this.minute, side: args.side, text: `GOOOL! ${args.taker.player.name} ${args.shotType === 'penalty' ? 'penaltıyı' : args.shotType === 'corner' ? 'korneri' : 'serbest vuruşu'} gole çevirdi.`, kind: 'goal', scorerId: args.taker.player.id });
+      const text = args.shotType === 'corner' && assister
+        ? `GOOOL! ${assister.player.name} ortaladı, ${args.taker.player.name} kornerden golü attı.`
+        : `GOOOL! ${args.taker.player.name} ${args.shotType === 'penalty' ? 'penaltıyı' : args.shotType === 'corner' ? 'korneri' : 'serbest vuruşu'} gole çevirdi.`;
+      args.fresh.push({ minute: this.minute, side: args.side, text, kind: 'goal', scorerId: args.taker.player.id, ...(assister ? { assisterId: assister.player.id } : {}) });
     } else if (outcome === 'save') {
       if (args.side === 'home') { this.stats.onH++; this.stats.savesA++; } else { this.stats.onA++; this.stats.savesH++; }
-      if (args.keeper) { this.stats.playerRows[args.keeper.player.id].saves++; this.stats.playerRows[args.keeper.player.id].rating += 0.1; }
-      args.fresh.push({ minute: this.minute, side: defendingSide, text: `${args.keeper?.player.name ?? 'Kaleci'} ${args.shotType === 'penalty' ? 'penaltıyı' : args.shotType === 'corner' ? 'korneri' : 'serbest vuruşu'} kurtardı.`, kind: 'save', playerId: args.keeper?.player.id });
+      if (args.keeper) { this.stats.playerRows[args.keeper.player.id].saves++; this.addPlayerRating(args.keeper.player.id, 0.1); }
+      const canNameKeeper = !hasMatchFlowV5(this.input.ruleset) || (!!args.keeper && isActiveOnPitch(args.keeper));
+      const text = !canNameKeeper
+        ? `${args.taker.player.name} vurdu; vuruş kurtarıldı.`
+        : args.shotType === 'corner' && args.assister
+          ? `${args.taker.player.name} kornerden vurdu; ${args.keeper?.player.name ?? 'kaleci'} kurtardı.`
+          : `${args.keeper?.player.name ?? 'Kaleci'} ${args.shotType === 'penalty' ? 'penaltıyı' : args.shotType === 'corner' ? 'korneri' : 'serbest vuruşu'} kurtardı.`;
+      // Historical keeper-of-record may be off the pitch. v7 uses only the
+      // active keeper; earlier match accounts remain frozen for replay.
+      args.fresh.push({ minute: this.minute, side: defendingSide, text, kind: 'save', playerId: canNameKeeper ? args.keeper?.player.id : undefined });
     } else if (outcome === 'woodwork') {
-      args.fresh.push({ minute: this.minute, side: args.side, text: `${args.taker.player.name} ${args.shotType === 'penalty' ? 'penaltıyı' : args.shotType === 'corner' ? 'korneri' : 'serbest vuruşu'} direğe gönderdi.`, kind: 'info' });
+      const text = args.shotType === 'corner' && args.assister
+        ? `${args.taker.player.name} kornerden gelen topu direğe gönderdi.`
+        : `${args.taker.player.name} ${args.shotType === 'penalty' ? 'penaltıyı' : args.shotType === 'corner' ? 'korneri' : 'serbest vuruşu'} direğe gönderdi.`;
+      args.fresh.push({ minute: this.minute, side: args.side, text, kind: 'info' });
     } else if (outcome === 'blocked') {
       args.fresh.push({ minute: this.minute, side: args.side, text: `${args.taker.player.name} vuruşu savunmadan döndü.`, kind: 'danger' });
     } else {
       args.fresh.push({ minute: this.minute, side: args.side, text: `${args.taker.player.name} vuruşu kaleyi bulmadı.`, kind: 'info' });
     }
     return { shotId, outcome };
+  }
+
+  /** Once no corner follows, only a keeper-held save or a miss gives a known restart. */
+  private continueAfterRestartShot(side: MatchSide, zone: ZoneId, outcome: ShotOutcome, keeper?: LineupSlot): void {
+    if (!hasMatchFlowV5(this.input.ruleset)) return;
+    const defendingSide = side === 'home' ? 'away' : 'home';
+    if (outcome === 'save' && keeper && isActiveOnPitch(keeper)) this.establishBallControl(defendingSide, oppositeZone(zone), keeper, 'keeper_claim');
+    else if (outcome === 'off_target') this.prepareGoalKick(defendingSide);
   }
 
   private awardCorner(side: MatchSide, slots: LineupSlot[], tactic: TacticPlan, zone: ZoneId, sourceShotId: string, fresh: MatchStateEvent[]): boolean {
@@ -427,11 +608,31 @@ export class SimulationCore {
     fresh.push({ minute: this.minute, side, text: `Korner: ${taker.slot.player.name} topun başında.`, kind: 'corner', playerId: taker.slot.player.id });
     const attackingProfile = side === 'home' ? this.homeProf : this.awayProf;
     const defendingProfile = side === 'home' ? this.awayProf : this.homeProf;
-    const defendingSlots = side === 'home' ? this.awayLine.slots : this.homeLine.slots;
-    const keeper = resolveKeeper(defendingSlots);
+    const defendingSlots = lineupWithKeeperRole(side === 'home' ? this.awayLine.slots : this.homeLine.slots, this.input.ruleset);
+    const keeper = resolveKeeper(defendingSlots, this.input.ruleset);
     const setXG = Math.max(0.015, Math.min(0.09, 0.035 + (attackingProfile.setAtt - defendingProfile.setDef) * 0.001));
-    const rawGoalProbability = Math.max(0.01, Math.min(0.5, setXG * 0.7 * this.goalPaceMul));
-    this.resolveRestartShot({ side, zone, taker: taker.slot, keeper, shotType: 'corner', rawGoalProbability, saveShare: keeper ? 0.35 : 0, fresh });
+    if (hasMatchFlowV5(this.input.ruleset)) {
+      const receiver = selectCornerReceiver(slots, taker.slot.player.id, this.rng);
+      if (receiver && this.rng() < cornerShotChance(attackingProfile.setAtt, defendingProfile.setDef)) {
+        // A shot follows a delivery to another real player; the taker is the
+        // assist candidate, not a fictitious direct-from-corner shooter.
+        const shotZone: ZoneId = 'C-A';
+        const rawGoalProbability = Math.max(0.015, Math.min(0.15, setXG * 1.7 * this.goalPaceMul));
+        const result = this.resolveRestartShot({ side, zone: shotZone, taker: receiver, assister: taker.slot, keeper, shotType: 'corner', rawGoalProbability, saveShare: keeper ? 0.35 : 0, fresh });
+        this.continueAfterRestartShot(side, shotZone, result.outcome, keeper);
+      } else {
+        const defendingSide = side === 'home' ? 'away' : 'home';
+        const clearer = pickSlot(defendingSlots, 'C-D') ?? defendingSlots.find(isActiveOnPitch);
+        fresh.push({ minute: this.minute, side: defendingSide,
+          text: clearer ? `${clearer.player.name} korneri uzaklaştırdı; şut çıkmadı.` : 'Kornerden şut çıkmadı.',
+          kind: 'info', ...(clearer ? { playerId: clearer.player.id } : {}) });
+        this.establishBallControl(defendingSide, 'C-D', clearer, 'corner_clearance');
+      }
+    } else {
+      // v1–v4 retain their recorded restart behavior and RNG sequence.
+      const rawGoalProbability = Math.max(0.01, Math.min(0.5, setXG * 0.7 * this.goalPaceMul));
+      this.resolveRestartShot({ side, zone, taker: taker.slot, keeper, shotType: 'corner', rawGoalProbability, saveShare: keeper ? 0.35 : 0, fresh });
+    }
     return true;
   }
 
@@ -470,6 +671,7 @@ export class SimulationCore {
         this.coreEventLog.append({ type: 'GOAL_DISALLOWED', side: args.side, shotId, reason: 'offside', second, minute });
       } else {
         this.coreEventLog.append({ type: 'GOAL_CONFIRMED', side: args.side, shotId, scorerId: args.shooterId, ...(args.assisterId ? { assisterId: args.assisterId } : {}), second, minute });
+        if (hasMatchFlowV5(this.input.ruleset)) this.prepareKickoff(args.side === 'home' ? 'away' : 'home', true);
       }
     }
     return shotId;
@@ -508,6 +710,10 @@ export class SimulationCore {
     this.stats.cornersH = summary.home.corners; this.stats.cornersA = summary.away.corners;
     this.stats.yellowH = summary.home.yellowCards; this.stats.yellowA = summary.away.yellowCards;
     this.stats.redH = summary.home.redCards; this.stats.redA = summary.away.redCards;
+    if (hasPossessionV4(this.input.ruleset)) {
+      if (summary.home.pressWins !== this.stats.pressWinsH || summary.away.pressWins !== this.stats.pressWinsA) throw new Error('Press-recovery ledger/stat mismatch.');
+      this.stats.pressWinsH = summary.home.pressWins; this.stats.pressWinsA = summary.away.pressWins;
+    }
     for (const [playerId, row] of Object.entries(this.stats.playerRows)) {
       const derived = summary.players[playerId] ?? { goals: 0, assists: 0, shots: 0, saves: 0, yellowCards: 0, redCards: 0 };
       if (row.g !== derived.goals || row.a !== derived.assists || row.shots !== derived.shots || row.saves !== derived.saves || row.yellow !== derived.yellowCards || row.red !== derived.redCards) {
@@ -520,30 +726,66 @@ export class SimulationCore {
   /** Start one deterministic possession. An adapter can supply legacy commands at the exposed boundaries. */
   beginStep(): { ready: true } | { ready: false; events: MatchStateEvent[] } {
     if (this.stepContext) throw new Error('A simulation step is already in progress.');
+    this.lastPossessionTrace = null;
     if (this.done) return { ready: false, events: [] };
     this.stepCount++;
     const fresh: MatchStateEvent[] = [];
 
     const previousSecond = this.clockSec;
     if (this.htWindowOpen) this.htWindowOpen = false;
-    const stepSeconds = 30 + Math.floor(this.rng() * 70);
+    const baseSeconds = MIN_POSSESSION_SECONDS + Math.floor(this.rng() * POSSESSION_SECONDS_SPREAD);
+    // Equal wall-clock allocation to every coarse chain made a stronger team
+    // spend *less* time on the ball simply because it won more turnovers.
+    // Scale only the time of an already-established controlling team; never
+    // reroll its ownership. The bounded factor is a tuning hypothesis, not a
+    // post-match edit, and historical clocks retain their original sequence.
+    const controller = hasMatchFlowV5(this.input.ruleset) ? (this.pendingPressRecovery ?? this.pendingBallControl)?.side : undefined;
+    const own = controller === 'home' ? this.homeProf : this.awayProf;
+    const other = controller === 'home' ? this.awayProf : this.homeProf;
+    const controlGap = controller ? (own.buildUp + own.midfield - other.buildUp - other.midfield) / 2 : 0;
+    const timeFactor = Math.max(0.72, Math.min(MAX_POSSESSION_TIME_FACTOR, 1 + controlGap * 0.014));
+    const stepSeconds = controller ? Math.max(20, Math.round(baseSeconds * timeFactor)) : baseSeconds;
     const fullTimeSecond = this.endMinute * 60;
+    // A user can approve a substitution at a real late-match decision while
+    // the next simulated possession would end at the whistle. Apply that
+    // already-accepted request at the current boundary before advancing the
+    // remaining time, rather than silently losing it at full time. Old rules
+    // retain their original replay behavior.
+    if (hasMatchFlowV8(this.input.ruleset) && previousSecond + stepSeconds >= fullTimeSecond) {
+      this.applyPendingSubstitutions('home', fresh);
+      this.applyPendingSubstitutions('away', fresh);
+    }
     this.clockSec = Math.min(fullTimeSecond, previousSecond + stepSeconds);
-    const elapsedSeconds = this.clockSec - previousSecond;
+    const wholeElapsedSeconds = this.clockSec - previousSecond;
+    let elapsedSeconds = wholeElapsedSeconds;
     this.minute = Math.floor(this.clockSec / 60);
 
     if (!this.htReached && previousSecond < 45 * 60 && this.clockSec >= 45 * 60) {
+      if (hasMatchFlowV5(this.input.ruleset)) {
+        // Time before the whistle belongs to the last known controller, not
+        // the side that restarts the second half.
+        const beforeWhistle = 45 * 60 - previousSecond;
+        if (beforeWhistle > 0) this.coreEventLog.append({ type: 'POSSESSION_ENDED', side: this.ballOwner, durationSeconds: beforeWhistle, second: 45 * 60, minute: 45 });
+        elapsedSeconds -= beforeWhistle;
+      }
+      // A recovery immediately before the interval does not override the restart.
+      this.pendingPressRecovery = null;
+      this.pendingBallControl = null;
       this.coreEventLog.append({ type: 'HALF_TIME', second: 45 * 60, minute: 45 });
-      this.coreEventLog.append({ type: 'KICK_OFF', side: 'away', second: 45 * 60, minute: 45 });
+      if (hasMatchFlowV5(this.input.ruleset)) this.pendingHalfKickoff = true;
+      else this.coreEventLog.append({ type: 'KICK_OFF', side: 'away', second: 45 * 60, minute: 45 });
       fresh.push({ minute: 45, text: 'İlk yarı sona erdi.', kind: 'half' });
       this.htReached = true;
       this.htWindowOpen = true;
     }
-    this.applyFatigueForElapsedSeconds(elapsedSeconds);
+    this.applyFatigueForElapsedSeconds(wholeElapsedSeconds);
     if (this.clockSec >= fullTimeSecond) {
       if (elapsedSeconds > 0) this.coreEventLog.append({ type: 'POSSESSION_ENDED', side: this.ballOwner, durationSeconds: elapsedSeconds, second: this.clockSec, minute: this.endMinute });
+      // The terminal boundary bypasses completeStep(), which normally commits
+      // fresh presentation events. Preserve any late approved substitutions.
+      this.events.push(...fresh);
       this.finish();
-      return { ready: false, events: [{ minute: this.endMinute, text: 'Maç sona erdi.', kind: 'half' }] };
+      return { ready: false, events: [...fresh.map(copyPresentationEvent), { minute: this.endMinute, text: 'Maç sona erdi.', kind: 'half' }] };
     }
 
     for (const [playerId, returnSecond] of this.injuryReturnAt) {
@@ -571,8 +813,8 @@ export class SimulationCore {
       if (pending) {
         const outPhase = this.minute >= 0;
         if (outPhase) {
-          if (side === 'home') { this.homeTactic = pending; this.homeProf = teamProfile(this.homeLine.slots, this.homeTactic, { home: true, derby: !!this.input.derby }); }
-          else { this.awayTactic = pending; this.awayProf = teamProfile(this.awayLine.slots, this.awayTactic, { home: false, derby: !!this.input.derby }); }
+          if (side === 'home') { this.homeTactic = pending; this.homeProf = teamProfile(this.homeLine.slots, this.homeTactic, { home: true, derby: !!this.input.derby, ruleset: this.input.ruleset }); }
+          else { this.awayTactic = pending; this.awayProf = teamProfile(this.awayLine.slots, this.awayTactic, { home: false, derby: !!this.input.derby, ruleset: this.input.ruleset }); }
           this.pendingTactics[side] = undefined;
           fresh.push({ minute: this.minute, text: `${side === 'home' ? this.input.homeClub.short : this.input.awayClub.short}: ${pending.name} planına geçildi.`, kind: 'info', side });
         }
@@ -582,37 +824,42 @@ export class SimulationCore {
     context.stage = 'home-subs';
   }
 
+  private applyPendingSubstitutions(side: MatchSide, fresh: MatchStateEvent[]): void {
+    const requests = this.pendingSubs[side] ?? [];
+    if (!requests.length) return;
+    const line = side === 'home' ? this.homeLine : this.awayLine;
+    for (const req of requests) {
+      const outIdx = line.slots.findIndex((s) => s.player.id === req.outId);
+      const inP = line.bench.find((p) => p.id === req.inId);
+      const windowNeeded = !req.halfTime && !req.reuseWindow && this.lastSubMinute[side] !== this.minute;
+      if (outIdx >= 0 && inP && !line.slots[outIdx].sentOff && this.subs[side] > 0 && !(windowNeeded && this.subWindows[side] <= 0)) {
+        const old = line.slots[outIdx];
+        this.stopPlayerClock(old, this.clockSec);
+        const incoming: LineupSlot = { player: inP, slotGroup: old.slotGroup, liveFitness: substitutionEntryFitness(inP, this.riskIds, this.input.ruleset), yellows: 0, subMinute: this.clockSec / 60, offs: { g: 0, a: 0, shots: 0, saves: 0, yellow: 0, red: 0 } };
+        line.slots[outIdx] = incoming;
+        this.startPlayerClock(incoming, this.clockSec);
+        line.bench = line.bench.filter((p) => p.id !== inP.id);
+        this.subs[side]--;
+        if (windowNeeded) { this.subWindows[side]--; this.lastSubMinute[side] = this.minute; }
+        this.stats.playerRows[inP.id] = { min: 0, g: 0, a: 0, shots: 0, saves: 0, yellow: 0, red: 0, posGroup: old.slotGroup, endFit: incoming.liveFitness, rating: 6.4, conceded: 0 };
+        if (hasManagerV3(this.input.ruleset)) {
+          this.coreEventLog.append({ type: 'SUBSTITUTION', side, playerOutId: old.player.id, playerInId: inP.id, second: Math.floor(this.clockSec), minute: this.minute });
+        }
+        const profUpdate = side === 'home' ? () => { this.homeProf = teamProfile(this.homeLine.slots, this.homeTactic, { home: true, derby: !!this.input.derby, ruleset: this.input.ruleset }); } : () => { this.awayProf = teamProfile(this.awayLine.slots, this.awayTactic, { home: false, derby: !!this.input.derby, ruleset: this.input.ruleset }); };
+        profUpdate();
+        fresh.push({ minute: this.minute, side, text: `Değişiklik: ${old.player.name} ≠ ${inP.name} oyunda. (${5 - this.subs[side]}/5 · durak ${3 - this.subWindows[side]}/3)`, kind: 'sub' });
+      } else if (windowNeeded && this.subWindows[side] <= 0) {
+        fresh.push({ minute: this.minute, side, text: 'IFAB kuralı: değişiklik durakları doldu (3/3) — işlem iptal.', kind: 'info' });
+      }
+    }
+    this.pendingSubs[side] = undefined;
+  }
+
   /** IFAB substitutions are applied in the same side order as the old adapter. */
   applySubstitutionBoundary(side: MatchSide): void {
     const context = this.stepContext;
     if (!context || context.stage !== `${side}-subs`) throw new Error('Substitution boundary is not ready.');
-    const { fresh } = context;
-    const requests = this.pendingSubs[side] ?? [];
-      if (requests.length) {
-        const line = side === 'home' ? this.homeLine : this.awayLine;
-        for (const req of requests) {
-          const outIdx = line.slots.findIndex((s) => s.player.id === req.outId);
-          const inP = line.bench.find((p) => p.id === req.inId);
-          const windowNeeded = !req.halfTime && this.lastSubMinute[side] !== this.minute;
-          if (outIdx >= 0 && inP && !line.slots[outIdx].sentOff && this.subs[side] > 0 && !(windowNeeded && this.subWindows[side] <= 0)) {
-            const old = line.slots[outIdx];
-            this.stopPlayerClock(old, this.clockSec);
-            const incoming: LineupSlot = { player: inP, slotGroup: old.slotGroup, liveFitness: inP.fitness, yellows: 0, subMinute: this.clockSec / 60, offs: { g: 0, a: 0, shots: 0, saves: 0, yellow: 0, red: 0 } };
-            line.slots[outIdx] = incoming;
-            this.startPlayerClock(incoming, this.clockSec);
-            line.bench = line.bench.filter((p) => p.id !== inP.id);
-            this.subs[side]--;
-            if (windowNeeded) { this.subWindows[side]--; this.lastSubMinute[side] = this.minute; }
-            this.stats.playerRows[inP.id] = { min: 0, g: 0, a: 0, shots: 0, saves: 0, yellow: 0, red: 0, posGroup: old.slotGroup, endFit: incoming.liveFitness, rating: 6.4, conceded: 0 };
-            const profUpdate = side === 'home' ? () => { this.homeProf = teamProfile(this.homeLine.slots, this.homeTactic, { home: true, derby: !!this.input.derby }); } : () => { this.awayProf = teamProfile(this.awayLine.slots, this.awayTactic, { home: false, derby: !!this.input.derby }); };
-            profUpdate();
-            fresh.push({ minute: this.minute, side, text: `Değişiklik: ${old.player.name} ≠ ${inP.name} oyunda. (${5 - this.subs[side]}/5 · durak ${3 - this.subWindows[side]}/3)`, kind: 'sub' });
-          } else if (windowNeeded && this.subWindows[side] <= 0) {
-            fresh.push({ minute: this.minute, side, text: 'IFAB kuralı: değişiklik durakları doldu (3/3) — işlem iptal.', kind: 'info' });
-          }
-        }
-        this.pendingSubs[side] = undefined;
-      }
+    this.applyPendingSubstitutions(side, context.fresh);
     context.stage = side === 'home' ? 'away-subs' : 'simulate';
   }
 
@@ -623,8 +870,12 @@ export class SimulationCore {
     // A failure in the possession itself leaves the core able to resume as before.
     this.stepContext = null;
 
-    // Dalga 5: AI otomatik değişiklik — 62/72/82. dakika civarı yorgun (<62) oyuncu tazelenir (eş güç ±5, kullanıcı tarafına karışmaz)
-    if (this.minute >= 61 && this.rng() < 0.06) {
+    // Preserve the historical RNG draw at the same boundary. The v3 manager
+    // uses deterministic observations instead of making its decision on a roll.
+    const legacySubDraw = this.minute >= 61 && this.rng() < 0.06;
+    if (hasManagerV3(this.input.ruleset)) this.applyAiSubstitutions(fresh);
+    // Historical checkpoints must keep their original manager behavior exactly.
+    else if (legacySubDraw) {
       for (const side of ['home', 'away'] as const) {
         if (this.input.userSide && side === this.input.userSide) continue; // kullanıcı tarafına AI karışmaz
         const line = side === 'home' ? this.homeLine : this.awayLine;
@@ -635,22 +886,29 @@ export class SimulationCore {
         if (!repl || repl.ratings.gen < tired.player.ratings.gen - 5) continue;
         const outIdx = line.slots.findIndex((s) => s.player.id === tired.player.id);
         this.stopPlayerClock(tired, this.clockSec);
-        const incoming: LineupSlot = { player: repl, slotGroup: tired.slotGroup, liveFitness: repl.fitness, yellows: 0, subMinute: this.clockSec / 60, offs: { g: 0, a: 0, shots: 0, saves: 0, yellow: 0, red: 0 } };
+        const incoming: LineupSlot = { player: repl, slotGroup: tired.slotGroup, liveFitness: substitutionEntryFitness(repl, this.riskIds, this.input.ruleset), yellows: 0, subMinute: this.clockSec / 60, offs: { g: 0, a: 0, shots: 0, saves: 0, yellow: 0, red: 0 } };
         line.slots[outIdx] = incoming;
         this.startPlayerClock(incoming, this.clockSec);
         line.bench = line.bench.filter((p) => p.id !== repl.id);
         this.subs[side]--;
         if (this.lastSubMinute[side] !== this.minute) { this.subWindows[side]--; this.lastSubMinute[side] = this.minute; }
         this.stats.playerRows[repl.id] = { min: 0, g: 0, a: 0, shots: 0, saves: 0, yellow: 0, red: 0, posGroup: tired.slotGroup, endFit: incoming.liveFitness, rating: 6.4, conceded: 0 };
-        if (side === 'home') this.homeProf = teamProfile(this.homeLine.slots, this.homeTactic, { home: true, derby: !!this.input.derby });
-        else this.awayProf = teamProfile(this.awayLine.slots, this.awayTactic, { home: false, derby: !!this.input.derby });
+        if (side === 'home') this.homeProf = teamProfile(this.homeLine.slots, this.homeTactic, { home: true, derby: !!this.input.derby, ruleset: this.input.ruleset });
+        else this.awayProf = teamProfile(this.awayLine.slots, this.awayTactic, { home: false, derby: !!this.input.derby, ruleset: this.input.ruleset });
         fresh.push({ minute: this.minute, side, text: `Teknik direktör kararı: ${tired.player.name} ≠ ${repl.name} oyunda.`, kind: 'sub' });
       }
     }
 
+    // Select the second-half kickoff player only after halftime substitutions;
+    // a substituted player must not be recorded as taking the restart.
+    if (this.pendingHalfKickoff) {
+      this.pendingHalfKickoff = false;
+      this.prepareKickoff('away', true);
+    }
+
     // Profiller her adımda kondisyonu ve aktif kenar talimatlarını yansıtır.
-    this.homeProf = teamProfile(this.homeLine.slots, this.homeTactic, { home: true, derby: !!this.input.derby });
-    this.awayProf = teamProfile(this.awayLine.slots, this.awayTactic, { home: false, derby: !!this.input.derby });
+    this.homeProf = teamProfile(this.homeLine.slots, this.homeTactic, { home: true, derby: !!this.input.derby, ruleset: this.input.ruleset });
+    this.awayProf = teamProfile(this.awayLine.slots, this.awayTactic, { home: false, derby: !!this.input.derby, ruleset: this.input.ruleset });
     const applyTalk = (side: 'home' | 'away') => {
       const profile = side === 'home' ? this.homeProf : this.awayProf;
       const choice = this.teamTalkChoice[side];
@@ -665,24 +923,55 @@ export class SimulationCore {
       if (this.protestBoostUntil[side] >= this.minute) { prof.midfield = Math.min(100, prof.midfield + 15); prof.press = Math.min(100, prof.press + 15); prof.transition = Math.min(100, prof.transition + 15); }
     }
 
-    // Possession döngüsü (§6.3)
+    // v4 carries a press recovery; v5 also carries a witnessed turnover,
+    // restart or retained ball. Both are transient and reconstructed on replay.
+    const recovery = hasPossessionV4(this.input.ruleset) ? this.pendingPressRecovery : null;
+    const control = hasMatchFlowV5(this.input.ruleset) ? this.pendingBallControl : null;
+    this.pendingPressRecovery = null;
+    this.pendingBallControl = null;
+    const previousControl = recovery ?? control;
     const ctx: PossessionContext = {
       minute: this.minute, homeScore: this.stats.hg, awayScore: this.stats.ag,
       rng: this.rng, jitter: this.jitter, goalPaceMul: this.goalPaceMul, weather: this.weather,
+      ruleset: this.input.ruleset, ...(previousControl ? { recoveryHolderId: previousControl.playerId } : {}),
+      ...(hasMatchFlowV5(this.input.ruleset) ? { counterAttack: !!recovery || control?.reason === 'interception' || control?.reason === 'block' } : {}),
     };
-    const owner = resolvePossessionOwner(this.homeProf, this.awayProf, ctx);
+    const owner = previousControl?.side ?? resolvePossessionOwner(this.homeProf, this.awayProf, ctx);
+    // In v7 the same active emergency keeper is treated as a GK in possession,
+    // duels and set pieces; the career lineup itself is not modified.
+    const homeRoles = lineupWithKeeperRole(this.homeLine.slots, this.input.ruleset);
+    const awayRoles = lineupWithKeeperRole(this.awayLine.slots, this.input.ruleset);
     const att = owner === 'home' ?
-      { prof: this.homeProf, tac: this.homeTactic, slots: this.homeLine.slots, club: this.input.homeClub, side: 'home' as const, defs: this.awayLine.slots, bench: this.homeLine.bench } :
-      { prof: this.awayProf, tac: this.awayTactic, slots: this.awayLine.slots, club: this.input.awayClub, side: 'away' as const, defs: this.homeLine.slots, bench: this.awayLine.bench };
-    const defTac = owner === 'home' ? this.awayTactic : this.homeTactic;
-    const wonByPress = this.rng() < Math.max(0, Math.min(0.35, (att.prof.press - (owner === 'home' ? this.awayProf : this.homeProf).buildUp) * 0.003 + 0.08));
-    const start = resolveStartZone(att.prof, this.rng, wonByPress);
+      { prof: this.homeProf, tac: this.homeTactic, slots: homeRoles, club: this.input.homeClub, side: 'home' as const, defs: awayRoles, bench: this.homeLine.bench } :
+      { prof: this.awayProf, tac: this.awayTactic, slots: awayRoles, club: this.input.awayClub, side: 'away' as const, defs: homeRoles, bench: this.homeLine.bench };
+    const defSide: MatchSide = owner === 'home' ? 'away' : 'home';
+    const baseDefTac = owner === 'home' ? this.awayTactic : this.homeTactic;
+    const defTac = hasPossessionV4(this.input.ruleset) && this.shoutActiveUntil[defSide].pump >= this.minute
+      ? { ...baseDefTac, press: 'high' as const } : baseDefTac;
+    let start: ZoneId;
+    if (hasPossessionV4(this.input.ruleset)) {
+      start = previousControl?.zone ?? resolveStartZone(att.prof, this.rng, false);
+    } else {
+      const wonByPress = this.rng() < Math.max(0, Math.min(0.35, (att.prof.press - (owner === 'home' ? this.awayProf : this.homeProf).buildUp) * 0.003 + 0.08));
+      start = resolveStartZone(att.prof, this.rng, wonByPress);
+    }
 
     this.stats.possessionCount++;
     const pumpActive = this.shoutActiveUntil[owner].pump >= this.minute;
     const coolActive = this.shoutActiveUntil[owner].cool >= this.minute;
     const liveTac = pumpActive ? { ...att.tac, press: 'high' as const, tempo: 'high' as const } : coolActive ? { ...att.tac, passRisk: 'safe' as const, tempo: 'low' as const } : att.tac;
     const pos = runPossession(owner, start, att.prof, owner === 'home' ? this.awayProf : this.homeProf, liveTac, defTac, att.slots, att.defs, ctx);
+    let latestBackpass: { passerId: string; passerName: string; receiverId: string; receiverName: string; from: ZoneId; to: ZoneId } | undefined;
+    if (hasPossessionV4(this.input.ruleset)) {
+      let from = pos.start;
+      for (const pass of pos.chain) {
+        if (pass.intent === 'backpass' && pass.toId && pass.toName && pass.fromId !== pass.toId) {
+          latestBackpass = { passerId: pass.fromId, passerName: pass.fromName, receiverId: pass.toId, receiverName: pass.toName, from, to: pass.zone };
+          this.coreEventLog.append({ type: 'BACKPASS_COMPLETED', side: owner, passerId: pass.fromId, receiverId: pass.toId, fromZone: from, toZone: pass.zone, second: this.clockSec, minute: this.minute });
+        }
+        from = pass.zone;
+      }
+    }
     const holder = pos.ballHolder?.player.id ?? pos.chain[pos.chain.length - 1]?.toId ?? pos.chain[pos.chain.length - 1]?.fromId ?? null;
     this.ballOwner = owner; this.ballOwnerId = holder; this.ballZone = pos.end; this.ballPath = [...pos.path];
     this.ballActorIds = [...new Set(pos.chain.flatMap((x) => [x.fromId, x.toId].filter((id): id is string => !!id)))];
@@ -697,9 +986,10 @@ export class SimulationCore {
     if (pos.outcome === 'shot') {
       const shooter = pos.ballHolder ?? pickSlot(att.slots, pos.end, true);
       if (!shooter) throw new Error('A shot outcome requires an available shooter.');
-      const keeperSlot = resolveKeeper(att.defs);
+      const keeperSlot = resolveKeeper(att.defs, this.input.ruleset);
       const attackerEff = (shooter.player.ratings.att + shooter.player.ratings.fiz) / 2;
-      const keeperEff = keeperSlot ? (keeperSlot.player.ratings.kal ?? keeperSlot.player.ratings.gen) : 50;
+      const keeperEff = keeperSlot ? (hasMatchFlowV7(this.input.ruleset) ? keeperAbility(keeperSlot)
+        : (keeperSlot.player.ratings.kal ?? keeperSlot.player.ratings.gen)) : hasMatchFlowV7(this.input.ruleset) ? 0 : 50;
       const attachShotPresentation = (outcome: 'goal' | 'save' | 'miss') => {
         const event = fresh[fresh.length - 1];
         if (!event) return;
@@ -720,10 +1010,14 @@ export class SimulationCore {
       const chaosAdj = 1 + Math.max(0, (62 - matchQ) * 0.038);
       const rawGoalProbability = Math.max(0.01, Math.min(0.72, pos.xgPotential * 0.90 * finAdj * kpAdj * chaosAdj * weatherXF));
       const clearanceCandidate = pos.end.endsWith('-A') ? goalLineClearanceCandidate(att.defs) : null;
+      const blocker = hasMatchFlowV5(this.input.ruleset)
+        ? pickSlot(att.defs, oppositeZone(pos.end)) ?? att.defs.find((slot) => isActiveOnPitch(slot) && slot.slotGroup !== 'GK') : null;
       const probabilities = makeShotProbabilities(rawGoalProbability, {
         goalLineClearanceChance: clearanceCandidate?.chance ?? 0,
-        saveShare: 0.52,
+        // No active player means there is no actor who can make a save.
+        saveShare: hasMatchFlowV7(this.input.ruleset) && !keeperSlot ? 0 : 0.52,
         woodworkShare: 0.02,
+        ...(blocker ? { blockShare: 0.13 } : {}),
       });
       const outcome = sampleShotOutcome(this.rng(), probabilities);
       if (owner === 'home') { this.stats.shotsH++; this.stats.xgH += probabilities.pGoal; }
@@ -734,7 +1028,8 @@ export class SimulationCore {
       const assisterId = pos.lastPasser?.player.id !== shooter.player.id ? pos.lastPasser?.player.id : undefined;
       const record = (resolved: ShotOutcome, varReviewed = false, varDecision?: 'confirmed' | 'overturned') => this.recordShotFact({
         side: owner, shooterId: shooter.player.id, assisterId,
-        // Aktör kimliği yalnız aktif GK için; istatistiksel sorumluluk birincil GK slotunda kalır
+        // Actor is always active. Only older rules retain an off-pitch
+        // statistical keeper-of-record for deterministic historical replay.
         goalkeeperId: keeperSlot && isActiveOnPitch(keeperSlot) ? keeperSlot.player.id : undefined,
         keeperOfRecordId: keeperSlot?.player.id,
         shotType: 'open_play', zone: pos.end, probabilities, outcome: resolved, varReviewed, varDecision,
@@ -747,12 +1042,17 @@ export class SimulationCore {
         if (!onside) {
           this.shotsLog.push({ minute: this.minute, side: owner, zone: pos.end, xg: probabilities.pGoal, outcome: 'miss' });
           fresh.push({ minute: this.minute, side: owner, text: varReviewed ? 'VAR kararı: gol iptal (ofsayt).' : 'Gol iptal edildi.', kind: 'var', shotsAfter: { h: this.stats.shotsH, a: this.stats.shotsA } });
+          if (hasMatchFlowV5(this.input.ruleset)) {
+            const zone = oppositeZone(pos.end);
+            const defender = pickSlot(att.defs, zone) ?? att.defs.find(isActiveOnPitch);
+            this.establishBallControl(defSide, zone, defender, 'offside');
+          }
         } else {
           this.stats[owner === 'home' ? 'hg' : 'ag']++;
           if (owner === 'home') this.stats.onH++; else this.stats.onA++;
           if (keeperSlot) this.stats.playerRows[keeperSlot.player.id].conceded++;
-          const scorer = this.stats.playerRows[shooter.player.id]; scorer.g++; scorer.rating += 0.8;
-          if (assisterId) { const assister = this.stats.playerRows[assisterId]; assister.a++; assister.rating += 0.4; }
+          const scorer = this.stats.playerRows[shooter.player.id]; scorer.g++; this.addPlayerRating(shooter.player.id, 0.8);
+          if (assisterId) { const assister = this.stats.playerRows[assisterId]; assister.a++; this.addPlayerRating(assisterId, 0.4); }
           this.shotsLog.push({ minute: this.minute, side: owner, zone: pos.end, xg: probabilities.pGoal, outcome: 'goal' });
           narrate(fresh, pos, att.club, shooter, this.minute, 'goal', narrCtx);
           attachShotPresentation('goal');
@@ -760,17 +1060,34 @@ export class SimulationCore {
       } else if (outcome === 'save') {
         const shotId = record('save');
         if (owner === 'home') { this.stats.onH++; this.stats.savesA++; } else { this.stats.onA++; this.stats.savesH++; }
-        if (keeperSlot) { this.stats.playerRows[keeperSlot.player.id].saves++; this.stats.playerRows[keeperSlot.player.id].rating += 0.1; }
+        if (keeperSlot) { this.stats.playerRows[keeperSlot.player.id].saves++; this.addPlayerRating(keeperSlot.player.id, 0.1); }
         this.shotsLog.push({ minute: this.minute, side: owner, zone: pos.end, xg: probabilities.pGoal, outcome: 'save' });
         narrate(fresh, pos, att.club, shooter, this.minute, 'save', narrCtx, keeperSlot);
+        if (hasMatchFlowV5(this.input.ruleset) && (!keeperSlot || !isActiveOnPitch(keeperSlot))) {
+          const event = fresh[fresh.length - 1];
+          if (event?.kind === 'save') event.text = `${shooter.player.name} şutunu çekti; vuruş kurtarıldı.`;
+        }
         attachShotPresentation('save');
-        if (this.rng() < 0.12) this.awardCorner(owner, att.slots, att.tac, pos.end, shotId, fresh);
+        const corner = this.rng() < (hasMatchFlowV5(this.input.ruleset) ? 0.32 : 0.12)
+          && this.awardCorner(owner, att.slots, att.tac, pos.end, shotId, fresh);
+        if (!corner) this.continueAfterRestartShot(owner, pos.end, outcome, keeperSlot);
       } else if (outcome === 'blocked') {
         const shotId = record('blocked');
-        if (!clearanceCandidate) throw new Error('Blocked-shot probability requires a goal-line clearance defender.');
+        const linePart = rawGoalProbability * (clearanceCandidate?.chance ?? 0);
+        const lineClearance = !hasMatchFlowV5(this.input.ruleset)
+          || (!!clearanceCandidate && (!blocker || this.rng() < linePart / probabilities.pBlocked));
         this.shotsLog.push({ minute: this.minute, side: owner, zone: pos.end, xg: probabilities.pGoal, outcome: 'clearance' });
-        fresh.push({ minute: this.minute, side: owner, text: `İNANILMAZ MÜDAHALE! ${clearanceCandidate.slot.player.name} topu çizgi üzerinden kornere gönderdi!`, kind: 'danger', path: pos.path, anim: { eventType: 'line_clearance', attackingTeamId: att.club.id, path: pos.path, actors: [shooter.player.id, clearanceCandidate.slot.player.id], outcome: 'clearance' } });
-        this.awardCorner(owner, att.slots, att.tac, pos.end, shotId, fresh);
+        if (lineClearance) {
+          if (!clearanceCandidate) throw new Error('Goal-line clearance requires an active defender.');
+          fresh.push({ minute: this.minute, side: owner, text: `İNANILMAZ MÜDAHALE! ${clearanceCandidate.slot.player.name} topu çizgi üzerinden kornere gönderdi!`, kind: 'danger', path: pos.path, anim: { eventType: 'line_clearance', attackingTeamId: att.club.id, path: pos.path, actors: [shooter.player.id, clearanceCandidate.slot.player.id], outcome: 'clearance' } });
+          this.awardCorner(owner, att.slots, att.tac, pos.end, shotId, fresh);
+        } else {
+          if (!blocker) throw new Error('An ordinary blocked shot requires an active defender.');
+          const corner = this.rng() < 0.45;
+          fresh.push({ minute: this.minute, side: defSide, text: `${blocker.player.name} şutu engelledi${corner ? '; top kornere çıktı.' : ' ve topu kazandı.'}`, kind: 'info', playerId: blocker.player.id });
+          if (corner) this.awardCorner(owner, att.slots, att.tac, pos.end, shotId, fresh);
+          else this.establishBallControl(defSide, oppositeZone(pos.end), blocker, 'block');
+        }
       } else if (outcome === 'woodwork') {
         record('woodwork');
         this.shotsLog.push({ minute: this.minute, side: owner, zone: pos.end, xg: probabilities.pGoal, outcome: 'woodwork' });
@@ -781,6 +1098,7 @@ export class SimulationCore {
         this.shotsLog.push({ minute: this.minute, side: owner, zone: pos.end, xg: probabilities.pGoal, outcome: 'miss' });
         narrate(fresh, pos, att.club, shooter, this.minute, 'miss', narrCtx);
         attachShotPresentation('miss');
+        if (hasMatchFlowV5(this.input.ruleset)) this.prepareGoalKick(defSide);
       }
     } else if (pos.outcome === 'foul') {
       const cardedSide = owner === 'home' ? 'away' : 'home';
@@ -789,7 +1107,8 @@ export class SimulationCore {
       if (this.rng() < 0.55) narrate(fresh, pos, att.club, null, this.minute, 'foulTxt', narrCtx);
 
       const inAttackingThird = pos.end.endsWith('-A');
-      const penaltyAwarded = inAttackingThird && this.rng() < refereePenaltyProbability(0.08, this.referee);
+      const penaltyBase = hasMatchFlowV6(this.input.ruleset) ? penaltyBaseChance(pos.end) : 0.08;
+      const penaltyAwarded = inAttackingThird && this.rng() < refereePenaltyProbability(penaltyBase, this.referee);
       const restartType: 'free_kick' | 'penalty' = penaltyAwarded ? 'penalty' : 'free_kick';
       const setPieceRole: SetPieceRole = penaltyAwarded ? 'penalty' : inAttackingThird ? 'fkShort' : 'fkLong';
       const selectedTaker = selectSetPieceTaker(att.slots, att.tac.setPieces, setPieceRole);
@@ -806,63 +1125,122 @@ export class SimulationCore {
       });
       fresh.push({ minute: this.minute, side: owner, text: penaltyAwarded ? `Hakem penaltı verdi — ${selectedTaker.slot.player.name} beyaz noktada.` : `Hakem serbest vuruş verdi — ${selectedTaker.slot.player.name} kullanacak.`, kind: 'info', path: pos.path, playerId: selectedTaker.slot.player.id });
 
-      const keeper = resolveKeeper(att.defs);
-      if (penaltyAwarded) {
-        const shooterEff = (selectedTaker.slot.player.ratings.att + selectedTaker.slot.player.ratings.fiz) / 2;
-        const keeperEff = keeper ? (keeper.player.ratings.kal ?? keeper.player.ratings.gen) : 50;
-        const conversion = Math.max(0.62, Math.min(0.86, 0.76 + (shooterEff - keeperEff) * 0.002));
-        const result = this.resolveRestartShot({ side: owner, zone: pos.end, taker: selectedTaker.slot, keeper, shotType: 'penalty', rawGoalProbability: conversion, saveShare: keeper ? 0.72 : 0, fresh });
-        if (result.outcome === 'save' && this.rng() < 0.06) this.awardCorner(owner, att.slots, att.tac, pos.end, result.shotId, fresh);
-      } else if (inAttackingThird && this.rng() < 0.35) {
-        const setXG = Math.max(0.015, Math.min(0.09, 0.035 + (att.prof.setAtt - (owner === 'home' ? this.awayProf : this.homeProf).setDef) * 0.001));
-        const rawGoalProbability = Math.max(0.01, Math.min(0.5, setXG * 0.7 * this.goalPaceMul));
-        const result = this.resolveRestartShot({ side: owner, zone: pos.end, taker: selectedTaker.slot, keeper, shotType: 'free_kick', rawGoalProbability, saveShare: keeper ? 0.35 : 0, fresh });
-        if (result.outcome === 'save' && this.rng() < 0.12) this.awardCorner(owner, att.slots, att.tac, pos.end, result.shotId, fresh);
-      }
-
-      const baseCardProbability = Math.min(0.5, (liveTac.press === 'high' ? 0.15 : 0.085) + (this.weather === 'yagmur' ? 0.02 : 0) + (coolActive ? 0.03 : 0));
-      if (this.rng() < refereeCardProbability(baseCardProbability, this.referee)) {
-        const eligibleDefenders = att.defs.filter(isActiveOnPitch);
-        const culprit = pos.fouler && isActiveOnPitch(pos.fouler) ? pos.fouler : eligibleDefenders[Math.floor(this.rng() * Math.min(6, eligibleDefenders.length))];
-        if (culprit && isActiveOnPitch(culprit)) {
-          const directRed = this.rng() < this.referee.directRedChance;
-          if (directRed) {
-            culprit.sentOff = true;
-            this.stopPlayerClock(culprit, this.clockSec);
-            if (cardedSide === 'home') this.stats.redH++; else this.stats.redA++;
-            this.stats.playerRows[culprit.player.id].red++;
-            this.coreEventLog.append({ type: 'RED_CARD', side: cardedSide, playerId: culprit.player.id, reason: 'direct', refereeId: this.referee.id, second: Math.max(0, Math.floor(this.clockSec)), minute: Math.floor(this.minute) });
-            this.suspensions.push({ playerId: culprit.player.id, matches: 3 });
-            fresh.push({ minute: this.minute, side: cardedSide, text: `Direkt kırmızı kart! ${culprit.player.name} oyun dışı.`, kind: 'card', playerId: culprit.player.id, anim: { eventType: 'card', outcome: 'red-direct' } });
-          } else {
-            culprit.yellows++;
-            if (cardedSide === 'home') this.stats.yellowH++; else this.stats.yellowA++;
-            this.stats.playerRows[culprit.player.id].yellow++;
-            this.coreEventLog.append({ type: 'YELLOW_CARD', side: cardedSide, playerId: culprit.player.id, refereeId: this.referee.id, second: Math.max(0, Math.floor(this.clockSec)), minute: Math.floor(this.minute) });
-            if (culprit.yellows >= 2) {
+      const applyFoulCard = () => {
+        const baseCardProbability = hasMatchFlowV5(this.input.ruleset)
+          ? foulCardBaseChance(defTac.press, this.shoutActiveUntil[cardedSide].cool >= this.minute, this.weather)
+          : Math.min(0.5, (liveTac.press === 'high' ? 0.15 : 0.085) + (this.weather === 'yagmur' ? 0.02 : 0) + (coolActive ? 0.03 : 0));
+        if (this.rng() < refereeCardProbability(baseCardProbability, this.referee)) {
+          const eligibleDefenders = att.defs.filter(isActiveOnPitch);
+          const selected = pos.fouler && isActiveOnPitch(pos.fouler) ? pos.fouler : eligibleDefenders[Math.floor(this.rng() * Math.min(6, eligibleDefenders.length))];
+          // Card mutations belong to the real lineup, not a v7 role view.
+          const actualDefenders = cardedSide === 'home' ? this.homeLine.slots : this.awayLine.slots;
+          const culprit = hasMatchFlowV7(this.input.ruleset) && selected
+            ? actualDefenders.find((slot) => slot.player.id === selected.player.id && isActiveOnPitch(slot)) : selected;
+          if (culprit && isActiveOnPitch(culprit)) {
+            const directRed = this.rng() < this.referee.directRedChance;
+            if (directRed) {
               culprit.sentOff = true;
               this.stopPlayerClock(culprit, this.clockSec);
               if (cardedSide === 'home') this.stats.redH++; else this.stats.redA++;
               this.stats.playerRows[culprit.player.id].red++;
-              this.coreEventLog.append({ type: 'RED_CARD', side: cardedSide, playerId: culprit.player.id, reason: 'second_yellow', refereeId: this.referee.id, second: Math.max(0, Math.floor(this.clockSec)), minute: Math.floor(this.minute) });
-              this.suspensions.push({ playerId: culprit.player.id, matches: 1 });
-              fresh.push({ minute: this.minute, side: cardedSide, text: `İkinci sarı → kırmızı! ${culprit.player.name} oyun dışı.`, kind: 'card', playerId: culprit.player.id, anim: { eventType: 'card', outcome: 'red' } });
-              if (cardedSide === 'away') fresh.push({ minute: this.minute + 1, side: 'neutral' as 'home', text: 'Teknik direktör savunmayı sıkılaştırdı.', kind: 'info' });
+              this.coreEventLog.append({ type: 'RED_CARD', side: cardedSide, playerId: culprit.player.id, reason: 'direct', refereeId: this.referee.id, second: Math.max(0, Math.floor(this.clockSec)), minute: Math.floor(this.minute) });
+              this.suspensions.push({ playerId: culprit.player.id, matches: 3 });
+              fresh.push({ minute: this.minute, side: cardedSide, text: `Direkt kırmızı kart! ${culprit.player.name} oyun dışı.`, kind: 'card', playerId: culprit.player.id, anim: { eventType: 'card', outcome: 'red-direct' } });
             } else {
-              fresh.push({ minute: this.minute, side: cardedSide, text: `Sarı kart: ${culprit.player.name}.`, kind: 'card', playerId: culprit.player.id, anim: { eventType: 'card', outcome: 'yellow' } });
+              culprit.yellows++;
+              if (cardedSide === 'home') this.stats.yellowH++; else this.stats.yellowA++;
+              this.stats.playerRows[culprit.player.id].yellow++;
+              this.coreEventLog.append({ type: 'YELLOW_CARD', side: cardedSide, playerId: culprit.player.id, refereeId: this.referee.id, second: Math.max(0, Math.floor(this.clockSec)), minute: Math.floor(this.minute) });
+              if (culprit.yellows >= 2) {
+                culprit.sentOff = true;
+                this.stopPlayerClock(culprit, this.clockSec);
+                if (cardedSide === 'home') this.stats.redH++; else this.stats.redA++;
+                this.stats.playerRows[culprit.player.id].red++;
+                this.coreEventLog.append({ type: 'RED_CARD', side: cardedSide, playerId: culprit.player.id, reason: 'second_yellow', refereeId: this.referee.id, second: Math.max(0, Math.floor(this.clockSec)), minute: Math.floor(this.minute) });
+                this.suspensions.push({ playerId: culprit.player.id, matches: 1 });
+                fresh.push({ minute: this.minute, side: cardedSide, text: `İkinci sarı → kırmızı! ${culprit.player.name} oyun dışı.`, kind: 'card', playerId: culprit.player.id, anim: { eventType: 'card', outcome: 'red' } });
+                // Historical matches included an unrecorded, future-dated
+                // manager claim. v6 presents only actual tactical changes.
+                if (cardedSide === 'away' && !hasMatchFlowV6(this.input.ruleset)) fresh.push({ minute: this.minute + 1, side: 'neutral', text: 'Teknik direktör savunmayı sıkılaştırdı.', kind: 'info' });
+              } else {
+                fresh.push({ minute: this.minute, side: cardedSide, text: `Sarı kart: ${culprit.player.name}.`, kind: 'card', playerId: culprit.player.id, anim: { eventType: 'card', outcome: 'yellow' } });
+              }
             }
           }
         }
+      };
+      if (hasMatchFlowV5(this.input.ruleset)) applyFoulCard();
+
+      // The foul may have just dismissed the previous goalkeeper. Rebuild the
+      // v7 role view before the immediately following restart.
+      const restartDefenders = hasMatchFlowV7(this.input.ruleset)
+        ? lineupWithKeeperRole(cardedSide === 'home' ? this.homeLine.slots : this.awayLine.slots, this.input.ruleset) : att.defs;
+      const keeper = resolveKeeper(restartDefenders, this.input.ruleset);
+      if (penaltyAwarded) {
+        const shooterEff = (selectedTaker.slot.player.ratings.att + selectedTaker.slot.player.ratings.fiz) / 2;
+        const keeperEff = keeper ? (hasMatchFlowV7(this.input.ruleset) ? keeperAbility(keeper)
+          : (keeper.player.ratings.kal ?? keeper.player.ratings.gen)) : hasMatchFlowV7(this.input.ruleset) ? 0 : 50;
+        const conversion = Math.max(0.62, Math.min(0.86, 0.76 + (shooterEff - keeperEff) * 0.002));
+        const result = this.resolveRestartShot({ side: owner, zone: pos.end, taker: selectedTaker.slot, keeper, shotType: 'penalty', rawGoalProbability: conversion, saveShare: keeper ? 0.72 : 0, fresh });
+        const corner = result.outcome === 'save' && this.rng() < 0.06 && this.awardCorner(owner, att.slots, att.tac, pos.end, result.shotId, fresh);
+        if (!corner) this.continueAfterRestartShot(owner, pos.end, result.outcome, keeper);
+      } else if (inAttackingThird && this.rng() < 0.35) {
+        const setXG = Math.max(0.015, Math.min(0.09, 0.035 + (att.prof.setAtt - (owner === 'home' ? this.awayProf : this.homeProf).setDef) * 0.001));
+        const rawGoalProbability = Math.max(0.01, Math.min(0.5, setXG * 0.7 * this.goalPaceMul));
+        const result = this.resolveRestartShot({ side: owner, zone: pos.end, taker: selectedTaker.slot, keeper, shotType: 'free_kick', rawGoalProbability, saveShare: keeper ? 0.35 : 0, fresh });
+        const corner = result.outcome === 'save' && this.rng() < (hasMatchFlowV5(this.input.ruleset) ? 0.32 : 0.12)
+          && this.awardCorner(owner, att.slots, att.tac, pos.end, result.shotId, fresh);
+        if (!corner) this.continueAfterRestartShot(owner, pos.end, result.outcome, keeper);
+      } else if (hasMatchFlowV5(this.input.ruleset)) {
+        this.establishBallControl(owner, pos.end, selectedTaker.slot, 'free_kick');
       }
-    } else if (pos.outcome === 'turnover' && this.rng() < 0.3) {
-      narrate(fresh, pos, att.club, null, this.minute, 'loss', narrCtx);
+
+      if (!hasMatchFlowV5(this.input.ruleset)) applyFoulCard();
+    } else if (pos.outcome === 'turnover') {
+      if (hasMatchFlowV5(this.input.ruleset)) {
+        const zone = oppositeZone(pos.end);
+        // Only the defender who actually contested the lost ball can be
+        // credited. A missing actor leaves the next continuation unresolved.
+        const winner = pos.dispossessedBy;
+        if (winner && isActiveOnPitch(winner)) {
+          this.establishBallControl(defSide, zone, winner, 'interception');
+          if (this.rng() < 0.3) fresh.push({ minute: this.minute, side: defSide, text: `${winner.player.name} topu kazandı.`, kind: 'info', playerId: winner.player.id, path: [zone] });
+        } else {
+          this.ballOwnerId = null; this.ballActorIds = [];
+        }
+      } else if (this.rng() < 0.3) {
+        narrate(fresh, pos, att.club, null, this.minute, 'loss', narrCtx);
+      }
     } else if (pos.outcome === 'dangerous') {
       if (owner === 'home') this.stats.pressWinsA++; else this.stats.pressWinsH++;
-      narrate(fresh, pos, att.club, null, this.minute, 'dangerous', narrCtx);
-    } else if (pos.outcome === 'recycle' && this.rng() < 0.5) {
-      narrate(fresh, pos, att.club, null, this.minute, 'buildup', narrCtx);
-    } else if (pos.outcome === 'time' && this.rng() < 0.4) {
-      narrate(fresh, pos, att.club, null, this.minute, 'time', narrCtx);
+      if (hasPossessionV4(this.input.ruleset)) {
+        const winner = pos.dispossessedBy;
+        const loser = pos.ballHolder;
+        if (!winner || !loser || !isActiveOnPitch(winner) || !isActiveOnPitch(loser)) throw new Error('Press recovery requires two active players.');
+        const side: MatchSide = owner === 'home' ? 'away' : 'home';
+        const zone = oppositeZone(pos.end);
+        const club = side === 'home' ? this.input.homeClub : this.input.awayClub;
+        const fact = this.coreEventLog.append({ type: 'PRESS_RECOVERY', side, playerId: winner.player.id, dispossessedId: loser.player.id, zone, second: this.clockSec, minute: this.minute });
+        this.pendingPressRecovery = { side, zone, playerId: winner.player.id, eventId: fact.id };
+        // The completed step now has the ball on the winning side. The losing
+        // team's earlier route is not relabeled as the winner's movement.
+        this.ballOwner = side; this.ballOwnerId = winner.player.id; this.ballZone = zone;
+        this.ballPath = [zone]; this.ballActorIds = [winner.player.id]; this.ballHeight = 0;
+        fresh.push({ minute: this.minute, side, text: `${winner.player.name}, ${loser.player.name} karşısında presle topu kazandı.`, kind: 'info', path: [zone], playerId: winner.player.id, anim: { eventType: 'routine', attackingTeamId: club.id, path: [zone], actors: [winner.player.id] } });
+      } else {
+        narrate(fresh, pos, att.club, null, this.minute, 'dangerous', narrCtx);
+      }
+    } else if (pos.outcome === 'recycle') {
+      if (hasMatchFlowV5(this.input.ruleset)) this.establishBallControl(owner, pos.end, pos.ballHolder, 'recycle');
+      if (latestBackpass) {
+        const path = [latestBackpass.from, latestBackpass.to];
+        fresh.push({ minute: this.minute, side: owner, text: `${latestBackpass.passerName} geriye oynadı; ${latestBackpass.receiverName} ile oyun yeniden kuruluyor.`, kind: 'info', path, playerId: latestBackpass.passerId, anim: { eventType: 'routine', attackingTeamId: att.club.id, path, actors: [latestBackpass.passerId, latestBackpass.receiverId] } });
+      } else if (this.rng() < 0.5) {
+        narrate(fresh, pos, att.club, null, this.minute, 'buildup', narrCtx);
+      }
+    } else if (pos.outcome === 'time') {
+      if (hasMatchFlowV5(this.input.ruleset)) this.establishBallControl(owner, pos.end, pos.ballHolder, 'time');
+      if (this.rng() < 0.4) narrate(fresh, pos, att.club, null, this.minute, 'time', narrCtx);
     }
 
     // Canlı yaralanma (§10.2)
@@ -876,6 +1254,11 @@ export class SimulationCore {
         const days = severity === 'hafif' ? 3 + Math.floor(this.rng() * 10) : severity === 'orta' ? 14 + Math.floor(this.rng() * 30) : 60 + Math.floor(this.rng() * 120);
         vic.injured = true;
         vic.liveFitness = Math.min(vic.liveFitness, 30);
+        if (hasMatchFlowV5(this.input.ruleset) && this.ballOwnerId === vic.player.id) {
+          // The earlier control fact remains true, but a player now off the
+          // pitch must not remain the live ball actor during the stoppage.
+          this.ballOwnerId = null; this.ballActorIds = [];
+        }
         this.stopPlayerClock(vic, this.clockSec);
         this.injuries.push({ playerId: vic.player.id, days });
         if (this.input.userSide !== injSide) this.injuryReturnAt.set(vic.player.id, this.clockSec + 120);
@@ -883,13 +1266,18 @@ export class SimulationCore {
       }
     }
 
-    this.coreEventLog.append({ type: 'POSSESSION_ENDED', side: owner, durationSeconds: elapsedSeconds, second: this.clockSec, minute: this.minute });
+    this.coreEventLog.append({ type: 'POSSESSION_ENDED', side: owner, durationSeconds: elapsedSeconds, second: this.clockSec, minute: this.minute,
+      ...(hasPossessionV4(this.input.ruleset) ? { startZone: start, ...(recovery ? { recoveryEventId: recovery.eventId } : {}), ...(control ? { continuationEventId: control.eventId } : {}) } : {}),
+    });
     fresh.forEach((e) => this.events.push(e));
+    // Capture only successfully resolved actions after the step has finished.
+    // This does not consume RNG, append events, or alter the public ball state.
+    this.lastPossessionTrace = traceResolvedPossession(pos);
     return fresh.map(copyPresentationEvent);
   }
 
   /** Drop a partially processed boundary if an adapter or injected callback throws. */
-  abortStep(): void { this.stepContext = null; }
+  abortStep(): void { this.stepContext = null; this.lastPossessionTrace = null; }
 
   /** Core-only stepping needs no scheduler or compatibility callback. */
   step(): MatchStateEvent[] {

@@ -8,6 +8,13 @@ export const FOREIGN_QUOTA: Record<LeagueId, number> = { zirve: 8, gecit: 5, kok
 
 export const foreignCountIn = (squad: Player[]): number => squad.filter((p) => p.foreign).length;
 
+/** Maximum incoming monthly wage (₺B). A swap/renewal releases the outgoing
+ * wage first. A club already above its cap may make a transaction that does
+ * not increase payroll, rather than being locked out of reducing the excess. */
+export function availableIncomingWage(headroom: number, releasedWage = 0): number {
+  return Math.max(0, headroom) + Math.max(0, releasedWage);
+}
+
 /** Yabancı bir oyuncuyu kadroya katma kontrolü (kalıcı transfer ve kiralık ortak) */
 export function canAddForeign(squad: Player[], league: LeagueId, incoming: Player): { ok: boolean; reason?: string } {
   if (!incoming.foreign) return { ok: true };
@@ -21,6 +28,9 @@ export function canAddForeign(squad: Player[], league: LeagueId, incoming: Playe
 // Sezon geçişinde sözleşme 0'a düşenler listelenir; oyuncu 'FA' kulübüne alınır
 // (polyfill serbest statü), dünya kadrolarının gençle doldurulması mevcut akışta kalır.
 export const FREE_CLUB = 'FA';
+/** Generated free agents use `free`; Bosman players use `FA`. IDs are permanent
+ * and must not override the current club after a player signs elsewhere. */
+export const isFreeClub = (clubId: string | null | undefined): boolean => !clubId || clubId === FREE_CLUB || clubId === 'free';
 
 export function seasonEndContractMoves(
   squads: Record<string, Player[]>,
@@ -44,11 +54,16 @@ export function seasonEndContractMoves(
 }
 
 // ─── Kiralık paketi ───
+/** Shared disclosure: season processing resolves expiry before retirement. */
+export const LOAN_RETURN_TERMS = 'Sezon sonunda sözleşmesi biterse serbest kalır; sürüyorsa ve emekli olmazsa asıl kulübüne döner.';
+
 export interface LoanEntry {
   playerId: string;
   fromClub: string;   // gerçek kulübü
   toClub: string;     // kiralayan
   seasonNo: number;   // hangi sezon için (sezon sonunda döner)
+  /** Original contract wage before a half-wage inbound loan. Absent in older saves. */
+  parentWage?: number;
 }
 
 /** AI kulübü kiralik talebini kabul mü? Saf kural (deterministik, RNG yok):

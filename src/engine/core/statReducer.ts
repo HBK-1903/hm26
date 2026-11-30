@@ -1,4 +1,5 @@
 import type { CoreMatchEvent, MatchSide, MatchStatSummary, PlayerMatchStats, SideMatchStats } from './types';
+import { ALL_ZONES, bandOf, neighbors } from '../zones';
 
 const EPSILON = 1e-9;
 const SIDES: readonly MatchSide[] = ['home', 'away'];
@@ -18,7 +19,7 @@ const emptySide = (): SideMatchStats => ({
   goals: 0, shots: 0, shotsOnTarget: 0, saves: 0, shotsSaved: 0,
   blockedShots: 0, offTargetShots: 0, woodworkShots: 0, disallowedShots: 0,
   unresolvedShots: 0, xg: 0, yellowCards: 0, redCards: 0,
-  foulsCommitted: 0, corners: 0, freeKicks: 0, penalties: 0,
+  foulsCommitted: 0, corners: 0, freeKicks: 0, penalties: 0, pressWins: 0,
   possessionSeconds: 0, possessionPct: 0,
 });
 const emptyPlayer = (): PlayerMatchStats => ({ goals: 0, assists: 0, shots: 0, saves: 0, yellowCards: 0, redCards: 0 });
@@ -40,8 +41,10 @@ export function reduceMatchEvents(events: readonly CoreMatchEvent[], final = fal
   const shots = new Map<string, ShotLedgerEntry>();
   const foulSides = new Map<string, { side: MatchSide; restartType: 'free_kick' | 'penalty' }>();
   const foulsWithRestart = new Set<string>();
+  const recoveries = new Map<string, { side: MatchSide; zone: string; half: number; used: boolean }>();
+  const controls = new Map<string, { side: MatchSide; zone: string; half: number; used: boolean }>();
   const seenEventIds = new Set<string>();
-  let previousSecond = -1;
+  let previousSecond = -1, half = 0;
 
   for (const event of events) {
     // Replaying/delivering the same event twice is idempotent.
@@ -74,7 +77,8 @@ export function reduceMatchEvents(events: readonly CoreMatchEvent[], final = fal
           const attack = stats[shot.side], defence = stats[opponent(shot.side)];
           attack.shotsOnTarget++; attack.shotsSaved++; attack.unresolvedShots--;
           defence.saves++;
-          // Aktif GK yoksa kurtarış yine takımın birincil kaleci karnesine işlenir
+          // Historical logs may use an unavailable keeper-of-record; v7 logs
+          // instead identify the active specialist or temporary keeper.
           const keeperId = event.keeperOfRecordId ?? event.goalkeeperId ?? shot.keeperOfRecordId;
           if (keeperId) ensurePlayer(stats.players, keeperId).saves++;
         } else if (event.outcome === 'blocked') {
@@ -124,8 +128,41 @@ export function reduceMatchEvents(events: readonly CoreMatchEvent[], final = fal
       }
       case 'POSSESSION_ENDED': {
         if (!Number.isFinite(event.durationSeconds) || event.durationSeconds < 0) throw new Error('Possession duration must be non-negative.');
+        if (event.startZone !== undefined && !ALL_ZONES.includes(event.startZone)) throw new Error('Invalid possession start zone.');
+        if (event.recoveryEventId !== undefined && event.continuationEventId !== undefined) throw new Error('Possession cannot start from two different control facts.');
+        if (event.recoveryEventId !== undefined) {
+          const recovery = recoveries.get(event.recoveryEventId);
+          if (!recovery || recovery.used || recovery.half !== half || recovery.side !== event.side || recovery.zone !== event.startZone) throw new Error('Possession continuation must match one earlier recovery in the same half.');
+          recovery.used = true;
+        }
+        if (event.continuationEventId !== undefined) {
+          const control = controls.get(event.continuationEventId);
+          if (!control || control.used || control.half !== half || control.side !== event.side || control.zone !== event.startZone) throw new Error('Possession continuation must match one earlier ball-control fact in the same half.');
+          control.used = true;
+        }
         stats[event.side].possessionSeconds += event.durationSeconds;
         stats.totalPossessionSeconds += event.durationSeconds;
+        break;
+      }
+      case 'PRESS_RECOVERY': {
+        if (!event.playerId || !event.dispossessedId || !ALL_ZONES.includes(event.zone)) throw new Error('Press recovery requires two players and a valid recovery zone.');
+        recoveries.set(event.id, { side: event.side, zone: event.zone, half, used: false });
+        stats[event.side].pressWins++;
+        break;
+      }
+      case 'BALL_CONTROL': {
+        if (!event.playerId || !ALL_ZONES.includes(event.zone) || !['kickoff', 'interception', 'recycle', 'time', 'corner_clearance', 'free_kick', 'goal_kick', 'keeper_claim', 'block', 'offside'].includes(event.reason)) {
+          throw new Error('Ball control requires a player, valid zone and known reason.');
+        }
+        controls.set(event.id, { side: event.side, zone: event.zone, half, used: false });
+        break;
+      }
+      case 'BACKPASS_COMPLETED': {
+        const order = { D: 0, M: 1, A: 2 } as const;
+        if (!event.passerId || !event.receiverId || event.passerId === event.receiverId || !ALL_ZONES.includes(event.fromZone) || !ALL_ZONES.includes(event.toZone)
+          || !neighbors(event.fromZone).includes(event.toZone) || order[bandOf(event.toZone)] >= order[bandOf(event.fromZone)]) {
+          throw new Error('Backpass requires two players and adjacent lower-band zones.');
+        }
         break;
       }
       case 'YELLOW_CARD':
@@ -136,7 +173,10 @@ export function reduceMatchEvents(events: readonly CoreMatchEvent[], final = fal
         stats[event.side].redCards++;
         ensurePlayer(stats.players, event.playerId).redCards++;
         break;
-      case 'KICK_OFF': case 'HALF_TIME': case 'FULL_TIME': case 'REFEREE_ASSIGNED': case 'INJURY': case 'SUBSTITUTION': case 'TACTIC_CHANGE':
+      case 'HALF_TIME':
+        half++;
+        break;
+      case 'KICK_OFF': case 'FULL_TIME': case 'REFEREE_ASSIGNED': case 'INJURY': case 'SUBSTITUTION': case 'TACTIC_CHANGE':
       case 'VAR_REVIEW_STARTED': case 'VAR_DECISION': case 'TOUCHLINE_INSTRUCTION':
         break;
       default: {
@@ -173,7 +213,7 @@ export function assertMatchStatInvariants(stats: MatchStatSummary): void {
     const classifiedShots = own.goals + own.shotsSaved + own.blockedShots + own.offTargetShots + own.woodworkShots + own.disallowedShots + own.unresolvedShots;
     if (own.shots !== classifiedShots) throw new Error(`${side}: shot outcome accounting invariant failed (${own.shots} != ${classifiedShots}).`);
     if (Math.abs(own.saves - other.shotsSaved) > EPSILON) throw new Error(`${side}: keeper saves must equal the opponent's saved shots.`);
-    if (own.foulsCommitted < 0 || own.corners < 0 || own.freeKicks < 0 || own.penalties < 0) throw new Error(`${side}: foul/restart counters cannot be negative.`);
+    if (own.foulsCommitted < 0 || own.corners < 0 || own.freeKicks < 0 || own.penalties < 0 || own.pressWins < 0) throw new Error(`${side}: foul/restart/press counters cannot be negative.`);
     if (own.possessionPct < 0 || own.possessionPct > 100) throw new Error(`${side}: possession percentage is out of range.`);
   }
   if (stats.totalPossessionSeconds > 0 && Math.abs(stats.home.possessionPct + stats.away.possessionPct - 100) > 0.11) throw new Error('Possession percentages must sum to 100 (within rounding tolerance).');

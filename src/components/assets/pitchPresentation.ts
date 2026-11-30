@@ -91,7 +91,69 @@ export function pitchPlayerTarget(
   };
 }
 
+/**
+ * Place the ball just ahead of the visible carrier, within the actual field.
+ * Pixel coordinates are presentation-only; they do not add a pass or alter
+ * the engine's coarser recorded zone. Both attack directions are symmetric.
+ */
+export function pitchCarriedBallPosition(
+  carrier: PitchPoint, side: 'home' | 'away', width: number, height: number, margin: number,
+): PitchPoint {
+  const scale = clamp(width / 300, 1, 1.55);
+  const radius = 4.1 * scale;
+  const separation = Math.max((height - margin * 2) * 0.025, 12 * scale);
+  return {
+    x: clamp(carrier.x, margin + radius, width - margin - radius),
+    y: clamp(carrier.y + (side === 'home' ? -separation : separation), margin + radius, height - margin - radius),
+  };
+}
+
 /** Keep animation length tied to the selected presentation cadence. */
 export function pitchTransitionMs(stepMs: number): number {
   return clamp(Math.round((Number.isFinite(stepMs) ? stepMs : 260) * 0.86), 70, 550);
+}
+
+/** Short, neutral fade between unrelated snapshots; it is not a fabricated pass. */
+export function pitchRepositionMs(stepMs: number): number {
+  return clamp(Math.round((Number.isFinite(stepMs) ? stepMs : 260) * 0.18), 20, 90);
+}
+
+/** Bound every route segment to the current broadcast speed and a small path. */
+export function pitchRouteSegmentMs(stepMs: number, pointCount: number, dramatic: boolean, verifiedBackpass = false): number {
+  const cadence = Number.isFinite(stepMs) ? stepMs : 260;
+  const points = clamp(Number.isFinite(pointCount) ? Math.floor(pointCount) : 1, 1, 12);
+  // A genuine two-zone backpass otherwise takes only 70 ms at 4× and can
+  // disappear between frames on a phone. The nominal segment fits its dwell;
+  // rendering delays and rebasing can still outlast it, so the live broadcast
+  // waits for actual cue completion. Unverified routes do not get this timing.
+  if (verifiedBackpass && points === 2) return clamp(Math.round(cadence * 0.65), 150, 288);
+  const budget = clamp(cadence * (dramatic ? 1.3 : 0.9), 140, 850);
+  return clamp(budget / points, 45, 300);
+}
+
+/** The actor's position is a representative point within its recorded zone,
+ * not a tracking coordinate. A tiny lateral offset separates same-zone actors. */
+export function pitchPossessionActorPosition(ball: PitchPoint, side: 'home' | 'away', lateral = 0): PitchPoint {
+  return { x: clamp(ball.x + lateral, 6, 94), y: clamp(ball.y + (side === 'home' ? 3.2 : -3.2), 6, 94) };
+}
+
+/** Per-action time: fast playback remains recognisable without equating one
+ * coarse match step with a real-time tracking interval. */
+export function pitchPossessionSegmentMs(stepMs: number, verifiedBackpass = false): number {
+  const cadence = clamp(Number.isFinite(stepMs) ? stepMs : 260, 90, 640);
+  const duration = cadence <= 260 ? 120 + (cadence - 90) * 70 / 170 : 190 + (cadence - 260) * 110 / 380;
+  const bounded = Math.round(duration);
+  return verifiedBackpass ? Math.max(bounded, pitchRouteSegmentMs(cadence, 2, false, true)) : bounded;
+}
+
+/** Player positioning and ball travel share one speed-adjustable budget. */
+export function pitchPossessionPhaseMs(stepMs: number, phase: 'align' | 'flight', verifiedBackpass = false): number {
+  const total = pitchPossessionSegmentMs(stepMs, verifiedBackpass);
+  const align = Math.max(20, Math.round(total * 0.32));
+  return phase === 'align' ? align : Math.max(35, total - align);
+}
+
+/** A short, legible badge: never an indefinitely running overlay. */
+export function pitchBadgeMs(stepMs: number): number {
+  return clamp(Math.round(Number.isFinite(stepMs) ? stepMs : 260), 160, 620);
 }

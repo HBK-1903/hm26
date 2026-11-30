@@ -3,6 +3,7 @@ import type { LeagueId, Player } from '../types';
 import { genFreeAgent } from './gen';
 import { resolveMarketShortlist } from './marketOpportunities';
 import { clubByIdSafe } from './clubs';
+import { marketFreeSnapshotForOffer } from './wageBalance';
 
 export function marketRefreshDays(refresh: string | undefined): number {
   return refresh === 'sakin' ? 30 : refresh === 'yogun' ? 7 : 14;
@@ -22,17 +23,20 @@ export function comparisonCandidates(input: {
   shortlistIds?: string[];
   shortlistSnapshots?: Player[];
   initial?: Player | null;
+  removedPlayers?: readonly string[];
 }): Player[] {
   const byId = new Map<string, Player>();
+  const removed = new Set(input.removedPlayers ?? []);
   const add = (player: Player | null | undefined) => {
-    if (player?.id && !byId.has(player.id)) byId.set(player.id, player);
+    if (player?.id && !removed.has(player.id) && !byId.has(player.id)) byId.set(player.id, player);
   };
   // Current ownership and player patches always beat a market/shortlist snapshot.
   (input.squads[input.ownClubId] ?? []).forEach(add);
   Object.values(input.squads).forEach((squad) => squad.forEach(add));
   currentMarketFreeAgents(input.seed, input.cycleNo, input.league).forEach(add);
-  resolveMarketShortlist(input.shortlistIds ?? [], input.shortlistSnapshots ?? [], (id) => byId.get(id) ?? null).forEach(add);
-  add(input.initial);
+  const snapshots = (input.shortlistSnapshots ?? []).map((player) => marketFreeSnapshotForOffer(player, input.league));
+  resolveMarketShortlist(input.shortlistIds ?? [], snapshots, (id) => byId.get(id) ?? null).forEach(add);
+  add(input.initial ? marketFreeSnapshotForOffer(input.initial, input.league) : input.initial);
   return [...byId.values()];
 }
 

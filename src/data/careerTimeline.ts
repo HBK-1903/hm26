@@ -1,11 +1,13 @@
-// Kariyer hikâyesi: yalnız mevcut maç, transfer ve kupa kayıtlarının salt okunur görünümü.
-import type { Career, MatchArchiveEntry, TransferLogEntry } from '../types';
+// Kariyer hikâyesi: yalnız mevcut maç, transfer, kupa ve doğrulanabilir görev kayıtları.
+import type { Career, InboxMsg, MatchArchiveEntry, TransferLogEntry } from '../types';
 import { clubByIdSafe } from './clubs';
+import { parseJobMoveMessage } from './jobs';
 
 type Trophy = NonNullable<Career['trophyCabinet']>[number];
 export type CareerMoment =
   | { kind: 'match'; key: string; seasonNo: number | null; day: number; report: MatchArchiveEntry; reason: string }
   | { kind: 'transfer'; key: string; seasonNo: number | null; day: number; transfer: TransferLogEntry }
+  | { kind: 'job'; key: string; seasonNo: number; day: number; clubId: string }
   | { kind: 'trophy'; key: string; seasonNo: number | null; day: null; trophy: Trophy };
 export interface CareerChapter { seasonNo: number; label: string; dated: CareerMoment[]; undated: CareerMoment[] }
 export interface CareerTimeline { chapters: CareerChapter[]; unplaced: CareerMoment[]; total: number }
@@ -49,6 +51,7 @@ export function buildCareerTimeline(input: {
   reports?: readonly MatchArchiveEntry[] | null;
   transfers?: readonly TransferLogEntry[] | null;
   trophies?: readonly Trophy[] | null;
+  inbox?: readonly InboxMsg[] | null;
 }): CareerTimeline {
   const currentSeason = validSeason(input.seasonNo) ? input.seasonNo : 1;
   const currentDay = validDay(input.day) ? input.day : 1;
@@ -86,6 +89,17 @@ export function buildCareerTimeline(input: {
     if (transferIds.has(key)) continue;
     transferIds.add(key);
     entries.push({ kind: 'transfer', key, seasonNo, day: transfer.day, transfer });
+  }
+  const jobIds = new Set<string>();
+  for (const message of input.inbox ?? []) {
+    const move = parseJobMoveMessage(message);
+    // Older inbox messages without a season and club ID remain in the inbox;
+    // neither date nor club is inferred from natural-language headlines.
+    if (!move || !clubByIdSafe(move.clubId) || move.seasonNo > currentSeason || (move.seasonNo === currentSeason && move.day > currentDay)) continue;
+    const key = `job|${move.seasonNo}|${move.day}|${move.clubId}`;
+    if (jobIds.has(key)) continue;
+    jobIds.add(key);
+    entries.push({ kind: 'job', key, ...move });
   }
   const trophyIds = new Set<string>();
   for (const trophy of input.trophies ?? []) {

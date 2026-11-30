@@ -1,0 +1,180 @@
+/* The in-app opening shares the native splash's navy gradient and local
+   wordmark. The frame is decorative; career data and controls stay real HTML. */
+.m26-bg.m26-splash-frame, html.m26-dark .m26-bg.m26-splash-frame {
+  background: linear-gradient(to bottom, #04070b 0%, #091521 34%, #071822 62%, #04070b 100%);
+}
+.m26-splash {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  isolation: isolate;
+  color: #f3f1e9;
+  color-scheme: dark;
+  background:
+    radial-gradient(ellipse 55% 23% at 50% 41%, rgba(190, 145, 59, .075), transparent 75%),
+    linear-gradient(to bottom, #04070b 0%, #091521 34%, #071822 62%, #04070b 100%);
+}
+.m26-splash__ornament {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.m26-splash__layout {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+}
+.m26-splash__brand-area {
+  display: flex;
+  flex: 1 0 260px;
+  align-items: center;
+  justify-content: center;
+  padding-top: max(24px, var(--m26-safe-top));
+}
+.m26-splash__brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  transform: translateY(min(7vh, 60px));
+}
+.m26-splash__logo {
+  display: block;
+  width: 66%;
+  max-width: 284px;
+  height: auto;
+  user-select: none;
+  pointer-events: none;
+}
+.m26-splash__rule {
+  width: 16%;
+  max-width: 69px;
+  height: 2px;
+  margin-top: clamp(12px, 3.5vh, 30px);
+  border-radius: 2px;
+  background: #dca657;
+}
+.m26-splash__tagline {
+  max-width: calc(100% - 32px);
+  margin: clamp(9px, 2.8vh, 24px) 0 0;
+  color: #c4ced6;
+  font-family: system-ui, sans-serif;
+  font-size: clamp(.625rem, 3.4vw, .875rem);
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: clamp(1px, .8vw, 3.12px);
+  text-align: center;
+  text-transform: uppercase;
+}
+/* Override the shared splash-safe rule without changing other screens. On a
+   centered desktop shell only the part of an inset reaching the shell counts. */
+.m26-splash .m26-splash-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: calc(201px + var(--m26-safe-bottom));
+  padding-top: 0;
+  padding-right: max(28px, calc(var(--m26-safe-right) - max(0px, 50vw - 215px) + 12px));
+  padding-bottom: calc(24px + var(--m26-safe-bottom));
+  padding-left: max(28px, calc(var(--m26-safe-left) - max(0px, 50vw - 215px) + 12px));
+}
+.m26-splash__career { margin: 0 0 22px; text-align: center; }
+.m26-splash__eyebrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 0;
+  color: #ddbf83;
+  font: 650 .625rem/1.3 system-ui, sans-serif;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+.m26-splash__eyebrow::before, .m26-splash__eyebrow::after {
+  display: block;
+  width: 22px;
+  height: 1px;
+  content: '';
+  background: rgba(183, 151, 92, .6);
+}
+.m26-splash__career-name {
+  margin: 8px 0 0;
+  color: #f2f3ef;
+  font: 600 .9375rem/1.35 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+.m26-splash__button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 50px;
+  padding: 10px 44px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font: 650 .9375rem/1.2 system-ui, sans-serif;
+  letter-spacing: .015em;
+  text-align: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.m26-splash__button--primary {
+  min-height: 54px;
+  color: #07131c;
+  background: linear-gradient(108deg, #c99b48 0%, #dfb56a 52%, #c89b49 100%);
+  border-color: #d5ae68;
+  box-shadow: 0 5px 22px rgba(0, 0, 0, .17), inset 0 1px rgba(255, 244, 211, .22);
+}
+.m26-splash__button--secondary {
+  margin-top: 10px;
+  color: #e7eae7;
+  background: rgba(8, 22, 31, .78);
+  border-color: rgba(192, 188, 169, .38);
+}
+.m26-splash__arrow {
+  position: absolute;
+  top: 50%;
+  right: 21px;
+  transform: translateY(-52%);
+  font-size: 1.25rem;
+  font-weight: 400;
+}
+.m26-splash__button:focus-visible { outline: 3px solid #fff0c8; outline-offset: 3px; }
+.m26-splash__button:active { filter: brightness(1.08); }
+html.m26-hc .m26-splash__eyebrow { color: #ffe2a1; }
+html.m26-hc .m26-splash__button--secondary { color: #fff; border-color: #e4e6dd; }
+
+@media (max-width: 360px) {
+  .m26-splash .m26-splash-actions {
+    padding-right: max(20px, calc(var(--m26-safe-right) - max(0px, 50vw - 215px) + 10px));
+    padding-left: max(20px, calc(var(--m26-safe-left) - max(0px, 50vw - 215px) + 10px));
+  }
+}
+@media (max-height: 620px) {
+  .m26-splash__brand-area { flex-basis: 220px; }
+  .m26-splash__brand { transform: translateY(20px); }
+  /* The taller action area brings the logo upward on compact phones. */
+  .m26-splash__arch { transform: translateY(-90px); }
+  .m26-splash__lower-corners { display: none; }
+}
+@media (max-height: 500px) {
+  .m26-splash__brand-area { flex-basis: 120px; padding-top: var(--m26-safe-top); }
+  .m26-splash__brand { transform: none; }
+  .m26-splash__logo { width: 38%; max-width: 150px; }
+  .m26-splash__rule { margin-top: 10px; }
+  .m26-splash__tagline { margin-top: 8px; font-size: .625rem; letter-spacing: .15em; }
+  .m26-splash__arch { display: none; }
+  .m26-splash .m26-splash-actions { min-height: 0; padding-bottom: calc(12px + var(--m26-safe-bottom)); }
+  .m26-splash__career { margin-bottom: 12px; }
+  .m26-splash__button, .m26-splash__button--primary { min-height: 44px; }
+  .m26-splash__button--secondary { margin-top: 8px; }
+}

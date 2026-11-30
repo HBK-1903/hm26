@@ -33,6 +33,11 @@
 .interview-answer h3 { margin-top:4px; color:var(--c-primary); font-size:15px; font-weight:900; }
 .interview-answer blockquote { margin-top:9px; color:var(--c-primary); font:700 15px/1.4 Georgia,serif; }
 .interview-answer p { margin-top:9px; color:var(--c-secondary); font-size:11px; }
+/* Keep both answer actions outside the old choice hit area without requiring
+   extra vertical rows on short iPhones. Text scales with the comfort setting. */
+.interview-footer__actions { display:grid; grid-template-columns:minmax(0, .9fr) minmax(0, 1.4fr); gap:8px; }
+.interview-footer__actions > div { min-width:0; }
+.interview-footer__actions button { min-height:44px; padding:4px 7px; font-size:.75rem; line-height:1.15; }
 @keyframes interview-light { 0%,100% { opacity:.5; } 50% { opacity:1; } }
 html.m26-rm .interview-theatre__world { transition:none !important; transform:none !important; }
 html.m26-rm .interview-theatre * { animation:none !important; }

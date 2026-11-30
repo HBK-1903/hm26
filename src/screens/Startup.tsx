@@ -6,29 +6,80 @@ import { clubById, clubByIdSafe } from '../data/clubs';
 import { ERAS } from '../data/meta';
 import { listSaves, readSave, deleteSave, exportSaveFile, parseImportFile, writeSave, exportFileName, SaveConflictError, SaveMeta } from '../store/persist';
 import { SaveBlob } from '../store/persist';
-import { APP_VERSION } from '../version';
+import './splash.css';
 
-export const Splash: React.FC<{ onContinue: () => void; onQuickContinue?: (slot: number) => void; quick?: { slot: number; label: string } | null }> = ({ onContinue, onQuickContinue, quick }) => (
-  <div className="h-full relative overflow-hidden safe-t safe-b" style={{ background: '#04070B' }}>
-    {/* v0.6.6: tam ekran sinematik kapak — metin/çip blokları kaldırıldı, görsel konuşuyor */}
-    <img
-      src="/splash-cover.webp"
-      alt="HM26 — tünelden sahaya bakan menajer"
-      className="absolute inset-0 w-full h-full object-cover select-none pointer-events-none"
-      style={{ objectPosition: 'center 30%' }}
-      draggable={false}
-    />
-    {/* Buton okunabilirliği için alt bölge koyu geçiş */}
-    <div className="absolute inset-x-0 bottom-0 h-64 pointer-events-none" style={{ background: 'linear-gradient(to bottom, rgba(4,7,11,0) 0%, rgba(4,7,11,0.55) 45%, rgba(4,7,11,0.92) 100%)' }} />
-    <div className="absolute inset-x-0 bottom-0 px-5 pb-5">
-      {quick && onQuickContinue && (
-        <Btn variant="amber" className="w-full mb-2" onClick={() => onQuickContinue(quick.slot)}>▶ Devam Et — {quick.label}</Btn>
-      )}
-      <Btn variant={quick ? 'secondary' : 'amber'} className="w-full" onClick={onContinue}>{quick ? 'Kayıt Yuvaları' : 'Başla'}</Btn>
-      <p className="text-center text-[11px] text-muted mt-3">v{APP_VERSION} · 36 kulüp · 3 lig · Tamamen offline</p>
+export const Splash: React.FC<{ onContinue: () => void; onQuickContinue?: (slot: number) => void; quick?: { slot: number; label: string } | null }> = ({ onContinue, onQuickContinue, quick }) => {
+  const canQuickContinue = !!quick && !!onQuickContinue;
+  return (
+    <div className="m26-splash" data-testid="splash-screen">
+      {/* Static, decorative marks echo the native splash without covering controls. */}
+      <svg className="m26-splash__ornament" viewBox="0 0 390 844" preserveAspectRatio="none" aria-hidden="true" focusable="false" fill="none">
+        <defs>
+          <linearGradient id="m26-splash-arc" x1="50" y1="412" x2="339" y2="412" gradientUnits="userSpaceOnUse">
+            <stop stopColor="#b58e4b" stopOpacity=".12" /><stop offset=".26" stopColor="#cda95f" stopOpacity=".46" />
+            <stop offset=".5" stopColor="#e0c384" stopOpacity=".62" /><stop offset=".74" stopColor="#cda95f" stopOpacity=".46" />
+            <stop offset="1" stopColor="#b58e4b" stopOpacity=".12" />
+          </linearGradient>
+          <linearGradient id="m26-splash-inner-arc" x1="68" y1="292" x2="322" y2="292" gradientUnits="userSpaceOnUse">
+            <stop stopColor="#cda95f" stopOpacity="0" /><stop offset=".5" stopColor="#d5b575" stopOpacity=".36" /><stop offset="1" stopColor="#cda95f" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <g stroke="#d0aa63" strokeWidth=".8" opacity=".52">
+          <path d="M22 98V75h23 M368 98V75h-23" />
+          <path d="M28 90V81h9 M362 90V81h-9" opacity=".5" />
+          <g className="m26-splash__lower-corners">
+            <path d="M22 795v23h23 M368 795v23h-23" />
+            <path d="M28 803v9h9 M362 803v9h-9" opacity=".5" />
+          </g>
+        </g>
+        <g className="m26-splash__arch">
+          <path d="M52 407 C45 389 43 368 47 345 C57 258 116 209 195 209 C274 209 333 258 343 345 C347 368 345 389 338 407" stroke="url(#m26-splash-arc)" strokeWidth=".85" />
+          <path d="M67 297 C91 248 136 226 195 226 C254 226 299 248 323 297" stroke="url(#m26-splash-inner-arc)" strokeWidth=".7" />
+          <g stroke="#cba45b" strokeWidth=".8" opacity=".54">
+            <path d="M89 252l4 3 M79 269l5 2 M71 288l5 1 M301 252l-4 3 M311 269l-5 2 M319 288l-5 1" />
+            <path d="M51 337h7 M50 346h4 M339 337h-7 M340 346h-4" />
+          </g>
+          <g fill="#d2ae6d">
+            <path d="M195 192l1.4 4.5 4.5 1.4-4.5 1.4-1.4 4.5-1.4-4.5-4.5-1.4 4.5-1.4z" opacity=".76" />
+            <path d="M85 206l.9 2.9 2.9.9-2.9.9-.9 2.9-.9-2.9-2.9-.9 2.9-.9z" opacity=".39" />
+            <path d="M305 206l.9 2.9 2.9.9-2.9.9-.9 2.9-.9-2.9-2.9-.9 2.9-.9z" opacity=".39" />
+            <circle cx="109" cy="184" r=".8" opacity=".36" /><circle cx="281" cy="184" r=".8" opacity=".36" />
+            <circle cx="126" cy="260" r=".75" opacity=".36" /><circle cx="264" cy="260" r=".75" opacity=".36" />
+            <circle cx="51" cy="375" r="1.1" opacity=".45" /><circle cx="339" cy="375" r="1.1" opacity=".45" />
+          </g>
+        </g>
+      </svg>
+      <div className="m26-splash__layout">
+        <div className="m26-splash__brand-area">
+          <div className="m26-splash__brand">
+            <img
+              className="m26-splash__logo" src="/assets/brand/HM26_Seffaf.webp" alt="" draggable={false}
+              onError={(event) => { if (!event.currentTarget.src.endsWith('/icon-transparent.svg')) event.currentTarget.src = '/icon-transparent.svg'; }}
+            />
+            <span className="m26-splash__rule" aria-hidden="true" />
+            <h1 className="m26-splash__tagline"><span className="sr-only">HM26 — </span>Türk Futbol Menajerlik Oyunu</h1>
+          </div>
+        </div>
+        <div className="m26-splash-actions m26-splash__actions">
+          {canQuickContinue && (
+            <>
+              <div className="m26-splash__career">
+                <p className="m26-splash__eyebrow">Son Kariyer</p>
+                <p className="m26-splash__career-name">{quick.label}</p>
+              </div>
+              <button type="button" className="m26-splash__button m26-splash__button--primary" aria-label={`Devam Et — ${quick.label}`} onClick={() => onQuickContinue(quick.slot)}>
+                Devam Et <span className="m26-splash__arrow" aria-hidden="true">→</span>
+              </button>
+            </>
+          )}
+          <button type="button" className={`m26-splash__button ${canQuickContinue ? 'm26-splash__button--secondary' : 'm26-splash__button--primary'}`} onClick={onContinue}>
+            {canQuickContinue ? 'Kayıt Yuvaları' : 'Başla'} {!canQuickContinue && <span className="m26-splash__arrow" aria-hidden="true">→</span>}
+          </button>
+        </div>
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 // ─────────────────────────────────────────────
 // Kariyer Yuvaları — §5.2 birebir: liste, 3 slot, yeni başlatma, silme ≤2 adım onay, dışa/içe aktarma (§5.17)
@@ -117,7 +168,7 @@ export const CareerSlots: React.FC<{
   const clubNameOf = (m: SaveMeta) => m.clubName?.trim() || clubByIdSafe(m.clubId)?.name || 'Kulüp';
 
   return (
-    <div className="h-full flex flex-col safe-t safe-b">
+    <div className="h-full flex flex-col safe-t safe-b m26-safe-sides">
       <div className="px-5 pt-5 pb-3 flex items-center gap-3">
         <Btn variant="secondary" onClick={onBack} className="!px-3">←</Btn>
         <div className="flex-1">
@@ -148,7 +199,7 @@ export const CareerSlots: React.FC<{
               <div key={slot}>
                 {empty}
                 <div className="mt-1.5 flex justify-end">
-                  <button className="text-[11px] text-muted underline underline-offset-2"
+                  <button className="min-h-touch px-2 text-[11px] text-muted underline underline-offset-2"
                     onClick={() => { importTarget.current = slot; fileRef.current?.click(); }}>
                     Buraya dosya içe aktar
                   </button>
@@ -180,6 +231,7 @@ export const CareerSlots: React.FC<{
           );
         })}
         <p className="text-[11px] text-muted leading-snug px-1">Her yuva kartında Devam Et / arşive taşımak için ⋯ menüsü (Dışa Aktar) / silmek için 🗑 (iki aşamalı onay) vardır. Dosya başka cihaza taşınabilir; aynı sürüm kuralı korunur.</p>
+        <p className="text-[11px] text-secondary leading-snug px-1">iPhone: Safari ve Ana Ekran’a eklenen oyun ayrı kayıtlar kullanabilir. Kariyerini taşımak için önce eski ortamda dışa aktar, sonra burada boş yuvaya içe aktar.</p>
       </div>
 
       <input ref={fileRef} type="file" accept=".json,application/json" className="hidden"

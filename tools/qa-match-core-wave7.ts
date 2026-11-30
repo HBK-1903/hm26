@@ -113,8 +113,17 @@ const check = (name: string, pass: boolean, detail: string) => checks.push({ nam
           if (event.restartType === 'corner') {
             const source = events.find((candidate) => candidate.type === 'SHOT' && candidate.shotId === event.sourceShotId);
             const restartIndex = events.indexOf(event);
-            const cornerAttempt = events.slice(restartIndex + 1).find((candidate) => candidate.type === 'SHOT' && candidate.shotType === 'corner' && candidate.second === event.second && candidate.side === event.side);
-            if (!source || source.type !== 'SHOT' || source.side !== event.side || !cornerAttempt || cornerAttempt.type !== 'SHOT' || cornerAttempt.shooterId !== event.takerId) allChainsValid = false;
+            const afterCorner = events.slice(restartIndex + 1).filter((candidate) => candidate.second === event.second);
+            const cornerAttempt = afterCorner.find((candidate) => candidate.type === 'SHOT' && candidate.shotType === 'corner' && candidate.side === event.side);
+            const clearance = afterCorner.find((candidate) => candidate.type === 'BALL_CONTROL' && candidate.reason === 'corner_clearance' && candidate.side !== event.side);
+            // In the current rules a delivery is either cleared without a shot
+            // or met by a different active receiver, with the taker as assist
+            // candidate. This suite exercises the production default v5; the
+            // old taker-shoots rule remains covered by the v4 golden replay.
+            const cornerValid = cornerAttempt?.type === 'SHOT'
+              ? cornerAttempt.shooterId !== event.takerId && cornerAttempt.assisterId === event.takerId && cornerAttempt.zone === 'C-A' && !clearance
+              : !!clearance;
+            if (!source || source.type !== 'SHOT' || source.side !== event.side || !cornerValid) allChainsValid = false;
           }
         }
         if (event.type === 'SHOT') seenShotTypes.add(event.shotType);

@@ -53,12 +53,13 @@ export function assessBoardBudget(input: BoardBudgetInput): BoardBudgetAssessmen
   const payrollM = squad.reduce((sum, player) => sum + (player.wage ?? 0), 0) / 1000;
   const ffp = assessFfp({
     payrollM,
-    wageCapM: club.wageBudget + (budget.wbExtra ?? 0),
+    wageCapM: Math.round((club.wageBudget + (budget.wbExtra ?? 0)) * 1000) / 1000,
     transferSpendM: totals.spendM,
     transferIncomeM: totals.incomeM,
     baseBudgetM: club.transferBudget,
   });
-  const rows = [...leagueTable].sort((a, b) => b.pts - a.pts || (b.gf - b.ga) - (a.gf - a.ga) || b.gf - a.gf || a.clubId.localeCompare(b.clubId));
+  // Use the standings' stable tie order, matching the league screen.
+  const rows = [...leagueTable].sort((a, b) => b.pts - a.pts || (b.gf - b.ga) - (a.gf - a.ga) || b.gf - a.gf);
   const index = rows.findIndex((row) => row.clubId === club.id);
   const ownRow = index < 0 ? undefined : rows[index];
   const matches = ownRow?.p ?? 0;

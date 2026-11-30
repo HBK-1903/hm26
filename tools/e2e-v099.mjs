@@ -13,10 +13,17 @@ const tap = (l) => l.first().click({ force: true, timeout: 9000 });
 // Decisions can pause the match behind a real modal; resolve them as a user
 // would before freezing the feed for an exact tab-switch comparison.
 async function freezeLiveFeed() {
-  for (let attempt = 0; attempt < 8; attempt++) {
-    const dialog = page.getByRole('dialog');
-    if (await dialog.count()) {
-      await dialog.first().getByRole('button', { name: 'Kapat', exact: true }).click({ timeout: 5000 });
+  for (let attempt = 0; attempt < 12; attempt++) {
+    // Match decisions can appear over the feed. The feed itself is now a
+    // modal desk, not an inline tab: close it before reaching the score controls.
+    const decision = page.getByRole('dialog', { name: /^(Devre Arası|Sakatlık Kararı|VAR İncelemesi|Karar Anı)/ });
+    if (await decision.count()) {
+      await decision.last().getByRole('button', { name: 'Kapat', exact: true }).click({ timeout: 5000 });
+      continue;
+    }
+    const feedDesk = page.getByRole('dialog', { name: 'Spiker ve Maç Günlüğü' });
+    if (await feedDesk.count()) {
+      await feedDesk.getByRole('button', { name: 'Kapat', exact: true }).click();
       continue;
     }
     const resume = page.getByRole('button', { name: 'Maça devam et', exact: true });
@@ -24,7 +31,7 @@ async function freezeLiveFeed() {
     const pause = page.getByRole('button', { name: 'Maçı duraklat', exact: true });
     if (await pause.isVisible()) {
       try { await pause.click({ timeout: 1500 }); }
-      catch (error) { if (!await dialog.count()) throw error; }
+      catch (error) { if (!await decision.count()) throw error; }
       continue;
     }
     if ((await page.getByRole('timer').innerText()).trim() === 'MS') return 'finished';
@@ -108,26 +115,27 @@ ok('B6 Akış: ilk olay ("Maç başladı") ilk saniyede görünür — akış bo
 ok('B10 Otomatik 11 sonrası canlı hücum talimatı kabul edilir', /Kenar komutu: Hücum zihniyetine geçiş istendi/.test(firstText || ''));
 await page.waitForTimeout(6500); // x2 → ~25-30 dk ilerleme
 const feedState = await freezeLiveFeed();
+await page.getByRole('tab', { name: 'Spiker ve Maç Günlüğü' }).click();
+const feedDesk = page.getByRole('dialog', { name: 'Spiker ve Maç Günlüğü' });
+await feedBox.waitFor({ state: 'visible' });
 const beforeLines = await feedBox.locator(':scope > div > div.flex').allTextContents();
 const lineCount = beforeLines.length;
 ok('B7 Akış: ilk 30 dk dolayında en az 4 olay satırı', lineCount >= 4, `satir=${lineCount} durum=${feedState}`);
-// Geometri: akış, üstteki skorbord ve alttaki sekmelerle çakışmamalı.
+// The journal is a modal desk; ensure its scrollable feed and close control
+// stay inside the actual viewport instead of comparing to the covered tabs.
 const fb = await feedBox.boundingBox();
-const score = await page.locator('header[aria-label="Sabit maç skorbordu"]').boundingBox();
-const tabs = await page.getByRole('tablist', { name: 'Maç konsolu sekmeleri' }).boundingBox();
-ok('B8 Akış: liste skorbord ve sekmelere taşmıyor', !!fb && !!score && !!tabs && score.y + score.height <= fb.y + 2 && fb.y + fb.height <= tabs.y + 2, `akis=${fb && Math.round(fb.y)}–${fb && Math.round(fb.y + fb.height)}, sekmeler=${tabs && Math.round(tabs.y)}`);
+const close = await feedDesk.getByRole('button', { name: 'Kapat', exact: true }).boundingBox();
+const viewport = page.viewportSize();
+ok('B8 Akış: günlük masası ve kapatma düğmesi ekrana sığar', !!fb && !!close && !!viewport && fb.x >= -1 && fb.x + fb.width <= viewport.width + 1 && fb.y >= 0 && fb.y + fb.height <= viewport.height + 1 && close.width >= 44 && close.height >= 44, `akis=${JSON.stringify(fb)} kapat=${JSON.stringify(close)}`);
 await page.screenshot({ path: '_shots/b8-livefeed.png' });
-// Compare the actual visible rows while paused: the live feed intentionally
-// retains only its latest 40 rows, so its opening line may age out naturally.
-await page.getByRole('tab', { name: 'Canlı Saha' }).click();
-await page.getByRole('tab', { name: 'Canlı Saha', selected: true }).waitFor();
+// Compare the visible rows while paused; only the latest 40 are retained.
+await feedDesk.getByRole('button', { name: 'Kapat', exact: true }).click();
 await feedBox.waitFor({ state: 'detached' });
 const hiddenOnPitch = await feedBox.count() === 0;
 await page.getByRole('tab', { name: 'Spiker ve Maç Günlüğü' }).click();
-await page.getByRole('tab', { name: 'Spiker ve Maç Günlüğü', selected: true }).waitFor();
 await feedBox.waitFor({ state: 'visible' });
 const restoredLines = await feedBox.locator(':scope > div > div.flex').allTextContents();
-const feedSelected = await page.getByRole('tab', { name: 'Spiker ve Maç Günlüğü' }).getAttribute('aria-selected') === 'true';
+const feedSelected = await page.locator('#match-tab-feed').getAttribute('aria-selected') === 'true';
 const sameLines = JSON.stringify(restoredLines) === JSON.stringify(beforeLines);
 ok('B9 Akış: sekmeye dönüşte canlı günlük korunuyor', hiddenOnPitch && feedSelected && lineCount >= 4 && sameLines, `hidden=${hiddenOnPitch} selected=${feedSelected} before=${lineCount} after=${restoredLines.length} same=${sameLines} state=${feedState}`);
 await page.screenshot({ path: '_shots/b9-feedmode.png' });

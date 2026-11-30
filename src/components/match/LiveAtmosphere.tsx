@@ -1,6 +1,7 @@
 import React from 'react';
 import type { Club, ManagerFace, Player } from '../../types';
 import type { LiveReaction } from '../../engine/liveReaction';
+import { isRedCard, isYellowCard } from '../../engine/matchPresentation';
 import { avatarParts, BASE_PALETTES, playerFaceFromSeed, playerFaceSeed, presetFace, type FaceLike, type KitPalettes } from '../assets/kit';
 import { Crest } from '../assets/Crest';
 import './liveAtmosphere.css';
@@ -36,11 +37,18 @@ export const LiveAtmosphere: React.FC<{
   const style = { '--crowd-club': club.color1, '--crowd-trim': club.color2 } as React.CSSProperties;
   const frozen = paused || done;
   const mood = reaction?.mood ?? 'idle';
+  const eventKind = reaction?.event.kind ?? 'idle';
+  const cardTone = reaction && isRedCard(reaction.event) ? 'red' : reaction && isYellowCard(reaction.event) ? 'yellow' : 'unknown';
   const teamPalette: KitPalettes = { ...BASE_PALETTES, suit: [club.color1], accent: [club.color2] };
-  return <div className="live-atmosphere-wrap" data-testid="live-atmosphere" data-reaction={reaction?.event.kind ?? 'idle'}
+  return <div className="live-atmosphere-wrap" data-testid="live-atmosphere" data-reaction={reaction?.event.kind ?? 'idle'} data-reaction-sequence={reactionSequence}
     data-reaction-side={reaction?.eventSide ?? 'unknown'} data-mood={mood} data-motion={reducedMotion ? 'reduced' : frozen ? 'paused' : 'full'}>
-    <div key={reactionSequence} className={`live-atmosphere live-atmosphere--${mood}${frozen ? ' is-paused' : ''}${reducedMotion ? ' is-reduced' : ''}`} style={style}>
+    <div key={reactionSequence} className={`live-atmosphere live-atmosphere--${mood} live-atmosphere--event-${eventKind}${frozen ? ' is-paused' : ''}${reducedMotion ? ' is-reduced' : ''}`} style={style}>
       <div className="live-atmosphere__light" aria-hidden="true" />
+      {reaction && (eventKind === 'goal' || eventKind === 'save' || eventKind === 'card') && <div
+        className={`live-atmosphere__mark live-atmosphere__mark--${eventKind}${eventKind === 'card' ? ` live-atmosphere__mark--${cardTone}` : ''}`}
+        data-testid="live-reaction-mark" data-kind={eventKind} data-card-tone={eventKind === 'card' ? cardTone : undefined} aria-hidden="true">
+        {eventKind === 'goal' ? '●' : eventKind === 'save' ? '◈' : '▮'}
+      </div>}
       <div className="live-atmosphere__heading"><div><span>CANLI YAYIN</span><strong>KULÜBE & TRİBÜN</strong></div><Crest club={club} size={29} /></div>
       <div className="live-atmosphere__crowd" aria-hidden="true">{Array.from({ length: 20 }, (_, index) => <i key={index} style={{ '--fan-index': index } as React.CSSProperties}><b /></i>)}</div>
       <div className="live-atmosphere__flags" aria-hidden="true"><i /><i /><i /></div>

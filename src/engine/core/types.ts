@@ -1,5 +1,6 @@
 // HM26 MatchCore foundation — UI/framework-independent domain contracts.
 // Domain events record resolved facts; rendering/audio must consume projections only.
+import type { ZoneId } from '../zones';
 
 export type MatchSide = 'home' | 'away';
 export type ShotType = 'open_play' | 'counter' | 'corner' | 'free_kick' | 'penalty';
@@ -21,7 +22,22 @@ export type MatchEvent<TType extends string, TPayload extends object = object> =
 export type KickOffEvent = MatchEvent<'KICK_OFF', { side: MatchSide }>;
 export type HalfTimeEvent = MatchEvent<'HALF_TIME'>;
 export type FullTimeEvent = MatchEvent<'FULL_TIME'>;
-export type PossessionEndedEvent = MatchEvent<'POSSESSION_ENDED', { side: MatchSide; durationSeconds: number }>;
+export type PossessionEndedEvent = MatchEvent<'POSSESSION_ENDED', {
+  side: MatchSide; durationSeconds: number;
+  /** Present for v4+ simulated possessions; terminal clock attribution has no start. */
+  startZone?: ZoneId;
+  /** Refers to the earlier press recovery that supplied this possession's side and start. */
+  recoveryEventId?: string;
+  /** v5 runtime ledger only: the earlier, non-press control supplying this start. */
+  continuationEventId?: string;
+}>;
+/** The side/zone are from the team that won the ball, not the losing side. */
+export type PressRecoveryEvent = MatchEvent<'PRESS_RECOVERY', { side: MatchSide; playerId: string; dispossessedId: string; zone: ZoneId }>;
+/** Replay-derived facts, not new fields in a career or live-checkpoint save. */
+export type BallControlReason = 'kickoff' | 'interception' | 'recycle' | 'time' | 'corner_clearance' | 'free_kick' | 'goal_kick' | 'keeper_claim' | 'block' | 'offside';
+export type BallControlEvent = MatchEvent<'BALL_CONTROL', { side: MatchSide; playerId: string; zone: ZoneId; reason: BallControlReason }>;
+/** A successful, adjacent lower-band pass between two active teammates. */
+export type BackpassCompletedEvent = MatchEvent<'BACKPASS_COMPLETED', { side: MatchSide; passerId: string; receiverId: string; fromZone: ZoneId; toZone: ZoneId }>;
 
 /** A shot attempt records the exact probability used by the engine; xG must equal pGoal. */
 export type ShotAttemptEvent = MatchEvent<'SHOT', {
@@ -31,7 +47,7 @@ export type ShotAttemptEvent = MatchEvent<'SHOT', {
   assisterId?: string;
   /** Sahanın aktif kalecisi — oyuncu çekirdek log aktörü (sağlık/kart dışındaysa yazılmaz). */
   goalkeeperId?: string;
-  /** İstatistiksel kaleci slotu — GK saha dışında olsa bile kurtarış/gol yeme kendi karnesine işlenir. */
+  /** Tarihsel istatistik sahibi; v7'de aktif (gerekirse geçici) kaleciyle aynıdır. */
   keeperOfRecordId?: string;
   shotType: ShotType;
   zone?: string;
@@ -88,6 +104,9 @@ export type CoreMatchEvent =
   | HalfTimeEvent
   | FullTimeEvent
   | PossessionEndedEvent
+  | PressRecoveryEvent
+  | BallControlEvent
+  | BackpassCompletedEvent
   | ShotAttemptEvent
   | ShotResolvedEvent
   | GoalConfirmedEvent
@@ -128,6 +147,8 @@ export interface SideMatchStats {
   corners: number;
   freeKicks: number;
   penalties: number;
+  /** Number of actual, attributed press recoveries in the event ledger. */
+  pressWins: number;
   possessionSeconds: number;
   possessionPct: number;
 }

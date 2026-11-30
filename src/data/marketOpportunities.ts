@@ -1,6 +1,7 @@
 // Seeded, cycle-varying one-target-per-club market discovery.
 import type { Player } from '../types';
 import { mulberry32 } from './gen';
+import { isFreeClub } from './market';
 
 export interface MarketOpportunityCandidate { player: Player; clubId: string; rankScore: number }
 
@@ -44,7 +45,7 @@ export function selectClubOpportunities(input: {
   const out: MarketOpportunityCandidate[] = [];
   const chance = Math.max(0, Math.min(1, input.chance ?? 0.48));
   Object.entries(input.squads).sort(([a], [b]) => a.localeCompare(b)).forEach(([clubId, squad]) => {
-    if (clubId === input.ownClubId || clubId === 'FA' || squad.length === 0) return;
+    if (clubId === input.ownClubId || isFreeClub(clubId) || squad.length === 0) return;
     const cycleSalt = Math.imul((input.cycleNo + 1) >>> 0, 0x9e3779b1);
     const rng = mulberry32((input.seed ^ hashId(clubId) ^ cycleSalt) >>> 0);
     if (rng() > chance) return;

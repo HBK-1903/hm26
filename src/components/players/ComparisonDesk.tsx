@@ -17,8 +17,8 @@ export const ComparisonDesk: React.FC<{ initialPlayer?: Player | null; onClose: 
     squads: g.squads, ownClubId: g.career.clubId, seed: g.career.seed,
     cycleNo: Math.floor(g.career.day / marketRefreshDays(g.career.settings.marketRefresh)), league: g.myLeague,
     shortlistIds: g.career.pending.marketShortlist, shortlistSnapshots: g.career.pending.marketShortlistPlayers,
-    initial: initialPlayer,
-  }), [g.squads, g.career.clubId, g.career.seed, g.career.day, g.career.settings.marketRefresh, g.career.pending.marketShortlist, g.career.pending.marketShortlistPlayers, g.myLeague, initialPlayer]);
+    removedPlayers: g.removedPlayers, initial: initialPlayer,
+  }), [g.squads, g.career.clubId, g.career.seed, g.career.day, g.career.settings.marketRefresh, g.career.pending.marketShortlist, g.career.pending.marketShortlistPlayers, g.myLeague, g.removedPlayers, initialPlayer]);
   const players = selectedIds.map((id) => pool.find((player) => player.id === id) ?? null) as [Player | null, Player | null];
   const search = comparisonSearchKey(query);
   const results = useMemo(() => pool.filter((player) => {
@@ -85,7 +85,7 @@ export const ComparisonDesk: React.FC<{ initialPlayer?: Player | null; onClose: 
           </td>
         </tr>)}</tbody>
       </table>
-      <p className="text-muted text-[10px] leading-snug">— işareti, eski kayıtta ilgili bilginin bulunmadığını gösterir. Maaş aylık bin TL cinsindendir.</p>
+      <p className="text-muted text-[10px] leading-snug">— işareti, eski kayıtta ilgili bilginin bulunmadığını gösterir. Ücretler aylık bin TL cinsindendir. Serbest adaylarda ücret referansı veya son sözleşme gösterilir; görüşmedeki beklenti rol ve süreye göre değişir.</p>
     </div>
   </Sheet>;
 };

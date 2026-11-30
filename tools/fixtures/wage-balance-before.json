@@ -1,0 +1,245 @@
+{
+  "description": "Capture before salary balancing; deterministic synthetic fixtures, no user save data.",
+  "sample": {
+    "seeds": [
+      0,
+      12345,
+      20260803,
+      4294967295
+    ],
+    "leagues": [
+      "zirve",
+      "gecit",
+      "kok"
+    ],
+    "cycles": [
+      0,
+      1,
+      7
+    ],
+    "youthSeasons": [
+      2,
+      5
+    ],
+    "youthIndexes": [
+      0,
+      1,
+      5
+    ],
+    "academyLevels": [
+      1,
+      5
+    ]
+  },
+  "hash": {
+    "squadsAllFields": "3d11455d6fe7375c36e9033b9483e9dc65355542886b51023405b7213b39bb41",
+    "freeExceptWage": "731c7798f2c2dd7e70e08ac49eef39fa42a615b4eec78e6bca929cfa29ce4352",
+    "youthExceptWage": "61b63859d1d1bed878423a1765b5bc4ca439f81aafd7546d83d7bafec8159e80",
+    "academyExceptWage": "e2995dbeb44bf50a60c55dba40e1b518712401bbd2635a472b70c3aa020b60f8"
+  },
+  "counts": {
+    "squads": 240,
+    "free": 432,
+    "youth": 864,
+    "academyGroups": 288
+  },
+  "legacyFreePreviousCycle": {
+    "id": "fa_5276_2",
+    "clubId": "free",
+    "age": 33,
+    "group": "CM",
+    "name": "Kerem Fidan",
+    "side": "C",
+    "secondary": [
+      "DM"
+    ],
+    "ratings": {
+      "tek": 61,
+      "att": 57,
+      "def": 58,
+      "fiz": 61,
+      "men": 63,
+      "gen": 60
+    },
+    "potential": 60,
+    "wage": 216,
+    "foreign": false,
+    "form": 63,
+    "fitness": 75,
+    "sharpness": 62,
+    "injuredDays": 0,
+    "suspendedMatches": 0,
+    "contractYears": 0
+  },
+  "legacyFreeCurrentCycle": {
+    "id": "fa_2345_0",
+    "clubId": "free",
+    "age": 25,
+    "group": "GK",
+    "name": "Emirhan Okcu",
+    "side": "ANY",
+    "secondary": [],
+    "ratings": {
+      "tek": 68,
+      "att": 67,
+      "def": 65,
+      "fiz": 69,
+      "men": 70,
+      "gen": 70,
+      "kal": 73
+    },
+    "potential": 70,
+    "wage": 294,
+    "foreign": false,
+    "form": 89,
+    "fitness": 88,
+    "sharpness": 52,
+    "injuredDays": 0,
+    "suspendedMatches": 0,
+    "contractYears": 0
+  },
+  "legacyYouthSigned": {
+    "id": "y_denizli_yesilova_s2_0",
+    "clubId": "denizli_yesilova",
+    "age": 16,
+    "group": "GK",
+    "name": "Ozan Pekgöz",
+    "side": "ANY",
+    "secondary": [],
+    "ratings": {
+      "tek": 57,
+      "att": 57,
+      "def": 57,
+      "fiz": 53,
+      "men": 51,
+      "kal": 62,
+      "gen": 58
+    },
+    "potential": 73,
+    "wage": 168,
+    "foreign": false,
+    "form": 70,
+    "fitness": 92,
+    "sharpness": 40,
+    "injuredDays": 0,
+    "suspendedMatches": 0,
+    "contractYears": 4
+  },
+  "legacyAcademyCandidates": [
+    {
+      "id": "yi_denizli_yesilova_s1_0",
+      "clubId": "denizli_yesilova",
+      "age": 18,
+      "group": "GK",
+      "name": "Emirhan Karaer",
+      "side": "ANY",
+      "secondary": [],
+      "ratings": {
+        "tek": 60,
+        "att": 60,
+        "def": 60,
+        "fiz": 56,
+        "men": 54,
+        "kal": 67,
+        "gen": 62
+      },
+      "potential": 76,
+      "wage": 192,
+      "foreign": false,
+      "form": 70,
+      "fitness": 92,
+      "sharpness": 40,
+      "injuredDays": 0,
+      "suspendedMatches": 0,
+      "contractYears": 4
+    },
+    {
+      "id": "yi_denizli_yesilova_s1_3",
+      "clubId": "denizli_yesilova",
+      "age": 16,
+      "group": "DM",
+      "name": "Kerem Perçem",
+      "side": "ANY",
+      "secondary": [
+        "CB",
+        "CM"
+      ],
+      "ratings": {
+        "tek": 61,
+        "att": 54,
+        "def": 61,
+        "fiz": 50,
+        "men": 55,
+        "kal": 20,
+        "gen": 58
+      },
+      "potential": 72,
+      "wage": 168,
+      "foreign": false,
+      "form": 70,
+      "fitness": 92,
+      "sharpness": 40,
+      "injuredDays": 0,
+      "suspendedMatches": 0,
+      "contractYears": 4
+    },
+    {
+      "id": "yi_denizli_yesilova_s1_2",
+      "clubId": "denizli_yesilova",
+      "age": 18,
+      "group": "FB",
+      "name": "Poyraz Yörük",
+      "side": "ANY",
+      "secondary": [
+        "WB"
+      ],
+      "ratings": {
+        "tek": 51,
+        "att": 51,
+        "def": 58,
+        "fiz": 54,
+        "men": 45,
+        "kal": 20,
+        "gen": 53
+      },
+      "potential": 67,
+      "wage": 140,
+      "foreign": false,
+      "form": 70,
+      "fitness": 92,
+      "sharpness": 40,
+      "injuredDays": 0,
+      "suspendedMatches": 0,
+      "contractYears": 4
+    },
+    {
+      "id": "yi_denizli_yesilova_s1_1",
+      "clubId": "denizli_yesilova",
+      "age": 18,
+      "group": "CB",
+      "name": "Göktürk Mardinli",
+      "side": "ANY",
+      "secondary": [
+        "DM"
+      ],
+      "ratings": {
+        "tek": 50,
+        "att": 50,
+        "def": 57,
+        "fiz": 53,
+        "men": 44,
+        "kal": 20,
+        "gen": 52
+      },
+      "potential": 66,
+      "wage": 135,
+      "foreign": false,
+      "form": 70,
+      "fitness": 92,
+      "sharpness": 40,
+      "injuredDays": 0,
+      "suspendedMatches": 0,
+      "contractYears": 4
+    }
+  ]
+}

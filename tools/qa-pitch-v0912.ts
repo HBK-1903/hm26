@@ -63,10 +63,25 @@ function validateClearanceResult(result: MatchResult): { ok: boolean; count: num
   const events = result.events.filter((e) => e.anim?.eventType === 'line_clearance');
   const shots = result.stats.shotsH + result.stats.shotsA;
   const goals = result.stats.hg + result.stats.ag;
-  const cornersFor = logged.filter((s) => s.side === 'home').length <= result.stats.cornersH && logged.filter((s) => s.side === 'away').length <= result.stats.cornersA;
-  const validEvents = events.every((e) => e.anim?.actors?.length === 2 && e.anim.path?.length && e.side && e.anim.outcome === 'clearance');
-  const ok = logged.length > 0 && events.length === logged.length && result.shotsLog.length === shots && result.shotsLog.filter((s) => s.outcome === 'goal').length === goals && logged.every((s) => s.zone.endsWith('-A')) && cornersFor && validEvents;
-  return { ok, count: logged.length, details: `clearances=${logged.length} events=${events.length} shots=${shots}/${result.shotsLog.length} goals=${goals} actors/path=${validEvents} corners=${cornersFor}` };
+  // The compact shot log's historical "clearance" value now also covers
+  // ordinary blocks, including blocks away from goal or recovered in play.
+  // Match each *line-clearance* presentation to one actual shot by minute,
+  // side and recorded path; do not demand a corner for every normal block.
+  const remaining = new Map<string, number>();
+  for (const shot of logged) {
+    const key = `${shot.minute}:${shot.side}:${shot.zone}`;
+    remaining.set(key, (remaining.get(key) ?? 0) + 1);
+  }
+  let matched = true;
+  for (const event of events) {
+    const key = `${event.minute}:${event.side}:${event.anim?.path?.at(-1)}`;
+    const count = remaining.get(key) ?? 0;
+    if (!count) matched = false; else remaining.set(key, count - 1);
+  }
+  const cornersFor = events.filter((e) => e.side === 'home').length <= result.stats.cornersH && events.filter((e) => e.side === 'away').length <= result.stats.cornersA;
+  const validEvents = events.every((e) => e.anim?.actors?.length === 2 && e.anim.path?.at(-1)?.endsWith('-A') && e.side && e.anim.outcome === 'clearance');
+  const ok = events.length > 0 && logged.length >= events.length && matched && result.shotsLog.length === shots && result.shotsLog.filter((s) => s.outcome === 'goal').length === goals && cornersFor && validEvents;
+  return { ok, count: events.length, details: `blocks=${logged.length} line-events=${events.length} matched=${matched} shots=${shots}/${result.shotsLog.length} goals=${goals} actors/path=${validEvents} line-corners=${cornersFor}` };
 }
 
 // Verify both production simulation entry points emit the same structured outcome and consistent match data.

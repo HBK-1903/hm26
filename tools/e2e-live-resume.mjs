@@ -18,21 +18,26 @@ const cp = (page) => page.evaluate(() => window.__liveStore.snapshot().liveMatch
 const durable = async (page) => (await page.evaluate(() => window.__liveStore.read()))?.blob?.liveMatchCheckpoint;
 const acknowledged = async (page) => {
   const deadline = Date.now() + 15000;
+  let last;
   while (Date.now() < deadline) {
     // waitForFunction treats an async predicate's Promise as truthy. Await the
     // actual IndexedDB read on the Node side and ensure the UI did not advance
     // while that read was in flight.
-    const stable = await page.evaluate(async () => {
+    const result = await page.evaluate(async () => {
       const before = window.__liveStore?.snapshot().liveMatchCheckpoint;
       const saved = await window.__liveStore?.read();
       const after = window.__liveStore?.snapshot().liveMatchCheckpoint;
       const status = document.querySelector('[data-testid="live-checkpoint-status"]')?.textContent ?? '';
-      return before && after && before.checksum === after.checksum && saved?.blob?.liveMatchCheckpoint?.checksum === after.checksum && status.includes('kaydedildi') ? saved.blob.liveMatchCheckpoint : null;
+      const stable = before && after && before.checksum === after.checksum && saved?.blob?.liveMatchCheckpoint?.checksum === after.checksum && status.includes('kaydedildi');
+      return { checkpoint: stable ? saved.blob.liveMatchCheckpoint : null,
+        detail: { before: before?.checksum, after: after?.checksum, stored: saved?.blob?.liveMatchCheckpoint?.checksum,
+          step: after?.step, paused: after?.view?.paused, status, url: location.href } };
     });
-    if (stable) return stable;
+    if (result.checkpoint) return result.checkpoint;
+    last = result.detail;
     await page.waitForTimeout(50);
   }
-  throw new Error('Onaylanmış canlı maç kaydı zamanında oluşmadı.');
+  throw new Error(`Onaylanmış canlı maç kaydı zamanında oluşmadı: ${JSON.stringify(last)}`);
 };
 const initial = async (page) => {
   page.setDefaultTimeout(12000);
@@ -93,7 +98,7 @@ const runUntil = async (page, target) => {
     await touchline.getByRole('button', { name: /Değişiklik ·/ }).click();
     const sub = page.getByRole('dialog', { name: 'Oyuncu Değişikliği' });
     await sub.getByRole('button', { name: /Akıllı öneri/ }).click();
-    await sub.getByRole('button', { name: 'Onayla' }).click();
+    await sub.getByRole('button', { name: 'Onayla', exact: true }).click();
     if (await touchline.isVisible()) await touchline.getByRole('button', { name: 'Kapat', exact: true }).last().click();
     if (await page.getByRole('button', { name: 'Maçı duraklat' }).count()) await page.getByRole('button', { name: 'Maçı duraklat' }).click();
     const before = await acknowledged(page);
@@ -104,8 +109,11 @@ const runUntil = async (page, target) => {
     await reloadResume(page);
     const after = await acknowledged(page);
     check('320px: yenileme sonrası duraklama, dakika, skor, komutlar ve motor durumu aynıdır', after.checksum === before.checksum && after.stateHash === before.stateHash && after.commandHash === before.commandHash && await page.getByRole('timer').innerText() === timerBefore && await page.getByLabel('Sabit maç skorbordu').innerText() === scoreboardBefore && await page.getByRole('button', { name: 'Maça devam et' }).isVisible());
-    await page.locator('nav[aria-label="Ana gezinme"]').getByRole('button', { name: 'Kadro', exact: true }).click();
-    check('Devam eden maç başka kariyer ekranına geçişi güvenle engeller', (await page.locator('body').innerText()).includes('Önce devam eden maçını tamamla') && await page.getByRole('timer').isVisible());
+    // Match day hides the main navigation; an actual browser-back attempt to
+    // a career screen must still be rejected while the checkpoint exists.
+    await page.evaluate(() => { history.pushState({ hm26s: 'squad' }, '', '#squad'); history.pushState({ hm26s: 'matchPrep' }, '', '#matchPrep'); });
+    await page.goBack();
+    check('Devam eden maç tarayıcı geri ile başka kariyer ekranına geçişi güvenle engeller', (await page.locator('body').innerText()).includes('Önce devam eden maçını tamamla') && await page.getByRole('timer').isVisible() && !(await page.locator('nav[aria-label="Ana gezinme"]').count()));
     await page.getByRole('button', { name: 'Maça devam et' }).click();
     await runUntil(page, 'half');
     const half = await acknowledged(page);
@@ -173,7 +181,7 @@ const runUntil = async (page, target) => {
 
 // Actual engine events are searched with deterministic seeds; only the rare
 // decision point is seeded, not the resulting match state or modal behavior.
-for (const kind of ['injury', 'var']) {
+for (const kind of ['injury', 'var', 'card', 'goal']) {
   const browser = await launch();
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
   try {
@@ -181,7 +189,14 @@ for (const kind of ['injury', 'var']) {
     const seeded = await page.evaluate((eventKind) => window.__liveStore.seedDecision(eventKind), kind);
     await page.getByRole('button', { name: 'Maça Devam Et', exact: true }).click();
     await acknowledged(page);
-    const title = kind === 'injury' ? 'Sakatlık Kararı' : 'VAR İncelemesi';
+    const title = kind === 'injury' ? 'Sakatlık Kararı' : kind === 'var' ? 'VAR İncelemesi' : 'Karar Anı';
+    if (kind === 'goal') {
+      const score = await page.locator('.live-score__numbers').getAttribute('aria-label');
+      const before = await acknowledged(page);
+      check('Gerçek gol, motor skoruna ve canlı gelişme bandına yansır', score === `Skor ${seeded.score[0]} - ${seeded.score[1]}` && await page.locator('.live-match__goal').isVisible(), `seed=${seeded.seed}, adım=${seeded.step}`);
+      await reloadResume(page);
+      check('Gerçek gol ve skor yenilemede yinelenmeden korunur', await page.locator('.live-score__numbers').getAttribute('aria-label') === score && (await cp(page)).stateHash === before.stateHash && await page.locator('.live-match__goal').isVisible());
+    } else {
     check(`Gerçek motor ${kind} kararı açılır`, await page.getByRole('dialog', { name: title }).isVisible(), `seed=${seeded.seed}, adım=${seeded.step}`);
     await reloadResume(page);
     check(`Gerçek motor ${kind} kararı yenilemede kaybolmaz`, await page.getByRole('dialog', { name: title }).isVisible());
@@ -196,9 +211,183 @@ for (const kind of ['injury', 'var']) {
       if (await page.getByRole('button', { name: 'Maçı duraklat' }).count()) await page.getByRole('button', { name: 'Maçı duraklat' }).click();
       const after = await acknowledged(page);
       await reloadResume(page);
-      check('VAR kararı kapatıldıktan sonra tekrar açılmaz; motor çıktısı korunur', !(await page.getByRole('dialog', { name: title }).count()) && (await cp(page)).stateHash === after.stateHash);
+      check(`${kind === 'var' ? 'VAR' : 'Kart'} kararı kapatıldıktan sonra tekrar açılmaz; motor çıktısı korunur`, !(await page.getByRole('dialog', { name: title }).count()) && (await cp(page)).stateHash === after.stateHash);
+    }
     }
   } catch (error) { failed++; console.error(`❌ ${kind} senaryosu: ${error?.stack ?? error}`); }
+  await browser.close();
+}
+
+// A real card arriving while running must resume after the decision, unless a
+// simulated app switch happened in the meantime. Check both direct continue
+// and a decision that opens a nested substitution picker.
+for (const path of ['automatic', 'background-continue', 'background-picker']) {
+  const browser = await launch();
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+  try {
+    await initial(page);
+    const original = await page.evaluate(() => window.__liveStore.seedDecision('card', { paused: false, decision: null, lastDecisionShown: '' }));
+    await page.getByRole('button', { name: 'Maça Devam Et', exact: true }).click();
+    const card = page.getByRole('dialog', { name: 'Karar Anı' });
+    await card.waitFor();
+    const opened = await acknowledged(page);
+    check(`${path}: gerçek kart otomatik karar olarak açılır`, opened.view.decision?.kind === 'card' && opened.view.paused && opened.step === original.step);
+    if (path !== 'automatic') {
+      for (const hidden of [true, false]) await page.evaluate((value) => {
+        Object.defineProperty(document, 'hidden', { configurable: true, value });
+        Object.defineProperty(document, 'visibilityState', { configurable: true, value: value ? 'hidden' : 'visible' });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, hidden);
+    }
+    if (path === 'background-picker') {
+      await card.getByRole('button', { name: /Oyuncu Değişikliği/ }).click();
+      await page.getByRole('dialog', { name: 'Oyuncu Değişikliği' }).getByRole('button', { name: 'İptal', exact: true }).click();
+    } else await card.getByRole('button', { name: 'Devam Et', exact: true }).click();
+    if (path === 'automatic') {
+      await page.waitForFunction((step) => window.__liveStore.snapshot().liveMatchCheckpoint?.step > step, original.step);
+      check('Arka plan geçişi yoksa otomatik kart kararı maç akışına döner', (await cp(page)).step > original.step);
+    } else {
+      const closed = await acknowledged(page);
+      await page.waitForTimeout(350);
+      check(`${path}: arka plan sonrasında karar/alt seçim kapanınca maç kendiliğinden ilerlemez`, closed.view.paused && closed.step === original.step && (await cp(page)).step === original.step && await page.getByRole('button', { name: 'Maça devam et', exact: true }).isVisible());
+      await page.getByRole('button', { name: 'Maça devam et', exact: true }).click();
+      await page.waitForFunction((step) => window.__liveStore.snapshot().liveMatchCheckpoint?.step > step, original.step);
+      check(`${path}: yalnız açık devam komutu maç saatini yeniden çalıştırır`, (await cp(page)).step > original.step);
+    }
+  } catch (error) { failed++; console.error(`❌ Kart/arka plan (${path}): ${error?.stack ?? error}`); }
+  await browser.close();
+}
+
+// Exercise the other automatic-decision handlers with real engine events too:
+// backgrounding during injury treatment or halftime must remain paused.
+for (const kind of ['injury', 'half']) {
+  const browser = await launch();
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+  try {
+    await initial(page);
+    const original = await page.evaluate((eventKind) => window.__liveStore.seedDecision(eventKind, { paused: false, decision: null, lastDecisionShown: '' }), kind);
+    await page.getByRole('button', { name: 'Maça Devam Et', exact: true }).click();
+    const modal = page.getByRole('dialog', { name: kind === 'injury' ? 'Sakatlık Kararı' : /Devre Arası/ });
+    await modal.waitFor();
+    await acknowledged(page);
+    for (const hidden of [true, false]) await page.evaluate((value) => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value });
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: value ? 'hidden' : 'visible' });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+    await modal.getByRole('button', { name: kind === 'injury' ? /Dönüşünü bekle/ : /Sessiz kal/ }).click();
+    const after = await acknowledged(page);
+    await page.waitForTimeout(350);
+    check(`${kind}: arka plandan sonra gerçek karar kaydedilir ama maç kullanıcı devamını bekler`, after.view.paused && after.step === original.step && (await cp(page)).step === original.step && after.commands.some((command) => command.type === (kind === 'injury' ? 'WAIT_INJURED' : 'TEAM_TALK')) && await page.getByRole('button', { name: 'Maça devam et', exact: true }).isVisible());
+  } catch (error) { failed++; console.error(`❌ Karar/arka plan (${kind}): ${error?.stack ?? error}`); }
+  await browser.close();
+}
+
+// A legacy checkpoint can also put a real card decision above an inline subs
+// tab. Neither the decision nor a nested picker may restart the paused desk.
+for (const path of ['continue', 'picker']) {
+  const browser = await launch();
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+  try {
+    await initial(page);
+    const original = await page.evaluate(() => window.__liveStore.seedDecision('card', { activeTab: 'subs', paused: true }));
+    await page.getByRole('button', { name: 'Maça Devam Et', exact: true }).click();
+    await acknowledged(page);
+    const card = page.getByRole('dialog', { name: 'Karar Anı' });
+    const outer = page.getByRole('dialog', { name: 'Oyuncu Değişikliği' }).first();
+    check(`${path}: kayıtlı gerçek karar değişiklik masasının üzerinde açılır`, await card.isVisible() && await outer.isVisible());
+    if (path === 'picker') {
+      await card.getByRole('button', { name: /Oyuncu Değişikliği/ }).click();
+      const inner = page.getByRole('dialog', { name: 'Oyuncu Değişikliği' }).last();
+      await inner.getByRole('button', { name: 'İptal', exact: true }).click();
+    } else await card.getByRole('button', { name: 'Devam Et', exact: true }).click();
+    const after = await acknowledged(page);
+    await page.waitForTimeout(350);
+    check(`${path}: üstteki karar kapanınca açık değişiklik masasının arkasında oyun durur`, after.view.paused && after.view.activeTab === 'subs' && after.step === original.step && (await cp(page)).step === original.step && await outer.isVisible());
+    await outer.getByRole('button', { name: 'Kapat', exact: true }).click();
+    check(`${path}: alttaki masa kapanınca kayıtlı duraklatma korunur`, (await acknowledged(page)).view.paused && await page.getByRole('button', { name: 'Maça devam et', exact: true }).isVisible());
+  } catch (error) { failed++; console.error(`❌ İç içe kart kararı (${path}): ${error?.stack ?? error}`); }
+  await browser.close();
+}
+
+// v1 checkpoints could leave the old inline substitution tab open while the
+// match was running. The new drawer pauses it, then restores the known previous
+// state on close. An explicitly paused legacy match must stay paused instead.
+for (const wasPaused of [false, true]) {
+  const browser = await launch();
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+  try {
+    await initial(page);
+    const original = await page.evaluate((paused) => window.__liveStore.seedView({ activeTab: 'subs', paused }), wasPaused);
+    await page.getByRole('button', { name: 'Maça Devam Et', exact: true }).click();
+    const restored = await acknowledged(page);
+    check(`Eski ${wasPaused ? 'duraklatılmış' : 'çalışan'} değişiklik sekmesi güvenli biçimde açılır`, restored.view.activeTab === 'subs' && restored.view.paused && restored.step === original.step && await page.getByRole('dialog', { name: 'Oyuncu Değişikliği' }).isVisible());
+    await page.waitForTimeout(350);
+    check(`Eski ${wasPaused ? 'duraklatılmış' : 'çalışan'} değişiklik masasının arkasında motor ilerlemez`, (await cp(page)).step === original.step);
+    await page.getByRole('dialog', { name: 'Oyuncu Değişikliği' }).getByRole('button', { name: 'Kapat', exact: true }).click();
+    if (wasPaused) {
+      check('Önceden elle durdurulmuş maç değişiklik masası kapanınca duraklı kalır', await page.getByRole('button', { name: 'Maça devam et' }).isVisible() && (await acknowledged(page)).view.paused);
+    } else {
+      await page.waitForFunction((step) => window.__liveStore.snapshot().liveMatchCheckpoint?.step > step, original.step, { timeout: 10000 });
+      check('Önceden çalışan maç değişiklik masası kapanınca yeniden ilerler', (await cp(page)).step > original.step);
+    }
+  } catch (error) { failed++; console.error(`❌ Eski değişiklik sekmesi (${wasPaused}): ${error?.stack ?? error}`); }
+  await browser.close();
+}
+
+// Older v1 combinations can contain a second picker on top of the subs desk.
+// Escape closes only the top layer; the match must not run behind the parent.
+for (const picker of ['showSubPicker', 'showTacticPicker']) {
+  const browser = await launch();
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+  try {
+    await initial(page);
+    const original = await page.evaluate((key) => window.__liveStore.seedView({ activeTab: 'subs', paused: true, [key]: true }), picker);
+    await page.getByRole('button', { name: 'Maça Devam Et', exact: true }).click();
+    await acknowledged(page);
+    const outer = page.getByRole('dialog', { name: 'Oyuncu Değişikliği' }).first();
+    const top = picker === 'showSubPicker' ? page.getByRole('dialog', { name: 'Oyuncu Değişikliği' }).last() : page.getByRole('dialog', { name: 'Plan Geçişi' });
+    check(`${picker}: iç içe eski seçim pencereleri geri yüklenir`, await outer.isVisible() && await top.isVisible());
+    await page.keyboard.press('Escape');
+    await page.waitForFunction((key) => key === 'showSubPicker'
+      ? document.querySelectorAll('[role="dialog"][aria-modal="true"]').length === 1
+      : ![...document.querySelectorAll('[role="dialog"] h2')].some((node) => node.textContent === 'Plan Geçişi'), picker);
+    await page.waitForTimeout(350);
+    const after = await acknowledged(page);
+    check(`${picker}: Escape yalnız üst pencereyi kapatır; alttaki masada oyun durur`, await outer.isVisible() && after.view.activeTab === 'subs' && after.view.paused && after.step === original.step);
+    await outer.getByRole('button', { name: 'Kapat', exact: true }).click();
+    check(`${picker}: ikinci pencere kapanınca önceki elle duraklatma korunur`, (await acknowledged(page)).view.paused && await page.getByRole('button', { name: 'Maça devam et' }).isVisible());
+  } catch (error) { failed++; console.error(`❌ İç içe seçim (${picker}): ${error?.stack ?? error}`); }
+  await browser.close();
+}
+
+// Visibility is simulated; a physical iPhone app switch remains a manual test.
+{
+  const browser = await launch();
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+  try {
+    await initial(page); await start(page);
+    await page.getByRole('button', { name: 'Maça devam et' }).click();
+    await page.waitForFunction(() => window.__liveStore.snapshot().liveMatchCheckpoint?.step > 0);
+    const visibility = (hidden) => page.evaluate((value) => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value });
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: value ? 'hidden' : 'visible' });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+    await visibility(true);
+    await page.getByRole('button', { name: 'Maça devam et' }).waitFor();
+    const background = await acknowledged(page);
+    await page.waitForTimeout(450);
+    check('Arka plana geçiş simülasyonunda maç güvenli noktada durur', background.view.paused && (await cp(page)).step === background.step);
+    await visibility(false);
+    await page.waitForTimeout(350);
+    check('Öne dönüş maçı kendiliğinden başlatmaz', (await cp(page)).step === background.step && await page.getByRole('button', { name: 'Maça devam et' }).isVisible());
+    await page.getByRole('button', { name: 'Maça devam et' }).click();
+    await page.getByRole('tab', { name: 'Oyuncu Değişikliği' }).click();
+    await visibility(true); await visibility(false);
+    await page.getByRole('dialog', { name: 'Oyuncu Değişikliği' }).getByRole('button', { name: 'Kapat', exact: true }).click();
+    check('Arka plana geçilen değişiklik masası kapanınca açık devam kararı beklenir', (await acknowledged(page)).view.paused && await page.getByRole('button', { name: 'Maça devam et' }).isVisible());
+  } catch (error) { failed++; console.error(`❌ Arka plan duraklatma: ${error?.stack ?? error}`); }
   await browser.close();
 }
 
@@ -257,8 +446,10 @@ for (const kind of ['injury', 'var']) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', acceptDownloads: true });
   const page = await context.newPage();
   const goBackup = async () => {
-    await page.locator('nav[aria-label="Ana gezinme"]').getByRole('button', { name: 'Daha' }).click();
-    await page.getByRole('dialog', { name: 'Kulüp ve kariyer' }).getByRole('button', { name: 'Yedekleme', exact: true }).click();
+    // Explicitly leave the live presentation, retain its checkpoint, then open
+    // backup from the recovery screen (normal navigation is intentionally hidden).
+    await page.getByRole('button', { name: 'Maçtan ayrıl' }).click();
+    await page.getByRole('button', { name: 'Yedekleme', exact: true }).click();
   };
   try {
     await initial(page); await start(page);

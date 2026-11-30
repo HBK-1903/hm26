@@ -27,6 +27,7 @@ import { MatchPrep } from '../src/screens/MatchPrep';
 import { MatchReport } from '../src/screens/MatchReport';
 import { genFreeAgent, genSquad } from '../src/data/gen';
 import { clubById } from '../src/data/clubs';
+import { clubAcceptsLoan, LOAN_RETURN_TERMS, loanWage } from '../src/data/market';
 import { autoLineup } from '../src/engine/profiles';
 import { boardToEngine, engineToBoard } from '../src/engine/lineupOrder';
 import { pitchFormationSlots } from '../src/components/assets/pitchPresentation';
@@ -127,6 +128,42 @@ await click(Array.from(dom.window.document.querySelectorAll('button')).find((b) 
 await click(textButton('Sözleşmeler'), 'Sözleşmeler');
 check('Piyasadaki sözleşme kartlarında da bütün oyuncuların POT değeri görünür', (body().match(/POT\s+\d+/g) ?? []).length === g.mySquad.length);
 
+// A loan is a real financial commitment, not an unlabeled one-click action.
+await mount('market', baseline);
+const loanRoom = Math.max(0, Math.round((g.myClub.wageBudget + (g.budget.wbExtra ?? 0)) * 1000) - g.mySquad.reduce((sum, player) => sum + player.wage, 0));
+const loanTarget = Object.entries(g.squads).filter(([id]) => id !== career.clubId && id !== 'FA' && id !== 'free').flatMap(([id, players]) => {
+  const club = clubById(id);
+  return players.filter((p) => !p.foreign && loanWage(p) <= loanRoom && clubAcceptsLoan(club.strength, players.length, p, false));
+})[0];
+if (!loanTarget) throw new Error('Piyasa kiralama arayüzü için uygun gerçek aday yok');
+const openLoan = async () => {
+  await click(textButton('Oyuncu Ara'), 'Oyuncu Ara');
+  await change(q<HTMLInputElement>('[aria-label="Oyuncu veya kulüp ara"]')!, loanTarget.name);
+  const row = q<HTMLElement>(`[data-testid="market-player"][data-player-id="${loanTarget.id}"]`);
+  await click(row?.querySelector<HTMLButtonElement>('[data-testid="loan-open"]') ?? null, 'Kiralama koşulları');
+};
+await openLoan();
+check('Kiralama koşulları gerçek maaş payını, sıfır bonservisi, sözleşme sonunu ve emeklilik olasılığını gösterir', body().includes(loanTarget.name) && body().includes(`₺${loanWage(loanTarget)}B/ay`) && body().includes('Bonservis: ₺0') && body().includes(LOAN_RETURN_TERMS) && LOAN_RETURN_TERMS.includes('emekli olmazsa') && !g.loans?.some((loan) => loan.playerId === loanTarget.id));
+await click(textButton('Vazgeç'), 'Kiralama iptali');
+check('Kiralama koşullarından vazgeçmek kadro veya ücret değiştirmez', !g.loans?.some((loan) => loan.playerId === loanTarget.id) && !g.mySquad.some((player) => player.id === loanTarget.id));
+await click(q<HTMLButtonElement>(`[data-testid="market-player"][data-player-id="${loanTarget.id}"] [data-testid="loan-open"]`), 'Kiralama koşullarını tekrar aç');
+const salaryFiller = { ...genFreeAgent(917, 'kok', 2, 'free'), id: 'fa-loan-wage-filler', foreign: false };
+let filling!: ReturnType<typeof g.buyPlayer>;
+await act(async () => { filling = g.buyPlayer(salaryFiller, 0, loanRoom - loanWage(loanTarget) + 1); });
+check('Açık kiralama koşullarında sonraki gerçek imza maaş alanını azaltır ve onay engellenir', filling.ok && !!q<HTMLButtonElement>('[data-testid="loan-confirm"]')?.disabled && body().includes('maaş bütçesini aşıyor'));
+await mount('market', baseline); await openLoan();
+await click(q<HTMLButtonElement>('[data-testid="loan-confirm"]'), 'Kiralamayı onayla');
+check('Açık onay gerçek kiralamayı ve gösterilen maaş payını kaydeder', g.mySquad.some((player) => player.id === loanTarget.id && player.wage === loanWage(loanTarget)) && g.loans?.some((loan) => loan.playerId === loanTarget.id && loan.parentWage === loanTarget.wage));
+await act(async () => { await g.saveNow(); });
+const loanUiSave = (await readSave(career.slot))?.blob as SaveBlob;
+await mount('none', loanUiSave);
+check('Kiralama onayı ve gerçek ücret kayıt/yüklemede korunur', g.mySquad.some((player) => player.id === loanTarget.id && player.wage === loanWage(loanTarget)) && g.loans?.some((loan) => loan.playerId === loanTarget.id));
+
+await mount('squad', baseline);
+const ownForLoan = g.mySquad[0];
+await click(q<HTMLButtonElement>(`[data-squad-player-id="${ownForLoan.id}"]`), 'Kendi oyuncusunun hızlı profili');
+check('Kadro hızlı profili gerçek tam maaşla aynı sözleşme ve emeklilik koşulunu açıklar', body().includes(`₺${ownForLoan.wage}B/ay maaşı kiralayan kulüp karşılar`) && body().includes(LOAN_RETURN_TERMS) && !!textButton('Kiraya Ver 🔁'));
+
 // Rotation desk: hidden by default, keyboard semantics and original manual slot indices.
 const rotation = structuredClone(baseline) as SaveBlob & Record<string, any>;
 const tired = originalSquad.find((p) => p.group === 'CB')!;
@@ -191,7 +228,7 @@ const duplicate = structuredClone(bigger) as SaveBlob & Record<string, any>;
 const duplicatePlayer = largerSquad.find((p) => full.expectedBench.includes(p.id))!;
 duplicate.extraSquads[career.clubId] = [...(duplicate.extraSquads[career.clubId] ?? []), duplicatePlayer];
 const duplicated = await verifySquadBadges(duplicate, 'Mükerrer eski oyuncu kaydı');
-check('Aynı kimlikte oyuncu kadroda bir kez ve doğru toplamla görünür', g.mySquad.length === 25 && duplicated.actual.count === 24 && q('[data-testid="squad-count"]')?.textContent === '24');
+check('Aynı kimlikte eski oyuncu dünya kadrosunda ve ekranda bir kez görünür', g.mySquad.length === 24 && g.mySquad.filter((p) => p.id === duplicatePlayer.id).length === 1 && duplicated.actual.count === 24 && q('[data-testid="squad-count"]')?.textContent === '24');
 const counts = (q('[data-testid="fitness-breakdown"]')?.textContent ?? '').match(/Formda (\d+).*Yorgun (\d+).*Riskli (\d+)/);
 check('Kondisyon dağılımı da çift oyuncu saymaz', !!counts && counts.slice(1).reduce((total, value) => total + Number(value), 0) === 24);
 check('Kadro görünümü eski kayıt verisini değiştirmez', JSON.stringify((g.snapshotForBackup() as any).extraSquads[career.clubId]) === JSON.stringify(duplicate.extraSquads[career.clubId]));
@@ -286,7 +323,9 @@ const manualIds = [...automaticPlan1]; manualIds[manualIds.length - 1] = candida
 manual.tactics[1] = { ...plan1, customLineup: manualIds };
 manual.playerPatch[candidate.id] = { ...(manual.playerPatch[candidate.id] ?? {}), fitness: 55 };
 await mount('prep', manual);
-await click(textButton(`${plan1.name} (${plan1.formation})`), 'İkinci plan');
+const selectedPlanButton = Array.from(dom.window.document.querySelectorAll<HTMLButtonElement>('[aria-label="Maç planı seçimi"] button')).find((button) => button.title === plan1.name) ?? null;
+await click(selectedPlanButton, 'İkinci plan');
+check('Maç hazırlığında ikinci plan gerçekten seçili', selectedPlanButton?.getAttribute('aria-pressed') === 'true');
 check('Maç hazırlığındaki rotasyon uyarısı seçili manuel 11’i kullanır', (q('[data-testid="risk-desk"]')?.textContent ?? '').includes(candidate.name));
 check('Maç hazırlığı sağlık kontrolü seçili ilk 11 riskini gösterir', /oyuncu yüksek risk taşıyor/.test(body()));
 const quickAway = g.buildDemoMatch('sakarya_vadi', career.clubId, plan1.name, 1);

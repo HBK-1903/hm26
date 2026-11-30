@@ -9,7 +9,7 @@ const PAD_X = 12;
 const PAD_TOP = 12;
 const PAD_BOTTOM = 18;
 
-const ratingColor = (r: number) => (r >= 8 ? 'var(--c-ok, #6fbf73)' : r >= 7 ? '#f59e0b' : r >= 6.2 ? 'var(--c-info, #5eb6d6)' : 'var(--c-danger, #e07a6b)');
+const ratingColor = (r: number) => (r >= 8 ? 'var(--c-ok)' : r >= 7 ? 'var(--c-accent)' : r >= 6.2 ? 'var(--c-info)' : 'var(--c-danger)');
 
 /** Oyuncunun son maç reytingleri için tek serili mini çizgi (en eski → en yeni). */
 export const RatingSparkline: React.FC<{ ratings: number[] }> = ({ ratings }) => {
@@ -29,10 +29,10 @@ export const RatingSparkline: React.FC<{ ratings: number[] }> = ({ ratings }) =>
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`Son ${ratings.length} maç reytingi: ${ratings.map((r) => r.toFixed(1)).join(', ')}`}>
       <line x1={PAD_X} x2={W - PAD_X} y1={y(7)} y2={y(7)} stroke="var(--c-line, #33403a)" strokeWidth="0.6" strokeDasharray="3 3" />
       <text x={W - PAD_X} y={y(7) - 2} textAnchor="end" fontSize="7" fill="var(--c-muted, #8a968d)">7.0 eşiği</text>
-      {ratings.length > 1 && <polyline points={line} fill="none" stroke="var(--c-amber, #d3a64b)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />}
+      {ratings.length > 1 && <polyline points={line} fill="none" stroke="var(--c-accent)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />}
       {ratings.map((v, i) => (
         <g key={i}>
-          <circle cx={x(i)} cy={y(v)} r="3.2" fill={ratingColor(v)} stroke="#111b16" strokeWidth="0.8" />
+          <circle cx={x(i)} cy={y(v)} r="3.2" fill={ratingColor(v)} stroke="var(--c-surface)" strokeWidth="0.8" />
           <text x={x(i)} y={H - 5} textAnchor="middle" fontSize="7.5" fill="var(--c-muted, #8a968d)">{v.toFixed(1)}</text>
         </g>
       ))}
@@ -51,10 +51,10 @@ export const XgTrendChart: React.FC<{ points: XgTrendPoint[]; oppShort: (id: str
   const poly = (key: keyof Pick<XgTrendPoint, 'xgf' | 'gf' | 'xga' | 'ga'>) =>
     points.map((p, i) => `${x(i).toFixed(1)},${y(p[key]).toFixed(1)}`).join(' ');
   const series: { key: keyof Pick<XgTrendPoint, 'xgf' | 'gf' | 'xga' | 'ga'>; label: string; color: string; dash?: string }[] = [
-    { key: 'xgf', label: 'Beklenen gol (xG)', color: '#d3a64b' },
-    { key: 'gf', label: 'Atılan gol', color: 'var(--c-ok, #6fbf73)' },
-    { key: 'xga', label: 'Beklenen yenilen (xGA)', color: '#7d8fa3' },
-    { key: 'ga', label: 'Yenilen gol', color: 'var(--c-danger, #e07a6b)' },
+    { key: 'xgf', label: 'Beklenen gol (xG)', color: 'var(--c-accent)' },
+    { key: 'gf', label: 'Atılan gol', color: 'var(--c-ok)' },
+    { key: 'xga', label: 'Beklenen yenilen (xGA)', color: 'var(--c-info)' },
+    { key: 'ga', label: 'Yenilen gol', color: 'var(--c-danger)' },
   ];
   return (
     <div>

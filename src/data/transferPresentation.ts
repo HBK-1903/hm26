@@ -115,7 +115,9 @@ export function respondToPlayerWithTone(input: PlayerToneInput): PlayerToneResul
   const base = Math.max(0, Math.round(Number.isFinite(input.baseDemand) ? input.baseDemand : 0));
   const cap = Math.floor(base * 0.03 + 1e-8);
   const previous = Math.floor(clamp(input.usedDiscount, 0, cap));
-  const roll = transferDialogueHash(`${input.seed}|${input.day}|${input.playerId}|${input.offeredWage}|${input.tone}|player`) % 100;
+  // Concession depends on the player's terms, not the number being offered.
+  // This also preserves renewal's historical roll (it already used baseDemand).
+  const roll = transferDialogueHash(`${input.seed}|${input.day}|${input.playerId}|${base}|${input.tone}|player`) % 100;
   const chance = input.tone === 'witty' ? 60 : input.tone === 'firm' ? 70 : 0;
   const target = Math.floor(base * (input.tone === 'witty' ? 0.01 : input.tone === 'firm' ? 0.02 : 0));
   const discount = !input.alreadyTried && roll < chance ? Math.min(Math.max(0, cap - previous), target) : 0;

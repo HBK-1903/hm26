@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { Club, IncomingOffer, Player } from '../../types';
 import { clubByIdSafe } from '../../data/clubs';
+import { balanceM } from '../../data/clubDevelopment';
 import { playerValue } from '../../data/gen';
-import { calculateSellOnSettlement, normalizeSellOnClauses } from '../../data/transferNegotiation';
+import { calculateSellOnSettlement, formatTransferMoney, normalizeSellOnClauses } from '../../data/transferNegotiation';
 import { saleToneHints } from '../../data/saleNegotiation';
 import { transferRevealForGen, type TransferTone } from '../../data/transferPresentation';
 import { buyerTransferLine, managerSaleLine, signedTransferLine, transferAnnouncement } from '../../data/transferVoices';
@@ -19,7 +20,7 @@ type Agreement = { fee: number; counter: boolean; tone: TransferTone };
 const TONES: { value: TransferTone; label: string }[] = [
   { value: 'calm', label: 'Sakin' }, { value: 'witty', label: 'Esprili' }, { value: 'firm', label: 'Sert' },
 ];
-const money = (value: number) => `₺${value.toFixed(2)}M`;
+const money = formatTransferMoney;
 
 /** The conversation lives only while the scene is open; the sale has a separate final authorization. */
 export const SaleFlow: React.FC<{ offer: IncomingOffer; player: Player; buyer: Club; onClose: () => void }> = ({ offer, player, buyer, onClose }) => {
@@ -41,7 +42,7 @@ export const SaleFlow: React.FC<{ offer: IncomingOffer; player: Player; buyer: C
   const marketValue = playerValue(player, g.myLeague);
   const maxFee = Math.max(offer.fee, Math.ceil(Math.max(offer.fee * 2, marketValue * 1.8) * 100) / 100);
   const settlement = agreement ? calculateSellOnSettlement(agreement.fee, normalizeSellOnClauses(g.sellOnClauses)[player.id] ?? []) : null;
-  const previewBudget = settlement ? Math.round((g.budget.tb + settlement.retainedFee) * 100) / 100 : g.budget.tb;
+  const previewBudget = settlement ? balanceM(g.budget.tb + settlement.retainedFee) : g.budget.tb;
 
   useEffect(() => { resetCinematicScroll(stageRef.current); }, [stage, showReveal]);
   useEffect(() => () => { if (crowdTimer.current) clearTimeout(crowdTimer.current); audio.stopCrowd(); }, []);
@@ -109,7 +110,7 @@ export const SaleFlow: React.FC<{ offer: IncomingOffer; player: Player; buyer: C
     <div><span>Brüt satış bedeli</span><strong>{money(gross)}</strong></div>
     <div><span>Önceki satış payları</span><strong>−{money(paid)}</strong></div>
     <div><span>Bütçeye net {complete ? 'giren' : 'girecek'}</span><strong>{money(net)}</strong></div>
-    <div><span>Satış sonrası bütçe</span><strong>{money(budget)}</strong></div>
+    <div><span>Satış sonrası bütçe</span><strong>₺{budget.toFixed(3)}M</strong></div>
   </div>;
 
   const significantResponse = (stage === 'response' || stage === 'declined') && voice.lastLine?.speaker === 'representative';

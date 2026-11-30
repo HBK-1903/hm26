@@ -18,7 +18,7 @@ export const SIDE_HOME = 0;
 export const SIDE_AWAY = 1;
 const SIDE_NEUTRAL = 2;
 
-const sideCode = (side?: 'home' | 'away'): number => (side === 'home' ? SIDE_HOME : side === 'away' ? SIDE_AWAY : SIDE_NEUTRAL);
+const sideCode = (side?: 'home' | 'away' | 'neutral'): number => (side === 'home' ? SIDE_HOME : side === 'away' ? SIDE_AWAY : SIDE_NEUTRAL);
 
 /**
  * Maç sonucu olay akışını yalnız gol/kart/değişiklik olaylarıyla sıkıştırır.

@@ -145,6 +145,17 @@ const clickByText = async (patterns: RegExp[]) => {
   }
   return false;
 };
+// Only dismiss real match decisions. A generic "Kapat" also matches the new
+// persistent match desk and would silently close the view under test.
+const dismissDecision = async () => {
+  const dialogs = Array.from(dom.window.document.querySelectorAll('[role="dialog"]'));
+  const dialog = dialogs.reverse().find((node) => /Devre Arası|Sakatlık Kararı|VAR İncelemesi|Karar Anı/.test(node.querySelector('h2')?.textContent ?? ''));
+  const button = dialog && Array.from(dialog.querySelectorAll('button')).find((node) => !node.disabled && /Sessiz kal|Dönüşünü bekle|Devam Et/.test(node.textContent ?? ''));
+  if (!button) return false;
+  await act(async () => button.click());
+  await tick(60);
+  return true;
+};
 
 function Harness({ done }: { done: (report: string[]) => void }) {
   const g0 = useGame();
@@ -208,18 +219,27 @@ function Harness({ done }: { done: (report: string[]) => void }) {
                 : `❌ Tedavi kararı tekrar açıldı veya motor isteği yanlış: selected=${selected} calls=${injuryWaitCalls} repeated=${repeated}`);
               if (repeated) { done(log); return; }
               allowInjuryReturn = true;
-              while (!injuryReturned && Date.now() < deadline) await tick(80);
-              await tick(150);
-              const returnDialog = Array.from(dom.window.document.querySelectorAll('[role="dialog"]')).some((dialog) => dialog.textContent?.includes('QA: oyuncu tedavi sonrası oyuna döndü.'));
-              await clickByText([/^Spiker$/]);
-              const feed = dom.window.document.querySelector('[role="log"][aria-label="Maç olay akışı"]')?.textContent ?? '';
+              await clickByText([/^Spiker ve Maç Günlüğü$/]);
+              let returnDialog = false;
+              let feed = '';
+              // An engine step can put other real events ahead of the return in
+              // the ordered broadcast. Wait for actual delivery, not merely the
+              // injection flag, and resolve only unrelated match decisions.
+              while (Date.now() < deadline) {
+                const decisions = Array.from(dom.window.document.querySelectorAll('[role="dialog"]')).filter((dialog) => dialog.querySelector('h2')?.textContent?.includes('Sakatlık Kararı'));
+                returnDialog ||= decisions.some((dialog) => dialog.textContent?.includes('QA: oyuncu tedavi sonrası oyuna döndü.'));
+                feed = dom.window.document.querySelector('[role="log"][aria-label="Maç olay akışı"]')?.textContent ?? '';
+                if (injuryReturned && feed.includes('QA: oyuncu tedavi sonrası oyuna döndü.')) break;
+                await dismissDecision();
+                await tick(80);
+              }
               log.push(injuryReturned && !returnDialog && feed.includes('Tedavi kararı: iki maç dakikası') && feed.includes('QA: oyuncu tedavi sonrası oyuna döndü.')
                 ? '✅ Tedavi ve sahaya dönüş akışta kalır, dönüş yeni bir sakatlık kararı açmaz'
                 : `❌ Dönüş akışı veya karar durumu yanlış: returned=${injuryReturned} dialog=${returnDialog} feed=${feed}`);
               done(log);
               return;
             }
-            if (dialogs.length) await clickByText([/Sessiz kal/, /Dönüşünü bekle/, /Devam Et/, /Kapat$/]);
+            if (dialogs.length) await dismissDecision();
             await tick(80);
           }
           done([...log, '❌ Enjekte edilen sakatlık kararı zamanında açılmadı']);
@@ -231,6 +251,7 @@ function Harness({ done }: { done: (report: string[]) => void }) {
         let coachChecked = false;
         let halftimeDialogs = 0;
         let batchDecisionSeen = false;
+        let batchDecisionBeforeTalk = false;
         while (Date.now() - startedAt < 60000) {
           // arıza kurtarma paneli
           if (/Maç akışı beklenmedik bir sorun/.test(dom.window.document.body.textContent ?? '')) {
@@ -258,7 +279,10 @@ function Harness({ done }: { done: (report: string[]) => void }) {
             log.push(handled ? '✅ İptal gol canlı sahada ve seslerde VAR kararıdır; gol kutlaması açılmaz' : `❌ İptal gol yanlış sunuldu: saha=${pitchKind}, ses=${cancelledAudio.join(',')}, sahte-banner=${falseGoalBanner}`);
             cancelledChecked = true;
           }
-          if (halftimeBatch && /QA: düdükten sonraki aynı adım olayı/.test(dialogText)) batchDecisionSeen = true;
+          if (halftimeBatch && /QA: düdükten sonraki aynı adım olayı/.test(dialogText)) {
+            batchDecisionSeen = true;
+            if (!successfulTalks.length) batchDecisionBeforeTalk = true;
+          }
           if (halftimeBatch && /Devre Arası · Soyunma Odası/.test(dialogText)) {
             halftimeDialogs++;
             const before = dom.window.document.querySelector('[role="timer"]')?.textContent;
@@ -268,8 +292,9 @@ function Harness({ done }: { done: (report: string[]) => void }) {
             const selected = await clickByText([/Sakinleştir/]);
             log.push(selected && successfulTalks.join(',') === 'calm' ? '✅ Devre tercihi motora bir kez uygulandı' : '❌ Devre tercihi uygulanmadı');
           } else {
-            // açılan sheet/kararları otomatik kapat (sakatlıkta bekle tercihi)
-            await clickByText([/Sessiz kal/, /Dönüşünü bekle/, /Devam Et/, /Kapat$/]);
+            // Close only actual decisions; a generic Kapat would close the
+            // persistent atmosphere desk whose final reaction is under test.
+            await dismissDecision();
           }
           const body = dom.window.document.body.textContent ?? '';
           const timer = dom.window.document.querySelector('[role="timer"]')?.textContent ?? '';
@@ -280,12 +305,13 @@ function Harness({ done }: { done: (report: string[]) => void }) {
             const minute = Number((timer ?? '').trim().split(/[:\n]/)[0]);
             if (Number.isFinite(minute) && minute >= 46) {
               coachChecked = true;
-              await clickByText([/^Spiker$/]);
+              await clickByText([/^Spiker ve Maç Günlüğü$/]);
               await tick(150);
               const coachNotes = dom.window.document.querySelectorAll('[data-coach-note]').length;
               const coachText = dom.window.document.querySelector('[data-coach-note]')?.textContent ?? '';
               log.push(coachNotes >= 1 && coachText.includes('TD') ? `✅ Antrenör notu maç akışına düştü (${coachNotes} TD notu render oldu)` : '❌ TD notu akışta görünmedi');
-              await clickByText([/^Saha$/]);
+              await clickByText([/^Canlı Saha$/]);
+              if (finalBatch) await clickByText([/^Kulübe & Tribün$/]);
               await tick(80);
             }
           }
@@ -297,7 +323,9 @@ function Harness({ done }: { done: (report: string[]) => void }) {
           log.push(halftimeInjected && halftimeDialogs === 1 && successfulTalks.length === 1
             ? '✅ Aynı adımdaki sonraki olay devre konuşmasını gizlemedi; konuşma yalnız bir kez açıldı'
             : `❌ Devre kontrolü başarısız: enjekte=${halftimeInjected}, pencere=${halftimeDialogs}, tercih=${successfulTalks.length}`);
-          if (halftimeBatch === 'decision') log.push(batchDecisionSeen ? '✅ Aynı adımdaki karar da devre konuşmasından önce gösterildi' : '❌ Aynı adımdaki karar gösterilmedi');
+          if (halftimeBatch === 'decision') log.push(batchDecisionSeen && !batchDecisionBeforeTalk
+            ? '✅ Düdükten sonra kaydedilen kart, devre konuşmasından sonra sırayla gösterildi'
+            : '❌ Düdük sonrası kart eksik veya kayıt sırası dışında gösterildi');
         }
         log.push(finished ? '✅ Maç tamamlandı, röportaja geçiş butonu belirdi (otomatik geçiş yok)' : '❌ 60sn içinde maç tamamlanmadı (donmuş olabilir)');
         if (!finished) { done(log); return; }
@@ -313,7 +341,7 @@ function Harness({ done }: { done: (report: string[]) => void }) {
         const stayedLive = !/Flash Röportaj/.test(dom.window.document.body.textContent ?? '');
         log.push(stayedLive ? '✅ Bekleyince röportaj kendiliğinden açılmadı, canlı ekran incelemeye açık kaldı' : '❌ Röportaj otomatik açıldı');
         if (faultMode === 'finish') {
-          await clickByText([/^Spiker$/]);
+          await clickByText([/^Spiker ve Maç Günlüğü$/]);
           const recoveredFeed = dom.window.document.querySelector('[role="log"][aria-label="Maç olay akışı"]')?.textContent ?? '';
           log.push(recoveredFeed.includes('Maç sona erdi.')
             ? '✅ Güvenli bitiriş sonrası canlı günlük de son düdüğe kadar tamamlandı'

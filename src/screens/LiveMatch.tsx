@@ -1,15 +1,21 @@
 // HM26 v0.9.11 — TV yayın skorbug, Phaser saha motoru, canlı telemetri ve kenar yönetimi.
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DemoFixture, TacticPlan, TableRow } from '../types';
+import type { Player } from '../types';
 import type { EngineShot, MatchStats } from '../engine/engine';
+import { isActiveOnPitch, lineupWithKeeperRole, resolveKeeper, type LineupSlot } from '../engine/profiles';
+import type { SubstitutionDecision } from '../engine/substitutionAi';
 import type { HeatPoint, PitchEvent, PitchRuntime, TeamDots } from '../components/assets/PhaserPitch';
-import { pitchTeamColors } from '../components/assets/pitchPresentation';
+import type { PossessionTrace } from '../engine/possessionTrace';
+import { pitchPossessionSegmentMs, pitchRepositionMs, pitchTeamColors } from '../components/assets/pitchPresentation';
 import { toStadiumPoint } from '../engine/pitch-ai';
 import { useGame, DemoMatchResult, DemoMatchEvent } from '../store/game';
 import { MatchSession, TeamTalkChoice } from '../engine/session';
 import { makeLiveCheckpoint, type LiveMatchCheckpoint } from '../engine/liveCheckpoint';
+import { hasMatchFlowV8, substitutionEntryFitness, type MatchRuleset } from '../engine/core/simulationInput';
 import { registerManagerYellow } from '../engine/discipline';
-import { buildEngineInput, matchEventsToDemo } from '../engine/adapter';
+import { buildEngineInput, matchEventsToDemo, shotLogToDemo } from '../engine/adapter';
+import { projectShotPresentations } from '../engine/shotPresentation';
 import { aiDefaultTactic } from '../engine/tactics';
 import { PresentationSpeed, presentationDelayMs, projectLiveMatch } from '../engine/adapters/liveProjection';
 import { buildXgTimeline } from '../engine/analytics';
@@ -24,15 +30,19 @@ import { GameIcon, ICONS } from '../components/icons';
 import { clubById } from '../data/clubs';
 import { MatchReport } from './MatchReport';
 import { PostMatchInterview } from './PostMatchInterview';
-import { CinematicOverlay } from '../components/cinematic/Cinematic';
+import { CinematicOverlay, type ActionOrigin } from '../components/cinematic/Cinematic';
 import type { InterviewOption } from '../data/interview';
 import { Suspense } from 'react';
 import { lazyWithRecovery } from '../utils/lazyWithRecovery';
 import { PitchFallback } from '../components/assets/PitchFallback';
 import { audio } from '../audio/engine';
-import { reactionFromBatch, recentLiveReactions, type LiveReaction } from '../engine/liveReaction';
-import { isRedCard } from '../engine/matchPresentation';
+import { liveReactionForEvent, recentLiveReactions, type LiveReaction } from '../engine/liveReaction';
+import { broadcastScore, halftimeScoreFromFacts, liveBroadcastDwellMs, pitchCueForEvent, possessionTraceForEvent, recoverPendingBroadcast, recoverRevealedInjury, type BroadcastRecovery } from '../engine/liveBroadcast';
+import { buildLiveObservations } from '../engine/liveAnalysis';
+import { isConfirmedGoal } from '../engine/matchPresentation';
 import { LiveAtmosphere } from '../components/match/LiveAtmosphere';
+import { MatchDrawer } from '../components/match/MatchDayUI';
+import { COMP_LABEL } from '../data/newsroom';
 // Phaser 1MB+ — yalnızca maçta yüklenir (§1.3 Hafif prensibi: ana pakette tutmaz)
 const PhaserPitch = lazyWithRecovery(
   () => import('../components/assets/PhaserPitch').then((m) => ({ default: m.PhaserPitch })),
@@ -40,44 +50,62 @@ const PhaserPitch = lazyWithRecovery(
   PitchFallback,
 );
 
-// SPEC (24 Eki): Dikey Saha Model A — motor bölge koordinatlarıyla birebir aynı kaynak
-const ZONES: Record<string, { x: number; y: number }> = {
-  'L-D': { x: 20, y: 82 }, 'C-D': { x: 50, y: 84 }, 'R-D': { x: 80, y: 82 },
-  'L-M': { x: 20, y: 50 }, 'C-M': { x: 50, y: 50 }, 'R-M': { x: 80, y: 50 },
-  'L-A': { x: 22, y: 18 }, 'C-A': { x: 50, y: 15 }, 'R-A': { x: 78, y: 18 },
-};
-
-export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; checkpoint?: LiveMatchCheckpoint; restoredSession?: MatchSession; onExit: () => void; onSaved?: () => void; onEndDay?: () => void }> = ({ fixture, tacticIdx = 0, checkpoint, restoredSession, onExit, onSaved, onEndDay }) => {
+export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; checkpoint?: LiveMatchCheckpoint; restoredSession?: MatchSession; onExit: () => void; onBackup?: () => void; onSaved?: (origin: ActionOrigin | null) => void; onEndDay?: (origin: ActionOrigin | null) => void }> = ({ fixture, tacticIdx = 0, checkpoint, restoredSession, onExit, onBackup, onSaved, onEndDay }) => {
   const g = useGame();
   const savedView = checkpoint?.view;
+  const mySide: 'home' | 'away' = fixture.homeId === g.myClub.id ? 'home' : 'away';
   // Aşama 3 MOTOR §6.2: Maç artık önceden simüle edilmiyor — MatchSession gerçek zamanlı ilerliyor
   const sessionRef = useRef<MatchSession | null>(restoredSession ?? null);
+  // Earlier versions could lose the prompt when its picker closed. Reconstruct
+  // only a revealed, still-injured player who has neither a treatment command
+  // nor a pending substitution. The existing checkpoint schema is unchanged.
+  const recoveredDecision = useMemo(() => {
+    if (!savedView || savedView.decision || savedView.showTeamTalk || savedView.phase !== 'live' || !restoredSession || restoredSession.done) return null;
+    return recoverRevealedInjury(savedView.events, matchEventsToDemo(restoredSession.getEvents()), restoredSession.getInjuriesAwaitingDecision(mySide), mySide);
+  }, [savedView, restoredSession, mySide]);
   const [eventsShown, setEventsShown] = useState<DemoMatchEvent[]>(() => savedView?.events ?? []);
   const [finResult, setFinResult] = useState<DemoMatchResult | null>(null);
   const [tick, setTick] = useState(0);
   const [speed, setSpeed] = useState<PresentationSpeed>(savedView?.speed ?? 'x2');
-  const [paused, setPaused] = useState(savedView?.paused ?? false);
-  // Picker-induced pauses must not undo an explicit pause. If a checkpoint
-  // reopens an already-visible picker, keep its saved paused state safely.
-  const pausedBeforePicker = useRef(savedView?.paused ?? false);
+  // The new substitution desk pauses while a decision is made. A legacy
+  // inline-substitution checkpoint may have been running, so resume that
+  // known state on close; for a reopened picker/decision with ambiguous old
+  // flags, stop safely and require an explicit resume.
+  const restoredPicker = !!(savedView?.showSubPicker || savedView?.showTacticPicker);
+  const restoredDecision = !!(savedView?.showTeamTalk || savedView?.decision || recoveredDecision);
+  const [paused, setPaused] = useState(!!(savedView?.paused || savedView?.activeTab === 'subs' || restoredPicker || restoredDecision));
+  // v1 does not record why a restored decision was paused. Treat the saved
+  // pause conservatively, and also retain a later manual/background pause
+  // while automatic decision sheets and nested pickers are dismissed.
+  const mustExplicitlyResume = useRef(!!savedView?.paused);
+  const pausedBeforePanel = useRef(!!(savedView?.paused || restoredPicker || restoredDecision));
+  const pausedBeforePicker = useRef(restoredPicker || !!savedView?.paused);
   const [activeTab, setActiveTab] = useState<ConsoleTab>(savedView?.activeTab ?? 'pitch');
   const [pitchView, setPitchView] = useState<'pitch' | 'atmosphere'>(savedView?.pitchView ?? 'pitch');
   const [reaction, setReaction] = useState<{ cue: LiveReaction; sequence: number } | null>(null);
-  const reactionSeen = useRef(0);
   const reactionSequence = useRef(0);
+  const reactionCueSeen = useRef(0);
   const [heatEnabled, setHeatEnabled] = useState(savedView?.heatEnabled ?? false);
   const [heatTeam, setHeatTeam] = useState<'all' | 'home' | 'away'>(savedView?.heatTeam ?? 'all');
   const [heatSamples, setHeatSamples] = useState<HeatPoint[]>(() => savedView?.heatSamples ?? []);
   const [showTouchline, setShowTouchline] = useState(savedView?.showTouchline ?? false);
   const [showTeamTalk, setShowTeamTalk] = useState(savedView?.showTeamTalk ?? false);
   const [hapticsEnabled, setHapticsEnabled] = useState(() => { try { return localStorage.getItem('m26_match_haptics') !== 'off'; } catch { return true; } });
+  // iOS Safari does not expose the Vibration API. Preserve the saved preference
+  // but do not present a non-functional switch as an enabled feature.
+  const hapticsSupported = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
   const [crowdShoutUsed, setCrowdShoutUsed] = useState(savedView?.crowdShoutUsed ?? false);
-  const [decision, setDecision] = useState<DemoMatchEvent | null>(savedView?.decision ?? null);
+  const [decision, setDecision] = useState<DemoMatchEvent | null>(savedView?.decision ?? recoveredDecision);
+  // Errors are view-only: a rejected treatment must not dismiss the decision.
+  const [injuryError, setInjuryError] = useState<{ message: string; canDismiss: boolean } | null>(null);
   const [showSubPicker, setShowSubPicker] = useState(savedView?.showSubPicker ?? false);
   const [showTacticPicker, setShowTacticPicker] = useState(savedView?.showTacticPicker ?? false);
   // Akış: canlı maç → kullanıcı isteğiyle röportaj → maç sonu analizi.
   const [phase, setPhase] = useState<'live' | 'interview' | 'report'>(savedView?.phase ?? 'live');
   const interviewChoiceRef = useRef<InterviewOption | null>(savedView?.interviewChoice ?? null);
+  // Transient pointer origin prevents an interview double-tap from saving the
+  // newly opened report; it is deliberately not persisted in the checkpoint.
+  const reportActionOriginRef = useRef<ActionOrigin | null>(null);
   const feedRef = useRef<HTMLDivElement>(null);
   const managerSuspendedRef = useRef<boolean | null>(savedView?.managerSuspendedAtStart ?? null);
   const [managerCards, setManagerCards] = useState(savedView?.managerCards ?? 0);
@@ -87,10 +115,14 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   const [commitBusy, setCommitBusy] = useState(false);
   const commitBusyRef = useRef(false);
   const resultCommitted = useRef(false);
+  // Once a durable result is handed to the parent, a second gesture must not
+  // schedule another transition while React is still unmounting this report.
+  const resultHandedOff = useRef(false);
   // Maç döngüsü beklenmedik bir hatayla donarsa kullanıcıyı ekranda kilitlememek için kurtarma durumu
   const [loopError, setLoopError] = useState<unknown>(null);
   const lastDecisionShown = useRef(savedView?.lastDecisionShown ?? '');
-  const lastAudioEvent = useRef<DemoMatchEvent | null>(null);
+  const lastAudioSequence = useRef(0);
+  const lastDecisionSequence = useRef<number | null>(null);
   const teamTalkPromptShown = useRef(savedView?.teamTalkPromptShown ?? false);
   // Dalga 5: antrenör notu kontrol noktaları (45/75/90) her maçta bir kez düşer
   const coachFiredRef = useRef<Set<number>>(new Set(savedView?.coachFired ?? []));
@@ -108,7 +140,6 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   if (managerSuspendedRef.current === null) managerSuspendedRef.current = (g.career.managerSuspendedMatches ?? 0) > 0;
   const managerSuspendedAtStart = managerSuspendedRef.current;
 
-  const mySide: 'home' | 'away' = fixture.homeId === g.myClub.id ? 'home' : 'away';
   if (!sessionRef.current) {
     const homeId = fixture.homeId, awayId = fixture.awayId;
     const seed = 20260803 + fixture.day * 101 + homeId.length * 13;
@@ -130,6 +161,64 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
     }));
   }
   const session = sessionRef.current;
+
+  // A step is already resolved by the engine; only its presentation waits here.
+  // The existing view.events is the revealed prefix, not a new save field. On
+  // restore we can safely reconstruct only an unambiguous last-step suffix.
+  const initialBroadcast = useMemo<BroadcastRecovery>(() => {
+    if (!savedView || savedView.phase !== 'live') return { pending: [], status: 'complete' as const };
+    const replayed = session.getRestoredStepPresentation();
+    return recoverPendingBroadcast(savedView.events, matchEventsToDemo(session.getEvents()), replayed && {
+      beforeEventCount: replayed.beforeEventCount, events: matchEventsToDemo(replayed.events),
+    });
+  }, [session, savedView]);
+  const pendingBroadcast = useRef<DemoMatchEvent[]>(initialBroadcast.pending);
+  const [pendingCount, setPendingCount] = useState(initialBroadcast.pending.length);
+  const broadcastSequence = useRef(0);
+  // A trace exists only for this live step. Restored events never replay it.
+  const pendingPossession = useRef<PossessionTrace | null>(null);
+  const [silentPitchCue, setSilentPitchCue] = useState<PitchEvent | null>(null);
+  const [activeCue, setActiveCue] = useState<{ raw: DemoMatchEvent; sequence: number; possession?: PossessionTrace } | null>(() => {
+    const last = initialBroadcast.lastPresented ?? savedView?.events[savedView.events.length - 1];
+    return last ? { raw: last, sequence: 0 } : null; // restored lines are not replayed
+  });
+  const [terminalPending, setTerminalPending] = useState(session.done && initialBroadcast.pending.length > 0);
+  const dwellProgress = useRef(0);
+  const pitchDeliveredSequence = useRef(0);
+  const [pitchStatus, setPitchStatus] = useState<'loading' | 'ready' | 'fallback'>('loading');
+  // A slow lazy chunk may still arrive after the loading timeout. Only a
+  // ready-but-stalled canvas is unmounted permanently for this match.
+  const [pitchStalled, setPitchStalled] = useState(false);
+  const [resolvedPitchSequence, setResolvedPitchSequence] = useState(0);
+  const activePitchSequence = silentPitchCue?.sequence ?? activeCue?.sequence ?? 0;
+  const activePitchSequenceRef = useRef(activePitchSequence);
+  activePitchSequenceRef.current = activePitchSequence;
+  const onPitchReady = useCallback((available: boolean) => {
+    setPitchStatus(available ? 'ready' : 'fallback');
+    if (!available) setPitchStalled(true);
+  }, []);
+  const onPitchPresented = useCallback((sequence: number) => { pitchDeliveredSequence.current = Math.max(pitchDeliveredSequence.current, sequence); }, []);
+  const onPitchResolved = useCallback((sequence: number) => {
+    if (activePitchSequenceRef.current === sequence) setResolvedPitchSequence(sequence);
+  }, []);
+  // Do not block a career if a chunk, canvas, or device fails to initialise.
+  useEffect(() => {
+    if (pitchStatus !== 'loading') return;
+    const timeout = window.setTimeout(() => setPitchStatus('fallback'), 4000);
+    return () => window.clearTimeout(timeout);
+  }, [pitchStatus]);
+  const legacyHalfPending = useRef(!!savedView && !savedView.teamTalkPromptShown
+    && savedView.events.some((event) => event.kind === 'half' && event.minute === 45)
+    && !initialBroadcast.pending.some((event) => event.kind === 'half' && event.minute === 45));
+  const activateCue = (raw: DemoMatchEvent) => {
+    // A goal stays outside the saved revealed prefix until its pitch cue
+    // reaches the recorded endpoint (or the no-animation fallback is used).
+    if (!isConfirmedGoal(raw)) setEventsShown((events) => [...events, raw]);
+    const possession = possessionTraceForEvent(raw, pendingPossession.current, session.getCoreEvents(), session.getElapsedSeconds());
+    if (possession) pendingPossession.current = null; // at most one rendering per step
+    setSilentPitchCue(null);
+    setActiveCue({ raw, sequence: ++broadcastSequence.current, ...(possession ? { possession } : {}) });
+  };
 
   // Persist each rendered boundary (including pending decisions and commands)
   // before allowing the next simulation step. A failed or conflicting write
@@ -163,19 +252,37 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   const done = projection.status === 'complete';
   const clockMinute = projection.clock.minute;
   const clockSecond = projection.clock.second;
+  const goalInFlight = !!activeCue && activeCue.sequence > 0 && isConfirmedGoal(activeCue.raw) && !eventsShown.includes(activeCue.raw);
+  const pitchCueWaiting = activePitchSequence > 0 && pitchStatus === 'ready' && resolvedPitchSequence < activePitchSequence;
+  const visibleScore = broadcastScore(projection.score, [
+    ...(goalInFlight && activeCue ? [activeCue.raw] : []), ...pendingBroadcast.current,
+  ]);
+  const gh = visibleScore.home, ga = visibleScore.away;
 
   // Dalga 5: maç içi teknik direktör notları — sunum katmanı, motor sonucuna karışmaz
   useEffect(() => {
     const cp = nextCoachCheckpoint(clockMinute);
+    // The clock can jump ahead of the broadcast. Wait for this batch so a
+    // score-dependent note cannot spoil a goal. Once the actual half-time
+    // whistle is shown, its factual first-half note is safe even if a later
+    // second-half goal from the same engine step is still queued.
     if (cp === null || coachFiredRef.current.has(cp)) return;
+    const halfAlreadyShown = cp === 45 && eventsShown.some((event) => event.kind === 'half' && event.minute === 45);
+    if ((goalInFlight || pendingCount > 0) && !halfAlreadyShown) return;
     coachFiredRef.current.add(cp);
     const slots = session.getSlots(mySide);
     const meanFitness = slots.length ? slots.reduce((x, s) => x + s.liveFitness, 0) / slots.length : 100;
-    const reds = slots.filter((s) => s.sentOff).length;
+    // At 45′ a completed step may already contain second-half events. A note
+    // explicitly describing the first half must not use a later goal or card.
+    const facts = cp === 45 ? session.getCoreEvents() : [];
+    const halfIndex = facts.findIndex((event) => event.type === 'HALF_TIME');
+    const halfFacts = halfIndex >= 0 ? facts.slice(0, halfIndex) : null;
+    const reds = halfFacts ? halfFacts.filter((event) => event.type === 'RED_CARD' && event.side === mySide).length : slots.filter((s) => s.sentOff).length;
     const plan = g.tactics[tacticIdx] ?? g.tactics[0];
     const fam = tacticalFamiliarity(plan);
-    const myGoals = mySide === 'home' ? projection.score.home : projection.score.away;
-    const oppGoals = mySide === 'home' ? projection.score.away : projection.score.home;
+    const noteScore = (halfFacts && halftimeScoreFromFacts(facts)) || visibleScore;
+    const myGoals = mySide === 'home' ? noteScore.home : noteScore.away;
+    const oppGoals = mySide === 'home' ? noteScore.away : noteScore.home;
     const note = coachNoteAt({
       checkpoint: cp, myGoals, oppGoals,
       familiarityPercent: fam.percent, stamped: !!plan.familiarityFormation,
@@ -185,26 +292,41 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
       setEventsShown((ev) => [...ev, { minute: clockMinute, side: mySide, kind: 'coach', text: note.text }]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clockMinute]);
+  }, [clockMinute, goalInFlight, pendingCount, eventsShown]);
   const liveStats: MatchStats = projection.stats;
-  const gh = projection.score.home, ga = projection.score.away;
+  const halfScore = showTeamTalk ? halftimeScoreFromFacts(session.getCoreEvents()) : null;
   // Son 5 dakikanın topa sahip olma, pres kazanımı, şut ve xG bileşimi.
   const momentum = projection.momentum;
-  const currentEvent = eventsShown[eventsShown.length - 1];
-  const lastGoal = [...eventsShown].reverse().find((e) => e.kind === 'goal');
-  // Keep several recent real cues visible even when one simulation step contains
-  // more than one notable event or playback is too fast for every animation.
-  const recentReactions = useMemo(() => recentLiveReactions(eventsShown, mySide, fixture.homeId, fixture.awayId),
-    [eventsShown, mySide, fixture.homeId, fixture.awayId]);
-  // Read only newly displayed real events, including a final batch that also
-  // contains the whistle. The scene freezes at full time but retains that cue.
+  const playerNames = useMemo(() => {
+    const input = session.getSimulationInput();
+    return new Map([...input.homeSquad, ...input.awaySquad].map((player) => [player.id, player.name]));
+  }, [session]);
+  // Keep the original event stream in the checkpoint. The view derives its
+  // shot cues from core facts without mutating that stream or its replay hash.
+  const projectedEvents = useMemo(() => projectShotPresentations([
+    ...eventsShown, ...(goalInFlight && activeCue ? [activeCue.raw] : []), ...pendingBroadcast.current,
+  ], { coreEvents: session.getCoreEvents(), playerName: (id) => playerNames.get(id) }),
+  [eventsShown, pendingCount, tick, session, playerNames, goalInFlight, activeCue]);
+  const displayedEvents = projectedEvents.slice(0, eventsShown.length);
+  const cueIndex = activeCue ? eventsShown.indexOf(activeCue.raw) : -1;
+  // The pitch receives the real recorded goal while the accessible narration,
+  // feed, celebration and scoreboard wait for that route to finish.
+  const pitchCurrentEvent = goalInFlight ? projectedEvents[eventsShown.length]
+    : cueIndex >= 0 ? displayedEvents[cueIndex] : displayedEvents[displayedEvents.length - 1];
+  const currentEvent: DemoMatchEvent | undefined = goalInFlight && activeCue
+    ? { minute: activeCue.raw.minute, side: activeCue.raw.side, kind: 'info', text: 'Atak sonuçlanıyor…' }
+    : pitchCurrentEvent;
+  const lastGoal = [...displayedEvents].reverse().find(isConfirmedGoal);
+  const recentReactions = useMemo(() => recentLiveReactions(displayedEvents, mySide, fixture.homeId, fixture.awayId),
+    [displayedEvents, mySide, fixture.homeId, fixture.awayId]);
+  // One reaction per newly presented event, including events before a whistle.
+  // Old checkpoint history remains available in the list but is not replayed.
   useEffect(() => {
-    if (eventsShown.length < reactionSeen.current) reactionSeen.current = 0;
-    const fresh = eventsShown.slice(reactionSeen.current);
-    reactionSeen.current = eventsShown.length;
-    const cue = reactionFromBatch(fresh, mySide, fixture.homeId, fixture.awayId);
+    if (goalInFlight || !activeCue || activeCue.sequence <= reactionCueSeen.current || !currentEvent) return;
+    reactionCueSeen.current = activeCue.sequence;
+    const cue = liveReactionForEvent(currentEvent, mySide, fixture.homeId, fixture.awayId);
     if (cue) setReaction({ cue, sequence: ++reactionSequence.current });
-  }, [eventsShown, mySide, fixture.homeId, fixture.awayId]);
+  }, [activeCue, currentEvent, goalInFlight, mySide, fixture.homeId, fixture.awayId]);
   useEffect(() => {
     if (!reaction || paused || done) return;
     const timeout = window.setTimeout(() => setReaction(null), 4000);
@@ -225,7 +347,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
       color1: c.color1, color2: c.color2, width: teamTactic?.width ?? 55,
       defLine: teamTactic?.defLine ?? 'normal',
       pressing: (teamTactic?.press === 'high' || shout.pumpActive) && pitchRuntime.owner !== side,
-      players: session.getSlots(side).map((slot: any, i: number) => ({
+      players: lineupWithKeeperRole(session.getSlots(side), session.getSimulationInput().ruleset).map((slot: LineupSlot, i: number) => ({
         id: slot.player.id, name: slot.player.name, kitNumber: slot.player.kitNumber ?? i + 1, group: slot.slotGroup,
         fitness: slot.liveFitness, rating: playerRating(slot), yellow: slot.yellows,
         red: liveStats.playerRows?.[slot.player.id]?.red ?? 0, sentOff: slot.sentOff, injured: slot.injured,
@@ -248,7 +370,9 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   // Maç sonucu rapor formatına çevirir — normal bitiş ve kurtarma yolu aynı eşlemi kullanır
   const buildFinResult = (rr: ReturnType<typeof session.toResult>): DemoMatchResult => ({
     homeId: fixture.homeId, awayId: fixture.awayId, hg: rr.stats.hg, ag: rr.stats.ag,
-    events: matchEventsToDemo(rr.events), // son düdük ve kurtarma dahil oturumun gerçek olayları
+    events: projectShotPresentations(matchEventsToDemo(rr.events), {
+      coreEvents: session.getCoreEvents(), playerName: (id) => playerNames.get(id),
+    }), // son düdük ve kurtarma dahil oturumun gerçek olayları
     xgHome: rr.stats.xgH, xgAway: rr.stats.xgA, posHome: rr.stats.posH,
     shotsH: rr.stats.shotsH, shotsA: rr.stats.shotsA, shotsOnH: rr.stats.onH, shotsOnA: rr.stats.onA,
     insights: rr.insights,
@@ -258,7 +382,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
     savesH: rr.stats.savesH, savesA: rr.stats.savesA,
     wideH: rr.stats.wideAttH, wideA: rr.stats.wideAttA, centralH: rr.stats.centralAttH, centralA: rr.stats.centralAttA,
     pressWinsH: rr.stats.pressWinsH, pressWinsA: rr.stats.pressWinsA,
-    shotsLog: rr.shotsLog.map((s) => { const z = ZONES[s.zone] ?? ZONES['C-M']; return s.side === 'home' ? { minute: s.minute, side: s.side, x: z.x, y: z.y, xg: s.xg, outcome: s.outcome } : { minute: s.minute, side: s.side, x: 100 - z.x, y: 96 - z.y, xg: s.xg, outcome: s.outcome }; }),
+    shotsLog: shotLogToDemo(rr.shotsLog),
     playerRows: JSON.parse(JSON.stringify(rr.stats.playerRows)),
     injuries: rr.injuries.map((injury) => ({ ...injury })),
     suspensions: rr.suspensions.map((suspension) => ({ ...suspension })),
@@ -266,39 +390,135 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   });
   const finalizeFromSession = () => setFinResult(buildFinResult(session.toResult()));
 
+  // Do not let a match silently run while iOS switches apps or locks the
+  // screen. Resume remains an explicit user action; the last safe checkpoint
+  // still protects the match if the OS suspends the page before the next save.
   useEffect(() => {
-    if (paused || done || !checkpointReady || checkpointError) return;
-    const t = setTimeout(() => {
+    const onVisibility = () => {
+      if (!document.hidden) return;
+      mustExplicitlyResume.current = true;
+      pausedBeforePanel.current = true;
+      pausedBeforePicker.current = true;
+      setPaused(true);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+
+  // Reveal a confirmed goal only after the actual pitch cue finishes. The
+  // existing view.events remains the sole saved presentation prefix.
+  useEffect(() => {
+    if (!goalInFlight || !activeCue || paused || document.hidden || !checkpointReady || checkpointError || loopError !== null
+        || !!decision || showTeamTalk || showSubPicker || showTacticPicker || activeTab === 'subs' || phase !== 'live') return;
+    if (pitchStatus === 'fallback' || resolvedPitchSequence === activeCue.sequence) {
+      // If a slow chunk later loads, do not replay a goal already announced
+      // through the text-only fallback.
+      if (pitchStatus === 'fallback') pitchDeliveredSequence.current = Math.max(pitchDeliveredSequence.current, activeCue.sequence);
+      const raw = activeCue.raw;
+      setEventsShown((events) => events.includes(raw) ? events : [...events, raw]);
+    }
+  }, [goalInFlight, activeCue, paused, checkpointReady, checkpointError, loopError, decision, showTeamTalk,
+    showSubPicker, showTacticPicker, activeTab, phase, pitchStatus, resolvedPitchSequence]);
+
+  // Any unresolved cue, not only a goal, must have a safe exit if the ready
+  // canvas stalls. Pauses and unsaved boundaries stop the watchdog as well.
+  useEffect(() => {
+    if (!pitchCueWaiting || paused || document.hidden || !checkpointReady || checkpointError || loopError !== null
+        || !!decision || showTeamTalk || showSubPicker || showTacticPicker || activeTab === 'subs' || phase !== 'live') return;
+    const duration = liveBroadcastDwellMs(activeCue?.raw, speed, session.getCoreEvents(), session.getElapsedSeconds());
+    const trace = silentPitchCue?.possession ?? activeCue?.possession;
+    const actionCount = Math.min(6, trace?.actions.length ?? 0);
+    const cadence = presentationDelayMs(speed);
+    const backpass = actionCount === 1 && trace?.actions[0].intent === 'backpass';
+    // Every action now crosses extra render boundaries, and a loaded scene can
+    // run much more slowly than its nominal tween duration. Allow a bounded
+    // fourfold slowdown plus per-action frame headroom before falling back;
+    // a canvas that truly stops resolving still cannot trap the match.
+    const chainBudget = actionCount * pitchPossessionSegmentMs(cadence, backpass) + pitchRepositionMs(cadence);
+    const watchdog = window.setTimeout(() => { setPitchStalled(true); setPitchStatus('fallback'); },
+      Math.max(2500, duration * 3 + 500, chainBudget * 5 + actionCount * 150 + 750));
+    return () => window.clearTimeout(watchdog);
+  }, [pitchCueWaiting, activeCue, silentPitchCue, paused, checkpointReady, checkpointError, loopError, decision, showTeamTalk,
+    showSubPicker, showTacticPicker, activeTab, phase, speed, session]);
+
+  // Advance exactly one recorded cue at a time. The next engine step cannot
+  // run until this batch has finished and the last boundary was saved. The
+  // fraction of the current dwell survives pause, modal, write retry and speed
+  // changes; it is deliberately transient across reloads.
+  useEffect(() => {
+    const blocked = paused || document.hidden || !checkpointReady || checkpointError || loopError !== null
+      || !!decision || showTeamTalk || showSubPicker || showTacticPicker || activeTab === 'subs'
+      || pitchStatus === 'loading' || phase !== 'live';
+    if (blocked || goalInFlight || (done && !terminalPending)) return;
+    const duration = liveBroadcastDwellMs(activeCue?.raw, speed, session.getCoreEvents(), session.getElapsedSeconds());
+    const start = Date.now();
+    let fired = false;
+    const t = window.setTimeout(() => {
+      if (document.hidden) return;
+      fired = true;
+      dwellProgress.current = 1;
+      // Dwell and route run concurrently. If slow frames outlast the dwell,
+      // hold this boundary until Phaser resolves or its watchdog falls back.
+      if (pitchCueWaiting) return;
+      dwellProgress.current = 0;
+      const next = pendingBroadcast.current.shift();
+      if (next) {
+        setPendingCount(pendingBroadcast.current.length);
+        activateCue(next);
+        return;
+      }
+      if (done) { setTerminalPending(false); return; }
       try {
-        const fresh = session.step();
-        // Bir adım devre düdüğüyle birlikte başka olaylar da üretebilir; son satıra bakmak düdüğü kaçırır.
-        if (fresh.some((event) => event.kind === 'half' && event.minute === 45)) audio.play('whistle-half');
+        const fresh = matchEventsToDemo(session.step());
+        const possession = session.getLastPossessionTrace();
         const ballSample = session.getBallState();
         const heatPoint = toStadiumPoint(ballSample.owner, { x: ballSample.x, y: ballSample.y });
         setHeatSamples((previous) => [...previous, { ...heatPoint, side: ballSample.owner }].slice(-1200));
-        if (fresh.length) setEventsShown((ev) => [...ev, ...matchEventsToDemo(fresh)]);
-        // React state is only a render trigger; score, clock and stats are read from the engine projection.
+        pendingPossession.current = fresh.length ? possession : null;
+        if (fresh.length) {
+          pendingBroadcast.current = fresh.slice(1);
+          setPendingCount(pendingBroadcast.current.length);
+          activateCue(fresh[0]);
+        } else {
+          // Silent engine steps still have actual successful actions. They are
+          // pitch-only: no invented feed row, save field, score or sound.
+          setActiveCue(null);
+          setSilentPitchCue(possession && !reducedMotion && !session.done ? {
+            kind: 'info', side: possession.side, path: [...possession.path], possession,
+            sequence: ++broadcastSequence.current,
+          } : null);
+        }
+        // The engine clock/stats are complete; the visible score follows the
+        // queued goal cue without changing the simulation result.
         setTick((prev) => prev + 1);
-        if (session.done) finalizeFromSession();
+        if (session.done) { setTerminalPending(fresh.length > 0); finalizeFromSession(); }
       } catch (err) {
-        // Tek bir adımın patlaması tüm maç döngüsünü sessizce dondurmasın: dur ve kullanıcıya kurtarma ver
         console.error('[hm26] canlı maç adımı hatası:', err);
         setPaused(true);
         setLoopError(err);
       }
-    }, presentationDelayMs(speed));
-    return () => clearTimeout(t);
+    }, Math.max(0, duration * (1 - dwellProgress.current)));
+    return () => {
+      window.clearTimeout(t);
+      if (!fired) dwellProgress.current = Math.min(1, dwellProgress.current + Math.max(0, Date.now() - start) / duration);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tick, paused, done, speed, checkpointReady, checkpointError]);
+  }, [tick, activeCue, pendingCount, goalInFlight, pitchCueWaiting, paused, done, terminalPending, speed, reducedMotion, checkpointReady, checkpointError,
+    loopError, decision, showTeamTalk, showSubPicker, showTacticPicker, activeTab, pitchStatus, phase]);
 
   // Kurtarma: motoru kalan dakikaları simüle ederek güvenle bitir ve rapora geç
   const recoverMatch = () => {
     try {
       const seenEngineEvents = session.getEvents().length;
       session.finishNow();
-      // Recovery can simulate most of a match in one go; keep the visible feed in sync too.
-      const remainingEvents = session.getEvents().slice(seenEngineEvents);
-      if (remainingEvents.length) setEventsShown((shown) => [...shown, ...matchEventsToDemo(remainingEvents)]);
+      // An explicit fast recovery must not animate a whole historical match.
+      // Preserve both this step's unshown suffix and the remaining engine rows.
+      const waiting = [...(goalInFlight && activeCue ? [activeCue.raw] : []), ...pendingBroadcast.current.splice(0)];
+      const remainingEvents = matchEventsToDemo(session.getEvents().slice(seenEngineEvents));
+      if (waiting.length || remainingEvents.length) setEventsShown((shown) => [...shown, ...waiting, ...remainingEvents]);
+      pendingPossession.current = null;
+      setPendingCount(0); setTerminalPending(false); setActiveCue(null); setSilentPitchCue(null);
+      audio.stopCrowd();
       finalizeFromSession();
       setLoopError(null);
     } catch (err) {
@@ -326,62 +546,71 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   // Ses ve haptik profilleri; sistem/oyun azaltılmış hareket ayarı titreşimi ve kamera efektlerini kapatır.
   useEffect(() => {
     const e = currentEvent;
-    if (!e || lastAudioEvent.current === e) return;
-    lastAudioEvent.current = e;
+    if (!e || cueIndex < 0 || !activeCue || activeCue.sequence <= lastAudioSequence.current) return;
+    lastAudioSequence.current = activeCue.sequence;
+    const action = pitchCueForEvent(e, activeCue.sequence, reducedMotion, session.getCoreEvents()).actionType;
     const vibrate = (pattern: number | number[]) => {
       if (!hapticsEnabled || reducedMotion || typeof navigator === 'undefined' || !navigator.vibrate) return;
       try { navigator.vibrate(pattern); } catch { /* platform unsupported: silent fallback */ }
     };
-    if (e.kind === 'goal') { audio.play('goal'); vibrate([90, 40, 160, 50, 220]); }
-    if (e.anim?.eventType === 'line_clearance') vibrate([80, 40, 150]);
+    if (isConfirmedGoal(e)) { audio.play('goal'); vibrate([90, 40, 160, 50, 220]); }
+    if (action === 'line_clearance') vibrate([80, 40, 150]);
     if (e.kind === 'card') { audio.play('card'); vibrate(45); }
     if (e.kind === 'var') { audio.play('var'); vibrate([30, 80, 30]); }
     if (e.kind === 'injury') vibrate([35, 75, 35]);
     if (e.kind === 'save') { audio.pulseCrowd(0.6); vibrate(25); }
-    if (e.anim?.eventType === 'woodwork') { audio.play('woodwork'); vibrate(60); }
-    if (e.anim?.eventType === 'volley') { audio.play('nudge'); if (e.kind !== 'goal') vibrate(25); }
-    if (e.anim?.eventType === 'shot' && e.kind !== 'goal' && e.kind !== 'save') { audio.play('nudge'); vibrate(25); }
+    if (action === 'woodwork') { audio.play('woodwork'); vibrate(60); }
+    if (action === 'shot' && e.kind !== 'goal' && e.kind !== 'save') { audio.play('nudge'); vibrate(25); }
+    if (e.kind === 'half' && e.minute === 45) audio.play('whistle-half');
     if (e.kind === 'half' && e.minute >= 90) { audio.play('whistle-end'); audio.stopCrowd(); }
-  }, [currentEvent, hapticsEnabled, reducedMotion]);
+  }, [activeCue, cueIndex, currentEvent, hapticsEnabled, reducedMotion]);
 
 
   useEffect(() => { feedRef.current?.scrollTo?.({ top: feedRef.current.scrollHeight, behavior: reducedMotion ? 'auto' : 'smooth' }); }, [eventsShown.length, activeTab, reducedMotion]);
 
-  // VAR/kart ve kullanıcı tarafı sakatlıklarında karar; devrede tek seferlik team talk.
+  // Decisions belong to the current cue, not the final line of a step. Each
+  // sequence is handled once; identical cards in one step are distinct. An
+  // existing checkpoint's lastDecisionShown still prevents a duplicate prompt.
   useEffect(() => {
-    if (paused || done || decision) return;
-    const last = currentEvent;
-    if (last) {
-      // Injury events also describe a player's return from treatment. Only an
-      // actually injured, active roster slot needs a new manager decision.
-      const injuredSlot = last.kind === 'injury' && last.side === mySide && last.playerId
-        ? session.getSlots(mySide).find((slot) => slot.player.id === last.playerId)
+    if (paused || (done && !terminalPending) || document.hidden || !checkpointReady || checkpointError || loopError !== null
+        || decision || showTeamTalk || showSubPicker || showTacticPicker || activeTab === 'subs') return;
+    const sequence = activeCue?.sequence ?? 0;
+    if (currentEvent && lastDecisionSequence.current !== sequence) {
+      lastDecisionSequence.current = sequence;
+      const injuredSlot = currentEvent.kind === 'injury' && currentEvent.side === mySide && currentEvent.playerId
+        ? session.getSlots(mySide).find((slot) => slot.player.id === currentEvent.playerId)
         : undefined;
-      const needsDecision = last.kind === 'card' || last.kind === 'var' || !!injuredSlot?.injured;
-      const key = `${last.minute}:${last.kind}:${last.text}`;
-      if (needsDecision && lastDecisionShown.current !== key) {
+      const needsDecision = currentEvent.kind === 'card' || currentEvent.kind === 'var' || !!injuredSlot?.injured;
+      const key = `${currentEvent.minute}:${currentEvent.kind}:${currentEvent.text}`;
+      if (needsDecision && (sequence > 0 || lastDecisionShown.current !== key)) {
         lastDecisionShown.current = key;
-        setPaused(true); setDecision(last); return;
+        setInjuryError(null); setPaused(true); setDecision(currentEvent); return;
+      }
+      if (!done && currentEvent.kind === 'half' && currentEvent.minute === 45 && !teamTalkPromptShown.current) {
+        teamTalkPromptShown.current = true; legacyHalfPending.current = false;
+        setPaused(true); setShowTeamTalk(true); return;
       }
     }
-    // Devre düdüğü bir step() partisinin ortasında kalabilir. Önceki karar varsa
-    // kapandıktan sonra da 45' düdüğünü bulup konuşmayı tam bir kez aç.
-    if (!teamTalkPromptShown.current && eventsShown.some((event) => event.kind === 'half' && event.minute === 45)) {
-      teamTalkPromptShown.current = true; setPaused(true); setShowTeamTalk(true);
+    // Legacy v1 checkpoints could already contain a whole half-time batch.
+    // Prompt only while the engine still accepts the actual team-talk command.
+    if (!done && clockMinute <= 46 && legacyHalfPending.current && !teamTalkPromptShown.current) {
+      legacyHalfPending.current = false; teamTalkPromptShown.current = true;
+      setPaused(true); setShowTeamTalk(true);
     }
-  }, [eventsShown, currentEvent, paused, done, decision, mySide]);
+  }, [activeCue, currentEvent, paused, done, terminalPending, decision, showTeamTalk, showSubPicker, showTacticPicker,
+    activeTab, checkpointReady, checkpointError, loopError, clockMinute, mySide, session]);
 
-  const checkpointNotice = <div data-testid="live-checkpoint-status" role={checkpointError ? 'alert' : 'status'} className={`shrink-0 px-3 py-1 text-[10px] ${checkpointError ? 'bg-danger/15 text-danger' : 'bg-base text-muted'}`}>
-    {checkpointError ? <>Maçın son durumu kaydedilemedi; akış durduruldu. Yenilersen son güvenli noktaya dönersin. <button type="button" className="min-h-[32px] underline font-bold" onClick={() => setCheckpointRetry((n) => n + 1)}>Tekrar dene</button></> : checkpointReady ? 'Maç ilerlemesi kaydedildi.' : 'Maç ilerlemesi kaydediliyor…'}
+  const checkpointNotice = <div data-testid="live-checkpoint-status" role={checkpointError ? 'alert' : 'status'} className={`matchday-checkpoint ${checkpointError ? 'matchday-checkpoint--error' : ''}`}>
+    {checkpointError ? <><span>Maçın son durumu kaydedilemedi; akış durduruldu. Yenilersen son güvenli noktaya dönersin.</span> <button type="button" onClick={() => setCheckpointRetry((n) => n + 1)}>Tekrar dene</button>{onBackup && <button type="button" onClick={onBackup}>Yedekleme</button>}</> : <><i aria-hidden="true" />{checkpointReady ? 'Maç ilerlemesi kaydedildi.' : 'Maç ilerlemesi kaydediliyor…'}</>}
   </div>;
 
   // Not: düdükten sonra otomatik geçiş YOK. Kullanıcı ekranı incelemeye devam eder.
   if (phase === 'interview' && finResult) {
-    return <CinematicOverlay open title="Maç Sonu Röportajı" reducedMotion={g.career.settings.reduceMotion}>{checkpointNotice}<PostMatchInterview result={finResult} fixture={fixture} onChoose={(opt) => { interviewChoiceRef.current = opt; setPhase('report'); }} /></CinematicOverlay>;
+    return <CinematicOverlay open title="Maç Sonu Röportajı" reducedMotion={g.career.settings.reduceMotion}>{checkpointNotice}<PostMatchInterview result={finResult} fixture={fixture} onChoose={(opt, origin) => { interviewChoiceRef.current = opt; reportActionOriginRef.current = origin; setPhase('report'); }} /></CinematicOverlay>;
   }
   if (phase === 'report' && finResult) {
-    const finish = async (endDay: boolean) => {
-      if (commitBusyRef.current || (!resultCommitted.current && (!checkpointReady || checkpointError))) return;
+    const finish = async (endDay: boolean, origin: ActionOrigin | null) => {
+      if (commitBusyRef.current || resultHandedOff.current || (!resultCommitted.current && (!checkpointReady || checkpointError))) return;
       commitBusyRef.current = true; setCommitBusy(true);
       try {
         if (!resultCommitted.current) {
@@ -390,44 +619,54 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
           resultCommitted.current = true;
         }
         const saved = await g.saveNow();
-        if (saved) { if (endDay && onEndDay) onEndDay(); else (onSaved ?? onExit)(); }
-      } finally { commitBusyRef.current = false; setCommitBusy(false); }
+        // Only arm the next screen after a successful commit. A retry supplies
+        // its own origin, and a failed write leaves the report available.
+        if (saved) {
+          resultHandedOff.current = true;
+          try { if (endDay && onEndDay) onEndDay(origin); else if (onSaved) onSaved(origin); else onExit(); }
+          catch (error) { resultHandedOff.current = false; throw error; }
+        }
+      } finally {
+        commitBusyRef.current = false;
+        if (!resultHandedOff.current) setCommitBusy(false);
+      }
     };
     return <div className="h-full min-h-0 flex flex-col">{checkpointNotice}{commitBusy && <div role="status" className="px-3 text-[11px] text-amber">Sonuç kaydediliyor…</div>}<div className="flex-1 min-h-0"><MatchReport
       result={finResult}
       fixture={fixture}
       saveDisabled={commitBusy || (!resultCommitted.current && (!checkpointReady || checkpointError))}
-      onDone={() => { void finish(false); }}
-      onEndDay={onEndDay ? () => { void finish(true); } : undefined}
+      previousAction={reportActionOriginRef.current}
+      onBackToMatch={commitBusy || resultCommitted.current ? undefined : () => setPhase('live')}
+      onDone={(origin) => { void finish(false, origin); }}
+      onEndDay={onEndDay ? (origin) => { void finish(true, origin); } : undefined}
     /></div></div>;
   }
 
   const home = clubById(fixture.homeId);
   const away = clubById(fixture.awayId);
   const pitchColors = pitchTeamColors(homeDots, awayDots);
-  const derbyMatch = home.derby === fixture.awayId || away.derby === fixture.homeId;
   const scorerName = lastGoal?.scorerId ? g.playerOf(lastGoal.scorerId)?.name : null;
   const assisterName = lastGoal?.assisterId ? g.playerOf(lastGoal.assisterId)?.name : null;
 
-  const pitchEvent: PitchEvent | null = currentEvent ? {
-    path: currentEvent.path as any, kind: (['goal', 'save', 'card', 'var'].includes(currentEvent.kind) ? currentEvent.kind : 'chance') as PitchEvent['kind'],
-    side: currentEvent.side, color: currentEvent.kind === 'card' ? (isRedCard(currentEvent) ? '#ef4444' : '#f3c64e') : undefined,
-    actors: currentEvent.anim?.actors ?? currentEvent.visualActors ?? pitchRuntime.activeIds,
-    actionType: currentEvent.anim?.eventType ?? currentEvent.visualEvent ?? (derbyMatch && currentEvent.kind === 'card' ? 'brawl' : undefined),
-    highBall: pitchRuntime.z > 0, minute: currentEvent.minute, sequence: eventsShown.length, reduceMotion: reducedMotion, brawl: derbyMatch && currentEvent.kind === 'card',
-  } : null;
+  const narratedPitchEvent = activeCue && pitchCurrentEvent
+    ? pitchCueForEvent(pitchCurrentEvent, activeCue.sequence, reducedMotion, session.getCoreEvents(), session.getElapsedSeconds()) : null;
+  const pitchEvent: PitchEvent | null = silentPitchCue ?? (narratedPitchEvent && activeCue?.possession
+    ? { ...narratedPitchEvent, possession: activeCue.possession } : narratedPitchEvent);
+  const pitchPaused = paused || (done && !terminalPending) || !checkpointReady || checkpointError || loopError !== null
+    || !!decision || showTeamTalk || showSubPicker || showTacticPicker || activeTab === 'subs';
   const Pitch = (
-    <div className="relative w-full mx-auto flex justify-center">
-      <div className="relative w-full max-w-[330px] h-[40vh] min-h-[290px] max-h-[360px] rounded-2xl overflow-hidden border border-[#55765d] shadow-[0_12px_35px_rgba(0,0,0,.28)]">
-        <Suspense fallback={<div className="w-full h-full rounded-2xl bg-[#234d32] animate-pulse" />}>
-          <PhaserPitch event={pitchEvent} homeDots={homeDots} awayDots={awayDots} runtime={pitchRuntime} momentum={momentum} heatPoints={heatSamples} heatEnabled={heatEnabled} heatTeam={heatTeam}
-            paused={paused || done} completed={done} reduceMotion={reducedMotion} stepMs={presentationDelayMs(speed)} />
-        </Suspense>
+    <div className="live-pitch-frame" data-testid="matchday-pitch-frame">
+        {pitchStalled ? <PitchFallback onReady={onPitchReady} /> :
+          <Suspense fallback={<div className={`w-full h-full rounded-2xl bg-[#234d32] ${reducedMotion ? '' : 'animate-pulse'}`} />}>
+            <PhaserPitch event={pitchEvent} homeDots={homeDots} awayDots={awayDots} runtime={pitchRuntime} momentum={momentum} heatPoints={heatSamples} heatEnabled={heatEnabled} heatTeam={heatTeam}
+              paused={pitchPaused} completed={done && !terminalPending} reduceMotion={reducedMotion} stepMs={presentationDelayMs(speed)}
+              onReady={onPitchReady} onEventPresented={onPitchPresented} onEventResolved={onPitchResolved} playOnReady={activePitchSequence > pitchDeliveredSequence.current} />
+          </Suspense>}
         <div className="absolute top-1.5 left-2 flex gap-2 rounded-md bg-[#102219]/85 px-1.5 py-1 text-[8px] font-black text-[#fff8e5] pointer-events-none" aria-label={`Sahadaki takım renkleri: ${home.short} ve ${away.short}${pitchColors.alternateAway ? ', deplasman ikinci forması' : ''}`}>
           {([[home.short, pitchColors.home], [away.short, pitchColors.away]] as const).map(([name, color], index) => <span key={`${name}-${index}`} className="flex items-center gap-1"><i className="w-2.5 h-2.5 rounded-full border" style={{ background: color.fill, borderColor: color.outline }} />{name}</span>)}
         </div>
-        {paused && !done && <div className="absolute inset-0 bg-black/30 flex items-center justify-center pointer-events-none"><Badge kind="warn">DURAKLATILDI</Badge></div>}
-      </div>
+        <div className="absolute bottom-1 right-2 rounded bg-[#102219]/85 px-1.5 py-1 text-[8px] font-bold text-[#fff8e5] pointer-events-none">ŞEMATİK · KONUMLAR TEMSİLİ</div>
+        {paused && (!done || terminalPending) && <div className="live-pitch-paused"><span>Ⅱ &nbsp; DURAKLATILDI</span></div>}
     </div>
   );
 
@@ -436,7 +675,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   const Feed = (
     <div ref={feedRef} className="h-full w-full overflow-y-auto no-scrollbar" role="log" aria-live="polite" aria-label="Maç olay akışı">
       <div className="space-y-1.5">
-        {eventsShown.slice(-40).map((e, i) => (
+        {displayedEvents.slice(-40).map((e, i) => (
           e.kind === 'coach' ? (
             <div key={`${e.minute}-${i}`} data-coach-note className="flex gap-2 text-[12px] leading-snug m26-in bg-info/10 border border-info/40 rounded-lg px-2.5 py-2">
               <span className="num shrink-0 w-8 text-info font-bold">{e.minute}'</span>
@@ -446,9 +685,9 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
               </span>
             </div>
           ) : (
-          <div key={`${e.minute}-${i}`} className={`flex gap-2 text-[12px] leading-snug m26-in ${e.kind === 'goal' ? 'bg-amber/15 border border-amber/50 rounded-lg px-2 py-1.5' : e.kind === 'half' ? 'text-muted' : ''}`}>
-            <span className={`num shrink-0 w-8 ${e.kind === 'goal' ? 'text-amber font-bold' : 'text-muted'}`}>{e.minute}'</span>
-            <span className={e.kind === 'goal' ? 'text-amber font-bold flex-1' : e.kind === 'save' ? 'text-info' : e.kind === 'card' ? 'text-warn' : e.kind === 'var' ? 'text-special' : 'text-primary/90'}>{e.text}</span>
+          <div key={`${e.minute}-${i}`} className={`flex gap-2 text-[12px] leading-snug m26-in ${isConfirmedGoal(e) ? 'bg-amber/15 border border-amber/50 rounded-lg px-2 py-1.5' : e.kind === 'half' ? 'text-muted' : ''}`}>
+            <span className={`num shrink-0 w-8 ${isConfirmedGoal(e) ? 'text-amber font-bold' : 'text-muted'}`}>{e.minute}'</span>
+            <span className={isConfirmedGoal(e) ? 'text-amber font-bold flex-1' : e.kind === 'save' ? 'text-info' : e.kind === 'card' ? 'text-warn' : e.kind === 'var' ? 'text-special' : 'text-primary/90'}>{e.text}</span>
           </div>
           )
         ))}
@@ -467,7 +706,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
       : { name: 'Tam Hücum', plan: 'yuksekPres', press: 'high', tempo: 'high', defLine: 'high', passRisk: 'direct', fbAdvanced: true };
     session.queueTactic(mySide, { ...base, ...patch });
     setEventsShown((ev) => [...ev, { minute: session.getMinute(), side: mySide, kind: 'info', text: `Kenar komutu: ${patch.name} zihniyetine geçiş istendi.` }]);
-    setPaused(false);
+    // Issuing a command must never undo a deliberate pause.
     setTick((v) => v + 1);
   };
   const triggerShout = (command: 'pump' | 'cool') => {
@@ -492,23 +731,57 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
     setCrowdShoutUsed(true); audio.pulseCrowd(1);
     setEventsShown((ev) => [...ev, { minute: session.getMinute(), side: mySide, kind: 'info', text: 'Tribünü ateşledin — stadyum atmosferi yükseldi.' }]);
   };
+  // Closing an automatic decision cannot resume under another modal or undo
+  // a pause made by the manager / a background transition.
+  const pauseAfterDecision = (anotherDecision: boolean) =>
+    activeTab === 'subs' || showSubPicker || showTacticPicker || anotherDecision || mustExplicitlyResume.current;
+  const nextRevealedInjury = (excluded?: DemoMatchEvent | null) => done ? null : recoverRevealedInjury(
+    eventsShown, matchEventsToDemo(session.getEvents()), session.getInjuriesAwaitingDecision(mySide), mySide, excluded,
+  );
+  const closeDecision = () => {
+    const next = nextRevealedInjury(decision);
+    setInjuryError(null); setDecision(next); setPaused(pauseAfterDecision(showTeamTalk || !!next));
+  };
+  const togglePlayback = () => {
+    if (document.hidden || decision || showTeamTalk || showSubPicker || showTacticPicker || activeTab === 'subs') return;
+    mustExplicitlyResume.current = !paused;
+    setPaused((value) => !value);
+  };
   const resolveTeamTalk = (choice: TeamTalkChoice) => {
     if (!session.applyTeamTalk(mySide, choice)) return;
     const text = choice === 'fight' ? 'Devre arası: hırslı konuşma seçildi; baskı ve son bölge etkinliği yükseldi.' : choice === 'calm' ? 'Devre arası: sakin konuşma seçildi; pas ve oyun kurma desteği yükseldi.' : 'Devre arası: menajer sessiz kaldı.';
+    const next = decision ?? nextRevealedInjury();
     setEventsShown((ev) => [...ev, { minute: 45, side: mySide, kind: 'info', text }]);
-    setShowTeamTalk(false); setPaused(false); setTick((v) => v + 1);
+    setShowTeamTalk(false); setDecision(next); setPaused(pauseAfterDecision(!!next)); setTick((v) => v + 1);
   };
   const waitForInjuryReturn = () => {
-    if (!decision?.playerId || !session.waitForInjuredPlayer(decision.playerId)) { setDecision(null); setPaused(false); return; }
+    if (!decision?.playerId) return;
+    if (!session.waitForInjuredPlayer(decision.playerId)) {
+      const awaiting = session.getInjuriesAwaitingDecision(mySide).includes(decision.playerId);
+      setInjuryError(awaiting
+        ? { message: 'Tedavi kararı alınamadı. Yeniden dene veya oyuncu değişikliği seç.', canDismiss: false }
+        : { message: 'Bu oyuncu için bekleyen bir tedavi kararı bulunamadı. Bildirimi komut vermeden kapatabilirsin.', canDismiss: true });
+      return;
+    }
+    const next = nextRevealedInjury();
     setEventsShown((ev) => [...ev, { minute: session.getMinute(), side: decision.side, kind: 'info', playerId: decision.playerId, text: 'Tedavi kararı: iki maç dakikası 10 kişi beklenecek.' }]);
-    setDecision(null); setPaused(false); setTick((v) => v + 1);
+    setInjuryError(null); setDecision(next); setPaused(pauseAfterDecision(showTeamTalk || !!next)); setTick((v) => v + 1);
   };
   const tiredAny = !done && clockMinute >= 60 && session.getSlots(mySide).some((s) => s.slotGroup !== 'GK' && s.liveFitness < 62);
+  const pendingSubs = session.getPendingSubstitutions(mySide);
+  const availableSubs = Math.max(0, session.subsLeft(mySide) - pendingSubs.length);
+  const riskIds = new Set(session.getSimulationInput().riskIds ?? []);
+  const ruleset = session.getSimulationInput().ruleset;
+  const canSubstitute = session.canOfferSubstitution(mySide);
+  const historicalSubNotice = !done && !canSubstitute && session.canQueueSub(mySide)
+    ? 'Eski maç kuralları korunuyor; bu anda değişiklik güvenle uygulanamayacağı için onay kapalı.' : undefined;
+  const suggestionsEnabled = g.career.settings.suggestions !== false;
+  const subSuggestion = suggestionsEnabled && (activeTab === 'subs' || showSubPicker) && canSubstitute ? session.getSubstitutionSuggestion(mySide) : null;
   const Controls = (
     <div className="flex flex-col gap-1.5">
-      {tiredAny && session.subsLeft(mySide) > 0 && session.windowsLeft(mySide) > 0 && <button onClick={() => { pausedBeforePicker.current = paused; setPaused(true); setShowSubPicker(true); }} className="w-full min-h-[44px] bg-[#523f1e] border border-[#d3a64b] text-[#f7d782] rounded-xl px-3 text-[11.5px] font-bold text-left">⚠ Kondisyon düşük (dk {clockMinute}) — akıllı değişiklik önerisi</button>}
+      {tiredAny && canSubstitute && <button onClick={() => { pausedBeforePicker.current = paused; setPaused(true); setShowSubPicker(true); }} className="w-full min-h-[44px] bg-[#523f1e] border border-[#d3a64b] text-[#f7d782] rounded-xl px-3 text-[11.5px] font-bold text-left">⚠ Kondisyon düşük (dk {clockMinute}) — değişikliği değerlendir</button>}
       <div className="grid grid-cols-2 gap-1.5">
-        <Btn variant="secondary" className="!min-h-[44px] !px-2 !text-[11px]" onClick={() => { pausedBeforePicker.current = paused; setPaused(true); setShowSubPicker(true); }} disabled={done || session.subsLeft(mySide) <= 0 || session.windowsLeft(mySide) <= 0} aria-label="Oyuncu değişikliği">⇄ Değişiklik · {session.subsLeft(mySide)} hak</Btn>
+        <Btn variant="secondary" className="!min-h-[44px] !px-2 !text-[11px]" onClick={() => { pausedBeforePicker.current = paused; setPaused(true); setShowSubPicker(true); }} disabled={!canSubstitute} aria-label="Oyuncu değişikliği">⇄ Değişiklik · {availableSubs} hak</Btn>
         <Btn variant="secondary" className="!min-h-[44px] !px-2 !text-[11px]" onClick={() => { pausedBeforePicker.current = paused; setPaused(true); setShowTacticPicker(true); }} disabled={done}>Plan değiştir</Btn>
       </div>
       <div className="grid grid-cols-2 gap-1.5">
@@ -520,13 +793,18 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
       <div className="grid grid-cols-4 gap-1" aria-label="Hızlı zihniyet seçimi">
         {([['protect', 'Skoru koru'], ['balanced', 'Dengeli'], ['attack', 'Hücum'], ['allin', 'Tam hücum']] as const).map(([key, label]) => <button key={key} onClick={() => quickMentality(key)} disabled={done || managerSuspendedAtStart} className="min-h-[44px] rounded-lg border border-line bg-surface text-primary text-[10px] font-bold disabled:opacity-45">{label}</button>)}
       </div>
-      <button type="button" role="switch" aria-checked={hapticsEnabled} aria-label="Maç haptikleri" onClick={() => setHapticsEnabled((enabled) => { const next = !enabled; try { localStorage.setItem('m26_match_haptics', next ? 'on' : 'off'); } catch { /* storage optional */ } return next; })} className="min-h-[44px] rounded-xl border border-line bg-surface px-3 text-left text-[10px] text-primary">📳 Haptikler {hapticsEnabled ? 'Açık' : 'Kapalı'}{reducedMotion ? ' · Azaltılmış hareket ayarı titreşimi engelliyor' : ''}</button>
-      {projectedDiscipline.managerYellowCards > 0 && <div className="text-[10px] text-[#f4d079] px-1">Menajer kartı: 🟨 {projectedDiscipline.managerYellowCards}/2 — ikinci sarı sonraki maç tribünü demek.</div>}
-      {managerSuspendedAtStart && <div className="text-[10px] text-[#f4d079] px-1">Menajer tribünde: kenar komutları devre dışı.</div>}
+      <button type="button" role="switch" aria-checked={hapticsSupported && hapticsEnabled} aria-label="Maç haptikleri" disabled={!hapticsSupported} onClick={() => setHapticsEnabled((enabled) => { const next = !enabled; try { localStorage.setItem('m26_match_haptics', next ? 'on' : 'off'); } catch { /* storage optional */ } return next; })} className="min-h-[44px] rounded-xl border border-line bg-surface px-3 text-left text-[10px] text-primary disabled:opacity-70">📳 Haptikler {hapticsSupported ? (hapticsEnabled ? 'Açık' : 'Kapalı') : 'bu tarayıcıda desteklenmiyor'}{hapticsSupported && reducedMotion ? ' · Azaltılmış hareket ayarı titreşimi engelliyor' : ''}</button>
+      {projectedDiscipline.managerYellowCards > 0 && <div className="text-[10px] text-warn px-1">Menajer kartı: 🟨 {projectedDiscipline.managerYellowCards}/2 — ikinci sarı sonraki maç tribünü demek.</div>}
+      {managerSuspendedAtStart && <div className="text-[10px] text-warn px-1">Menajer tribünde: kenar komutları devre dışı.</div>}
     </div>
   );
 
   const shotLog = session.getShotsLog();
+  const observations = activeTab === 'analysis' ? buildLiveObservations({
+    events: session.getCoreEvents(), side: mySide, second: session.getElapsedSeconds(),
+    slots: session.getSlots(mySide), opponentSlots: session.getSlots(mySide === 'home' ? 'away' : 'home'),
+    tactic: session.getTactic(mySide), pumpActive: session.getTouchlineState(mySide).pumpActive, suggestionsEnabled,
+  }) : [];
   const leagueId = fixture.league ?? g.myLeague;
   const baseTable: TableRow[] = g.table?.[leagueId] ?? [];
   const oldPosition = new Map(baseTable.map((row, index) => [row.clubId, index + 1]));
@@ -552,98 +830,161 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
     const total = own.length || 1;
     return { ...count, leftPct: Math.round(count.left / total * 100), centerPct: Math.round(count.center / total * 100), rightPct: Math.round(count.right / total * 100), total: own.length };
   };
-  const confirmLiveSub = (outId: string, inId: string) => {
-    const accepted = session.queueSub(mySide, outId, inId);
-    if (accepted) {
-      setEventsShown((ev) => [...ev, { minute: session.getMinute(), side: mySide, kind: 'sub', text: 'Değişiklik sıraya alındı; motor uygun ilk durakta uygulayacak.' }]);
-      // Inline substitutions should not restart a match the user paused.
-      setActiveTab('pitch'); setTick((v) => v + 1);
-    } else {
-      setEventsShown((ev) => [...ev, { minute: session.getMinute(), side: mySide, kind: 'info', text: 'Değişiklik alınamadı: hak, durak veya oyuncu uygunluğunu kontrol et.' }]);
-    }
+  const blockingMatch = !!decision || showTeamTalk || showSubPicker || showTacticPicker;
+  const closeConsole = () => {
+    if (activeTab === 'subs' && !blockingMatch) setPaused(pausedBeforePanel.current || mustExplicitlyResume.current);
+    setActiveTab('pitch');
+  };
+  const openConsole = (tab: ConsoleTab) => {
+    if (activeTab === 'subs' && tab !== 'subs' && !blockingMatch) setPaused(pausedBeforePanel.current || mustExplicitlyResume.current);
+    if (tab === 'subs' && activeTab !== 'subs') { pausedBeforePanel.current = paused; setPaused(true); }
+    if (tab === 'pitch') setPitchView('pitch');
+    setActiveTab(tab);
+  };
+  // A restored nested picker may sit above the substitution desk or half-time.
+  // Closing it must not let play advance behind another still-open decision.
+  const restorePickerPause = () => setPaused(activeTab === 'subs' || showTeamTalk || !!decision || pausedBeforePicker.current || mustExplicitlyResume.current);
+  const subRejected = 'Değişiklik alınamadı: hak, durak veya oyuncu uygunluğunu kontrol et.';
+  const confirmLiveSub = (outId: string, inId: string): string | null => {
+    if (!session.canOfferSubstitution(mySide) || !session.queueSub(mySide, outId, inId)) return subRejected;
+    setEventsShown((ev) => [...ev, { minute: session.getMinute(), side: mySide, kind: 'sub', text: 'Değişiklik sıraya alındı; motor uygun ilk durakta uygulayacak.' }]);
+    // Closing the desk restores the state from before it was opened.
+    closeConsole(); setTick((v) => v + 1);
+    return null;
+  };
+  const confirmPickerSub = (outId: string, inId: string): string | null => {
+    if (!session.canOfferSubstitution(mySide) || !session.queueSub(mySide, outId, inId)) return subRejected;
+    setShowSubPicker(false);
+    setTick((v) => v + 1);
+    if (decision?.kind === 'injury') {
+      if (outId === decision.playerId) {
+        // Only replacing this injured player resolves this particular decision.
+        // Older saves can contain another already-revealed, untreated injury.
+        const next = nextRevealedInjury();
+        setInjuryError(null); setDecision(next);
+        setPaused(!!next || activeTab === 'subs' || showTeamTalk || pausedBeforePicker.current || mustExplicitlyResume.current);
+      } else {
+        // A different exchange is valid, but does not treat the injury.
+        setPaused(true);
+      }
+    } else restorePickerPause();
+    return null;
   };
 
+  const ownSlots = session.getSlots(mySide).filter((slot) => !slot.sentOff && !slot.injured);
+  const ownFitness = ownSlots.length ? Math.round(ownSlots.reduce((total, slot) => total + slot.liveFitness, 0) / ownSlots.length) : 0;
+  const currentPlan = session.getTactic(mySide);
+
   return (
-    <div className="h-full min-h-0 flex flex-col safe-t safe-b bg-base">
-      {checkpointNotice}
-      {/* Persistent broadcast scorebug */}
-      <header className="px-2.5 pt-2 pb-2 border-b border-line/60 bg-[#111b16] shrink-0 sticky top-0 z-20" aria-label="Sabit maç skorbordu">
-        <div className="flex items-center justify-between gap-1">
-          <div className="flex items-center gap-1 min-w-0">
-            <Crest club={home} size={25} />
-            <span className="text-[9px] font-black truncate max-w-[34px]" style={{ color: home.color1 }}>{home.short}</span>
-            <div className="num text-[#fffaf0] font-black text-[21px] min-w-[47px] text-center">{gh}<span className="text-[#a9b4aa] mx-0.5">–</span>{ga}</div>
-            <span className="text-[9px] font-black truncate max-w-[34px]" style={{ color: away.color1 }}>{away.short}</span>
-            <Crest club={away} size={25} />
-          </div>
-          <div className="flex items-center gap-1 shrink-0">
-            <div className="text-right leading-tight min-w-[41px]" role="timer" aria-label={`Maç dakikası ${clockMinute}, saniye ${clockSecond}`}>
-              <div className="num text-[#fff3d0] font-black text-[13px]">{done ? 'MS' : `${clockMinute}:${String(clockSecond).padStart(2, '0')}`}</div>
-              <div className="text-[7px] text-[#a9b4aa] font-bold">{clockMinute < 45 ? '1. YARI' : clockMinute === 45 ? 'DEVRE' : clockMinute < 90 ? '2. YARI' : 'UZATMA'}</div>
-            </div>
-            {!done && <span className="hidden sm:flex items-center gap-1 rounded-full px-1.5 py-1 bg-[#5d2824] text-[#ffd8ce] text-[8px] font-black"><i className="w-1.5 h-1.5 rounded-full bg-[#ff6958] animate-pulse" />CANLI</span>}
-            {!done && <div className="flex gap-0.5" role="group" aria-label="Maç oynatma hızı">
-              {(['x1', 'x2', 'x4'] as const).map((v) => <button key={v} onClick={() => setSpeed(v)} aria-pressed={speed === v} aria-label={`${v.slice(1)} kat hız`} className={`min-w-[27px] min-h-[34px] rounded-md text-[9px] font-black num ${speed === v ? 'bg-[#66502b] text-[#ffe09b]' : 'bg-[#202e24] text-[#d6e2d3]'}`}>{v === 'x1' ? '1×' : v === 'x2' ? '2×' : '4×'}</button>)}
-              <button onClick={() => setPaused((value) => !value)} disabled={done} aria-label={paused ? 'Maça devam et' : 'Maçı duraklat'} className="min-w-[30px] min-h-[34px] rounded-md bg-[#202e24] text-[#f4f0df] text-[12px]">{paused ? '▶' : '⏸'}</button>
-            </div>}
+    <div className="live-match" data-testid="matchday-live" data-engine-step={session.getStepCount()} data-broadcast-pending={pendingCount} data-broadcast-terminal={terminalPending ? 'true' : 'false'}>
+      {/* Broadcast-style score and playback remain visible throughout the match. */}
+      <header className="live-score" aria-label="Sabit maç skorbordu">
+        <div className="live-score__identity">
+          <button type="button" className="live-score__exit" aria-label="Maçtan ayrıl" onClick={() => {
+            if (window.confirm('Maçın son güvenli noktasına daha sonra dönebilirsin. Kaydedilemeyen son değişiklikler kaybolabilir. Maç ekranından ayrılmak istiyor musun?')) onExit();
+          }}><span aria-hidden="true">←</span><span>Çıkış</span></button>
+          <div className="live-score__brand"><strong>HM<span>26</span></strong><small>MAÇ GÜNÜ <i>/</i> CANLI</small></div>
+        </div>
+        <div className="live-score__fixture">
+          <div className="live-score__club live-score__club--home"><Crest club={home} size={32} /><span data-score-club="home"><b>{home.short}</b><small>{home.name}</small></span></div>
+          <div className="live-score__numbers num" aria-label={`Skor ${gh} - ${ga}`} aria-describedby="live-score-explanation">{gh}<span>:</span>{ga}</div>
+          <span id="live-score-explanation" className="sr-only">Skor, kayıtlı gol sahada sunulduğunda güncellenir. Saat ve diğer istatistikler motorun tamamladığı son adımı gösterir.</span>
+          <div className="live-score__club live-score__club--away"><span data-score-club="away"><b>{away.short}</b><small>{away.name}</small></span><Crest club={away} size={32} /></div>
+          <div className="live-score__clock" role="timer" aria-label={`Maç dakikası ${clockMinute}, saniye ${clockSecond}`} aria-describedby="live-score-explanation">
+            <strong className="num">{done ? 'MS' : `${clockMinute}:${String(clockSecond).padStart(2, '0')}`}</strong>
+            <small>{done ? 'MAÇ SONU' : clockMinute < 45 ? '1. YARI' : clockMinute === 45 ? 'DEVRE' : clockMinute < 90 ? '2. YARI' : 'UZATMA'}</small>
           </div>
         </div>
-        <div className="grid grid-cols-4 gap-1 mt-1.5 text-center">
-          {([['xG', liveStats.xgH.toFixed(2), liveStats.xgA.toFixed(2)], ['ŞUT', liveStats.shotsH, liveStats.shotsA], ['İSABET', liveStats.onH, liveStats.onA], ['KORNER', liveStats.cornersH, liveStats.cornersA]] as const).map(([label, hVal, aVal]) => <div key={label} className="rounded-md bg-[#1d2b23] px-1 py-1 text-[8px]"><div className="text-[#adb9ae] font-bold tracking-wider">{label}</div><div className="num text-[#faf5ea] font-bold">{hVal}<span className="text-[#738078] mx-0.5">–</span>{aVal}</div></div>)}
+        <div className="live-score__playback">
+          <span className="live-score__live"><i />{done ? terminalPending ? 'SON OLAYLAR' : 'SON DÜDÜK' : paused ? 'DURAKLATILDI' : 'CANLI'}</span>
+          {(!done || terminalPending) && <div className="live-score__speeds" role="group" aria-label="Maç oynatma hızı">
+            {(['x1', 'x2', 'x4'] as const).map((v) => <button type="button" key={v} onClick={() => setSpeed(v)} aria-pressed={speed === v} aria-label={`${v.slice(1)} kat hız`} className={speed === v ? 'is-active' : ''}>{v.slice(1)}×</button>)}
+            <button type="button" onClick={togglePlayback} aria-label={paused ? 'Maça devam et' : 'Maçı duraklat'} className="live-score__pause">{paused ? '▶' : 'Ⅱ'}</button>
+          </div>}
         </div>
       </header>
+      {checkpointNotice}
+      {initialBroadcast.status === 'ambiguous' && <div role="status" className="px-3 py-1 text-[10px] text-secondary">Yeniden açılan son adımın yayın sırası kesinleştirilemedi; motorun tüm olayları maç sonu raporunda korunur.</div>}
+      <div className="live-match__metrics" aria-label="Canlı maç istatistikleri">
+        {([['xG', liveStats.xgH.toFixed(2), liveStats.xgA.toFixed(2)], ['ŞUT', liveStats.shotsH, liveStats.shotsA], ['İSABET', liveStats.onH, liveStats.onA], ['KORNER', liveStats.cornersH, liveStats.cornersA]] as const).map(([label, hVal, aVal]) => <div key={label}><span>{label}</span><strong className="num">{hVal} <i>—</i> {aVal}</strong></div>)}
+      </div>
       {loopError !== null && (
         <div role="alert" className="px-3 py-2.5 bg-[#3a1d1d] border-b border-[#ef6b6b]/60 shrink-0">
           <p className="text-[#ffd9d9] text-[11px] font-bold mb-2">Maç akışı beklenmedik bir sorun nedeniyle durdu. Maç kaybolmadan buradan bitirebilirsin.</p>
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => { setLoopError(null); setPaused(false); setTick((p) => p + 1); }} className="min-h-touch rounded-lg bg-[#2c3d33] text-[#e8f0e9] text-[11px] font-bold">Tekrar Dene</button>
+            <button type="button" onClick={() => { setLoopError(null); mustExplicitlyResume.current = false; setPaused(false); setTick((p) => p + 1); }} className="min-h-touch rounded-lg bg-[#2c3d33] text-[#e8f0e9] text-[11px] font-bold">Tekrar Dene</button>
             <button type="button" onClick={recoverMatch} className="min-h-touch rounded-lg bg-[#b78b3d] text-[#14100a] text-[11px] font-black">Maçı Güvenli Bitir</button>
           </div>
         </div>
       )}
-      {lastGoal && <div role="status" aria-live="polite" className={`px-3 py-1.5 bg-[#44351b] border-b border-[#b78b3d]/50 flex items-center gap-2 shrink-0 ${reducedMotion ? '' : 'm26-in'}`}>
-        <span className="text-[#ffe09b] text-[9px] font-black uppercase shrink-0">⚽ GOL · {lastGoal.minute}′</span>
-        <span className="text-[#fff5d9] text-[10px] font-semibold truncate">{scorerName ?? lastGoal.text}{assisterName ? <span className="text-[#dccb9d] font-normal"> · Asist: {assisterName}</span> : null}</span>
+      {lastGoal && <div role="status" aria-live="polite" className="live-match__goal">
+        <b>⚽ GOL · {lastGoal.minute}′</b><span>{scorerName ?? lastGoal.text}{assisterName ? ` · Asist: ${assisterName}` : ''}</span>
       </div>}
-      <div className="px-3 py-1.5 bg-[#171f1a] border-b border-line/50 shrink-0" aria-label="Son beş dakika momentum">
-        <div className="flex items-center justify-between text-[9px] font-black tracking-wider mb-1"><span className="text-[#c4d6c6]">SON 5 DK · BASKI</span><span style={{ color: home.color1 }}>{home.short} %{momentum}</span><span style={{ color: away.color1 }}>{away.short} %{100 - momentum}</span></div>
-        <div className="h-2 rounded-full overflow-hidden bg-[#25332a] flex border border-[#405246]"><div className="h-full transition-all duration-700" style={{ width: `${momentum}%`, background: home.color1 }} /><div className="h-full transition-all duration-700" style={{ width: `${100 - momentum}%`, background: away.color1 }} /></div>
-      </div>
+      {!done && tiredAny && canSubstitute && <button type="button" className="live-match__fitness-alert" onClick={() => openConsole('subs')}>⚠ Kondisyon düşüyor <span>· Değişikliği değerlendir ↗</span></button>}
 
-      <main className="flex-1 min-h-0 overflow-hidden">
-        <section id={`match-panel-${activeTab}`} role="tabpanel" aria-label={LIVE_CONSOLE_TABS.find((tab) => tab.id === activeTab)?.label} className="h-full min-h-0 overflow-y-auto no-scrollbar">
-          {activeTab === 'pitch' && <div className="relative min-h-full px-3 pt-2 pb-3 flex flex-col items-center gap-2">
-            <div className="w-full max-w-[330px] grid grid-cols-2 gap-1 rounded-xl border border-line bg-[#17251d] p-1" role="group" aria-label="Saha görünümü">
-              <button type="button" onClick={() => setPitchView('pitch')} aria-pressed={pitchView === 'pitch'} className={`min-h-[40px] flex items-center justify-center gap-1.5 rounded-lg text-[10.5px] font-bold ${pitchView === 'pitch' ? 'bg-[#354a39] text-[#f6dfaa]' : 'text-[#c2d0c2]'}`}><span className="w-3.5 h-3.5"><ICONS.ball /></span>Saha</button>
-              <button type="button" onClick={() => setPitchView('atmosphere')} aria-pressed={pitchView === 'atmosphere'} className={`min-h-[40px] flex items-center justify-center gap-1.5 rounded-lg text-[10.5px] font-bold ${pitchView === 'atmosphere' ? 'bg-[#354a39] text-[#f6dfaa]' : 'text-[#c2d0c2]'}`}><span className="w-3.5 h-3.5"><ICONS.squad /></span>Kulübe & Tribün{reaction && <span className="text-[#f6cf78]" aria-label="Yeni tepki">●</span>}</button>
+      <main className="live-workspace">
+        <aside className="live-side live-side--left" aria-label="Maç bilgileri">
+          <span className="live-side__eyebrow">MAÇ MERKEZİ <i>/</i> {COMP_LABEL[fixture.comp]}</span>
+          <h1>Oyun<br /><em>sahada.</em></h1>
+          <p>Saha, skor ve kararların tek bir yerde. Detaylara ihtiyaç duyduğunda maç masasını aç.</p>
+          <div className="live-side__divider" />
+          <span className="live-side__label">KARŞILAŞMA</span>
+          <div className="live-side__team"><i style={{ background: pitchColors.home.fill, borderColor: pitchColors.home.outline }} /><span><b>{home.name}</b><small>EV SAHİBİ</small></span></div>
+          <div className="live-side__team"><i style={{ background: pitchColors.away.fill, borderColor: pitchColors.away.outline }} /><span><b>{away.name}</b><small>{pitchColors.alternateAway ? 'DEPLASMAN · ALTERNATİF FORMA' : 'DEPLASMAN'}</small></span></div>
+          <div className="live-side__stadium"><span>STADYUM</span><b>{home.stadium}</b></div>
+        </aside>
+        <section id="match-panel-pitch" role="tabpanel" aria-label="Canlı Saha" className="live-stage">
+          <div className="live-stage__bar">
+            <div className="live-momentum" aria-label="Son beş dakika momentum">
+              <div><span>SON 5 DK <b> / </b> BASKI</span><strong className="num">{home.short} %{momentum} <i>·</i> {away.short} %{100 - momentum}</strong></div>
+              <div className="live-momentum__track"><i style={{ width: `${momentum}%`, background: pitchColors.home.fill }} /><i style={{ width: `${100 - momentum}%`, background: pitchColors.away.fill }} /></div>
             </div>
-            {pitchView === 'pitch' ? Pitch : <LiveAtmosphere club={g.myClub} manager={g.career.manager} bench={session.getBench(mySide)} managerSuspended={managerSuspendedAtStart}
-              reaction={reaction?.cue ?? null} recentReactions={recentReactions} reactionSequence={reaction?.sequence ?? reactionSequence.current} paused={paused} done={done} reducedMotion={reducedMotion} />}
-            {pitchView === 'pitch' && currentEvent && <div className="w-full max-w-[330px] rounded-lg border border-[#53665a] bg-[#1a2720] px-2.5 py-1.5 text-[10.5px] leading-snug text-[#f4f2e8]"><span className="num font-black text-[#f2cf70] mr-1.5">{currentEvent.minute}′</span>{currentEvent.text}</div>}
-            {pitchView === 'pitch' && <div className="w-full max-w-[330px] flex gap-2 items-center">
-              <button onClick={() => setHeatEnabled((value) => !value)} aria-pressed={heatEnabled} className={`min-h-[44px] flex-1 rounded-xl border px-3 text-[11px] font-bold ${heatEnabled ? 'border-[#d18d51] bg-[#46351f] text-[#ffe0a0]' : 'border-line bg-surface text-primary'}`}>🔥 {heatEnabled ? 'Isı Haritası Açık' : 'Isı Haritası'}</button>
-              <label className="min-h-[44px] flex items-center gap-1 rounded-xl border border-line bg-surface px-2 text-[9px] text-secondary">Takım
-                <select value={heatTeam} onChange={(event) => setHeatTeam(event.target.value as 'all' | 'home' | 'away')} aria-label="Isı haritası takım filtresi" className="max-w-[82px] bg-transparent text-primary text-[10px]">
-                  <option value="all">İkisi</option><option value="home">{home.short}</option><option value="away">{away.short}</option>
-                </select>
-              </label>
-            </div>}
-          </div>}
+            <div className="live-stage__tools">
+              <button type="button" onClick={() => setHeatEnabled((value) => !value)} aria-label={heatEnabled ? 'Isı Haritası Açık' : 'Isı Haritası'} aria-pressed={heatEnabled} className={heatEnabled ? 'is-active' : ''}>◉ <span>Isı</span></button>
+              <button type="button" onClick={() => setPitchView('atmosphere')} aria-label="Kulübe & Tribün" aria-pressed={pitchView === 'atmosphere'}>♧ <span>Tribün</span>{reaction && <i aria-label="Yeni tepki">●</i>}</button>
+            </div>
+          </div>
+          <div className="live-pitch-space">{Pitch}</div>
+          <div className="live-stage__event" aria-label="Son maç gelişmesi" data-broadcast-sequence={activeCue?.sequence ?? 0} data-broadcast-kind={currentEvent?.kind ?? ''}>
+            <div><span>CANLI ANLATIM</span><b className="num">{currentEvent ? `${currentEvent.minute}′` : '—'}</b></div>
+            <p aria-live="polite" aria-atomic="true">{currentEvent?.text ?? 'İlk maç gelişmesi bekleniyor.'}</p>
+            <button type="button" onClick={() => openConsole('feed')} aria-label="Maç günlüğünü aç">↗</button>
+          </div>
+        </section>
+        <aside className="live-side live-side--right" aria-label="Teknik alan özeti">
+          <span className="live-side__eyebrow">TEKNİK ALAN <i>/</i> CANLI</span>
+          <div className="live-side__plan"><span>SAHADAKİ PLAN</span><strong>{currentPlan?.name ?? '—'}</strong><b className="num">{currentPlan?.formation ?? '—'}</b></div>
+          <div className="live-side__facts"><div><span>KULLANILABİLİR DEĞİŞİKLİK{pendingSubs.length ? ` · ${pendingSubs.length} SIRADA` : ''}</span><b className="num">{availableSubs} <small>/ 5</small></b></div><div><span>ORT. KONDİSYON</span><b className="num">%{ownFitness}</b></div></div>
+          {tiredAny && <p className="live-side__warning">Kondisyon düşüyor. Oyuncu değişikliğini değerlendirebilirsin.</p>}
+          <button type="button" className="live-side__action" disabled={!canSubstitute} onClick={() => openConsole('subs')}>Değişiklik yap <span>↗</span></button>
+          <button type="button" className="live-side__action live-side__action--quiet" disabled={done} onClick={() => setShowTouchline(true)}>Kenardan talimat ver <span>↗</span></button>
+          <p className="live-side__note">Maç ilerlemesi güvenli noktalarda kaydedilir. Son düdükten sonra ne zaman devam edeceğine sen karar verirsin.</p>
+        </aside>
+      </main>
+
+      <MatchDrawer open={activeTab !== 'pitch'} onClose={closeConsole} title={LIVE_CONSOLE_TABS.find((tab) => tab.id === activeTab)?.label ?? 'Maç masası'} fill>
+        <div className="live-drawer-body">
+          <div className="live-drawer-tabs" role="group" aria-label="Maç masası bölümleri">
+            {LIVE_CONSOLE_TABS.filter((tab) => tab.id !== 'pitch').map((tab) => <button type="button" key={tab.id} aria-pressed={activeTab === tab.id} onClick={() => openConsole(tab.id)}>{tab.short}</button>)}
+          </div>
+          <section id={`match-panel-${activeTab}`} role="tabpanel" aria-label={LIVE_CONSOLE_TABS.find((tab) => tab.id === activeTab)?.label} className="live-drawer-panel no-scrollbar">
 
           {activeTab === 'ratings' && <div className="p-3 space-y-3">
             <div className="flex items-end justify-between gap-2"><div><h2 className="text-primary font-black text-sm">Canlı Reytingler & Karne</h2><p className="text-muted text-[10px]">Sahadaki 22 oyuncu · O maç notu · kondisyon canlıdır</p></div><span className="text-[9px] text-muted">Şut · gol · asist · kart</span></div>
             {(['home', 'away'] as const).map((side) => {
               const club = side === 'home' ? home : away;
               const slots = session.getSlots(side);
-              return <section key={side} aria-label={`${club.name} oyuncu karnesi`} className="rounded-xl border border-line bg-surface overflow-hidden">
-                <h3 className="px-2.5 py-2 text-[11px] font-black border-b border-line" style={{ color: club.color1 }}>{club.short} · {club.name}</h3>
+              const keeper = resolveKeeper(slots, session.getSimulationInput().ruleset);
+              const temporaryKeeper = keeper && keeper.slotGroup !== 'GK' && isActiveOnPitch(keeper) ? keeper.player.id : null;
+              return <section key={side} data-live-side={side} aria-label={`${club.name} oyuncu karnesi`} className="rounded-xl border border-line bg-surface overflow-hidden">
+                <h3 className="px-2.5 py-2 text-[11px] text-primary font-black border-b border-line flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full border border-line shrink-0" style={{ background: club.color1 }} aria-hidden="true" />{club.short} · {club.name}</h3>
                 <div className="divide-y divide-line/60">
                   {slots.map((slot: any) => {
                     const row = liveStats.playerRows?.[slot.player.id];
                     const rating = playerRating(slot);
-                    return <div key={slot.player.id} className={`grid grid-cols-[minmax(0,1fr)_42px_72px] gap-2 items-center px-2.5 py-2 min-h-[48px] ${slot.sentOff ? 'opacity-50' : ''}`}>
-                      <div className="min-w-0"><div className="text-[11px] font-bold text-primary truncate">{slot.player.name} <span className="text-muted font-normal">{slot.slotGroup}{slot.sentOff ? ' · Kırmızı kart' : slot.injured ? ' · Tedavi kenarında' : ''}</span></div><div className="text-[9px] text-muted">Şut {row?.shots ?? 0} · Gol {row?.g ?? 0} · Asist {row?.a ?? 0}{slot.yellows ? ' · 🟨' : ''}{row?.red ? ' · 🟥' : ''}</div></div>
-                      <b className={`num text-center text-[13px] ${rating >= 7 ? 'text-[#f5cf72]' : rating < 5.8 ? 'text-[#f0a08b]' : 'text-primary'}`} aria-label={`Reyting ${rating.toFixed(1)}`}>{rating.toFixed(1)}</b>
+                    return <div key={slot.player.id} data-live-player-id={slot.player.id} className={`grid grid-cols-[minmax(0,1fr)_42px_72px] gap-2 items-center px-2.5 py-2 min-h-[48px] ${slot.sentOff ? 'opacity-50' : ''}`}>
+                      <div className="min-w-0"><div className="text-[11px] font-bold text-primary truncate">{slot.player.name} <span className="text-muted font-normal">{slot.slotGroup}{slot.player.id === temporaryKeeper ? ' · Geçici kaleci' : ''}{slot.sentOff ? ' · Kırmızı kart' : slot.injured ? ' · Tedavi kenarında' : ''}</span></div><div className="text-[9px] text-muted">Şut {row?.shots ?? 0} · Gol {row?.g ?? 0} · Asist {row?.a ?? 0}{slot.yellows ? ' · 🟨' : ''}{row?.red ? ' · 🟥' : ''}</div></div>
+                      <b className={`num text-center text-[13px] ${rating >= 7 ? 'text-amber' : rating < 5.8 ? 'text-danger' : 'text-primary'}`} aria-label={`Reyting ${rating.toFixed(1)}`}>{rating.toFixed(1)}</b>
                       <div><div className="flex justify-between text-[8px] text-muted"><span>Kond.</span><b className="num text-primary">{Math.round(slot.liveFitness)}%</b></div><div className="h-1.5 rounded-full bg-[#26342b] overflow-hidden"><div className={`h-full ${slot.liveFitness < 50 ? 'bg-[#d87b58]' : 'bg-[#6eab75]'}`} style={{ width: `${Math.max(0, Math.min(100, slot.liveFitness))}%` }} /></div></div>
                     </div>;
                   })}
@@ -653,12 +994,18 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
           </div>}
 
           {activeTab === 'subs' && <div className="p-3">
-            <div className="mb-2"><h2 className="text-primary font-black text-sm">Oyuncu Değişikliği</h2><p className="text-muted text-[10px]">Kalan hak {session.subsLeft(mySide)} · Kullanılabilir durak {session.windowsLeft(mySide)} · Motor değişikliği uygun ilk durakta uygular.</p></div>
-            <SubPickerFlow slots={session.getSlots(mySide)} bench={session.getBench(mySide)} subsLeft={session.subsLeft(mySide)} windowsLeft={session.windowsLeft(mySide)} playerRows={liveStats.playerRows} onConfirm={confirmLiveSub} onCancel={() => setActiveTab('pitch')} />
+            <div className="mb-2"><h2 className="text-primary font-black text-sm">Oyuncu Değişikliği</h2><p className="text-muted text-[10px]">Motor onaylanan değişiklikleri uygun ilk durakta uygular.</p></div>
+            <SubPickerFlow slots={session.getSlots(mySide)} bench={session.getBench(mySide)} subsLeft={availableSubs} windowsLeft={session.windowsLeft(mySide)} pending={pendingSubs} riskIds={riskIds} ruleset={ruleset} canSubstitute={canSubstitute} unavailableNotice={historicalSubNotice} suggestionsEnabled={suggestionsEnabled} suggestion={subSuggestion} playerRows={liveStats.playerRows} onConfirm={confirmLiveSub} onCancel={closeConsole} />
           </div>}
 
           {activeTab === 'analysis' && <div className="p-3 space-y-3">
             <div><h2 className="text-primary font-black text-sm">Analiz & Şut Haritası</h2><p className="text-muted text-[10px]">Her nokta motorun gerçek şut günlüğünden çizilir; yönler saha koordinatında normalize edilir.</p></div>
+            <section className="rounded-xl border border-line bg-surface p-3" aria-label="Canlı maç gözlemleri" data-testid="live-match-observations">
+              <h3 className="text-[11px] text-primary font-bold mb-1">Canlı maç gözlemleri</h3>
+              <ul className="space-y-1 text-[11px] text-secondary">{observations.map((item) => <li key={item.key}>{item.text}</li>)}</ul>
+              <p className="mt-2 text-[9px] text-muted">Tamamlanan son motor adımına dayanır; yayın akışından kısa süre önce görünebilir. Kısa dönem verisi neden-sonuç kanıtı değildir.</p>
+            </section>
+            <div className="live-heat-filter"><div><strong>Isı haritası</strong><small>Top konumunun kayıtlı örnekleri</small></div><button type="button" aria-pressed={heatEnabled} onClick={() => setHeatEnabled((value) => !value)}>{heatEnabled ? 'Açık' : 'Kapalı'}</button><label>Takım<select value={heatTeam} onChange={(event) => setHeatTeam(event.target.value as 'all' | 'home' | 'away')} aria-label="Isı haritası takım filtresi"><option value="all">İkisi</option><option value="home">{home.short}</option><option value="away">{away.short}</option></select></label></div>
             <XgTimeline shots={shotLog} homeColor={home.color1} awayColor={away.color1} homeShort={home.short} awayShort={away.short} />
             <LiveShotMap shots={shotLog} />
             <div className="rounded-xl border border-line bg-surface p-3">
@@ -693,15 +1040,15 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
           </div>}
 
           {activeTab === 'table' && <div className="p-3">
-            <div className="flex justify-between items-end mb-2"><div><h2 className="text-primary font-black text-sm">Canlı Puan Durumu</h2><p className="text-muted text-[10px]">{fixture.comp === 'lig' ? 'Mevcut skor tabloya geçici olarak uygulanır.' : 'Bu karşılaşma lig puanlarını değiştirmez; güncel lig tablosu gösterilir.'}</p></div><Badge kind="info">KAYDEDİLMEDİ</Badge></div>
+            <div className="flex flex-wrap justify-between items-start gap-2 mb-2"><div className="flex-1 min-w-[180px]"><h2 className="text-primary font-black text-sm">Canlı Puan Durumu</h2><p className="text-muted text-[10px]">{fixture.comp === 'lig' ? 'Mevcut skor tabloya geçici olarak uygulanır.' : 'Bu karşılaşma lig puanlarını değiştirmez; güncel lig tablosu gösterilir.'}</p></div><Badge kind="info" className="shrink-0">KAYDEDİLMEDİ</Badge></div>
             <div className="rounded-xl border border-line overflow-hidden bg-surface">
               {projectedTable.map((row, index) => {
                 const old = oldPosition.get(row.clubId) ?? index + 1;
                 const movement = old - (index + 1);
                 const club = clubById(row.clubId);
                 const isMatchClub = row.clubId === fixture.homeId || row.clubId === fixture.awayId;
-                return <div key={row.clubId} className={`grid grid-cols-[28px_minmax(0,1fr)_30px_30px_30px_32px_38px] gap-1 items-center px-2 py-2 border-b border-line/50 text-[10px] ${isMatchClub ? 'bg-[#2b3528] font-bold' : ''}`}>
-                  <b className="num text-muted">{index + 1}</b><span className="truncate text-primary">{club.short} <span className="text-muted font-normal">{club.name}</span></span><span className="num text-center text-muted">{row.p}</span><span className="num text-center text-muted">{row.gf}:{row.ga}</span><span className="num text-center text-muted">{row.w}-{row.d}-{row.l}</span><b className="num text-center text-primary">{row.pts}</b><span className={`text-right text-[9px] ${movement > 0 ? 'text-[#88cf91]' : movement < 0 ? 'text-[#eea385]' : 'text-muted'}`}>{movement > 0 ? `▲${movement}` : movement < 0 ? `▼${Math.abs(movement)}` : '—'}</span>
+                return <div key={row.clubId} data-club-id={row.clubId} data-match-club={isMatchClub ? 'true' : undefined} className={`grid grid-cols-[28px_minmax(0,1fr)_30px_30px_30px_32px_38px] gap-1 items-center px-2 py-2 border-b border-line/50 text-[10px] ${isMatchClub ? 'bg-amber/10 font-bold' : ''}`}>
+                  <b className="num text-muted">{index + 1}</b><span className="truncate text-primary">{club.short} <span className="text-muted font-normal">{club.name}</span></span><span className="num text-center text-muted">{row.p}</span><span className="num text-center text-muted">{row.gf}:{row.ga}</span><span className="num text-center text-muted">{row.w}-{row.d}-{row.l}</span><b className="num text-center text-primary">{row.pts}</b><span className={`text-right text-[9px] ${movement > 0 ? 'text-ok' : movement < 0 ? 'text-danger' : 'text-muted'}`}>{movement > 0 ? `▲${movement}` : movement < 0 ? `▼${Math.abs(movement)}` : '—'}</span>
                 </div>;
               })}
             </div>
@@ -710,34 +1057,36 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
 
           {activeTab === 'feed' && <div className="h-full min-h-0 p-3"><div className="h-full rounded-xl border border-line bg-surface p-2">{Feed}</div></div>}
         </section>
-      </main>
-
-      <nav className="match-console shrink-0 border-t border-line bg-[#111b16] px-1.5 pt-1.5 pb-[max(6px,env(safe-area-inset-bottom))]" role="tablist" aria-label="Maç konsolu sekmeleri">
-        <div className="flex gap-1 overflow-x-auto no-scrollbar">
-          {LIVE_CONSOLE_TABS.map((tab) => <button key={tab.id} id={`match-tab-${tab.id}`} role="tab" aria-selected={activeTab === tab.id} aria-controls={`match-panel-${tab.id}`} aria-label={tab.label} title={tab.label} onClick={() => setActiveTab(tab.id)} className={`shrink-0 min-w-[59px] min-h-[48px] px-1.5 rounded-lg flex flex-col items-center justify-center gap-0.5 border text-[10px] font-bold ${activeTab === tab.id ? 'bg-[#2b3b2f] border-[#9fbc77] text-[#f5e4ae]' : 'bg-transparent border-transparent text-[#c3cfc4]'}`}><GameIcon id={tab.icon} className="w-4 h-4" /><span>{tab.short}</span></button>)}
         </div>
+      </MatchDrawer>
+
+      <MatchDrawer open={activeTab === 'pitch' && pitchView === 'atmosphere'} onClose={() => setPitchView('pitch')} title="Kulübe & Tribün">
+        <div className="live-atmosphere-desk">
+          <p>Kulübe ve tribünün tepkileri maçtaki gerçek gelişmelere dayanır.</p>
+          <LiveAtmosphere club={g.myClub} manager={g.career.manager} bench={session.getBench(mySide)} managerSuspended={managerSuspendedAtStart}
+            reaction={reaction?.cue ?? null} recentReactions={recentReactions} reactionSequence={reaction?.sequence ?? reactionSequence.current} paused={paused} done={done} reducedMotion={reducedMotion} />
+          {!done && <Btn variant="secondary" className="w-full mt-3" onClick={togglePlayback}>{paused ? 'Atmosfer açıkken maça devam et' : 'Atmosfer açıkken maçı duraklat'}</Btn>}
+          <Btn variant="secondary" className="w-full mt-2" onClick={() => setPitchView('pitch')}>Sahaya Dön</Btn>
+        </div>
+      </MatchDrawer>
+
+      {done && !terminalPending && <div className="live-finish"><div><b>SON DÜDÜK</b><span>Maç tamamlandı. İncelemeye devam edebilir ya da röportaja geçebilirsin.</span></div><Btn variant="amber" onClick={() => { if (!finResult) finalizeFromSession(); setPhase('interview'); }}>Maç Sonu Röportajına Geç →</Btn></div>}
+      <nav className="match-console live-console" aria-label="Maç günü araçları">
+        <div className="live-console__tabs" role="tablist" aria-label="Maç konsolu sekmeleri">
+          {LIVE_CONSOLE_TABS.map((tab, index) => <button type="button" key={tab.id} id={`match-tab-${tab.id}`} role="tab" aria-selected={activeTab === tab.id && (tab.id !== 'pitch' || pitchView === 'pitch')} aria-controls={activeTab === tab.id ? `match-panel-${tab.id}` : undefined} aria-haspopup={tab.id === 'pitch' ? undefined : 'dialog'} tabIndex={activeTab === tab.id ? 0 : -1} aria-label={tab.label} title={tab.label} onClick={() => openConsole(tab.id)} onKeyDown={(event) => {
+            const next = event.key === 'ArrowRight' ? (index + 1) % LIVE_CONSOLE_TABS.length : event.key === 'ArrowLeft' ? (index - 1 + LIVE_CONSOLE_TABS.length) % LIVE_CONSOLE_TABS.length : event.key === 'Home' ? 0 : event.key === 'End' ? LIVE_CONSOLE_TABS.length - 1 : -1;
+            if (next >= 0) { event.preventDefault(); document.getElementById(`match-tab-${LIVE_CONSOLE_TABS[next].id}`)?.focus(); }
+          }} className={activeTab === tab.id && (tab.id !== 'pitch' || pitchView === 'pitch') ? 'is-active' : ''}><GameIcon id={tab.icon} className="w-5 h-5" /><span>{tab.id === 'subs' ? 'Değişim' : tab.id === 'ratings' ? 'Karne' : tab.id === 'feed' ? 'Günlük' : tab.short}</span></button>)}
+        </div>
+        <button type="button" onClick={() => setShowTouchline(true)} disabled={done} className="live-console__touchline" aria-label="Kenar Talimatı"><span className="w-5 h-5" aria-hidden="true"><ICONS.tactics /></span><span>Talimat</span></button>
       </nav>
 
-      <footer className="shrink-0 px-3 py-2 bg-[#111b16] border-t border-line/50">
-        {!done ? (
-          <div className="flex items-stretch gap-2">
-            <div className="min-w-0 flex-1 min-h-[44px] flex items-center justify-center gap-2 rounded-xl border border-line bg-surface px-2 text-muted text-[10px] leading-tight font-bold" aria-live="polite">
-              <span className="w-1.5 h-1.5 shrink-0 rounded-full bg-danger animate-pulse" />
-              <span>Maç canlı · Düdükten sonra röportaja sen geçersin</span>
-            </div>
-            <button type="button" onClick={() => setShowTouchline(true)} className="shrink-0 min-h-[44px] flex items-center justify-center gap-1.5 rounded-xl border border-[#c19245] bg-[#463519] text-[#ffe09b] text-[10px] leading-tight font-black px-2.5" aria-label="Kenar Talimatı"><span className="w-4 h-4" aria-hidden="true"><ICONS.tactics /></span><span>Kenar<br />Talimatı</span></button>
-          </div>
-        ) : (
-          <Btn variant="amber" className="w-full !min-h-[46px] !text-[11px]" onClick={() => { if (!finResult) finalizeFromSession(); setPhase('interview'); }}>Maç Sonu Röportajına Geç →</Btn>
-        )}
-      </footer>
-
-      <Sheet open={showTouchline} onClose={() => setShowTouchline(false)} title="Kenar Talimatı">
-        <div className="m26-in"><p className="text-muted text-[10px] mb-3">Hız, zihniyet ve saha kenarı komutları burada. Motor sonucu tek başına belirler; bu panel yalnızca talimat gönderir.</p>{Controls}<Btn variant="secondary" className="w-full mt-3" onClick={() => setShowTouchline(false)}>Kapat</Btn></div>
-      </Sheet>
+      <MatchDrawer open={showTouchline} onClose={() => setShowTouchline(false)} title="Kenar Talimatı">
+        <div><p className="text-secondary text-[12px] leading-relaxed mb-3">Zihniyet ve saha kenarı komutları burada. Oyun açıkken devam eder; duraklattıysan komutlar kararını değiştirmez.</p>{Controls}<Btn variant="secondary" className="w-full mt-3" onClick={() => setShowTouchline(false)}>Kapat</Btn></div>
+      </MatchDrawer>
       <Sheet open={showTeamTalk} onClose={() => resolveTeamTalk('quiet')} title="Devre Arası · Soyunma Odası">
         <div className={reducedMotion ? '' : 'm26-in'}>
-          <div className="rounded-xl border border-line bg-surface p-3 mb-3 text-[11px] text-secondary">İlk yarı {gh}–{ga} bitti. Seçimini ikinci yarı boyunca bir kez uygularız; sessiz kalmak da geçerli bir seçim.</div>
+          <div className="rounded-xl border border-line bg-surface p-3 mb-3 text-[11px] text-secondary">{halfScore ? `İlk yarı ${halfScore.home}–${halfScore.away} bitti.` : 'İlk yarı sona erdi.'} Seçimini ikinci yarı boyunca bir kez uygularız; sessiz kalmak da geçerli bir seçim.</div>
           <div className="space-y-2">
             <button onClick={() => resolveTeamTalk('fight')} className="w-full min-h-[56px] rounded-xl border border-[#9f6b45] bg-[#422e25] px-3 py-2 text-left text-[#ffe2bd]"><b className="block text-[12px]">🔥 Hırs ver</b><span className="text-[10px] opacity-85">Baskı, geçiş ve son bölge etkinliği artar; daha riskli oyun.</span></button>
             <button onClick={() => resolveTeamTalk('calm')} className="w-full min-h-[56px] rounded-xl border border-[#557a81] bg-[#20373b] px-3 py-2 text-left text-[#d6f4f1]"><b className="block text-[12px]">🧠 Sakinleştir</b><span className="text-[10px] opacity-85">Oyun kurma ve orta saha pas akışı desteklenir.</span></button>
@@ -746,34 +1095,32 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
         </div>
       </Sheet>
       {/* Maç sonu: mevcut rapor ve sonuç akışı */}
-      <Sheet open={showTacticPicker} onClose={() => { setShowTacticPicker(false); setPaused(pausedBeforePicker.current); }} title="Plan Geçişi">
+      <MatchDrawer open={showTacticPicker} onClose={() => { setShowTacticPicker(false); restorePickerPause(); }} title="Plan Geçişi">
         <div className="m26-in space-y-2">
-          {g.tactics.map((t) => <button key={t.id} onClick={() => { session.queueTactic(mySide, t); setShowTacticPicker(false); setShowTouchline(false); setPaused(pausedBeforePicker.current); setTick((v) => v + 1); }} className="w-full text-left rounded-xl bg-surface border border-line p-3 min-h-[48px] hover:border-amber/50 transition-colors"><div className="text-primary font-bold text-[13px]">{t.name}</div><div className="text-muted text-[11px] mt-0.5">{t.formation} · {t.plan} · Pres {t.press}</div></button>)}
-          <Btn variant="secondary" className="w-full" onClick={() => { setShowTacticPicker(false); setPaused(pausedBeforePicker.current); }}>Devam Et</Btn>
+          {g.tactics.map((t) => <button key={t.id} onClick={() => { session.queueTactic(mySide, t); setShowTacticPicker(false); setShowTouchline(false); restorePickerPause(); setTick((v) => v + 1); }} className="w-full text-left rounded-xl bg-surface border border-line p-3 min-h-[48px] hover:border-amber/50 transition-colors"><div className="text-primary font-bold text-[13px]">{t.name}</div><div className="text-muted text-[11px] mt-0.5">{t.formation} · {t.plan} · Pres {t.press}</div></button>)}
+          <Btn variant="secondary" className="w-full" onClick={() => { setShowTacticPicker(false); restorePickerPause(); }}>Devam Et</Btn>
         </div>
-      </Sheet>
-      <Sheet open={showSubPicker} onClose={() => { setShowSubPicker(false); setPaused(pausedBeforePicker.current); }} title="Oyuncu Değişikliği">
-        <SubPickerFlow slots={session.getSlots(mySide)} bench={session.getBench(mySide)} subsLeft={session.subsLeft(mySide)} windowsLeft={session.windowsLeft(mySide)} playerRows={liveStats.playerRows} onConfirm={(outId, inId) => {
-          const ok = session.queueSub(mySide, outId, inId);
-          setShowSubPicker(false);
-          if (!ok) {
-            const notice: DemoMatchEvent = { minute: session.getMinute(), text: 'Değişiklik uygun değil (hak bitti veya maç sonu)', kind: 'info' };
-            setEventsShown((events) => [...events, notice]); setDecision(notice); setPaused(true);
-          } else { setPaused(pausedBeforePicker.current); setTick((v) => v + 1); }
-        }} onCancel={() => { setShowSubPicker(false); setPaused(pausedBeforePicker.current); }} />
-      </Sheet>
-      <Sheet open={!!decision} onClose={() => { if (decision?.kind === 'injury') waitForInjuryReturn(); else { setDecision(null); setPaused(false); } }} title={decision?.kind === 'injury' ? 'Sakatlık Kararı' : decision?.kind === 'var' ? 'VAR İncelemesi' : 'Karar Anı'}>
+      </MatchDrawer>
+      <MatchDrawer open={showSubPicker} onClose={() => { setShowSubPicker(false); restorePickerPause(); }} title="Oyuncu Değişikliği">
+        <SubPickerFlow slots={session.getSlots(mySide)} bench={session.getBench(mySide)} subsLeft={availableSubs} windowsLeft={session.windowsLeft(mySide)} pending={pendingSubs} riskIds={riskIds} ruleset={ruleset} canSubstitute={canSubstitute} unavailableNotice={historicalSubNotice} suggestionsEnabled={suggestionsEnabled} suggestion={subSuggestion} playerRows={liveStats.playerRows} onConfirm={confirmPickerSub} onCancel={() => { setShowSubPicker(false); restorePickerPause(); }} />
+      </MatchDrawer>
+      <Sheet open={!!decision && !showSubPicker} dismissible={decision?.kind !== 'injury' || done}
+        onClose={closeDecision}
+        title={decision?.kind === 'injury' ? 'Sakatlık Kararı' : decision?.kind === 'var' ? 'VAR İncelemesi' : 'Karar Anı'}>
         {decision && <div className={reducedMotion ? '' : 'm26-in'}>
-          <div className={`rounded-xl p-3.5 border ${decision.kind === 'card' ? 'bg-warn/10 border-warn/40' : decision.kind === 'injury' ? 'bg-[#44351b] border-[#ba8b47]' : 'bg-info/10 border-info/40'}`}>
+          <div className={`rounded-xl p-3.5 border ${decision.kind === 'card' ? 'bg-warn/10 border-warn/40' : decision.kind === 'injury' ? 'bg-danger/10 border-danger/40' : 'bg-info/10 border-info/40'}`}>
             <div className="text-amber font-bold text-[14px]">{decision.minute}' — {decision.text}</div>
-            <p className="text-primary/95 text-[12px] leading-snug mt-1.5">{decision.kind === 'injury' ? 'Karar penceresi açıkken maç saati durur. Beklersen takım iki maç dakikası 10 kişi kalır; oyuncu tedavi sonrası daha düşük kondisyonla döner.' : decision.kind === 'card' ? 'Kart ve dizilişini gözden geçir. Değişiklik hakkı IFAB sınırları içinde korunur.' : decision.kind === 'var' ? 'Motor kararı önceden vermiştir; bu inceleme sunum katmanıdır ve skoru tekrar hesaplamaz.' : 'Kritik pozisyon: oyuncu/saha düzenini gözden geçir.'}</p>
+            <p className="text-primary/95 text-[12px] leading-snug mt-1.5">{done ? 'Maç motoru tamamlandı; bu kayıtlı gelişmeyi inceleyip yayına devam edebilirsin.' : decision.kind === 'injury' ? 'Maç saati durdu. Devam etmek için tedaviyi beklemeyi veya sakat oyuncuyu değiştirmeyi seç. Beklersen takım iki maç dakikası 10 kişi kalır; oyuncu daha düşük kondisyonla döner.' : decision.kind === 'card' ? 'Kart ve dizilişini gözden geçir. Değişiklik hakkı IFAB sınırları içinde korunur.' : decision.kind === 'var' ? 'Motor kararı önceden vermiştir; bu inceleme sunum katmanıdır ve skoru tekrar hesaplamaz.' : 'Kritik pozisyon: oyuncu/saha düzenini gözden geçir.'}</p>
           </div>
-          {decision.kind === 'injury' ? <div className="grid grid-cols-1 gap-2 mt-3">
+          {decision.kind === 'injury' && !done ? <div className="grid grid-cols-1 gap-2 mt-3">
             <Btn variant="amber" disabled={!decision.playerId} onClick={waitForInjuryReturn}>⏱ Dönüşünü bekle · 2′ 10 kişi</Btn>
-            <Btn variant="secondary" disabled={session.subsLeft(mySide) <= 0 || session.windowsLeft(mySide) <= 0} onClick={() => { setDecision(null); pausedBeforePicker.current = false; setShowSubPicker(true); }}>Oyuncuyu hemen değiştir · {session.subsLeft(mySide)} hak</Btn>
-          </div> : <div className="grid grid-cols-2 gap-2 mt-4">
-            <Btn variant="secondary" onClick={() => { setDecision(null); pausedBeforePicker.current = false; setShowSubPicker(true); }}>Oyuncu Değişikliği ({session.subsLeft(mySide)}/5)</Btn>
-            <Btn variant="amber" onClick={() => { setDecision(null); setPaused(false); }}>Devam Et</Btn>
+            <Btn variant="secondary" disabled={!canSubstitute} onClick={() => { setInjuryError(null); pausedBeforePicker.current = mustExplicitlyResume.current; setShowSubPicker(true); }}>Oyuncuyu hemen değiştir · {availableSubs} hak</Btn>
+            {historicalSubNotice && <p role="status" className="rounded-lg border border-warn/40 bg-warn/10 p-2 text-[11px] text-primary">{historicalSubNotice}</p>}
+            {(injuryError || !decision.playerId) && <p role="alert" className="rounded-lg border border-danger/40 bg-danger/10 p-2 text-[11px] text-primary">{injuryError?.message ?? 'Bu eski bildirimde oyuncu bilgisi yok; tedavi komutu verilemiyor. Bildirimi kapatıp kadroyu kontrol edebilirsin.'}</p>}
+            {(injuryError?.canDismiss || !decision.playerId) && <Btn variant="secondary" onClick={closeDecision}>Bildirimi kapat · komut verme</Btn>}
+          </div> : <div className={`grid ${done ? 'grid-cols-1' : 'grid-cols-2'} gap-2 mt-4`}>
+            {!done && <Btn variant="secondary" onClick={() => { setDecision(nextRevealedInjury(decision)); pausedBeforePicker.current = mustExplicitlyResume.current; setShowSubPicker(true); }}>Oyuncu Değişikliği ({availableSubs}/5)</Btn>}
+            <Btn variant="amber" onClick={closeDecision}>Devam Et</Btn>
           </div>}
         </div>}
       </Sheet>
@@ -783,47 +1130,70 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
 
 
 const SubPickerFlow: React.FC<{
-  slots: any[]; bench: any[]; subsLeft: number; windowsLeft: number; playerRows: MatchStats['playerRows'];
-  onConfirm: (outId: string, inId: string) => void; onCancel: () => void;
-}> = ({ slots, bench, subsLeft, windowsLeft, playerRows, onConfirm, onCancel }) => {
+  slots: LineupSlot[]; bench: Player[]; subsLeft: number; windowsLeft: number;
+  pending: readonly { outId: string; inId: string }[]; riskIds: ReadonlySet<string>; ruleset?: MatchRuleset;
+  canSubstitute: boolean; unavailableNotice?: string; suggestionsEnabled: boolean; suggestion: SubstitutionDecision | null; playerRows: MatchStats['playerRows'];
+  onConfirm: (outId: string, inId: string) => string | null; onCancel: () => void;
+}> = ({ slots, bench, subsLeft, windowsLeft, pending, riskIds, ruleset, canSubstitute, unavailableNotice, suggestionsEnabled, suggestion, playerRows, onConfirm, onCancel }) => {
   const [outId, setOutId] = useState<string | null>(null);
   const [inId, setInId] = useState<string | null>(null);
-  const rating = (s: any) => Math.max(5, Math.min(10, (playerRows[s.player.id]?.rating ?? 6.2) - (s.liveFitness < 40 ? .45 : s.liveFitness < 55 ? .2 : 0) - (s.yellows ? .15 : 0)));
-  const recOut = slots.filter((s) => !s.sentOff && s.slotGroup !== 'GK').sort((a, b) => (rating(a) + a.liveFitness / 100 - (a.yellows ? .2 : 0)) - (rating(b) + b.liveFitness / 100 - (b.yellows ? .2 : 0)))[0];
-  const recIn = recOut && bench.slice().sort((a, b) => {
-    const score = (p: any) => (p.group === recOut.slotGroup || p.secondary?.includes(recOut.slotGroup) ? 1.2 : 0) + (p.ratings?.gen ?? 50) / 100 + (p.fitness ?? 50) / 250;
-    return score(b) - score(a);
-  })[0];
-  const applySuggestion = () => { if (recOut && recIn) { setOutId(recOut.player.id); setInId(recIn.id); } };
+  const [error, setError] = useState<string | null>(null);
+  const reservedOut = new Set(pending.map((request) => request.outId));
+  const reservedIn = new Set(pending.map((request) => request.inId));
+  const rating = (s: LineupSlot) => Math.max(5, Math.min(10, (playerRows[s.player.id]?.rating ?? 6.2) - (s.liveFitness < 40 ? .45 : s.liveFitness < 55 ? .2 : 0) - (s.yellows ? .15 : 0)));
+  const recOut = suggestion && slots.find((slot) => slot.player.id === suggestion.outId && !reservedOut.has(slot.player.id));
+  const recIn = suggestion && bench.find((player) => player.id === suggestion.inId && !reservedIn.has(player.id));
+  const reasons: Record<SubstitutionDecision['reason'], string> = { injury: 'Sakatlık', fitness: 'Kondisyon', card: 'Sarı kart', attack: 'Skor için hücum profili', defence: 'Skoru korumak için savunma profili', quality: 'Takım profili' };
+  const delta = (value: number) => `${value >= 0 ? '+' : ''}${value.toFixed(1)}`;
+  const applySuggestion = () => { if (recOut && recIn) { setOutId(recOut.player.id); setInId(recIn.id); setError(null); } };
+  const validSelection = !!outId && !!inId && !reservedOut.has(outId) && !reservedIn.has(inId);
   return (
     <div className="m26-in">
-      <div className="text-[11px] text-muted">Değişiklik hakkı: <b className="text-primary">{subsLeft}</b> · Kullanılabilir durak: <b className="text-primary">{windowsLeft}</b> · Reyting, kondisyon, mevki ve kartlar canlı.</div>
-      {recOut && recIn && <button onClick={applySuggestion} className="w-full min-h-[48px] mt-2 rounded-xl border border-[#6b7748] bg-[#27331e] text-left px-3 py-2 text-[11px] text-[#f4efcf]"><b>✨ Akıllı öneri:</b> {recOut.player.name.split(' ').slice(-1)[0]} (%{Math.round(recOut.liveFitness)}, {rating(recOut).toFixed(1)}) → {recIn.name.split(' ').slice(-1)[0]} ({recIn.group}, O{recIn.ratings.gen})</button>}
+      <div className="text-[11px] text-muted" data-testid="sub-availability">Kullanılabilir değişiklik hakkı: <b className="text-primary">{subsLeft}</b> · Uygulanmayı bekleyen: <b className="text-primary">{pending.length}</b> · Kalan durak: <b className="text-primary">{windowsLeft}</b>{windowsLeft === 0 && canSubstitute ? ' · Bu anda değişiklik yapılabilir.' : ''}</div>
+      {unavailableNotice && <p role="status" className="mt-2 rounded-lg border border-warn/40 bg-warn/10 p-2 text-[11px] text-primary">{unavailableNotice}</p>}
+      {pending.length > 0 && <div role="status" className="mt-2 rounded-lg border border-info/40 bg-info/10 p-2 text-[11px] text-primary">
+        <b>Sıradaki değişiklikler</b> · Henüz sahaya uygulanmadı; aynı durakta işlenecek.
+        <ul className="mt-1">{pending.map(({ outId: outgoing, inId: incoming }) => <li key={`${outgoing}-${incoming}`}>{slots.find((slot) => slot.player.id === outgoing)?.player.name ?? outgoing} → {bench.find((player) => player.id === incoming)?.name ?? incoming}</li>)}</ul>
+      </div>}
+      {suggestionsEnabled && (suggestion && recOut && recIn ? <button type="button" data-testid="sub-ai-suggestion" data-out-player-id={recOut.player.id} data-in-player-id={recIn.id} onClick={applySuggestion} className="w-full min-h-[48px] mt-2 rounded-xl border border-[#6b7748] bg-[#27331e] text-left px-3 py-2 text-[11px] text-[#f4efcf]">
+        <b>Akıllı öneriyi seç:</b> {recOut.player.name} → {recIn.name}
+        <span className="block mt-1 font-normal">{reasons[suggestion.reason]} · %{Math.round(recOut.liveFitness)} → %{Math.round(substitutionEntryFitness(recIn, riskIds, ruleset))} · {recIn.group === recOut.slotGroup ? 'Doğal mevki' : 'Yan mevki'}. Tahmini takım profili: hücum {delta(suggestion.attackChange)}, savunma {delta(suggestion.defenceChange)}.</span>
+        <span className="block mt-1 font-normal">Bu bir karar desteğidir; değişiklik yalnızca onayla uygulanır.</span>
+      </button> : canSubstitute && <p className="mt-2 text-[11px] text-muted">Şu an belirgin bir uygun öneri yok; oyuncuları kendin seçebilirsin.</p>)}
       <div className="mt-3">
         <div className="text-[10px] font-bold text-muted uppercase tracking-wider mb-1.5">Sahada</div>
         <div className="grid grid-cols-2 gap-1">
-          {slots.filter((s) => !s.sentOff).map((s) => (
-            <button key={s.player.id} onClick={() => setOutId(s.player.id)}
-              className={`text-left rounded-lg px-2.5 py-2 min-h-[48px] text-[11px] border ${outId === s.player.id ? 'bg-[#4b351c] border-[#d1a454] text-[#ffe0a0] font-bold' : 'bg-surface border-line text-primary'}`}>
-              {s.player.name.split(' ').slice(-1)[0]} <span className="text-muted text-[9.5px]">{s.slotGroup} · O{rating(s).toFixed(1)} · %{Math.round(s.liveFitness)} {s.yellows ? '🟨' : ''}</span>
-            </button>
-          ))}
+          {slots.filter((s) => !s.sentOff).map((s) => {
+            const reserved = reservedOut.has(s.player.id);
+            return <button type="button" key={s.player.id} data-sub-out-id={s.player.id} aria-pressed={outId === s.player.id} disabled={reserved}
+              aria-label={`${s.player.name}, ${s.slotGroup}, maç notu ${rating(s).toFixed(1)}, kondisyon yüzde ${Math.round(s.liveFitness)}${s.injured ? ', sakat' : ''}${s.yellows ? ', sarı kartlı' : ''}${reserved ? ', değişikliği sırada' : ''}`} onClick={() => { setOutId(s.player.id); setError(null); }}
+              className={`text-left rounded-lg px-2.5 py-2 min-h-[48px] text-[11px] border disabled:opacity-50 ${outId === s.player.id ? 'bg-amber/15 border-amber text-primary font-bold' : 'bg-surface border-line text-primary'}`}>
+              {s.player.name.split(' ').slice(-1)[0]} <span className="text-muted text-[9.5px]">{s.slotGroup} · O{rating(s).toFixed(1)} · %{Math.round(s.liveFitness)} {s.injured ? '· Sakat' : ''} {s.yellows ? '· Sarı kart' : ''} {reserved ? '· Sırada' : ''}</span>
+            </button>;
+          })}
         </div>
       </div>
       <div className="mt-3">
         <div className="text-[10px] font-bold text-muted uppercase tracking-wider mb-1.5">Yedek</div>
         <div className="grid grid-cols-2 gap-1">
-          {bench.map((p) => (
-            <button key={p.id} onClick={() => setInId(p.id)}
-              className={`text-left rounded-lg px-2.5 py-2 min-h-[48px] text-[11px] border ${inId === p.id ? 'bg-[#213c4a] border-[#75b7d4] text-[#c9edff] font-bold' : 'bg-surface border-line text-primary'}`}>
-              {p.name.split(' ').slice(-1)[0]} <span className="text-muted text-[9.5px]">{p.group} · O{p.ratings.gen} · %{Math.round(p.fitness ?? 100)}</span>
-            </button>
-          ))}
+          {bench.map((p) => {
+            const reserved = reservedIn.has(p.id);
+            const entryFitness = substitutionEntryFitness(p, riskIds, ruleset);
+            const approvedInjury = p.injuredDays > 0 && riskIds.has(p.id);
+            const riskLimit = approvedInjury && hasMatchFlowV8(ruleset);
+            return <button type="button" key={p.id} data-sub-in-id={p.id} aria-pressed={inId === p.id} disabled={reserved}
+              aria-label={`${p.name}, ${p.group}, genel puan ${p.ratings.gen}, oyuna giriş kondisyonu yüzde ${Math.round(entryFitness)}${approvedInjury ? ', sakatlık riski, iğne onaylı' : ''}${riskLimit ? ', giriş kondisyonu en fazla yüzde 50' : ''}${reserved ? ', değişikliği sırada' : ''}`} onClick={() => { setInId(p.id); setError(null); }}
+              className={`text-left rounded-lg px-2.5 py-2 min-h-[48px] text-[11px] border disabled:opacity-50 ${inId === p.id ? 'bg-info/15 border-info text-primary font-bold' : 'bg-surface border-line text-primary'}`}>
+              {p.name.split(' ').slice(-1)[0]} <span className="text-muted text-[9.5px]">{p.group} · O{p.ratings.gen} · %{Math.round(entryFitness)} {approvedInjury ? '· İğne onaylı' : ''} {reserved ? '· Sırada' : ''}</span>
+            </button>;
+          })}
         </div>
+        {hasMatchFlowV8(ruleset) && bench.some((player) => player.injuredDays > 0 && riskIds.has(player.id)) && <p className="mt-1 text-[10px] text-warn">İğne onaylı sakat yedek, oyuna en fazla %50 kondisyonla girer.</p>}
       </div>
-      <div className="grid grid-cols-2 gap-2 mt-4">
+      {error && <p role="alert" className="mt-3 rounded-lg border border-danger/40 bg-danger/10 p-2 text-[11px] text-danger">{error}</p>}
+      <div className="sub-picker__actions">
         <Btn variant="secondary" onClick={onCancel}>İptal</Btn>
-        <Btn variant="amber" disabled={!outId || !inId || subsLeft <= 0 || windowsLeft <= 0} onClick={() => outId && inId && onConfirm(outId, inId)}>Onayla</Btn>
+        <Btn variant="amber" disabled={!validSelection || !canSubstitute} onClick={() => { if (outId && inId) setError(onConfirm(outId, inId)); }}>Onayla</Btn>
       </div>
     </div>
   );
@@ -849,8 +1219,8 @@ const XgTimeline: React.FC<{ shots: EngineShot[]; homeColor: string; awayColor: 
       <div className="flex items-center justify-between mb-1.5">
         <h3 className="text-[11px] text-primary font-bold">Kümülatif xG akışı</h3>
         <div className="flex items-center gap-2.5 text-[10px] font-bold">
-          <span style={{ color: homeColor }}>● {homeShort} {last.home.toFixed(2)}</span>
-          <span style={{ color: awayColor }}>● {awayShort} {last.away.toFixed(2)}</span>
+          <span className="inline-flex items-center gap-1 text-secondary"><i className="w-2.5 h-2.5 rounded-full border border-line" style={{ background: homeColor }} aria-hidden="true" />{homeShort} {last.home.toFixed(2)}</span>
+          <span className="inline-flex items-center gap-1 text-secondary"><i className="w-2.5 h-2.5 rounded-full border border-line" style={{ background: awayColor }} aria-hidden="true" />{awayShort} {last.away.toFixed(2)}</span>
         </div>
       </div>
       {points.length < 2
@@ -881,6 +1251,7 @@ const XgTimeline: React.FC<{ shots: EngineShot[]; homeColor: string; awayColor: 
 
 const LiveShotMap: React.FC<{ shots: EngineShot[] }> = ({ shots }) => {
   const colorFor = (outcome: EngineShot['outcome']) => outcome === 'goal' ? '#f5cf72' : outcome === 'save' ? '#74c8f5' : outcome === 'clearance' ? '#f0e7d0' : outcome === 'woodwork' ? '#fb7185' : '#c3cbc2';
+  const points = shotLogToDemo(shots);
   return <div className="rounded-xl border border-line bg-surface p-2.5">
     <div className="flex justify-between text-[9px] text-muted mb-1"><span>ŞUT KONUMU</span><span>{shots.length} şut</span></div>
     <svg viewBox="0 0 100 100" role="img" aria-label={`Canlı şut haritası, ${shots.length} şut; home üst yarıya, away alt yarıya çizilir.`} className="block w-full max-w-[360px] h-[300px] mx-auto rounded-lg bg-[#245438]">
@@ -889,15 +1260,12 @@ const LiveShotMap: React.FC<{ shots: EngineShot[] }> = ({ shots }) => {
       <circle cx="50" cy="50" r="8" fill="none" stroke="#dce8d9" strokeWidth=".55" /><circle cx="50" cy="50" r=".7" fill="#e4eadc" />
       <rect x="27" y="3" width="46" height="15" fill="none" stroke="#e4eadc" strokeWidth=".55" /><rect x="37" y="3" width="26" height="6" fill="none" stroke="#e4eadc" strokeWidth=".45" />
       <rect x="27" y="82" width="46" height="15" fill="none" stroke="#e4eadc" strokeWidth=".55" /><rect x="37" y="91" width="26" height="6" fill="none" stroke="#e4eadc" strokeWidth=".45" />
-      {shots.map((shot, index) => {
-        const zone = ZONES[shot.zone] ?? ZONES['C-M'];
-        const x = shot.side === 'away' ? 100 - zone.x : zone.x;
-        const y = shot.side === 'away' ? 100 - zone.y : zone.y;
-        return <g key={`${shot.minute}-${shot.side}-${index}`}><circle cx={x} cy={y} r={1.65 + Math.min(1.2, shot.xg)} fill={colorFor(shot.outcome)} stroke="#15241a" strokeWidth=".55"><title>{`${shot.minute}′ · ${shot.side === 'home' ? 'Ev sahibi' : 'Deplasman'} · ${shot.outcome} · xG ${shot.xg.toFixed(2)}`}</title></circle></g>;
-      })}
+      {points.map((shot, index) => (
+        <g key={`${shot.minute}-${shot.side}-${index}`}><circle cx={shot.x} cy={shot.y} r={1.65 + Math.min(1.2, shot.xg)} fill={colorFor(shot.outcome)} stroke="#15241a" strokeWidth=".55"><title>{`${shot.minute}′ · ${shot.side === 'home' ? 'Ev sahibi' : 'Deplasman'} · ${shot.outcome} · xG ${shot.xg.toFixed(2)}`}</title></circle></g>
+      ))}
     </svg>
     <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 mt-2 text-[9px] text-secondary" aria-label="Şut haritası açıklaması">
-      {([['#f5cf72', 'Gol'], ['#74c8f5', 'Kurtarış'], ['#f0e7d0', 'Çizgiden çıkarılan'], ['#c3cbc2', 'Dışarı / iptal']] as const).map(([color, label]) => <span key={label} className="inline-flex items-center gap-1"><i className="w-2 h-2 rounded-full" style={{ background: color }} />{label}</span>)}
+      {([['#f5cf72', 'Gol'], ['#74c8f5', 'Kurtarış'], ['#f0e7d0', 'Çizgiden çıkarılan'], ['#fb7185', 'Direk'], ['#c3cbc2', 'Dışarı / iptal']] as const).map(([color, label]) => <span key={label} className="inline-flex items-center gap-1"><i className="w-2 h-2 rounded-full" style={{ background: color }} />{label}</span>)}
     </div>
   </div>;
 };

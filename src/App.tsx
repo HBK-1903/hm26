@@ -14,9 +14,9 @@ function UpdateNotice({ onApply, onDismiss, busy = false, error = false }: { onA
   return (
     <section role="region" aria-label="Uygulama güncellemesi" aria-live="polite"
       className="absolute inset-x-3 z-[95] flex items-center gap-2 rounded-xl border p-3 shadow-xl"
-      style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 0.75rem)', background: 'var(--c-surface)', borderColor: 'var(--c-line)', color: 'var(--c-primary)' }}>
+      style={{ bottom: 'calc(var(--m26-safe-bottom) + 0.75rem)', background: 'var(--c-surface)', borderColor: 'var(--c-line)', color: 'var(--c-primary)' }}>
       <span className="flex-1 text-xs font-semibold">{error ? 'Kariyer kaydedilemedi; güncelleme yapılmadı.' : 'Yeni sürüm hazır, güncellemek için tıklayın.'}</span>
-      <button type="button" disabled={busy} onClick={onApply} className="min-h-touch rounded-lg bg-primary px-3 py-2 text-xs font-black text-base focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50">{busy ? 'Kaydediliyor…' : 'Güncelle'}</button>
+      <button type="button" disabled={busy} onClick={onApply} className="min-h-touch rounded-lg bg-primary px-3 py-2 text-xs font-black text-[var(--c-base)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50">{busy ? 'Kaydediliyor…' : 'Güncelle'}</button>
       <button type="button" disabled={busy} onClick={onDismiss} aria-label="Güncellemeyi daha sonra yap" className="min-h-touch min-w-touch rounded-lg px-2 text-sm font-bold underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Sonra</button>
     </section>
   );
@@ -83,6 +83,9 @@ export default function App() {
   const [snapshot, setSnapshot] = useState<SaveBlob | null>(null);
   const [snapshotUpdatedAt, setSnapshotUpdatedAt] = useState<number | undefined>(undefined);
   const [pendingScreen, setPendingScreen] = useState<Screen | null>(null);
+  // Match day is a separate, immersive workspace; the rest of HM26 keeps its
+  // familiar phone-sized shell on larger screens.
+  const [matchDayMode, setMatchDayMode] = useState(false);
   const [wizardSlot, setWizardSlot] = useState(1);
 
   const startCareer = (c: Career) => {
@@ -101,16 +104,16 @@ export default function App() {
   };
 
   return (
-    <div className="h-full m26-bg">
-      <div className="h-full w-full max-w-[430px] mx-auto relative overflow-hidden">
+    <div className={`h-full m26-bg${phase === 'splash' ? ' m26-splash-frame' : ''}`}>
+      <div className={`h-full w-full mx-auto relative overflow-hidden ${phase === 'game' && matchDayMode ? 'hm26-match-app' : 'max-w-[430px]'}`}>
         {fatalError && (
-          <div role="alert" className="absolute top-0 inset-x-0 z-[90] bg-amber text-base text-[12.5px] font-bold px-3 py-2 flex items-center justify-between" style={{ color: '#0B0B0E' }}>
+          <div role="alert" className="absolute top-0 inset-x-0 z-[90] bg-amber text-on-accent text-[12.5px] font-bold px-3 py-2 flex items-center justify-between">
             <span>{fatalError}</span>
             <button onClick={() => setFatalError(null)} className="ml-2 underline">Kapat</button>
           </div>
         )}
         {startupError && phase === 'splash' && (
-          <div role="alert" className="absolute top-0 inset-x-0 z-[90] bg-amber text-base text-[12.5px] font-bold px-3 py-2 flex items-center justify-between" style={{ color: '#0B0B0E' }}>
+          <div role="alert" className="absolute top-0 inset-x-0 z-[90] bg-amber text-on-accent text-[12.5px] font-bold px-3 py-2 flex items-center justify-between">
             <span>{startupError}</span>
             <button onClick={() => { void refreshQuickContinue(); }} className="ml-2 underline">Tekrar Dene</button>
           </div>
@@ -135,7 +138,7 @@ export default function App() {
         )}
         {phase === 'game' && career && (
           <GameProvider career={career} snapshot={snapshot} initialUpdatedAt={snapshotUpdatedAt}>
-            <AppShell pendingScreen={pendingScreen} setPendingScreen={setPendingScreen} />
+            <AppShell pendingScreen={pendingScreen} setPendingScreen={setPendingScreen} onMatchDayModeChange={setMatchDayMode} />
             {updateReady && <GameUpdateNotice applyUpdate={applyUpdate} dismissUpdate={dismissUpdate} />}
           </GameProvider>
         )}

@@ -1,10 +1,13 @@
 // HM26 — UI/UX §5.12 Maç Hazırlığı kontrol listesi
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { type DemoFixture, Screen } from '../types';
 import { MatchSession } from '../engine/session';
 import { restoreLiveCheckpoint, validLiveCheckpoint, type LiveMatchCheckpoint } from '../engine/liveCheckpoint';
-import { useGame } from '../store/game';
-import { Card, Btn, Badge, Sheet } from '../components/ui/kit';
+import { useGame, dayToDate } from '../store/game';
+import { Card, Btn, Badge, Sheet, useFocusTrap } from '../components/ui/kit';
+import { MatchDayHeader, MatchDrawer } from '../components/match/MatchDayUI';
+import type { ActionOrigin } from '../components/cinematic/Cinematic';
+import { TacticsScreen } from './Tactics';
 import { Crest } from '../components/assets/Crest';
 import { GameIcon } from '../components/icons';
 import { clubById, clubByIdSafe } from '../data/clubs';
@@ -27,7 +30,7 @@ import { autoLineup } from '../engine/profiles';
 import { boardToEngine } from '../engine/lineupOrder';
 
 
-export const MatchPrep: React.FC<{ go: (s: Screen) => void; onEndDay?: () => void; onMatchSessionChange?: (active: boolean) => void }> = ({ go, onEndDay, onMatchSessionChange }) => {
+export const MatchPrep: React.FC<{ go: (s: Screen) => void; onEndDay?: () => void; onMatchSessionChange?: (active: boolean) => void; onResultSaved?: (origin: ActionOrigin | null) => void }> = ({ go, onEndDay, onMatchSessionChange, onResultSaved }) => {
   const g = useGame();
   const next = g.nextFixture;
   const [prepared, setPrepared] = useState<Set<string>>(new Set(['tactic', 'xi']));
@@ -42,36 +45,61 @@ export const MatchPrep: React.FC<{ go: (s: Screen) => void; onEndDay?: () => voi
   const [quickHighlights, setQuickHighlights] = useState(false);
   const [quickAwardOpen, setQuickAwardOpen] = useState(false);
   const [arrivalOpen, setArrivalOpen] = useState(false);
+  const [tacticsDesk, setTacticsDesk] = useState<'lineup' | 'setpieces' | null>(null);
+  const closeQuick = () => { setQuick(null); setQuickHighlights(false); setQuickAwardOpen(false); go('hub'); };
+  const quickRef = useFocusTrap<HTMLDivElement>(!!quick, { lockBody: true, onEscape: closeQuick });
   // "Kaydet ve Günü Bitir": maç commit edilip LiveMatch kapandıktan SONRA gün ilerletilir.
   // Aynı event içinde çağırsak advanceDay fikstürü oynanmamış görüp engel dönerdi;
   // efekt, store yeniden render olduktan sonra taze closure ile çalışmayı garanti eder.
   const [endDayPending, setEndDayPending] = useState(false);
+  const endDayConsumed = useRef(false);
   useEffect(() => () => onMatchSessionChange?.(false), [onMatchSessionChange]);
   useEffect(() => {
-    if (!endDayPending || started) return;
+    if (started && !endDayPending) endDayConsumed.current = false;
+  }, [started, endDayPending]);
+  useEffect(() => {
+    if (!endDayPending || started || endDayConsumed.current) return;
+    // The parent can rerender with a new callback before the state update is
+    // committed, and StrictMode can replay effects. Consume synchronously so
+    // a single saved result cannot advance the career by two days.
+    endDayConsumed.current = true;
     setEndDayPending(false);
     if (onEndDay) onEndDay();
     else go('hub');
   }, [endDayPending, started, onEndDay, go]);
+  // Do not briefly reveal the next preparation screen between committing the
+  // report and advancing the day. It contains unrelated actions under the
+  // same touch position as the report footer.
+  if (endDayPending && !started) return <div className="matchday-page flex items-center justify-center p-4 text-secondary text-sm" role="status" data-testid="matchday-finalizing">Sonuç kaydedildi, gün ilerletiliyor…</div>;
   // A quick result stays accessible even if it was the final fixture and nextFixture is now null.
   if (quick) {
     const quickHome = clubById(quick.homeId);
     const quickAway = clubById(quick.awayId);
     const award = selectMatchAward(quick, g.clubOfPlayer, g.playerOf);
-    const close = () => { setQuick(null); setQuickHighlights(false); setQuickAwardOpen(false); go('hub'); };
-    return <div className="h-full bg-base">
-      <Sheet open onClose={close} title="Hızlı Simülasyon Sonucu" tall>
-        <div className="text-center pb-2 space-y-3">
-          <div className="font-display text-2xl text-primary">{quickHome.short} <span className="text-amber">{quick.hg}–{quick.ag}</span> {quickAway.short}</div>
-          <div className="text-muted text-[12px]">xG {quick.xgHome.toFixed(2)}–{quick.xgAway.toFixed(2)} · Sonuç sezona ve tabloya işlendi</div>
-          <p className="text-secondary text-[12.5px] leading-snug">{quick.insights[0]}</p>
-          {award && !quickAwardOpen && <Btn variant="secondary" testId="quick-open-award" className="w-full" onClick={() => setQuickAwardOpen(true)}>Maçın Adamı Törenini İzle</Btn>}
-          {award && quickAwardOpen && <div className="text-left"><MatchAwardCeremony award={award} reducedMotion={g.career.settings.reduceMotion} onClose={() => setQuickAwardOpen(false)} /></div>}
-          {!quickHighlights && <Btn variant="secondary" testId="quick-open-highlights" className="w-full" onClick={() => setQuickHighlights(true)}>Öne Çıkan Anları İzle</Btn>}
-          {quickHighlights && <div className="text-left"><MatchHighlights home={quickHome} away={quickAway} homeGoals={quick.hg} awayGoals={quick.ag} events={quick.events ?? []} reduceMotion={g.career.settings.reduceMotion} /></div>}
-          <Btn variant="amber" className="w-full" onClick={close}>Ana Merkez'e Dön</Btn>
+    return <div ref={quickRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Hızlı Simülasyon Sonucu" className="matchday-page matchday-quick">
+      <MatchDayHeader title="Hızlı Simülasyon Sonucu" onBack={closeQuick} />
+      <main className="matchday-quick__scroll">
+        <div className="matchday-quick__inner">
+          <div className="matchday-result-hero">
+            <span className="matchday-eyebrow">SON DÜDÜK <i /> HIZLI SİMÜLASYON</span>
+            <div className="matchday-result-score">
+              <div><Crest club={quickHome} size={54} variant="full" /><strong>{quickHome.short}</strong></div>
+              <div><span className="matchday-result-score__score num">{quick.hg}<em>:</em>{quick.ag}</span><small>MAÇ SONU</small></div>
+              <div><Crest club={quickAway} size={54} variant="full" /><strong>{quickAway.short}</strong></div>
+            </div>
+            <p>{quickHome.name} <span>—</span> {quickAway.name}</p>
+          </div>
+          <div className="matchday-quick__body">
+            <p className="matchday-quick__committed">✓ Sonuç sezona ve tabloya işlendi <span>·</span> xG {quick.xgHome.toFixed(2)} – {quick.xgAway.toFixed(2)}</p>
+            <p className="text-secondary text-sm leading-relaxed">{quick.insights[0]}</p>
+            {award && !quickAwardOpen && <Btn variant="secondary" testId="quick-open-award" className="w-full" onClick={() => setQuickAwardOpen(true)}>Maçın Adamı Törenini İzle</Btn>}
+            {award && quickAwardOpen && <div className="text-left"><MatchAwardCeremony award={award} reducedMotion={g.career.settings.reduceMotion} onClose={() => setQuickAwardOpen(false)} /></div>}
+            {!quickHighlights && <Btn variant="secondary" testId="quick-open-highlights" className="w-full" onClick={() => setQuickHighlights(true)}>Öne Çıkan Anları İzle</Btn>}
+            {quickHighlights && <div className="text-left"><MatchHighlights home={quickHome} away={quickAway} homeGoals={quick.hg} awayGoals={quick.ag} events={quick.events ?? []} reduceMotion={g.career.settings.reduceMotion} /></div>}
+            <Btn variant="amber" className="w-full" onClick={closeQuick}>Ana Merkez'e Dön</Btn>
+          </div>
         </div>
-      </Sheet>
+      </main>
     </div>;
   }
   if (started && activeFixture) return <LiveMatch
@@ -80,8 +108,9 @@ export const MatchPrep: React.FC<{ go: (s: Screen) => void; onEndDay?: () => voi
     checkpoint={resumeCheckpoint}
     restoredSession={restoredSession}
     onExit={() => { onMatchSessionChange?.(false); setStarted(false); }}
-    onSaved={() => { onMatchSessionChange?.(false); setStarted(false); go('hub'); }}
-    onEndDay={() => { onMatchSessionChange?.(false); setStarted(false); setEndDayPending(true); }}
+    onBackup={() => go('backup')}
+    onSaved={(origin) => { onResultSaved?.(origin); onMatchSessionChange?.(false); setStarted(false); go('hub'); }}
+    onEndDay={(origin) => { onResultSaved?.(origin); onMatchSessionChange?.(false); setStarted(false); setEndDayPending(true); }}
   />;
 
   const savedMatch = g.liveMatchCheckpoint;
@@ -107,23 +136,34 @@ export const MatchPrep: React.FC<{ go: (s: Screen) => void; onEndDay?: () => voi
       if (!ok) setResumeError('Maç kaydı silinemedi; mevcut kayıt korundu. Depolamayı kontrol edip tekrar dene.');
       else setResumeError('');
     };
-    return <div className="h-full overflow-y-auto p-4">
-      <Card accent="var(--c-accent)">
-        <h2 className="text-primary font-bold text-[16px]">Devam eden maçın var</h2>
-        <p className="text-secondary text-[12.5px] leading-relaxed mt-2">{valid ? `${clubByIdSafe(savedMatch.fixture.homeId)?.name ?? savedMatch.fixture.homeId} – ${clubByIdSafe(savedMatch.fixture.awayId)?.name ?? savedMatch.fixture.awayId}. Kayıtlı maç, kararlarınla birlikte doğrulanarak açılır.` : 'Maç kaydı okunamadı; kariyerin değiştirilmedi.'}</p>
-        {(!sameFixture || resumeError) && <p role="alert" className="text-danger text-[12px] mt-3">{resumeError || 'Kayıtlı maç bu fikstürle eşleşmiyor. Önce yedeğini alabilir, ardından kaydı silmeyi seçebilirsin.'}</p>}
-        <Btn variant="amber" className="w-full mt-4" disabled={!sameFixture || resumeBusy} onClick={resume}>Maça Devam Et</Btn>
-        <Btn variant="secondary" className="w-full mt-2" disabled={resumeBusy} onClick={() => { void discard(); }}>{resumeBusy ? 'Kaydediliyor…' : 'Maç kaydını sil ve hazırlığa dön'}</Btn>
-      </Card>
+    return <div className="matchday-page">
+      <MatchDayHeader title="Kayıtlı maç" status="GÜVENLİ NOKTA" />
+      <main className="matchday-recovery">
+        <div className="matchday-recovery__inner">
+          <span className="matchday-section-label">MAÇ GÜNÜ / DEVAM ET</span>
+          <h1>Devam eden maçın var</h1>
+          <p>{valid ? `${clubByIdSafe(savedMatch.fixture.homeId)?.name ?? savedMatch.fixture.homeId} – ${clubByIdSafe(savedMatch.fixture.awayId)?.name ?? savedMatch.fixture.awayId}. Kayıtlı maç, kararlarınla birlikte doğrulanarak açılır.` : 'Maç kaydı okunamadı; kariyerin değiştirilmedi.'}</p>
+          {(!sameFixture || resumeError) && <p role="alert" className="text-danger text-[12px] mt-3">{resumeError || 'Kayıtlı maç bu fikstürle eşleşmiyor. Önce yedeğini alabilir, ardından kaydı silmeyi seçebilirsin.'}</p>}
+          <div className="matchday-recovery__actions">
+            <Btn variant="amber" className="w-full" disabled={!sameFixture || resumeBusy} onClick={resume}>Maça Devam Et</Btn>
+            <Btn variant="secondary" className="w-full" onClick={() => go('backup')}>Yedekleme</Btn>
+            <Btn variant="secondary" className="w-full" disabled={resumeBusy} onClick={() => { void discard(); }}>{resumeBusy ? 'Kaydediliyor…' : 'Maç kaydını sil ve hazırlığa dön'}</Btn>
+          </div>
+          <p className="matchday-recovery__note">Sonuç kaydedilene kadar başka kariyer bölümleri korunmak için kilitlidir. İstersen önce yedeğini alabilirsin.</p>
+        </div>
+      </main>
     </div>;
   }
   if (!next) {
     return (
-      <div className="h-full flex flex-col items-center justify-center px-8 text-center">
-        <div className="w-12 h-12 mx-auto mb-3 text-accent"><GameIcon id={('comps') as string} className="w-full h-full" /></div>
-        <div className="text-primary font-bold">Planlanmış maç yok</div>
-        <p className="text-secondary text-[13px] mt-2">Fikstür sonu yaklaştıkça ya da kupa kuralarında yeni resmî maçlar oluşur. Lig ekranından dünyayı izleyebilirsin.</p>
-        <Btn variant="secondary" className="mt-5 w-full" onClick={() => go('hub')}>Ana Merkez'e Dön</Btn>
+      <div className="matchday-page">
+        <MatchDayHeader title="Maç hazırlığı" onBack={() => go('hub')} />
+        <div className="flex-1 flex flex-col items-center justify-center px-8 text-center">
+          <div className="w-12 h-12 mx-auto mb-3 text-accent"><GameIcon id={('comps') as string} className="w-full h-full" /></div>
+          <div className="text-primary font-bold">Planlanmış maç yok</div>
+          <p className="text-secondary text-[13px] mt-2">Fikstür sonu yaklaştıkça ya da kupa kuralarında yeni resmî maçlar oluşur. Lig ekranından dünyayı izleyebilirsin.</p>
+          <Btn variant="secondary" className="mt-5 w-full max-w-sm" onClick={() => go('hub')}>Ana Merkez'e Dön</Btn>
+        </div>
       </div>
     );
   }
@@ -139,13 +179,16 @@ export const MatchPrep: React.FC<{ go: (s: Screen) => void; onEndDay?: () => voi
   // Dalga 1 (v0.5): işsiz menajer maç merkezine giremez
   if (g.career.jobSearch) {
     return (
-      <div className="h-full overflow-y-auto no-scrollbar p-4 flex flex-col items-center justify-center text-center">
-        <Card className="!border-danger/60">
-          <div className="text-danger text-[12px] uppercase tracking-wide font-bold">İşsizsin</div>
-          <div className="text-primary font-bold text-[15px] mt-2">Sözleşmen feshedildi — bu kulübün maçlarını artık AI yönetiyor.</div>
-          <p className="text-secondary text-[12.5px] mt-2 leading-snug">Kariyerin burada bitmiyor: Ana Merkez'deki {g.career.jobSearch.offers.length} tekliften birini imzala; günler serbestçe ilerler.</p>
-          <Btn variant="amber" className="w-full mt-4 !min-h-touch" onClick={() => go('hub')}>İş Tekliflerine Dön</Btn>
-        </Card>
+      <div className="matchday-page">
+        <MatchDayHeader title="Maç hazırlığı" onBack={() => go('hub')} />
+        <div className="flex-1 overflow-y-auto p-4 flex flex-col items-center justify-center text-center">
+          <Card className="!border-danger/60 max-w-lg">
+            <div className="text-danger text-[12px] uppercase tracking-wide font-bold">İşsizsin</div>
+            <div className="text-primary font-bold text-[15px] mt-2">Sözleşmen feshedildi — bu kulübün maçlarını artık AI yönetiyor.</div>
+            <p className="text-secondary text-[12.5px] mt-2 leading-snug">Kariyerin burada bitmiyor: Ana Merkez'deki {g.career.jobSearch.offers.length} tekliften birini imzala; günler serbestçe ilerler.</p>
+            <Btn variant="amber" className="w-full mt-4 !min-h-touch" onClick={() => go('hub')}>İş Tekliflerine Dön</Btn>
+          </Card>
+        </div>
       </div>
     );
   }
@@ -167,7 +210,7 @@ export const MatchPrep: React.FC<{ go: (s: Screen) => void; onEndDay?: () => voi
     { id: 'fitness', ok: avgFitness >= 75, title: 'Kondisyon incelendi', sub: `Ortalama ${avgFitness}% ${avgFitness >= 75 ? '— hazır' : '— rotasyon önerilebilir'}` },
     { id: 'report', ok: prepared.has('report'), title: 'Rakip raporu okundu', sub: `${away.name === mine.name ? home.name : away.name} analizi hazır` },
     { id: 'tactic', ok: true, title: 'Taktik planı seçildi', sub: `${g.tactics[activeTacticIdx]?.name ?? g.tactics[0].name} · ${g.tactics[activeTacticIdx]?.formation ?? g.tactics[0].formation} · ${GAME_PLANS.find((p) => p.id === (g.tactics[activeTacticIdx] ?? g.tactics[0]).plan)!.name}` },
-    { id: 'setpieces', ok: prepared.has('setpieces'), title: 'Duran top kullananlar atandı', sub: 'Kaptan/penaltı/korner listelendi' },
+    { id: 'setpieces', ok: prepared.has('setpieces'), title: 'Duran top görevleri incelendi', sub: 'Kaptan, penaltı ve korner tercihleri' },
   ];
   const ready = checklist.filter((c) => c.ok).length;
 
@@ -178,36 +221,40 @@ export const MatchPrep: React.FC<{ go: (s: Screen) => void; onEndDay?: () => voi
   const kitClash = cDist(home.color1, away.color1) < 85 && cDist(home.color2, away.color1) < 85;
 
   return (
-    <div className="h-full overflow-y-auto no-scrollbar pb-6">
-      {/* Rakip afişi */}
-      <div className="relative h-40 shrink-0 overflow-hidden">
-        <div className="absolute inset-0" style={{ background: `linear-gradient(135deg, ${home.color1}26, transparent 50%, ${away.color1}26)` }} />
-        <div className="absolute inset-0 bg-gradient-to-t from-base to-transparent" />
-        <div className="absolute inset-x-0 bottom-3 flex items-center justify-center gap-6">
-          <div className="text-center">
-            <Crest club={home} size={58} className="mx-auto" variant="full" />
-            <div className="text-primary text-[12px] font-bold mt-1.5 max-w-[90px] truncate">{home.short}</div>
+    <div className="matchday-page" data-testid="matchday-prep">
+      <MatchDayHeader title="Maç hazırlığı" onBack={() => go('hub')} status={dayToDate(next.day)} />
+      <main className="matchday-prep__scroll">
+        <div className="matchday-prep__inner">
+          <div className="matchday-prep__intro"><div><span className="matchday-section-label">{isMatchday ? 'BUGÜN SAHADAYIZ' : 'SIRADAKİ KARŞILAŞMA'} <i /> {COMP_LABEL[next.comp]}</span><h1>Maç Hazırlığı<span>.</span></h1><p>Planını belirle, takımını hazırla. Son söz saha kenarında.</p></div><span className="matchday-prep__date">{dayToDate(next.day)}</span></div>
+          <div className="matchday-prep__top">
+            <section className="matchday-fixture" aria-label="Sıradaki karşılaşma">
+              <div className="matchday-fixture__top"><span>HM26 <b>/</b> MAÇ GÜNÜ</span><span>{COMP_LABEL[next.comp]}</span></div>
+              <div className="matchday-fixture__teams">
+                <div className="matchday-fixture__club"><Crest club={home} size={70} variant="full" /><strong>{home.name}</strong><small>EV SAHİBİ</small></div>
+                <div className="matchday-fixture__versus"><span>KARŞILAŞMA</span><b>VS</b><i /></div>
+                <div className="matchday-fixture__club"><Crest club={away} size={70} variant="full" /><strong>{away.name}</strong><small>DEPLASMAN</small></div>
+              </div>
+              <div className="matchday-fixture__bottom"><div><span>STADYUM</span><strong data-testid="match-stadium">{home.stadium}</strong></div><div><span>MAÇ TARİHİ</span><strong>{dayToDate(next.day)}</strong></div></div>
+            </section>
+            <section className="matchday-plan" aria-label="Maç planı">
+              <div className="matchday-plan__heading"><div><span className="matchday-section-label">TEKNİK ALAN / 01</span><h2>Maç planın</h2></div><span className="matchday-plan__number num">0{activeTacticIdx + 1}</span></div>
+              <div className="matchday-plan__current"><div><span>SEÇİLİ PLAN</span><strong>{selectedPlan.name}</strong><small>{GAME_PLANS.find((p) => p.id === selectedPlan.plan)?.name ?? selectedPlan.plan}</small></div><b className="num">{selectedPlan.formation}</b></div>
+              <div className="matchday-plan__slots" role="group" aria-label="Maç planı seçimi">
+                {g.tactics.map((tac, idx) => <button key={tac.id} type="button" aria-pressed={activeTacticIdx === idx} onClick={() => setActiveTacticIdx(idx)} title={tac.name}><span>0{idx + 1}</span><b>{tac.name}</b></button>)}
+              </div>
+              <div className="matchday-plan__summary"><span><b>{xiList.length}/11</b> ilk 11</span><span><b>{xi.bench.length}</b> yedek</span><span><b>%{avgFitness}</b> kondisyon</span></div>
+              <button type="button" className="matchday-plan__edit" onClick={() => setTacticsDesk('lineup')}>İlk 11 &amp; Taktiği Düzenle <span aria-hidden="true">↗</span></button>
+            </section>
           </div>
-          <div className="text-center">
-            <div data-testid="match-stadium" className="text-muted text-[10px] uppercase tracking-wide">{home.stadium}</div>
-            <div className="num text-primary font-display text-2xl">VS</div>
-          </div>
-          <div className="text-center">
-            <Crest club={away} size={58} className="mx-auto" variant="full" />
-            <div className="text-primary text-[12px] font-bold mt-1.5 max-w-[90px] truncate">{away.short}</div>
-          </div>
-        </div>
-      </div>
 
-      {kitClash && (
-        <div className="px-4 mt-2"><div className="bg-warn/10 border border-warn/40 rounded-xl px-3 py-2 text-[12px] text-warn">Forma çakışması riski: ana renkler çok yakın ({home.color1.toUpperCase()} ≈ {away.color1.toUpperCase()}). Deplasman takımı alternatif formayla çıkar.</div></div>
-      )}
+          {kitClash && <div className="matchday-kit-warning bg-warn/10 border border-warn/40 rounded-xl px-3 py-2 text-[12px] text-warn">Forma çakışması riski: ana renkler çok yakın ({home.color1.toUpperCase()} ≈ {away.color1.toUpperCase()}). Deplasman takımı alternatif formayla çıkar.</div>}
 
-      <div className="px-4 space-y-2.5 mt-1">
+          <div className="matchday-prep__details">
+        <section className="matchday-checklist" aria-label="Hazırlık kontrol listesi">
         <Card className="!p-3" accent="var(--c-accent)">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0"><div className="text-primary text-[13px] font-bold">Takımın stadyuma gelişi</div><p className="text-secondary text-[11px] leading-snug mt-1">{isMatchday ? `${mine.name} otobüsü · ${home.stadium}` : 'Geliş sahnesi maç günü açılır.'}</p></div>
-            <Btn variant="secondary" testId="open-arrival" className="!min-h-[42px] !px-3 !text-[11.5px] shrink-0" disabled={!isMatchday} onClick={() => setArrivalOpen(true)}>Gelişi İzle</Btn>
+            <Btn variant="secondary" testId="open-arrival" className="!min-h-[44px] !px-3 !text-[11.5px] shrink-0" disabled={!isMatchday} onClick={() => setArrivalOpen(true)}>Gelişi İzle</Btn>
           </div>
         </Card>
         <div className="flex items-center justify-between">
@@ -224,11 +271,17 @@ export const MatchPrep: React.FC<{ go: (s: Screen) => void; onEndDay?: () => voi
                 <div className={`text-[11.5px] mt-0.5 ${c.ok ? 'text-secondary' : 'text-warn'}`}>{c.sub}</div>
               </div>
               {!c.ok && (c.id === 'report' || c.id === 'setpieces') && (
-                <Btn variant="secondary" className="!min-h-[38px] !px-3 !text-[11.5px] shrink-0" onClick={() => setPrepared((s) => new Set([...s, c.id]))}>{c.id === 'report' ? 'Raporu Aç' : 'Ata'}</Btn>
+                <Btn variant="secondary" className="!min-h-touch !px-3 !text-[11.5px] shrink-0" onClick={() => {
+                  setPrepared((s) => new Set([...s, c.id]));
+                  if (c.id === 'setpieces') setTacticsDesk('setpieces');
+                  else document.getElementById('matchday-scout')?.scrollIntoView({ behavior: g.career.settings.reduceMotion ? 'auto' : 'smooth', block: 'start' });
+                }}>{c.id === 'report' ? 'Raporu Aç' : 'İncele'}</Btn>
               )}
             </div>
           </Card>
         ))}
+        </section>
+        <div className="matchday-brief-grid">
 
         {/* Dalga 5: Teknik Direktör Notu — gerçek veriden brifing (yeni şema yok, arşiv yoksa form yorumu yok) */}
         {(() => {
@@ -372,7 +425,7 @@ export const MatchPrep: React.FC<{ go: (s: Screen) => void; onEndDay?: () => voi
                 <div className="text-[12px] text-muted uppercase tracking-[0.08em]">Rakip Scout Raporu</div>
                 {scout.rank !== null && <Badge kind="info">Lig sırası {scout.rank} · {scout.points} p</Badge>}
               </div>
-              <div data-testid="opp-scout">
+              <div id="matchday-scout" data-testid="opp-scout">
                 {scout.played === 0 ? (
                   <p className="text-muted text-[12px] mt-2.5">Bu sezon kayıtlı lig maçı yok — form verisi ilk maçlardan sonra birikecek; uydurma biçim üretilmez.</p>
                 ) : (
@@ -400,12 +453,12 @@ export const MatchPrep: React.FC<{ go: (s: Screen) => void; onEndDay?: () => voi
                       <div className="bg-base/70 rounded-lg py-1.5"><div className="num text-primary font-extrabold text-[14px]">{scout.ga}</div><div className="text-muted text-[9px] uppercase">Yediği</div></div>
                       <div className="bg-base/70 rounded-lg py-1.5" data-testid="opp-scout-xg">
                         <div className="num text-primary font-extrabold text-[14px]">{scout.xgAvailable && scout.xgForPerMatch !== null ? scout.xgForPerMatch.toFixed(2) : '—'}</div>
-                        <div className="text-muted text-[9px] uppercase">Rakip xG/maç</div>
+                        <div className="text-muted text-[9px] uppercase">Rakip xG/maç*</div>
                       </div>
                     </div>
                     {scout.xgAvailable && scout.xgAgainstPerMatch !== null && (
                       <p className="text-muted text-[10.5px] leading-snug">
-                        Beklenen gol profili: maç başına <b className="text-primary num">{scout.xgForPerMatch?.toFixed(2)}</b> üretip <b className="text-primary num">{scout.xgAgainstPerMatch.toFixed(2)}</b> veriyor (gerçek skor {scout.gf}:{scout.ga}).
+                        xG verisi olan maçlarda maç başına <b className="text-primary num">{scout.xgForPerMatch?.toFixed(2)}</b> üretilip <b className="text-primary num">{scout.xgAgainstPerMatch.toFixed(2)}</b> verilmiş (tüm kayıtlı lig maçlarının gerçek skoru {scout.gf}:{scout.ga}). *AI maçlarının xG değeri takım güçlerinden tahmin edilir; kullanıcı maçlarının değeri maç olaylarından hesaplanır. Eski kayıtlarda xG eksik olabilir.
                       </p>
                     )}
                   </div>
@@ -448,48 +501,29 @@ export const MatchPrep: React.FC<{ go: (s: Screen) => void; onEndDay?: () => voi
           );
         })()}
 
-        {/* P2: Plan Seçici — 5 taktik yuvası aktif */}
-        <Card className="!p-2.5">
-          <div className="text-[12px] text-muted uppercase tracking-[0.08em] mb-2">Plân Seçimi (onaylayarak başla)</div>
-          <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
-            {g.tactics.map((tac, idx) => (
-              <button key={tac.id} onClick={() => setActiveTacticIdx(idx)}
-                className={`px-3 py-2 rounded-lg text-[11.5px] font-bold border shrink-0 transition ${activeTacticIdx === idx ? 'bg-accent text-[var(--c-on-accent)] border-transparent' : 'bg-surface text-secondary border-line'}`}>
-                {tac.name} ({tac.formation})
-              </button>
-            ))}
-          </div>
-          {/* Dalga 1 (v0.5): seçili planın maç merkezi özeti */}
-          {(() => {
-            const tac = g.tactics[activeTacticIdx] ?? g.tactics[0];
-            if (!tac) return null;
-            const planName = GAME_PLANS.find((p) => p.id === tac.plan)?.name ?? tac.plan;
-            const tl = { low: 'düşük', mid: 'orta', high: 'yüksek' } as const;
-            const dl = { deep: 'derin', normal: 'normal', high: 'ileri' } as const;
-            return (
-              <div className="mt-2 text-[11px] text-muted leading-snug">
-                Maça çıkacak: <b className="text-primary">{tac.formation}</b> · {planName} · pres {tl[tac.press]} · tempo {tl[tac.tempo]} · genişlik {tac.width} · hat {dl[tac.defLine]}
-                {tac.customLineup?.length ? <span className="text-amber"> · manuel 11</span> : null}
-              </div>
-            );
-          })()}
-        </Card>
-        <div className="sticky bottom-2 pt-2 pb-1 space-y-2">
-          <Btn variant="amber" className="w-full !min-h-[52px] text-[15px]" disabled={!isMatchday} onClick={startFresh}>
-            {isMatchday ? 'Maça Başla' : `Maç için ${daysLeft} gün kaldı`}
-          </Btn>
-          <Btn variant="secondary" className="w-full !min-h-touch" disabled={!isMatchday} onClick={() => {
-            if (!isMatchday) return;
-            const result = g.playLeagueMatch({ ...next }, undefined, activeTacticIdx);
-            g.applyRiskOutcome(Object.entries(result.playerRows ?? {}).filter(([, row]) => row.min > 0).map(([id]) => id));
-            setQuick(result);
-          }}>
-            Simüle Et (hızlı sonuç)
-          </Btn>
-          {!isMatchday && <p className="text-warn text-[11.5px] text-center mt-1">Maç günleri takvimde işaretli — günü ilerletmek için Ana Merkez'den "Sonraki Gün"e dokun.</p>}
-          <p className="text-center text-muted text-[11px]">Canlı yönetim önerilir — hızlı simülasyon sonucu anında işler ve sezona yansır.</p>
         </div>
-      </div>
+          </div>
+        </div>
+      </main>
+      <footer className="matchday-prep__footer">
+        <div className="matchday-prep__footer-inner">
+          <div className="matchday-prep__footer-copy"><strong>{isMatchday ? 'Saha seni bekliyor.' : `Maça ${daysLeft} gün kaldı.`}</strong><span>Hızlı sonuçta iki takımı motor yönetir; sonuç hemen işlenir.</span></div>
+          <div className="matchday-prep__footer-actions">
+            <Btn variant="secondary" className="matchday-prep__quick" disabled={!isMatchday} onClick={() => {
+              if (!isMatchday) return;
+              const result = g.playLeagueMatch({ ...next }, undefined, activeTacticIdx);
+              g.applyRiskOutcome(Object.entries(result.playerRows ?? {}).filter(([, row]) => row.min > 0).map(([id]) => id));
+              setQuick(result);
+            }}>Simüle Et (hızlı sonuç)</Btn>
+            <Btn variant="amber" className="matchday-prep__start" disabled={!isMatchday} onClick={startFresh}>
+              {isMatchday ? 'Maça Başla' : `Maç için ${daysLeft} gün kaldı`} <span aria-hidden="true">→</span>
+            </Btn>
+          </div>
+        </div>
+      </footer>
+      <MatchDrawer open={!!tacticsDesk} onClose={() => setTacticsDesk(null)} title="İlk 11 & Taktik" fill>
+        {tacticsDesk && <TacticsScreen initialPlanIdx={activeTacticIdx} onPlanChange={setActiveTacticIdx} initialDrawer={tacticsDesk === 'setpieces' ? 'setpieces' : undefined} />}
+      </MatchDrawer>
       <Sheet open={arrivalOpen} onClose={() => setArrivalOpen(false)} title="Stadyuma Geliş" tall>
         <ArrivalScene home={home} away={away} team={mine} day={next.day} players={xiList} reducedMotion={g.career.settings.reduceMotion} />
         <Btn variant="amber" className="w-full mt-3" disabled={!isMatchday} onClick={() => { if (isMatchday) { setArrivalOpen(false); startFresh(); } }}>Maça Başla</Btn>

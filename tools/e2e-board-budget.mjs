@@ -64,7 +64,7 @@ try {
   check('Çift tıklamada tek onay haberi oluşur ve sezon kilidi gösterilir', saved.blob.inbox.filter((m) => m.title === 'Ek bütçe talebi onaylandı').length === 1 && await page.getByRole('button', { name: 'Talep Gönder' }).isDisabled() && await page.getByText(/bu sezon ek bütçe zaten onaylandı/).isVisible());
   await page.getByRole('button', { name: /Gelen kutusu/ }).click();
   await page.getByText('Ek bütçe talebi onaylandı', { exact: true }).click();
-  check('Gelen kutusundaki yönetim cevabı gerçek tutarı ve yeni bakiyeyi açıklar', await page.getByRole('dialog').getByText(/₺1\.2M ek transfer bütçesini onayladı.*₺7\.2M/).isVisible());
+  check('Gelen kutusundaki yönetim cevabı gerçek tutarı ve yeni bakiyeyi açıklar', await page.getByRole('dialog').getByText(/₺1\.2M ek transfer bütçesini onayladı.*₺7\.200M/).isVisible());
   await page.reload({ waitUntil: 'networkidle' });
   await page.getByRole('button', { name: /Devam Et —/ }).click();
   await notice(); await goFinance();
