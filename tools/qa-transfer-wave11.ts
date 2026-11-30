@@ -51,6 +51,10 @@ const check = (name: string, pass: boolean, detail: string) => results.push({ na
   check('Sell-on clauses are validated and aggregate payouts never exceed 50%', capped.totalPaid === 5
     && capped.retainedFee === 5 && bad.player === undefined,
     `combined cap=50%; payout=${capped.totalPaid}M retained=${capped.retainedFee}M; malformed legacy rows dropped`);
+  const small = calculateSellOnSettlement(0.1, Array.from({ length: 10 }, (_, index) => ({ beneficiaryClubId: `club-${index}`, pct: 5, signedFee: 1, signedDay: index })));
+  const precision = calculateSellOnSettlement(0.333, []);
+  check('Small multi-clause payouts respect the aggregate cap and thousandth-million cash precision', small.totalPaid <= 0.05 && Math.abs(small.totalPaid + small.retainedFee - 0.1) < 1e-9 && precision.retainedFee === 0.333,
+    `gross=0.1, payout=${small.totalPaid}, net=${small.retainedFee}; exact no-clause net=${precision.retainedFee}`);
 }
 
 {

@@ -103,6 +103,9 @@ try {
   // Interview is a separate real-data scene; selection is not a transition.
   await page.getByTestId('fixture-open-interview').click();
   const interview = page.getByTestId('post-match-interview'), interviewScene = page.getByTestId('interview-theatre');
+  // Observe the short camera cue before slower screenshots or layout assertions
+  // can consume its entire window.
+  await shot('interview-theatre', 'opponent');
   check('Röportaj ayrı tam ekran sahne ve gerçek skorla açılır', await page.getByRole('dialog', { name: 'Maç Sonu Röportajı' }).getAttribute('aria-modal') === 'true' && await interviewScene.getAttribute('aria-label') === 'Maç sonu tüneli: Denizli Yeşilova SK 2–1 Sakarya Vadi SK' && /2–1/.test(await interviewScene.innerText()));
   const interviewArt = await interviewScene.getByTestId('scene-backdrop').evaluate((node) => ({ atmosphere:node.getAttribute('data-atmosphere'), tag:node.tagName.toLowerCase(), hidden:node.getAttribute('aria-hidden'), images:node.querySelectorAll('image').length, background:getComputedStyle(node.parentElement).backgroundImage }));
   check('Röportajın kendine özgü tüneli fotoğraf değil dekoratif çizimdir', interviewArt.atmosphere === 'interview' && interviewArt.tag === 'svg' && interviewArt.hidden === 'true' && interviewArt.images === 0 && interviewArt.background === 'none', JSON.stringify(interviewArt));
@@ -117,7 +120,6 @@ try {
   b = await bounds();
   check('320 px röportaj sahnesi ve karar paneli taşmaz', fits(b), JSON.stringify(b));
   await screenshot('02-interview-320');
-  await shot('interview-theatre', 'opponent');
   await shot('interview-theatre', 'wide');
   check('Soru sırasında kısa muhabir planı sonrası geniş çekim döner', await interviewScene.getAttribute('data-shot') === 'wide' && await interview.getAttribute('data-stage') === 'question');
   const question = (await page.getByTestId('interview-subtitle').locator('p').innerText()).replace(/^“|”$/g, '');
@@ -143,8 +145,16 @@ try {
   await page.keyboard.down('Enter'); // repeated keydown, as produced by a held key
   await page.keyboard.up('Enter');
   check('Basılı tutulan Enter cevabı seçer ama analizi otomatik açmaz', await interview.getAttribute('data-stage') === 'answer' && await page.evaluate(() => window.__cinematicFixture.lastChoice() === undefined));
-  await page.getByTestId('interview-continue').dispatchEvent('click', { detail: 2 });
-  check('Cevaptaki çift tıklama otomatik maç analizine geçirmez', await interview.getAttribute('data-stage') === 'answer' && await page.evaluate(() => window.__cinematicFixture.lastChoice() === undefined));
+  // Use a real first pointer selection and repeat its coordinates against the
+  // new control. A standalone synthetic detail=2 at (0,0) is not evidence of
+  // a repeated gesture and can also represent assistive activation.
+  await page.getByTestId('interview-change').click();
+  const choiceAgain = page.getByTestId('interview-option-2');
+  await choiceAgain.scrollIntoViewIfNeeded();
+  const choiceBox = await choiceAgain.boundingBox();
+  await choiceAgain.click();
+  await page.getByTestId('interview-continue').dispatchEvent('click', { detail: 2, clientX: choiceBox.x + choiceBox.width / 2, clientY: choiceBox.y + choiceBox.height / 2 });
+  check('Cevaptaki aynı noktaya çift tıklama otomatik maç analizine geçirmez', await interview.getAttribute('data-stage') === 'answer' && await page.evaluate(() => window.__cinematicFixture.lastChoice() === undefined));
   await page.getByTestId('interview-continue').focus();
   await page.keyboard.press('Enter'); // a separate, intentional key press
   const chosen = await page.evaluate(() => window.__cinematicFixture.lastChoice());

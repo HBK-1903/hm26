@@ -1,5 +1,5 @@
 // HM26 — UI/UX §4 Global Kabuk (v0.7.0: UI Prototip entegrasyonu — HM26 header + alt nav + daybar + Daha paneli)
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Screen } from '../types';
 import { GameIcon } from '../components/icons';
 import { useGame, dayToDate } from '../store/game';
@@ -17,8 +17,9 @@ import { SeasonFinale } from './SeasonFinale';
 import { VersionNote } from '../components/ui/InstallBanner';
 import { MatchPrep } from './MatchPrep';
 import { ScreenBoundary } from '../components/ui/ScreenBoundary';
-import { Sheet, Btn } from '../components/ui/kit';
+import { Sheet, Btn, useFocusTrap } from '../components/ui/kit';
 import { audio } from '../audio/engine';
+import { isRepeatedTransitionClick, type ActionOrigin } from '../components/cinematic/Cinematic';
 
 const NAV: { id: Screen | 'more'; label: string; icon: string }[] = [
   { id: 'hub', label: 'Merkez', icon: 'home' },
@@ -53,19 +54,30 @@ function screenFromHash(): Screen {
   }
 }
 
-export const AppShell: React.FC<{ pendingScreen: Screen | null; setPendingScreen: (s: Screen | null) => void }> = ({ pendingScreen, setPendingScreen }) => {
+export const AppShell: React.FC<{ pendingScreen: Screen | null; setPendingScreen: (s: Screen | null) => void; onMatchDayModeChange?: (active: boolean) => void }> = ({ pendingScreen, setPendingScreen, onMatchDayModeChange }) => {
   const g = useGame();
+  const finaleTrapRef = useFocusTrap<HTMLDivElement>(!!g.seasonFinale, { lockBody: true });
   const [screen, setScreen] = useState<Screen>(screenFromHash);
   const [moreOpen, setMoreOpen] = useState(false);
   const [blockedReason, setBlockedReason] = useState<string | null>(null);
   const [lastSummary, setLastSummary] = useState<string[] | null>(null);
   const [newsInitialTab, setNewsInitialTab] = useState<'headlines' | 'weekly'>('headlines');
   const [matchNavigationNotice, setMatchNavigationNotice] = useState('');
+  const [postMatchRepeatBlocked, setPostMatchRepeatBlocked] = useState(false);
+  // The saved result may reveal a hub control at the same screen position.
+  // Keep only the initiating gesture in memory; it is never part of a save.
+  const postMatchTransition = useRef<{ origin: ActionOrigin | null } | null>(null);
   const hasPendingMatch = useRef(!!g.liveMatchCheckpoint);
   hasPendingMatch.current = !!g.liveMatchCheckpoint;
   // A live match and its report are not committed until the manager saves the result.
   const matchInProgress = useRef(false);
   const setMatchInProgress = useCallback((active: boolean) => { matchInProgress.current = active; }, []);
+
+  useEffect(() => {
+    if (!postMatchRepeatBlocked) return;
+    const timer = window.setTimeout(() => setPostMatchRepeatBlocked(false), 1800);
+    return () => window.clearTimeout(timer);
+  }, [postMatchRepeatBlocked]);
 
   useEffect(() => {
     const warnBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -83,8 +95,9 @@ export const AppShell: React.FC<{ pendingScreen: Screen | null; setPendingScreen
       const prefs = JSON.parse(localStorage.getItem('m26_audio') ?? 'null');
       if (prefs) audio.init(prefs);
     } catch { /* noop */ }
-    const unlock = () => { audio.unlock(); document.removeEventListener('pointerdown', unlock); };
-    document.addEventListener('pointerdown', unlock, { once: true });
+    // A later gesture may need to resume audio after iOS interrupts the page.
+    const unlock = () => { audio.unlock(); };
+    document.addEventListener('pointerdown', unlock);
     return () => document.removeEventListener('pointerdown', unlock);
   }, []);
 
@@ -115,6 +128,10 @@ export const AppShell: React.FC<{ pendingScreen: Screen | null; setPendingScreen
         }
         matchInProgress.current = false;
       }
+      // An explicit browser navigation is a new action, not a continuation of
+      // the match-result pointer gesture.
+      postMatchTransition.current = null;
+      setPostMatchRepeatBlocked(false);
       setPendingScreen(null);
       setMoreOpen(false);
       setScreen(target);
@@ -125,6 +142,14 @@ export const AppShell: React.FC<{ pendingScreen: Screen | null; setPendingScreen
 
   const requestedScreen: Screen = pendingScreen ?? screen;
   const current: Screen = hasPendingMatch.current && requestedScreen !== 'backup' ? 'matchPrep' : requestedScreen;
+  const matchDayMode = current === 'matchPrep';
+  // Prep owns the live match, interview and report, so they all share the
+  // full application area. Use a layout effect to avoid a narrow first paint.
+  useLayoutEffect(() => {
+    onMatchDayModeChange?.(matchDayMode);
+    return () => onMatchDayModeChange?.(false);
+  }, [matchDayMode, onMatchDayModeChange]);
+  const joblessClubScreen = !!g.career.jobSearch && ['squad', 'tactics', 'market', 'club'].includes(current);
   const go = (s: Screen, newsTab: 'headlines' | 'weekly' = 'headlines') => {
     if (hasPendingMatch.current && s !== 'matchPrep' && s !== 'backup') {
       setMatchNavigationNotice('Önce devam eden maçını tamamla veya maç kaydını sil. Yedekleme bölümüne yine ulaşabilirsin.');
@@ -154,7 +179,7 @@ export const AppShell: React.FC<{ pendingScreen: Screen | null; setPendingScreen
   // Daybar (prototip): sadece Merkez'de; maç günü "Maç Merkezine Git" olur
   const next = g.nextFixture;
   const daysLeft = next ? Math.max(0, next.day - g.career.day) : 0;
-  const isMatchday = !!next && daysLeft === 0;
+  const isMatchday = !g.career.jobSearch && !!next && daysLeft === 0;
   // Gün ilerletmenin ortak çekirdeği: engel varsa sebep gösterilir, yoksa inbox
   // okunur ve Gün Sonu Özeti sheet'i açılır. Hem Hub CTA'sı hem maç sonu akışı kullanır.
   const runAdvanceDay = () => {
@@ -184,9 +209,25 @@ export const AppShell: React.FC<{ pendingScreen: Screen | null; setPendingScreen
   const Icon = ({ id, className }: { id: string; className?: string }) => <GameIcon id={id} className={className ?? 'w-5 h-5'} />;
 
   return (
-    <div className="h-full min-h-0 flex flex-col">
+    <div className={`h-full min-h-0 flex flex-col ${matchDayMode ? '' : 'm26-safe-sides'}`}
+      onClickCapture={(event) => {
+        const transition = postMatchTransition.current;
+        if (!transition) return;
+        if (isRepeatedTransitionClick(event, transition.origin)) {
+          event.preventDefault(); event.stopPropagation(); setPostMatchRepeatBlocked(true);
+        } else {
+          // A new action elsewhere, a keyboard/assistive click, or a later tap
+          // is deliberate and immediately releases the transient guard.
+          postMatchTransition.current = null; setPostMatchRepeatBlocked(false);
+        }
+      }}
+      onKeyDownCapture={(event) => {
+        if (!postMatchTransition.current || (event.key !== 'Enter' && event.key !== ' ')) return;
+        if (event.repeat) { event.preventDefault(); event.stopPropagation(); }
+        else { postMatchTransition.current = null; setPostMatchRepeatBlocked(false); }
+      }}>
       {/* Prototip §header: HM26 marka + tarih rozeti + inbox badge */}
-      <header className="shrink-0 z-30 flex items-center justify-between gap-2.5 px-4 pt-[calc(8px+env(safe-area-inset-top))] pb-2 border-b border-line/60 bg-base/95">
+      {!matchDayMode && <header className="shrink-0 z-30 flex items-center justify-between gap-2.5 px-4 pt-[calc(8px+var(--m26-safe-top))] pb-2 border-b border-line/60 bg-base/95">
         <button onClick={() => go('hub')} aria-label="HM26 ana merkez" className="min-h-touch flex items-center -ml-1">
           <img src="/assets/brand/HM26_Seffaf.webp" alt="HM26" className="h-[30px] w-auto select-none pointer-events-none" draggable={false} onError={(e) => { const im = e.currentTarget; if (!im.src.endsWith("/icon-transparent.svg")) im.src = "/icon-transparent.svg"; }} />
         </button>
@@ -195,17 +236,18 @@ export const AppShell: React.FC<{ pendingScreen: Screen | null; setPendingScreen
           <button onClick={() => go('inbox')} className="relative min-w-touch min-h-touch flex items-center justify-center border border-line rounded-xl text-primary" aria-label={`Gelen kutusu${g.unread > 0 ? `, ${g.unread} okunmamış ileti` : ''}`}>
             <Icon id="inbox" />
             {g.unread > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 bg-amber text-base border-2 border-base text-[10px] font-extrabold min-w-[20px] h-[20px] px-1 rounded-full flex items-center justify-center num">{g.unread}</span>
+              <span className="absolute -top-1.5 -right-1.5 bg-amber text-on-accent border-2 border-base text-[10px] font-extrabold min-w-[20px] h-[20px] px-1 rounded-full flex items-center justify-center num">{g.unread}</span>
             )}
           </button>
         </div>
-      </header>
+      </header>}
       {matchNavigationNotice && <div role="status" className="shrink-0 flex items-center gap-2 border-b border-line bg-surface px-3 py-2 text-[11px] text-secondary"><span className="flex-1">{matchNavigationNotice}</span><button type="button" className="min-h-touch underline" onClick={() => setMatchNavigationNotice('')}>Kapat</button></div>}
       {hasPendingMatch.current && current === 'backup' && <button type="button" onClick={() => go('matchPrep')} className="shrink-0 min-h-touch bg-amber/10 text-amber text-[12px] font-bold">← Kayıtlı maça dön</button>}
       {g.saveError && (
         <div role="alert" className="shrink-0 flex items-center gap-2 border-b border-danger/40 bg-danger/10 px-3 py-2 text-[12px] font-semibold text-danger">
           <span className="flex-1">{g.saveError} Güncel durumu Yedekleme bölümünden dosyaya indirebilirsin.</span>
           <button type="button" className="min-h-touch underline" onClick={() => { void g.saveNow(); }}>Tekrar Dene</button>
+          {matchDayMode && <button type="button" className="min-h-touch underline" onClick={() => go('backup')}>Yedekleme</button>}
         </div>
       )}
 
@@ -214,15 +256,16 @@ export const AppShell: React.FC<{ pendingScreen: Screen | null; setPendingScreen
         {/* FIX P0/3: ekran-seviye hata sınırı — bölüm çökerse hub canlı kalır */}
         <ScreenBoundary key={current} screenName={current} onBackToHub={() => { setPendingScreen('hub'); setScreen('hub'); }}>
           {current === 'hub' && <Hub go={go} onOpenWeekly={() => go('newsroom', 'weekly')} />}
-          {current === 'squad' && <SquadScreen goXI={goXI} />}
-          {current === 'tactics' && <TacticsScreen pendingXI={pendingXI ? (g.playerOf(pendingXI) ?? null) : null} onClearXI={() => setPendingXI(null)} />}
-          {current === 'market' && <MarketScreen go={go} />}
-          {current === 'club' && <ClubScreen />}
+          {joblessClubScreen && <div className="p-4"><div className="rounded-xl border border-line bg-surface p-4"><h2 className="text-primary font-bold">Henüz kulübün yok</h2><p className="text-secondary text-[13px] mt-2">Kadro, taktik, piyasa ve kulüp kararları yeni bir teklif kabul edene kadar kapalıdır. Son kulübünün projeleri kendi takviminde sürer.</p><Btn variant="amber" className="w-full mt-3" onClick={() => go('hub')}>İş tekliflerine dön</Btn></div></div>}
+          {!joblessClubScreen && current === 'squad' && <SquadScreen goXI={goXI} goMarket={() => go('market')} />}
+          {!joblessClubScreen && current === 'tactics' && <TacticsScreen pendingXI={pendingXI ? (g.playerOf(pendingXI) ?? null) : null} onClearXI={() => setPendingXI(null)} />}
+          {!joblessClubScreen && current === 'market' && <MarketScreen go={go} />}
+          {!joblessClubScreen && current === 'club' && <ClubScreen />}
           {current === 'comps' && <CompsScreen />}
           {current === 'inbox' && <InboxScreen go={go} />}
           {current === 'stats' && <StatsHub />}
           {current === 'newsroom' && <NewsroomScreen initialTab={newsInitialTab} />}
-          {current === 'matchPrep' && <MatchPrep go={go} onEndDay={endDayFromMatch} onMatchSessionChange={setMatchInProgress} />}
+          {current === 'matchPrep' && <MatchPrep go={go} onEndDay={endDayFromMatch} onMatchSessionChange={setMatchInProgress} onResultSaved={(origin) => { postMatchTransition.current = { origin }; }} />}
           {(current === 'careerProfile' || current === 'settings' || current === 'backup') && <PlaceholderScreen id={current} />}
         </ScreenBoundary>
       </div>
@@ -242,7 +285,7 @@ export const AppShell: React.FC<{ pendingScreen: Screen | null; setPendingScreen
       )}
 
       {/* Prototip §bottom-nav: 5 sekme */}
-      <nav className="shrink-0 z-30 grid grid-cols-5 border-t border-line bg-elevated safe-b" aria-label="Ana gezinme">
+      {!matchDayMode && <nav className="shrink-0 z-30 grid grid-cols-5 border-t border-line bg-elevated safe-b" aria-label="Ana gezinme">
         {NAV.map((n) => {
           const active = n.id === 'more' ? MORE_IDS.includes(current) : current === n.id;
           return (
@@ -258,10 +301,13 @@ export const AppShell: React.FC<{ pendingScreen: Screen | null; setPendingScreen
             </button>
           );
         })}
-      </nav>
+      </nav>}
 
-      {/* Gün sonu özeti (advance Hub'dan Shell'e taşındı) */}
-      <Sheet open={!!lastSummary} onClose={() => setLastSummary(null)} title="Gün Sonu Özeti">
+      {postMatchRepeatBlocked && <div role="status" className="pointer-events-none fixed bottom-[calc(130px+var(--m26-safe-bottom))] left-1/2 z-[60] w-max max-w-[calc(100vw-32px)] -translate-x-1/2 rounded-xl border border-line bg-elevated px-3 py-2 text-center text-xs font-bold text-primary shadow-lg">Yeni işlem için tekrar bas.</div>}
+
+      {/* Keep the summary pending until the full-screen finale is dismissed;
+          otherwise its focus trap blocks keyboard access to the finale. */}
+      <Sheet open={!!lastSummary && !g.seasonFinale} onClose={() => setLastSummary(null)} title="Gün Sonu Özeti">
         <div className="space-y-2.5 pb-2">
           {lastSummary?.map((s) => (
             <div key={s} className="flex items-start gap-2.5 text-[13px] text-primary/95 leading-snug">
@@ -294,7 +340,7 @@ export const AppShell: React.FC<{ pendingScreen: Screen | null; setPendingScreen
       {/* Aşama 4: sezon sonu sinematiği */}
       <VersionNote />
       {g.seasonFinale && (
-        <div className="fixed inset-0 z-[70]">
+        <div ref={finaleTrapRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Sezon Sonu" className="fixed inset-0 z-[70]">
           <SeasonFinale
             record={{ season: g.seasonFinale.season, clubId: g.seasonFinale.clubId, leagueId: g.seasonFinale.leagueId, rank: g.seasonFinale.rank, pts: g.seasonFinale.pts, cup: g.seasonFinale.cup }}
             myClub={g.myClub}

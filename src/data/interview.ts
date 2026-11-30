@@ -149,7 +149,7 @@ export function buildThemedInterview(theme: Exclude<InterviewTheme, 'classic'>, 
       return themed(theme, outcome, 'Geri dönüş gecesi röportajı',
         `Maça geride başladınız ama ${oppShort} karşısında pes etmeyip üç puanı aldınız. Bu dönüşün sırrı neydi?`, [
           { id: 'karakter', label: 'Takımın karakteri', detail: 'Mütevazı ton; oyunculara övgü, güveni tazeler.', quote: 'Skor ne olursa olsun bu takım asla başını eğmiyor. Dönüşün mimarı sahadaki karakterdir.', effect: { fanTrust: 3, discipline: 1 } },
-          { id: 'taktik', label: 'Taktik değişiklik işe yaradı', detail: 'Hırslı mesaj; ultraları hareketlendirir.', quote: 'Devrede planı değiştirdik ve oyuncular sahada birebir uyguladı. Bu kulübün nasıl cevap vereceğini biliyordum.', effect: { ultrasHeat: 4, fanTrust: 1 } },
+          { id: 'taktik', label: 'Pes etmedik', detail: 'Hırslı mesaj; ultraları hareketlendirir.', quote: 'Gerideyken de vazgeçmedik. Sahada cevap verdik ve sonucu çevirdik; bu mücadeleyle gurur duyuyorum.', effect: { ultrasHeat: 4, fanTrust: 1 } },
           { id: 'standart', label: 'Bu standart olmalı', detail: 'Talepkar ton; disiplini sıkılaştırır, biraz soğuktur.', quote: 'Geri dönüşü kutluyorum ama geriye düşmek alışkanlık haline gelmemeli. Standart, doksan dakika baskı kurmaktır.', effect: { discipline: 3, fanTrust: -1 } },
         ]);
     }
@@ -342,6 +342,9 @@ function collectAllQuotes(): Array<{ quote: string; outcome: InterviewOutcome; o
       if (catalog) for (const o of catalog.options) out.push({ quote: o.quote, outcome, optionId: o.id, label: o.label });
     }
   }
+  // The old wording is no longer offered without evidence, but historical
+  // inbox quotes must remain recognizable in existing career profiles.
+  out.push({ quote: 'Devrede planı değiştirdik ve oyuncular sahada birebir uyguladı. Bu kulübün nasıl cevap vereceğini biliyordum.', outcome: 'win', optionId: 'comeback-taktik', label: 'Taktik değişiklik işe yaradı' });
   return out;
 }
 

@@ -149,10 +149,10 @@ export const StatsHub: React.FC = () => {
       <div className="shrink-0 px-4 pt-3 pb-2">
         <h2 className="font-display font-extrabold text-[17px]">İstatistik & Ödüller</h2>
         <div className="text-muted text-[11.5px] mt-0.5">Sezon {seasonLabel} · canlı veri, maç motorundan beslenir</div>
-        <div className="flex gap-2 mt-3" role="tablist" aria-label="İstatistik sekmeleri">
+        <div className="grid grid-cols-2 min-[380px]:grid-cols-4 gap-2 mt-3" role="tablist" aria-label="İstatistik sekmeleri">
           {([['krallik', 'Krallıklar'], ['analiz', 'Lig Analizi'], ['karakter', 'Karakter'], ['oduller', 'Ödüller']] as [Tab, string][]).map(([t, label]) => (
             <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
-              className={`flex-1 min-h-[44px] rounded-lg text-[12.5px] font-bold border ${tab === t ? 'bg-amber/15 border-amber/50 text-amber' : 'border-line text-muted'}`}>
+              className={`min-h-[44px] rounded-lg text-[12.5px] font-bold border ${tab === t ? 'bg-amber/15 border-amber/50 text-amber' : 'border-line text-muted'}`}>
               {label}
             </button>
           ))}
@@ -201,22 +201,27 @@ export const StatsHub: React.FC = () => {
                 <div className="px-4 py-3 text-muted text-[12px]">Bu sezon henüz arşivde maçın yok — ilk maçlardan sonra ev/deplasman dağılımın burada belirir.</div>
               ) : (
                 <div className="px-2 py-2">
-                  <div className="grid grid-cols-[1fr_repeat(9,34px)] gap-y-1 text-center text-[9px] text-muted font-extrabold tracking-wider py-1">
-                    <span className="text-left pl-2">BAĞLAM</span><span>O</span><span>G</span><span>B</span><span>M</span><span>AG</span><span>YG</span><span>xG</span><span>xGA</span><span>P</span>
-                  </div>
-                  {([
-                    ['Ev', mySplit.home],
-                    ['Deplasman', mySplit.away],
-                    ['Toplam', mySplit.all],
-                  ] as [string, TeamSplitRow][]).map(([label, r], i) => (
-                    <div key={label} className={`grid grid-cols-[1fr_repeat(9,34px)] gap-y-1 items-center text-center text-[11.5px] num py-1.5 rounded-lg ${i === 2 ? 'bg-amber/5 font-extrabold text-primary' : 'text-secondary'}`}>
-                      <span className="text-left pl-2 font-sans font-bold">{label}</span>
-                      <span>{r.played}</span><span className="text-ok">{r.wins}</span><span>{r.draws}</span><span className="text-danger">{r.losses}</span>
-                      <span>{r.gf}</span><span>{r.ga}</span>
-                      <span className="text-[10.5px]">{r.xgf.toFixed(1)}</span><span className="text-[10.5px]">{r.xga.toFixed(1)}</span>
-                      <span className="text-amber">{r.points}</span>
+                  <p className="px-2 pb-1 text-[10px] text-muted">Tüm sütunlar için tabloyu sağa kaydır →</p>
+                  <div className="overflow-x-auto" role="region" aria-label="Ev ve deplasman istatistikleri, yatay kaydırılabilir tablo" tabIndex={0}>
+                    <div className="min-w-[390px]">
+                      <div className="grid grid-cols-[1fr_repeat(9,34px)] gap-y-1 text-center text-[9px] text-muted font-extrabold tracking-wider py-1">
+                        <span className="text-left pl-2">BAĞLAM</span><span>O</span><span>G</span><span>B</span><span>M</span><span>AG</span><span>YG</span><span>xG</span><span>xGA</span><span>P</span>
+                      </div>
+                      {([
+                        ['Ev', mySplit.home],
+                        ['Deplasman', mySplit.away],
+                        ['Toplam', mySplit.all],
+                      ] as [string, TeamSplitRow][]).map(([label, r], i) => (
+                        <div key={label} className={`grid grid-cols-[1fr_repeat(9,34px)] gap-y-1 items-center text-center text-[11.5px] num py-1.5 rounded-lg ${i === 2 ? 'bg-amber/5 font-extrabold text-primary' : 'text-secondary'}`}>
+                          <span className="text-left pl-2 font-sans font-bold">{label}</span>
+                          <span>{r.played}</span><span className="text-ok">{r.wins}</span><span>{r.draws}</span><span className="text-danger">{r.losses}</span>
+                          <span>{r.gf}</span><span>{r.ga}</span>
+                          <span className="text-[10.5px]">{r.xgf.toFixed(1)}</span><span className="text-[10.5px]">{r.xga.toFixed(1)}</span>
+                          <span className="text-amber">{r.points}</span>
+                        </div>
+                      ))}
                     </div>
-                  ))}
+                  </div>
                   <div className="px-2 pt-1.5 text-[10px] text-muted leading-snug">
                     Maç başına: {perMatch(mySplit.all.gf, mySplit.all.played)} gol · {perMatch(mySplit.all.xgf, mySplit.all.played)} xG · {perMatch(mySplit.all.ga, mySplit.all.played)} yenilen
                   </div>

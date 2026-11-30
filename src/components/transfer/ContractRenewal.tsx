@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { Player } from '../../types';
 import { RENEWAL_YEARS, renewalBonus, renewalDemand, renewalToneHints } from '../../data/contractNegotiation';
+import { availableIncomingWage } from '../../data/market';
 import type { TransferTone } from '../../data/transferPresentation';
 import { managerRenewalLine, playerRenewalLine, renewalSignedLine, signingReadyLine } from '../../data/transferVoices';
 import { useGame, type RenewalQuote } from '../../store/game';
@@ -36,6 +37,10 @@ export const ContractRenewal: React.FC<{ player: Player; onClose: () => void }> 
   const maximum = Math.max(minimum + 1, renewalDemand(player.wage), Math.ceil(renewalDemand(player.wage) * 1.6));
   const bonus = renewalBonus(player.wage);
   const canAfford = g.budget.tb >= bonus;
+  const currentPlayer = g.mySquad.find((item) => item.id === player.id);
+  const headroom = Math.round((g.myClub.wageBudget + (g.budget.wbExtra ?? 0)) * 1000) - g.mySquad.reduce((sum, item) => sum + item.wage, 0);
+  const availableWage = availableIncomingWage(headroom, currentPlayer?.wage ?? 0);
+  const wageBreach = wage > availableWage;
 
   useEffect(() => { resetCinematicScroll(stageRef.current); }, [stage]);
 
@@ -112,18 +117,20 @@ export const ContractRenewal: React.FC<{ player: Player; onClose: () => void }> 
       <p className="text-secondary text-[12px] leading-relaxed">Süre ve maaşı belirle, oyuncuyla görüş. Şartlar kabul edilse bile sözleşme yalnızca son imzanla değişir.</p>
       <div><div className="m26-overline mb-2">Yeni sözleşme süresi</div><div className="grid grid-cols-3 gap-2" role="group" aria-label="Yeni sözleşme süresi">
         {RENEWAL_YEARS.map((value) => <button type="button" key={value} aria-pressed={years === value} onClick={() => setYears(value)}
-          className={`min-h-touch rounded-lg text-[12px] font-bold border ${years === value ? 'bg-amber text-base border-amber' : 'bg-base text-secondary border-line'}`}>{value} yıl</button>)}
+          className={`min-h-touch rounded-lg text-[12px] font-bold border ${years === value ? 'bg-amber text-on-accent border-amber' : 'bg-base text-secondary border-line'}`}>{value} yıl</button>)}
       </div></div>
       <div>
         <div className="flex justify-between text-[13px] mb-1.5"><label htmlFor="renewal-wage" className="text-primary font-semibold">Aylık maaş teklifi</label><span className="num text-amber font-bold">₺{wage}B/ay</span></div>
         <input id="renewal-wage" data-testid="renewal-wage" type="range" min={minimum} max={maximum} step="1" value={wage} onChange={(event) => setWage(+event.target.value)} className="w-full accent-amber h-6" />
         <p className="text-secondary text-[11.5px]">Başlangıç beklentisi ₺{renewalDemand(player.wage)}B/ay · mevcut maaş ₺{player.wage}B/ay. Üslup yalnızca küçük bir fark yaratabilir.</p>
+        <p className="text-secondary text-[11.5px]">Yenilemede kullanılabilir maaş: ₺{availableWage}B/ay (mevcut maaşın yerine geçer).{headroom < 0 ? ' Bordro tavanı aşmış; yeni maaş toplamı artıramaz.' : ''}</p>
       </div>
       <div className="transfer-facts">
         <div><span>İmza bonusu</span><strong>{money(bonus)}</strong></div>
         <div><span>Aylık fark</span><strong>{wage >= player.wage ? '+' : '−'}₺{Math.abs(wage - player.wage)}B/ay</strong></div>
       </div>
       {!canAfford && <p role="status" className="text-danger text-[12px]">İmza bonusu için bütçe yetersiz; {money(bonus)} gerekli.</p>}
+      {wageBreach && <p role="status" className="text-danger text-[12px]">Maaş bütçesi aşılıyor; teklifi düşür veya Kulüp → Finans bölümünden tavanı yükselt.</p>}
       <div><h3 className="text-primary text-[14px] font-bold mb-2">Oyuncuya ne söyleyeceksin?</h3>
         <div className="transfer-replies" role="group" aria-label="Sözleşme görüşmesi cevapları">
           {TONES.map(({ value, label }) => {
@@ -136,7 +143,7 @@ export const ContractRenewal: React.FC<{ player: Player; onClose: () => void }> 
           })}
         </div>
       </div>
-      <Btn variant="amber" testId="renewal-send" className="w-full" disabled={!tone || !canAfford} onClick={sendOffer}>Teklifi Oyuncuya Sun</Btn>
+      <Btn variant="amber" testId="renewal-send" className="w-full" disabled={!tone || !canAfford || wageBreach} onClick={sendOffer}>Teklifi Oyuncuya Sun</Btn>
       <Btn variant="secondary" className="w-full" onClick={onClose}>Vazgeç · Değişiklik Yapma</Btn>
     </div>}
 

@@ -606,8 +606,12 @@ import { computeJobOffers, evaluateUltimatum } from '../src/data/jobs';
   stepUntilMin(s1, 63); doSub(s1); stepUntilMin(s1, 65);
   stepUntilMin(s1, 66); doSub(s1); stepUntilMin(s1, 68);
   const subsLeftAfter4 = s1.subsLeft('home');
-  const winLeftAfter4 = (s1 as unknown as { windowsLeft(s: 'home'): number }).windowsLeft('home');
-  const blocked5th = !doSub(s1); // durak bitti → ret
+  const winLeftAfter4 = s1.windowsLeft('home');
+  // A v3/v4 request in the very same minute legally reuses the last window.
+  // Wait for a later minute before checking that a fourth opportunity is denied.
+  const lastSubMinute = [...s1.getEvents()].reverse().find((event) => event.kind === 'sub' && event.side === 'home')?.minute;
+  while (s1.getMinute() === lastSubMinute && !s1.done) s1.step();
+  const blocked5th = !doSub(s1); // yeni dakika ve durak bitti → ret
   while (!s1.done) s1.step();
   const res = s1.toResult();
   const okCase = okFalseBefore && winAfterHT === 3 && subsLeftAfter4 === 1 && winLeftAfter4 === 0 && blocked5th && Number.isFinite(res.stats.hg);

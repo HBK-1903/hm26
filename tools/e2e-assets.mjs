@@ -19,11 +19,22 @@ await page.locator('input').first().fill('Görsel Testi');
 await page.getByText('Eski Futbolcu').first().click({ force: true }).catch(() => {});
 for (let i = 0; i < 3; i++) await page.getByRole('button', { name: /^Devam$/ }).first().click({ force: true });
 
-// A0: Sihirbaz kulüp kartı full-arması <img> olarak render ediliyor
-await page.waitForTimeout(900); // lazy img'ler yüklensin
-const wizImgs = await page.locator('img[src*="/assets/crests/full/"]').evaluateAll((els) =>
+// A0: Club crests are lazy-loaded. Scroll each real card into view before
+// requiring it to load; off-screen lazy images need not download eagerly.
+const crestImages = page.locator('img[src*="/assets/crests/full/"]');
+for (let i = 0, count = await crestImages.count(); i < count; i++) {
+  const image = crestImages.nth(i);
+  await image.scrollIntoViewIfNeeded();
+  await image.evaluate((element) => new Promise((resolve) => {
+    if (element.complete) return resolve();
+    element.addEventListener('load', resolve, { once: true });
+    element.addEventListener('error', resolve, { once: true });
+    setTimeout(resolve, 5000);
+  }));
+}
+const wizImgs = await crestImages.evaluateAll((els) =>
   els.map((e) => ({ ok: e.complete && e.naturalWidth > 0, src: e.src.split('/').pop() })));
-ok('A0 Sihirbaz kulüp kartlarında PNG arma (full) yüklü', wizImgs.length >= 10 && wizImgs.every((i) => i.ok), `${wizImgs.length} img (görünür alt küme), hepsi-yuklu=${wizImgs.every((i) => i.ok)}`);
+ok('A0 Sihirbaz kulüp kartlarının yerel armaları kaydırıldıkça yüklenir', wizImgs.length >= 10 && wizImgs.every((i) => i.ok), `${wizImgs.length} img, yüklenemeyen=${wizImgs.filter((i) => !i.ok).map((i) => i.src).join(',') || 'yok'}`);
 await page.screenshot({ path: path.join(shotsDir, 'a0-wizard.png') });
 
 await page.getByText('Denizli Yeşilova').first().click({ force: true });

@@ -5,38 +5,58 @@
 :root, html.m26-light {
   color-scheme: light;
   -webkit-tap-highlight-color: transparent;
-  /* Yön A "Spor Gazetesi" — ölçülmüş palet (WCAG AA) */
-  --c-base: #FAF5EA;
-  --c-surface: #F4EAD3;
-  --c-elevated: #EDE1C8;
-  --c-line: #E3D9C2;
-  --c-primary: #1D2B23;
-  --c-secondary: #33524A;
-  --c-muted: #5C6B57;
-  --c-accent: #7C4D2E;
-  --c-ok: #2F5D3A;
-  --c-warn: #7C4D2E;
-  --c-danger: #A33A37;
-  --c-info: #3E5F76;
-  --c-special: #5C4D8A;
-  --c-on-accent: #FAF5EA;
+  /* Values come from the browser, not a particular iPhone model. Keeping them
+     in one place also lets the layout be exercised with simulated cutouts. */
+  --m26-safe-top: env(safe-area-inset-top, 0px);
+  --m26-safe-right: env(safe-area-inset-right, 0px);
+  --m26-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --m26-safe-left: env(safe-area-inset-left, 0px);
+  /* Spor Gazetesi: one set of channels drives both solid and translucent colors. */
+  --c-base-rgb: 250 245 234;
+  --c-surface-rgb: 244 234 211;
+  --c-elevated-rgb: 237 225 200;
+  --c-line-rgb: 227 217 194;
+  --c-primary-rgb: 29 43 35;
+  --c-secondary-rgb: 51 82 74;
+  --c-muted-rgb: 76 91 71;
+  --c-accent-rgb: 123 76 45;
+  --c-ok-rgb: 47 93 58;
+  --c-warn-rgb: 123 76 45;
+  --c-danger-rgb: 150 50 47;
+  --c-info-rgb: 54 87 110;
+  --c-special-rgb: 92 77 138;
+
+  /* Direct CSS/SVG/inline styles use these aliases; Tailwind uses the channels. */
+  --c-base: rgb(var(--c-base-rgb));
+  --c-surface: rgb(var(--c-surface-rgb));
+  --c-elevated: rgb(var(--c-elevated-rgb));
+  --c-line: rgb(var(--c-line-rgb));
+  --c-primary: rgb(var(--c-primary-rgb));
+  --c-secondary: rgb(var(--c-secondary-rgb));
+  --c-muted: rgb(var(--c-muted-rgb));
+  --c-accent: rgb(var(--c-accent-rgb));
+  --c-ok: rgb(var(--c-ok-rgb));
+  --c-warn: rgb(var(--c-warn-rgb));
+  --c-danger: rgb(var(--c-danger-rgb));
+  --c-info: rgb(var(--c-info-rgb));
+  --c-special: rgb(var(--c-special-rgb));
+  --c-on-accent: var(--c-base);
 }
 html.m26-dark {
   color-scheme: dark;
-  --c-base: #091521;
-  --c-surface: #122238;
-  --c-elevated: #182C43;
-  --c-line: #24384F;
-  --c-primary: #F3F1EA;
-  --c-secondary: #AAB6C4;
-  --c-muted: #788899;
-  --c-accent: #D6A34B;
-  --c-ok: #58B987;
-  --c-warn: #E7B75C;
-  --c-danger: #DB6267;
-  --c-info: #5F8FC9;
-  --c-special: #9B7BC9;
-  --c-on-accent: #091521;
+  --c-base-rgb: 9 21 33;
+  --c-surface-rgb: 18 34 56;
+  --c-elevated-rgb: 24 44 67;
+  --c-line-rgb: 36 56 79;
+  --c-primary-rgb: 243 241 234;
+  --c-secondary-rgb: 184 198 210;
+  --c-muted-rgb: 154 171 187;
+  --c-accent-rgb: 214 163 75;
+  --c-ok-rgb: 88 185 135;
+  --c-warn-rgb: 231 183 92;
+  --c-danger-rgb: 244 136 138;
+  --c-info-rgb: 141 182 228;
+  --c-special-rgb: 189 164 229;
 }
 html, body, #root { height: 100%; min-height: 100%; }
 @supports (height: 100dvh) {
@@ -65,8 +85,51 @@ html.m26-dark .m26-bg {
 .num { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-.safe-b { padding-bottom: env(safe-area-inset-bottom, 0px); }
-.safe-t { padding-top: env(safe-area-inset-top, 0px); }
+.safe-b { padding-bottom: var(--m26-safe-bottom); }
+.safe-t { padding-top: var(--m26-safe-top); }
+/* The normal app is capped at 430px and centered on wide screens. Subtract
+   the empty outer margin so landscape cutouts do not unnecessarily narrow it. */
+.m26-safe-sides {
+  padding-left: max(0px, calc(var(--m26-safe-left) - max(0px, 50vw - 215px)));
+  padding-right: max(0px, calc(var(--m26-safe-right) - max(0px, 50vw - 215px)));
+}
+/* Keep the inset outside the scrolling viewport. Padding inside the scroller
+   alone lets focused buttons sit underneath the home indicator in landscape. */
+.m26-sheet-content { padding-bottom: 2rem; }
+/* Shared splash safe-area defaults; the opening has its own responsive layout. */
+.m26-splash-actions {
+  padding-right: max(1.25rem, var(--m26-safe-right));
+  padding-bottom: calc(1.25rem + var(--m26-safe-bottom));
+  padding-left: max(1.25rem, var(--m26-safe-left));
+}
+.m26-toast { bottom: calc(1.5rem + var(--m26-safe-bottom)); }
+/* Dialog content can scroll; never put its header behind the status bar. */
+.m26-sheet { left: var(--m26-safe-left); right: var(--m26-safe-right); padding-bottom: var(--m26-safe-bottom); max-height: min(82vh, calc(100vh - var(--m26-safe-top))); }
+.m26-sheet--tall { max-height: min(93vh, calc(100vh - var(--m26-safe-top))); }
+@supports (height: 100dvh) {
+  .m26-sheet { max-height: min(82dvh, calc(100dvh - var(--m26-safe-top))); }
+  .m26-sheet--tall { max-height: min(93dvh, calc(100dvh - var(--m26-safe-top))); }
+}
+/* Expanded squad desks and short screens must not squeeze the player list
+   behind navigation. Keep all headings and players in one scroll area. */
+.m26-squad--expanded { overflow-y: auto; overscroll-behavior-y: contain; }
+.m26-squad--expanded .m26-squad-list { flex: none; overflow-y: visible; }
+@media (max-height: 720px) {
+  .m26-squad { overflow-y: auto; overscroll-behavior-y: contain; }
+  .m26-squad-list { flex: none; overflow-y: visible; }
+}
+/* On short landscape viewports, fixed market headings can leave less than a
+   touch target for the player list. Scroll the entire market instead. */
+@media (max-height: 500px) {
+  .m26-market { overflow-y: auto; overscroll-behavior-y: contain; }
+  .m26-market-list { flex: none; overflow-y: visible; }
+}
+@media (pointer: coarse) {
+  /* iOS Safari zooms into smaller editable fields. Keep user pinch zoom enabled
+     and preserve the large-text preference instead of restricting the viewport. */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  select, textarea { font-size: max(16px, 1rem) !important; }
+}
 /* 320px desteği: taşma önleme */
 * { min-width: 0; }
 @keyframes m26fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
@@ -78,29 +141,41 @@ html.m26-dark .m26-bg {
 html[data-text-size="kucuk"] { font-size: 14px; }
 html[data-text-size="normal"] { font-size: 16px; }
 html[data-text-size="buyuk"] { font-size: 18px; }
-/* §6.3 Yüksek kontrast: açık temada max okunabilirlik */
+/* High contrast changes the tokens themselves, including SVGs and opacity utilities. */
 html.m26-hc {
-  --c-primary: #141C17; --c-secondary: #1D2B23;
-  --c-line: #8A7F66;
+  --c-primary-rgb: 20 28 23;
+  --c-secondary-rgb: 29 43 35;
+  --c-muted-rgb: 61 74 60;
+  --c-line-rgb: 138 127 102;
 }
-html.m26-hc .text-muted { color: #3D4A3C; }
 html.m26-dark.m26-hc {
-  --c-primary: #FFFFFF; --c-secondary: #F3F1EA; --c-line: #8A8F9E;
+  --c-primary-rgb: 255 255 255;
+  --c-secondary-rgb: 243 241 234;
+  --c-muted-rgb: 200 211 222;
+  --c-line-rgb: 138 143 158;
 }
-html.m26-dark.m26-hc .text-muted { color: #B6BAC4; }
 html.m26-rm *, html.m26-rm *::before, html.m26-rm *::after {
   scroll-behavior: auto !important;
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
+  /* Duration alone activates the default transition-property: all, creating
+     needless transitions on inherited values throughout the page. */
+  transition: none !important;
+}
+/* Switching palettes must not interpolate foreground and background through
+   low-contrast intermediate colors. Individual controls can still animate. */
+html.m26-theme-switching *, html.m26-theme-switching *::before, html.m26-theme-switching *::after {
+  transition: none !important;
 }
 
-/* v0.9.8 GameIcon çift renk PNG: tema sınıfına göre gösterim (açık tema=koyu yeşil ikon, koyu tema=krem ikon; SVG fallback currentColor ile otomatik uyumlu) */
+/* Local SVG icon assets: use the contrasting variant for the actual surface. */
 html:not(.m26-dark) .gi-ivory { display: none; }
 html.m26-dark .gi-dark { display: none; }
-/* The match console stays dark in both themes, so always use its light icons. */
-html:not(.m26-dark) .match-console .gi-ivory { display: block; }
-html:not(.m26-dark) .match-console .gi-dark { display: none; }
+/* The match console stays dark and the newspaper tile stays light in both themes. */
+html:not(.m26-dark) .match-console .gi-ivory,
+html.m26-dark .gi-on-light .gi-dark { display: block; }
+html:not(.m26-dark) .match-console .gi-dark,
+html.m26-dark .gi-on-light .gi-ivory { display: none; }
 
 /* Wave 9 · Yerel Lig Romantizmi — keyboard-visible controls and shared type rhythm */
 :where(button, a, input, select, textarea, [role="button"], [role="switch"], [tabindex]:not([tabindex="-1"])):focus-visible {
@@ -111,7 +186,7 @@ html:not(.m26-dark) .match-console .gi-dark { display: none; }
 button { -webkit-tap-highlight-color: transparent; }
 .m26-overline {
   color: var(--c-muted);
-  font-size: 12px;
+  font-size: .75rem;
   font-weight: 750;
   letter-spacing: .08em;
   line-height: 1.25;
@@ -134,7 +209,7 @@ html.m26-light { scrollbar-color: #b9ab8c #f4ead3; }
     scroll-behavior: auto !important;
     animation-duration: .01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: .01ms !important;
+    transition: none !important;
   }
 }
 @media (max-height: 700px) {

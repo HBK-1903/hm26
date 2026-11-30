@@ -20,7 +20,10 @@ const tailwind = readFileSync(new URL('../tailwind.config.js', import.meta.url),
 const getBlock = (pattern: RegExp) => pattern.exec(css)?.[1] ?? '';
 const lightBlock = getBlock(/:root, html\.m26-light\s*\{([^}]+)\}/s);
 const darkBlock = getBlock(/html\.m26-dark\s*\{([^}]+)\}/s);
-const token = (block: string, name: string) => new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6})`).exec(block)?.[1];
+const token = (block: string, name: string) => {
+  const channels = new RegExp(`${name}-rgb:\\s*(\\d+)\\s+(\\d+)\\s+(\\d+)`).exec(block);
+  return channels ? `#${channels.slice(1).map((channel) => Number(channel).toString(16).padStart(2, '0')).join('')}` : undefined;
+};
 const luminance = (color: string) => {
   const c = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255)
     .map((v) => v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
@@ -42,6 +45,23 @@ const contrast = (a: string, b: string) => {
   }
   check('Theme A/B palette text pairs meet WCAG AA', failures.length === 0,
     failures.length ? failures.join(', ') : 'light/dark primary, secondary, muted, accent and danger ≥ 4.5:1');
+}
+
+{
+  const blend = (foreground: string, background: string, alpha: number) => `#${[1, 3, 5].map((i) => {
+    const fg = parseInt(foreground.slice(i, i + 2), 16), bg = parseInt(background.slice(i, i + 2), 16);
+    return Math.round(fg * alpha + bg * (1 - alpha)).toString(16).padStart(2, '0');
+  }).join('')}`;
+  const failures: string[] = [];
+  for (const [name, block] of [['light', lightBlock], ['dark', darkBlock]] as const) {
+    const elevated = token(block, '--c-elevated');
+    for (const role of ['--c-muted', '--c-accent', '--c-ok', '--c-warn', '--c-danger', '--c-info', '--c-special']) {
+      const fg = token(block, role);
+      if (!elevated || !fg || contrast(fg, blend(fg, elevated, 0.15)) < 4.5) failures.push(`${name}:${role}`);
+    }
+  }
+  check('Status text remains legible on translucent elevated badges', failures.length === 0,
+    failures.length ? failures.join(', ') : 'light/dark status colors on 15% tints ≥ 4.5:1');
 }
 
 {
@@ -98,5 +118,5 @@ const contrast = (a: string, b: string) => {
   check('Theme stays offline-first and retains the paper/serif identity', pass, 'no remote asset loading (SEO meta tags allowed); paper tokens and local system-serif stack');
 }
 
-console.log(`\nUI-WAVE9: ${failed ? `${6 - failed}/6 passed, ${failed} failed` : '6/6 passed'}`);
+console.log(`\nUI-WAVE9: ${failed ? `${7 - failed}/7 passed, ${failed} failed` : '7/7 passed'}`);
 if (failed) process.exit(1);

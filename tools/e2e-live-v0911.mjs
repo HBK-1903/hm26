@@ -1,7 +1,13 @@
 // HM26 v0.9.13 — canlı maç konsolu, şut haritası ve taktiksel röntgen E2E
 import { chromium } from 'playwright';
-const browser = await chromium.launch();
+const executablePath = process.env.HM26_CHROMIUM;
+const browser = await chromium.launch(executablePath ? { executablePath, args: ['--no-sandbox', '--single-process', '--no-zygote', '--disable-gpu', '--disable-dev-shm-usage'] } : {});
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'tr' });
+page.on('pageerror', (error) => console.error('Tarayıcı hatası:', error));
+page.on('requestfailed', (request) => console.error('İstek başarısız:', request.url(), request.failure()?.errorText));
+// Exercise the supported branch deterministically; this is an API stub, not a
+// claim that desktop Chromium (or iOS) physically vibrated.
+await page.addInitScript(() => Object.defineProperty(navigator, 'vibrate', { configurable: true, writable: true, value: () => true }));
 let fail = 0, total = 0;
 const ok = (n, c, x = '') => { total++; console.log((c ? '✅ ' : '❌ ') + n + (x ? ` | ${x}` : '')); if (!c) fail++; };
 const tap = (l) => l.first().click({ force: true, timeout: 9000 });
@@ -22,16 +28,22 @@ await page.getByRole('button', { name: /Kariyeri Başlat/ }).first().click({ for
 await page.waitForTimeout(1100);
 await page.getByRole('button', { name: 'Anladım' }).first().click({ force: true, timeout: 2500 }).catch(() => {});
 for (let d = 0; d < 10; d++) {
-  await page.getByRole('button', { name: /Sonraki Gün/ }).first().click({ force: true }).catch(() => {});
-  await page.waitForTimeout(550);
-  const sb = page.getByRole('button', { name: /^Tamam$|^Devam$/ }).last();
-  if (await sb.count()) { await sb.click({ force: true }).catch(() => {}); await page.waitForTimeout(300); }
-  if (/0 gün kaldı|Maç günü|MAÇ GÜNÜ/i.test(await page.locator('body').textContent())) break;
+  const next = page.getByRole('button', { name: /Sonraki Gün/ });
+  if (!(await next.count())) break;
+  await next.first().click();
+  const summary = page.getByRole('dialog', { name: 'Gün Sonu Özeti' });
+  await summary.getByRole('button', { name: 'Tamam', exact: true }).click();
 }
-await page.getByRole('button', { name: /Maç Merkezine Git/ }).first().click({ force: true, timeout: 8000 });
-await page.waitForTimeout(800);
-await page.getByRole('button', { name: /Maça Başla/ }).first().click({ force: true });
-await page.waitForTimeout(1300);
+await page.getByRole('button', { name: /Maç Merkezine Git/ }).last().click();
+const startMatch = page.getByRole('button', { name: /Maça Başla/ }).first();
+await startMatch.waitFor();
+if (!(await startMatch.isEnabled())) throw new Error('Maç günü henüz gelmedi; hazırlıkta başlatma devre dışı.');
+await startMatch.click();
+await page.getByRole('timer').waitFor({ timeout: 15000 }).catch(async (error) => {
+  console.error('Maç açılmadı; görünür ekran:', (await page.locator('body').innerText()).slice(0, 3000));
+  console.error('Oturum kurtarma bayrakları:', await page.evaluate(() => ({ ...sessionStorage })));
+  throw error;
+});
 const liveText = await page.locator('body').innerText();
 ok('B1 sabit skorbug xG/şut/isabet/korner metrikleri', ['xG', 'ŞUT', 'İSABET', 'KORNER'].every((x) => liveText.includes(x)) && await page.getByRole('button', { name: 'Maçı duraklat' }).count() === 1);
 ok('B2 süre ve hız kontrolleri sabit skorbugda', await page.getByRole('group', { name: 'Maç oynatma hızı' }).getByRole('button').count() === 4 && /\d+:\d+/.test(liveText));
@@ -48,20 +60,24 @@ await hapticsSwitch.click({ force: true });
 const hapticsRestored = await hapticsSwitch.getAttribute('aria-checked') === hapticsInitial;
 ok('W3 haptik tercihi değiştirilebilir ve aynı oturumda geri yüklenebilir', hapticsInitial === 'true' && hapticsOff && hapticsRestored);
 await page.emulateMedia({ reducedMotion: 'reduce' });
+// Media-query change events and React rendering are asynchronous: wait for the
+// actual control to reflect the OS preference instead of racing that update.
+await page.waitForFunction(() => document.querySelector('[role="switch"][aria-label="Maç haptikleri"]')?.textContent?.includes('Azaltılmış hareket ayarı titreşimi engelliyor'));
 await hapticsSwitch.click({ force: true });
-const reducedMotionNote = /Azaltılmış hareket ayarı titreşimi engelliyor/.test(await page.locator('body').innerText());
+const reducedMotionNote = /Azaltılmış hareket ayarı titreşimi engelliyor/.test(await hapticsSwitch.innerText());
 await hapticsSwitch.click({ force: true });
 await page.emulateMedia({ reducedMotion: 'no-preference' });
-await hapticsSwitch.click({ force: true }); await hapticsSwitch.click({ force: true });
-ok('W3 sistem azaltılmış-hareket tercihi titreşimi engeller', reducedMotionNote);
-await page.getByText('Kapat', { exact: true }).last().click({ force: true });
-await page.getByRole('tab', { name: 'Reytingler ve Karne' }).click({ force: true });
+await page.waitForFunction(() => !document.querySelector('[role="switch"][aria-label="Maç haptikleri"]')?.textContent?.includes('Azaltılmış hareket ayarı titreşimi engelliyor'));
+const noteCleared = !/Azaltılmış hareket ayarı titreşimi engelliyor/.test(await hapticsSwitch.innerText());
+ok('W3 sistem hareket tercihi titreşim engeli uyarısını açıp kapatır', reducedMotionNote && noteCleared);
+await page.getByRole('dialog', { name: 'Kenar Talimatı' }).getByRole('button', { name: 'Kapat', exact: true }).last().click();
+await page.getByRole('tab', { name: 'Reytingler ve Karne' }).click();
 ok('B5 canlı reyting sekmesi 22 ilk-11 oyuncusunu içeriyor', /Canlı Reytingler & Karne/.test(await page.locator('body').innerText()) && await page.getByText(/Kond\./).count() >= 10);
-await page.getByRole('tab', { name: 'Analiz ve Şut Haritası' }).click({ force: true });
+await page.getByRole('dialog', { name: 'Reytingler ve Karne' }).getByRole('button', { name: 'Analiz', exact: true }).click();
 ok('B6 analiz sekmesinde gerçek şut haritası ve kanal özeti var', await page.getByRole('img', { name: /Canlı şut haritası/ }).count() === 1 && /Sol \d+%/.test(await page.locator('body').innerText()));
-await page.getByRole('tab', { name: 'Canlı Puan Durumu' }).click({ force: true });
+await page.getByRole('dialog', { name: 'Analiz ve Şut Haritası' }).getByRole('button', { name: 'Puan', exact: true }).click();
 ok('B7 canlı tablo geçici/projeksiyon etiketi taşıyor', /KAYDEDİLMEDİ/.test(await page.locator('body').innerText()) && /geçici|lig puanlarını değiştirmez/.test(await page.locator('body').innerText()));
-await page.getByRole('tab', { name: 'Canlı Saha' }).click({ force: true });
+await page.getByRole('dialog', { name: 'Canlı Puan Durumu' }).getByRole('button', { name: 'Kapat', exact: true }).click();
 const heatButton = page.getByRole('button', { name: /Isı Haritası/ });
 await heatButton.click({ force: true });
 ok('B8 gerçek possession verisi ısı haritası kontrolü', await heatButton.getAttribute('aria-pressed') === 'true');
@@ -84,8 +100,8 @@ await page.waitForFunction(() => document.querySelector('[data-testid="live-phas
 ok('W4 sistem hareket tercihi maç duraklatılmışken de anında uygulanır', await page.getByTestId('live-phaser').getAttribute('data-reduced-motion') === 'true');
 await page.emulateMedia({ reducedMotion: 'no-preference' });
 await page.waitForFunction(() => document.querySelector('[data-testid="live-phaser"]')?.getAttribute('data-reduced-motion') === 'false');
-await page.getByRole('tab', { name: 'Reytingler ve Karne' }).click({ force: true });
-await page.getByRole('tab', { name: 'Canlı Saha' }).click({ force: true });
+await page.getByRole('tab', { name: 'Reytingler ve Karne' }).click();
+await page.getByRole('dialog', { name: 'Reytingler ve Karne' }).getByRole('button', { name: 'Kapat', exact: true }).click();
 await page.locator('canvas[aria-label*="Canlı futbol sahası"]').waitFor();
 ok('W4 duraklatılmış maçta saha sekmesine dönünce görüntü yeniden açılır', await page.getByTestId('live-phaser').getAttribute('data-paused') === 'true' && pausedClock === await page.getByRole('timer').innerText());
 await page.getByRole('button', { name: 'Maça devam et' }).click({ force: true });
@@ -93,7 +109,28 @@ await page.getByRole('button', { name: '4 kat hız' }).click({ force: true });
 await page.getByRole('tab', { name: 'Spiker ve Maç Günlüğü' }).click({ force: true });
 await page.waitForTimeout(2500);
 const early = await page.locator('[role="log"][aria-label="Maç olay akışı"] > div > div.flex').allTextContents();
-await page.waitForTimeout(12500); // 4x: ~90msn → ~devre
+// Events within one engine step are now broadcast separately; at 4x a busy
+// half is not guaranteed to finish in a fixed number of wall-clock seconds.
+// Real injury/card/VAR decisions also pause the clock until explicitly handled.
+let reachedHalf = false;
+const resolvedDecisions = [];
+for (let i = 0; i < 20 && !reachedHalf; i++) {
+  const state = await page.waitForFunction(() => {
+    const titles = [...document.querySelectorAll('[role="dialog"]')].map((dialog) => dialog.querySelector('h2')?.textContent ?? '');
+    if (titles.some((title) => title.includes('Devre Arası'))) return 'half';
+    if (titles.some((title) => title.includes('Sakatlık Kararı'))) return 'injury';
+    if (titles.some((title) => title.includes('VAR İncelemesi'))) return 'var';
+    if (titles.some((title) => title.includes('Karar Anı'))) return 'card';
+    if ([...document.querySelectorAll('button')].some((button) => button.textContent?.includes('Maç Sonu Röportajına Geç'))) return 'done';
+    return false;
+  }, null, { timeout: 60000, polling: 100 }).then((handle) => handle.jsonValue());
+  if (state === 'half') { reachedHalf = true; break; }
+  if (state === 'done') throw new Error('Maç devre konuşması görülmeden tamamlandı');
+  resolvedDecisions.push(state);
+  const dialog = page.getByRole('dialog', { name: state === 'injury' ? 'Sakatlık Kararı' : state === 'var' ? 'VAR İncelemesi' : 'Karar Anı' });
+  await dialog.getByRole('button', { name: state === 'injury' ? /Dönüşünü bekle/ : 'Devam Et', exact: state !== 'injury' }).click();
+}
+if (!reachedHalf) throw new Error(`Devre konuşması gelmedi; çözülen kararlar: ${resolvedDecisions.join(', ')}`);
 
 const lines = await page.locator('[role="log"][aria-label="Maç olay akışı"] > div > div.flex').allTextContents();
 ok('C1 Akış: ilk devre sonunda ≥12 olay', lines.length >= 12, `satir=${lines.length}`);
@@ -108,7 +145,7 @@ const selfSwitch = lines.filter((t) => { const m = t.match(/(\w+) oyunu çevirdi
 ok('C6 Akış: kendi-kendine "oyunu çevirdi" artığı yok', selfSwitch.length === 0, selfSwitch[0] ?? '');
 const uniq = new Set(lines.map((t) => t.replace(/^\d+'\s*/, '')));
 ok('C7 Akış: şablon çeşitliliği — 12 satırda ≥6 farklı metin', uniq.size >= Math.min(6, lines.length), `tekil=${uniq.size}/${lines.length}`);
-await page.getByText('Devre Arası · Soyunma Odası', { exact: true }).waitFor({ timeout: 12000 });
+await page.getByText('Devre Arası · Soyunma Odası', { exact: true }).waitFor();
 const talkChoices = await Promise.all(['Hırs ver', 'Sakinleştir', 'Sessiz kal'].map(async (name) => await page.getByRole('button', { name: new RegExp(name) }).count() > 0)).then((values) => values.every(Boolean));
 ok('W3 devre arası tek-seferlik takım konuşması üç karar sunuyor', talkChoices);
 await page.getByRole('button', { name: /Sakinleştir/ }).click({ force: true });
@@ -118,6 +155,12 @@ ok('W3 seçilen konuşma maç günlüğüne tek kez yazılır ve oyun devam eder
 console.log('='.repeat(60));
 lines.slice(0, 20).forEach((t) => console.log('  ' + t.replace(/\s+/g, ' ').slice(0, 110)));
 console.log('='.repeat(60));
+// The screenshot is a review artifact, taken only after the live-flow checks.
+// Freeze the match so a continuously changing canvas cannot race capture.
+await page.getByRole('dialog', { name: 'Spiker ve Maç Günlüğü' }).getByRole('button', { name: 'Kapat', exact: true }).click();
+const pauseBeforeCapture = page.getByRole('button', { name: 'Maçı duraklat' });
+if (await pauseBeforeCapture.count()) await pauseBeforeCapture.click();
+await page.getByRole('tab', { name: 'Spiker ve Maç Günlüğü' }).click();
 await page.screenshot({ path: '_shots/c-live-narration.png' });
 console.log(`\nE2E-LIVE-V0913: ${total - fail}/${total} geçti${fail ? ` — ${fail} BAŞARISIZ` : ''}`);
 await browser.close();

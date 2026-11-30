@@ -41,6 +41,7 @@ import { GameProvider, useGame } from '../src/store/game';
 import { deleteSave, readSave, SAVE_VERSION, writeSave, type SaveBlob } from '../src/store/persist';
 import { OfferFlow } from '../src/screens/Market';
 import { genFreeAgent, playerValue } from '../src/data/gen';
+import { balanceM } from '../src/data/clubDevelopment';
 import { clubByIdSafe } from '../src/data/clubs';
 import { FOREIGN_QUOTA } from '../src/data/market';
 import { inWindow } from '../src/data/calendar';
@@ -157,11 +158,11 @@ check('Replik bitince yüz tekrar dinlenme durumuna geçer', theatreSpeaker() ==
 deferAudio = false;
 await clickId('transfer-reply-player-witty');
 await clickId('transfer-send-player');
-const demandAfterWitty = (body().match(/güncel beklentisi ₺(\d+)B/) ?? [])[1];
+const demandAfterWitty = (q('[data-testid="transfer-wage-panel"]')?.textContent?.match(/Güncel beklenti: ₺(\d+) bin\/ay/) ?? [])[1];
 check('Kullanılan oyuncu üslubunda tekrar indirim ipucu verilmiyor', /Bu üslupta ek indirim kalmadı/.test(byId('transfer-reply-player-witty')?.textContent ?? ''));
 await clickId('transfer-reply-player-witty');
 await clickId('transfer-send-player');
-check('Aynı üslup ve teklif art arda indirim üretmez', demandAfterWitty === (body().match(/güncel beklentisi ₺(\d+)B/) ?? [])[1]);
+check('Aynı üslup ve teklif art arda indirim üretmez', !!demandAfterWitty && demandAfterWitty === (q('[data-testid="transfer-wage-panel"]')?.textContent?.match(/Güncel beklenti: ₺(\d+) bin\/ay/) ?? [])[1]);
 await setInput('Aylık maaş teklifi', 200);
 await clickId('transfer-reply-player-witty');
 await clickId('transfer-send-player');
@@ -261,22 +262,24 @@ const feeMatch = reviewText.match(/Nakit bonservis₺([0-9.]+)M/);
 const agreedCash = feeMatch ? Number(feeMatch[1]) : Number.NaN;
 await clickId('transfer-sign');
 check('Gerçek kulüp transferi ve satış payı store’a işlendi', gRef.mySquad.some((x) => x.id === target.p.id) && gRef.transferLog[0]?.sellOnPct === 10 && gRef.sellOnClauses?.[target.p.id]?.[0]?.pct === 10);
-check('İmzalanan bedel ve kalan bütçe hesapla aynı', Number.isFinite(agreedCash) && gRef.transferLog[0]?.fee === agreedCash && gRef.budget.tb === Math.round((sellerBudget - agreedCash) * 10) / 10 && body().includes(`₺${gRef.budget.tb.toFixed(1)}M`), `fee=${agreedCash} budget=${gRef.budget.tb}`);
+check('İmzalanan bedel ve kalan bütçe hesapla aynı', Number.isFinite(agreedCash) && gRef.transferLog[0]?.fee === agreedCash && gRef.budget.tb === balanceM(sellerBudget - agreedCash) && body().includes(`₺${gRef.budget.tb.toFixed(3)}M`), `fee=${agreedCash} budget=${gRef.budget.tb}`);
 
 // Sıfır nakitli oyuncu takası, gerçekte serbest oyuncu olmadığı için bedelsiz etiketlenmez.
 await fresh(1);
 const swap = [...gRef.mySquad].filter((p) => !p.id.startsWith('fa_')).sort((a, b) => playerValue(b, gRef.myLeague) - playerValue(a, gRef.myLeague))[0];
 const swapValue = Math.round(playerValue(swap, gRef.myLeague) * 0.85 * 10) / 10;
-const swapTarget = sellerCandidates().map((p) => ({ p, price: valueOf(p) })).filter(({ price }) => price * 1.2 <= swapValue).sort((a, b) => a.price - b.price)[0];
-if (!swapTarget) throw new Error('Sıfır nakit takası için aday bulunamadı');
-await mount({ p: swapTarget.p, price: swapTarget.price, flowKey: 'swap' });
+const swapTarget = sellerCandidates().map((p) => ({ p, price: valueOf(p) })).filter(({ p, price }) => price * 1.2 <= swapValue && Math.ceil(p.wage * 1.35) <= swap.wage).sort((a, b) => a.price - b.price)[0];
+if (!swapTarget) throw new Error('Sıfır nakit ve maaş denkliği için takas adayı bulunamadı');
+// With no unallocated wage room, the outgoing player's salary must be available.
+await mount({ p: swapTarget.p, price: swapTarget.price, wageHeadroom: 0, flowKey: 'swap' });
 await selectValue('Takas oyuncusu', swap.id);
 await setInput('Nakit bonservis teklifi', 0);
 await clickId('transfer-reply-seller-calm');
 await clickId('transfer-send-seller');
 await clickId('transfer-meet-player');
-await setInput('Aylık maaş teklifi', Math.ceil(swapTarget.p.wage * 2));
+await setInput('Aylık maaş teklifi', Math.ceil(swapTarget.p.wage * 1.35));
 await clickId('transfer-reply-player-calm');
+check('Boş maaş alanı sıfırken takas oyuncusunun maaşı teklife açılır', !byId('transfer-send-player')?.disabled && (q('[data-testid="transfer-wage-panel"]')?.textContent ?? '').includes(`Kullanılabilir maaş alanı: ₺${swap.wage} bin/ay`) && body().includes('takas maaşı dahil'));
 await clickId('transfer-send-player');
 await clickId('transfer-review');
 check('Sıfır nakitli takas, serbest/bedelsiz diye etiketlenmez', /Nakit bonservis₺0\.00M/.test(body()) && !/Bedelsiz · ₺0M/.test(body()) && body().includes(swap.name));
@@ -295,6 +298,62 @@ await mount({ p: free('maas', 70), price: 0, wageHeadroom: 0, flowKey: 'salary' 
 await clickId('transfer-send-seller');
 await clickId('transfer-reply-player-calm');
 check('Maaş bütçesi aşılırsa oyuncu teklifi engellenir', !!byId('transfer-send-player')?.disabled && /Maaş bütçesi aşılıyor/.test(body()));
+
+// An already-over-cap club may replace an outgoing player at equal or lower
+// pay, but removing the swap must revoke that room in the negotiation.
+await fresh(1);
+const capPair = gRef.mySquad.filter((own) => !own.injuredDays && !gRef.loans?.some((loan) => loan.playerId === own.id)).flatMap((own) =>
+  sellerCandidates().map((p) => ({ own, p, price: valueOf(p) })).filter(({ p, price }) => Math.ceil(p.wage * 1.35) <= own.wage && Math.ceil(p.wage * 2.5) >= own.wage + 1 && price * 1.2 <= Math.round(valueOf(own) * 0.85 * 10) / 10 && price * 1.3 < gRef.budget.tb)
+)[0];
+if (!capPair) throw new Error('Tavan aşımı takası için uygun oyuncu çifti bulunamadı');
+await mount({ p: capPair.p, price: capPair.price, wageHeadroom: -50, flowKey: 'overcap-swap' });
+await selectValue('Takas oyuncusu', capPair.own.id); await setInput('Nakit bonservis teklifi', 0);
+await clickId('transfer-reply-seller-calm'); await clickId('transfer-send-seller'); await clickId('transfer-meet-player');
+await setInput('Aylık maaş teklifi', capPair.own.wage + 1); await clickId('transfer-reply-player-calm');
+check('Tavanı aşmış takımda giden maaştan büyük teklif arayüzde engellenir', !!byId('transfer-send-player')?.disabled && (q('[data-testid="transfer-wage-panel"]')?.textContent ?? '').includes(`Kullanılabilir maaş alanı: ₺${capPair.own.wage} bin/ay`));
+await setInput('Aylık maaş teklifi', capPair.own.wage); await clickId('transfer-reply-player-calm');
+check('Tavanı aşmış takımda giden maaşa eşit teklif arayüzde açılır', !byId('transfer-send-player')?.disabled && body().includes('takas maaşı dahil'));
+await clickText('Kulüp Şartlarına Dön');
+await selectValue('Takas oyuncusu', ''); await setInput('Nakit bonservis teklifi', Math.ceil(capPair.price * 1.2 * 10) / 10);
+await clickId('transfer-reply-seller-calm'); await clickId('transfer-send-seller');
+await clickId(byId('transfer-meet-player') ? 'transfer-meet-player' : 'transfer-accept-counter');
+await clickId('transfer-reply-player-calm');
+check('Takas kaldırılınca seçili üsluba rağmen maaş alanı kaybolur ve teklif engellenir', byId('transfer-reply-player-calm')?.getAttribute('aria-pressed') === 'true' && !!byId('transfer-send-player')?.disabled && (q('[data-testid="transfer-wage-panel"]')?.textContent ?? '').includes('Kullanılabilir maaş alanı: ₺0 bin/ay') && body().includes('Maaş bütçesi aşılıyor'));
+
+// A rotation/long-term offer below the old reference is attainable, visible
+// and persists as the actual signed wage, rather than the old reference.
+await fresh(1);
+const bargain = { ...free('bargain', 70), clubId: 'free', wage: 100 };
+const oldSquadWages = new Map(gRef.mySquad.map((player) => [player.id, player.wage]));
+const actualRoom = Math.round((gRef.myClub.wageBudget + (gRef.budget.wbExtra ?? 0)) * 1000) - gRef.mySquad.reduce((sum, player) => sum + player.wage, 0);
+await mount({ p: bargain, price: 0, wageHeadroom: actualRoom, flowKey: 'bargain' });
+await clickId('transfer-send-seller');
+await clickText('5 yıl'); await clickText('Rotasyon');
+const wageInput = q<HTMLInputElement>('input[aria-label="Aylık maaş teklifi"]')!;
+const affordableAsk = Number(wageInput.value);
+check('Rol/süre seçimi referansın altındaki gerçek beklentiyi teklif alanına taşır', Number(wageInput.min) < affordableAsk && affordableAsk < bargain.wage
+  && (q('[data-testid="transfer-wage-panel"]')?.textContent ?? '').includes(`Güncel beklenti: ₺${affordableAsk} bin/ay`)
+  && (wageInput.getAttribute('aria-valuetext') ?? '').includes(`${affordableAsk} bin`));
+await setInput('Aylık maaş teklifi', affordableAsk - 1);
+await clickId('transfer-match-wage');
+check('Beklentiye eşitle düğmesi tam tutarı seçer, referans maaşı zorlamaz', Number(wageInput.value) === affordableAsk && affordableAsk < bargain.wage);
+await clickId('transfer-reply-player-calm'); await clickId('transfer-send-player');
+check('Referansın altındaki gerçek beklenti oyuncu tarafından kabul edilir', !!byId('transfer-review'));
+await clickId('transfer-review'); await clickId('transfer-sign');
+check('Düşük fakat kabul edilen teklif gerçekten imzalanır ve eski kadro maaşları korunur', gRef.playerOf(bargain.id)?.wage === affordableAsk
+  && [...oldSquadWages].every(([id, wage]) => gRef.playerOf(id)?.wage === wage) && !gRef.promises?.[bargain.id]);
+await act(async () => { await gRef.saveNow(); });
+const bargainSave = await readSave(career.slot);
+providerKey++;
+await act(async () => root.render(<GameProvider key={providerKey} career={career} snapshot={bargainSave!.blob}><Harness /></GameProvider>));
+check('Referansın altındaki imzalı maaş gerçek IndexedDB kaydından aynı açılır', gRef.playerOf(bargain.id)?.wage === affordableAsk && gRef.playerOf(bargain.id)?.contractYears === 5);
+
+await fresh(1);
+await mount({ p: { ...free('invalid-wage', 70), wage: Number.NaN }, price: 0, flowKey: 'invalid-wage' });
+await clickId('transfer-send-seller');
+await clickId('transfer-reply-player-calm');
+check('Eksik/geçersiz eski ücret sıfırmış gibi pazarlık ettirilmez', !!q<HTMLInputElement>('input[aria-label="Aylık maaş teklifi"]')?.disabled
+  && !!byId('transfer-send-player')?.disabled && /ücret kaydı geçersiz veya eksik/i.test(body()) && /Güncel beklenti: bilinmiyor/.test(body()));
 
 await fresh(1);
 const quota = FOREIGN_QUOTA[gRef.myLeague];

@@ -1,10 +1,11 @@
 // HM26 Maç Motoru — store/app köprüsü
 // simulateMatch (saf TS) ↔ uygulamanın DemoMatchResult / oyun durumu şekilleri
 import { Club, Player, TacticPlan, CareerSettings } from '../types';
-import { MatchInput, MatchResult, MatchStateEvent } from './engine';
+import { MatchInput, MatchResult, MatchStateEvent, EngineShot } from './engine';
 import { ZONE_XY } from './zones';
 import { DemoMatchEvent, DemoMatchResult, ShotDot } from '../store/game';
 import { isConfirmedGoal } from './matchPresentation';
+import { projectShotPresentations, type ShotPresentationEvidence } from './shotPresentation';
 import { activeRiskPlayIds } from './medical';
 
 const KIND_MAP: Record<string, DemoMatchEvent['kind']> = {
@@ -36,15 +37,19 @@ export function matchEventsToDemo(events: readonly MatchStateEvent[]): DemoMatch
   });
 }
 
-export function matchEngineToDemo(res: MatchResult): DemoMatchResult & { engine: MatchResult } {
-  const events = matchEventsToDemo(res.events);
-  // §5-D: şut günlüğü → yüzde koordinat (deplasman aynalı: rakip yarı alan alta)
-  const shotsLog: ShotDot[] = (res.shotsLog ?? []).map((s) => {
+/** One stadium-coordinate mapping for both instant and live reports. */
+export function shotLogToDemo(shots: readonly EngineShot[]): ShotDot[] {
+  return shots.map((s) => {
     const z = ZONE_XY[s.zone] ?? ZONE_XY['C-M'];
     return s.side === 'home'
       ? { minute: s.minute, side: s.side, x: z.x, y: z.y, xg: s.xg, outcome: s.outcome }
       : { minute: s.minute, side: s.side, x: 100 - z.x, y: 100 - z.y, xg: s.xg, outcome: s.outcome };
   });
+}
+
+export function matchEngineToDemo(res: MatchResult, evidence?: ShotPresentationEvidence): DemoMatchResult & { engine: MatchResult } {
+  const events = projectShotPresentations(matchEventsToDemo(res.events), evidence);
+  const shotsLog = shotLogToDemo(res.shotsLog ?? []);
   const s = res.stats;
   return {
     homeId: '', awayId: '',

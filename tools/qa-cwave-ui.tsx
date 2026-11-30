@@ -100,7 +100,10 @@ if (xgCell) {
   const txt = xgCell.textContent ?? '';
   ok('Hücrede uydurma "—" yerine gerçek xG/maç var', /\d+\.\d{2}/.test(txt), txt);
 }
-ok('xG profil notu görünür', /Beklenen gol profili/.test(body()));
+ok('xG profil notu kayıt kapsamını, AI tahminini ve eski kayıt sınırını açıklar',
+  /xG verisi olan maçlarda/.test(body()) && /AI maçlarının xG değeri takım güçlerinden tahmin edilir/.test(body()) &&
+  /kullanıcı maçlarının değeri maç olaylarından hesaplanır/.test(body()) && /Eski kayıtlarda xG eksik olabilir/.test(body()) &&
+  /Rakip xG\/maç\*/.test(xgCell?.textContent ?? ''));
 
 // ——— StatsHub: tam lig xPTS + histogram + sezon istatistikleri ———
 await render(React.createElement(StatsHub));

@@ -69,6 +69,9 @@ function domesticLeagueOrder(tables: Record<LeagueId, TableRow[]>): string[] {
 function domesticCupRunnerUp(cup?: Cup): string | null {
   if (!cup?.champion || !cup.rounds.length) return null;
   const final = cup.rounds[cup.rounds.length - 1];
+  // Old saves may already record a champion from an earlier round. Preserve
+  // that champion, but do not invent a finalist from a non-final match.
+  if (final.name !== 'Final') return null;
   const tie = final.ties.find((item) => item.winner === cup.champion);
   if (!tie) return null;
   return tie.homeId === cup.champion ? tie.awayId : tie.homeId;

@@ -15,6 +15,7 @@ _shots/
 *.key
 
 # Tooling and OS noise
+.cache/
 .DS_Store
 Thumbs.db
 *.log

@@ -9,6 +9,7 @@ import { Crest } from '../../components/assets/Crest';
 import { StadiumArt } from '../../components/assets/Stadium';
 import { CLUBS, LEAGUES, RECOMMENDED_CLUB } from '../../data/clubs';
 import { genSquad } from '../../data/gen';
+import { startingWageBudgetB } from '../../data/clubEconomy';
 import { ERAS, MANAGER_BACKGROUNDS, DIFFICULTIES } from '../../data/meta';
 import { Career, CareerSettings, LeagueId, ManagerDraft } from '../../types';
 import { applyComfortSettings, loadLocalComfort, saveLocalComfort } from '../../utils/comfort';
@@ -46,7 +47,7 @@ export const Wizard: React.FC<{ slot: number; onDone: (c: Career) => void; onBac
   };
 
   return (
-    <div className="h-full flex flex-col safe-t safe-b">
+    <div className="h-full flex flex-col safe-t safe-b m26-safe-sides">
       <div className="px-5 pt-4 pb-2 flex items-center gap-3">
         <Btn variant="secondary" onClick={() => (step === 0 ? onBack() : setStep(step - 1))} className="!px-3">←</Btn>
         <div className="flex-1">
@@ -87,8 +88,9 @@ export const Wizard: React.FC<{ slot: number; onDone: (c: Career) => void; onBac
 const StepManager: React.FC<{ draft: ManagerDraft; setDraft: (d: ManagerDraft) => void }> = ({ draft, setDraft }) => (
   <div className="m26-in space-y-4">
     <div>
-      <label className="text-secondary text-[12px] font-bold">Menajer Adı *</label>
+      <label htmlFor="manager-name" className="text-secondary text-[12px] font-bold">Menajer Adı *</label>
       <input
+        id="manager-name"
         value={draft.name}
         onChange={(e) => setDraft({ ...draft, name: e.target.value })}
         placeholder="örn. Hasan Demir"
@@ -99,14 +101,14 @@ const StepManager: React.FC<{ draft: ManagerDraft; setDraft: (d: ManagerDraft) =
       <div className="flex items-center justify-between">
         <label className="text-secondary text-[12px] font-bold">Stilize Portre</label>
         <button onClick={() => setDraft({ ...draft, face: draft.face ? null : presetFace(draft.portrait ?? 0) })}
-          className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border ${draft.face ? 'bg-amber text-base border-amber' : 'bg-surface text-secondary border-line'}`}>
+          className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border ${draft.face ? 'bg-amber text-on-accent border-amber' : 'bg-surface text-secondary border-line'}`}>
           {draft.face ? '✓ Özel Yüz Aktif' : 'Özel Tasarla'}
         </button>
       </div>
       {!draft.face ? (
-        <div className="grid grid-cols-6 gap-2.5 mt-2">
+        <div className="grid grid-cols-4 min-[390px]:grid-cols-6 gap-1 mt-2" role="group" aria-label="Hazır portreler">
           {Array.from({ length: 6 }).map((_, i) => (
-            <button key={i} onClick={() => setDraft({ ...draft, portrait: i, face: null })} className={`min-h-touch min-w-touch rounded-full flex items-center justify-center ${draft.portrait === i ? 'ring-2 ring-amber ring-offset-2 ring-offset-base' : ''}`}>
+            <button type="button" key={i} aria-label={`Portre ${i + 1}`} aria-pressed={draft.portrait === i} onClick={() => setDraft({ ...draft, portrait: i, face: null })} className={`min-h-touch min-w-touch rounded-full flex items-center justify-center ${draft.portrait === i ? 'ring-2 ring-amber ring-offset-2 ring-offset-base' : ''}`}>
               <ManagerPortrait index={i} size={52} selected={draft.portrait === i} />
             </button>
           ))}
@@ -116,7 +118,7 @@ const StepManager: React.FC<{ draft: ManagerDraft; setDraft: (d: ManagerDraft) =
       )}
     </div>
     <div>
-      <label className="text-secondary text-[12px] font-bold">Menajer Geçmişi * <span className="text-muted font-normal">(etki yalnızca ilk sezonda —)</span></label>
+      <div className="text-secondary text-[12px] font-bold">Menajer Geçmişi * <span className="text-muted font-normal">(etki yalnızca ilk sezonda)</span></div>
       <div className="space-y-2 mt-2">
         {MANAGER_BACKGROUNDS.map((b) => (
           <Card key={b.id} onClick={() => setDraft({ ...draft, background: b.id })} className={draft.background === b.id ? 'border-amber' : ''}>
@@ -158,7 +160,7 @@ const SettingOption: React.FC<{ label: string; value: string; options: readonly 
     <div className="flex gap-1.5">
       {options.map(([v, text]) => (
         <button type="button" key={v} onClick={() => onPick(v)} aria-pressed={value === v}
-          className={`flex-1 min-w-0 min-h-touch px-1 rounded-lg text-[12px] leading-tight font-bold border transition-colors ${value === v ? 'bg-amber/15 border-amber text-amber' : 'bg-base border-line text-secondary'}`}>
+          className={`flex-1 min-w-0 min-h-touch px-1 rounded-lg text-[12px] leading-tight font-bold border ${value === v ? 'bg-amber/15 border-amber text-amber' : 'bg-base border-line text-secondary'}`}>
           {text}
         </button>
       ))}
@@ -313,9 +315,9 @@ const StepClub: React.FC<{ leagueTab: LeagueId; setLeagueTab: (l: LeagueId) => v
         ))}
       </div>
       {/* Hızlı filtre odakları */}
-      <div className="flex gap-1 overflow-x-auto no-scrollbar mb-2.5 pb-0.5">
+      <div className="flex gap-1 overflow-x-auto no-scrollbar mb-2.5 pb-0.5" role="group" aria-label="Kulüp filtreleri">
         {FILTERS.map((fl) => (
-          <button key={fl.v} onClick={() => setF(fl.v)} className={`px-2.5 py-1.5 rounded-lg text-[10.5px] font-bold border shrink-0 ${f === fl.v ? 'bg-accent text-[var(--c-on-accent)] border-transparent' : 'bg-surface text-secondary border-line'}`}>{fl.label}</button>
+          <button type="button" key={fl.v} onClick={() => setF(fl.v)} aria-pressed={f === fl.v} className={`min-h-touch px-2.5 py-1.5 rounded-lg text-[10.5px] font-bold border shrink-0 ${f === fl.v ? 'bg-accent text-on-accent border-transparent' : 'bg-surface text-secondary border-line'}`}>{fl.label}</button>
         ))}
       </div>
       <div className="text-[11.5px] text-muted mb-2 px-0.5">
@@ -327,19 +329,19 @@ const StepClub: React.FC<{ leagueTab: LeagueId; setLeagueTab: (l: LeagueId) => v
             <div className="flex items-center gap-3">
               <Crest club={c} size={44} variant="full" />
               <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-primary font-bold text-[14px] truncate">{c.name}</span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-primary font-bold text-[14px] leading-tight break-words">{c.name}</span>
                   {c.id === RECOMMENDED_CLUB && <Badge kind="ok">Başlangıç önerisi</Badge>}
                 </div>
                 <div className="text-secondary text-[11.5px] mt-0.5">{c.city} · Kuruluş {c.founded} · {c.stadium} ({(c.capacity / 1000).toFixed(0)}B)</div>
-                <div className="flex items-center gap-3 mt-1.5 text-[11px]">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-[11px]">
                   <span className="text-muted">Güç <b className="text-primary num">{c.strength}</b></span>
                   <span className="text-muted">TB <b className="text-amber num">₺{c.transferBudget}M</b></span>
-                  <span className="text-muted truncate">Hedef: <b className="text-primary">{c.boardGoal}</b></span>
+                  <span className="text-muted">Hedef: <b className="text-primary">{c.boardGoal}</b></span>
                 </div>
                 {/* v0.4.1: mini kadro özeti */}
                 {(() => { const sq = previewSquad(c); return (
-                  <div className="flex items-center gap-2 mt-1 text-[10.5px] text-muted">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-[10.5px] text-muted">
                     <span>👥 {sq.count} oyuncu</span>
                     <span>· Yaş ort. <b className="text-secondary num">{sq.avgAge}</b></span>
                     <span>· Yabancı <b className="text-secondary num">{sq.foreign}</b></span>
@@ -373,7 +375,7 @@ const StepBrief: React.FC<{ club: NonNullable<ReturnType<typeof CLUBS.find>>; dr
       {[
         ['Kadro Gücü', `${club.strength}`, ''],
         ['Transfer Bütçesi', `₺${club.transferBudget}M`, ''],
-        ['Aylık Maaş', `₺${club.wageBudget}M`, ''],
+        ['Aylık Maaş Tavanı', `₺${(startingWageBudgetB(club) / 1000).toFixed(3)}M`, ''],
       ].map(([k, v]) => (
         <div key={k} className="bg-surface rounded-xl border border-line/60 p-2.5 text-center">
           <div className="num text-amber text-[15px] font-bold">{v}</div>

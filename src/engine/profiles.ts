@@ -4,6 +4,7 @@
 import type { Player, TacticPlan, Formation, PositionGroup } from '../types';
 import {effectivePlayer} from './ratings';
 import {cohesionFactor} from './tacticsStudio';
+import { hasMatchFlowV5, hasMatchFlowV7, hasTacticsV2, type MatchRuleset } from './core/simulationInput';
 
 export interface TeamMatchProfile {
   buildUp: number;          // BuildUpScore
@@ -48,14 +49,45 @@ export function isActiveOnPitch(slot: Pick<LineupSlot, 'sentOff' | 'injured'>): 
 }
 
 /**
- * Kaleci slotu çözümü: aktif GK yoksa (sakatlık veya kırmızı kart) takımın birincil
- * kaleci slotuna döner. Böylece hiçbir koşulda bir savunmacı "kaleci" olarak seçilip
- * gol yeme/kurtarış istatistiği almaz; kurtarış mekaniği de GK reytingini kullanmaya devam eder.
+ * An outfield player without a recorded keeper rating is a much less capable
+ * emergency keeper, not a specialist with their outfield overall. This bounded
+ * estimate is a gameplay assumption, not a measured goalkeeping attribute.
  */
-export function resolveKeeper(slots: LineupSlot[]): LineupSlot | undefined {
+export function keeperAbility(slot: LineupSlot): number {
+  const { kal, gen, def, fiz, men } = slot.player.ratings;
+  if (Number.isFinite(kal)) return Math.max(0, Math.min(100, kal!));
+  if (slot.player.group === 'GK') return Math.max(0, Math.min(100, gen));
+  return Math.max(10, Math.min(45, (def + fiz + men) / 3 * 0.45));
+}
+
+/**
+ * v1–v6 retain the historical primary-GK fallback for exact replay. In v7,
+ * an unavailable keeper cannot act or accrue statistics. The designated
+ * active GK slot stays first; otherwise an active specialist is preferred,
+ * then the strongest active outfielder. Ties use lineup order. No bench
+ * player or additional persistent state is invented.
+ */
+export function resolveKeeper(slots: readonly LineupSlot[], ruleset?: MatchRuleset): LineupSlot | undefined {
   const primary = slots.find((s) => s.slotGroup === 'GK');
   const active = slots.find((s) => s.slotGroup === 'GK' && isActiveOnPitch(s));
-  return active ?? primary;
+  if (active || !hasMatchFlowV7(ruleset)) return active ?? primary;
+  const available = slots.filter(isActiveOnPitch);
+  const specialists = available.filter((slot) => slot.player.group === 'GK');
+  return (specialists.length ? specialists : available).reduce<LineupSlot | undefined>(
+    (best, slot) => !best || keeperAbility(slot) > keeperAbility(best) ? slot : best, undefined,
+  );
+}
+
+/**
+ * A temporary role view for the simulation and pitch. The original lineup and
+ * player career position remain unchanged; deriving this on every boundary
+ * automatically handles a keeper returning, a substitution or another injury.
+ */
+export function lineupWithKeeperRole(slots: LineupSlot[], ruleset?: MatchRuleset): LineupSlot[] {
+  if (!hasMatchFlowV7(ruleset)) return slots;
+  const keeper = resolveKeeper(slots, ruleset);
+  if (!keeper || keeper.slotGroup === 'GK') return slots;
+  return slots.map((slot) => slot === keeper ? { ...slot, slotGroup: 'GK' } : slot);
 }
 
 /** Kullanılabilir oyuncular (ilk 11 veya yedek havuzu → slot eşlemesi) */
@@ -124,8 +156,8 @@ export function effective(slot: LineupSlot, tacticalMod = 1, contextMod = 1): nu
 }
 
 /** §3.3 — 11 puan türetimi */
-export function teamProfile(slots: LineupSlot[], tactic: TacticPlan, ctx: { home: boolean; derby: boolean }): TeamMatchProfile {
-  const activeSlots = slots.filter(isActiveOnPitch);
+export function teamProfile(slots: LineupSlot[], tactic: TacticPlan, ctx: { home: boolean; derby: boolean; ruleset?: MatchRuleset }): TeamMatchProfile {
+  const activeSlots = lineupWithKeeperRole(slots, ctx.ruleset).filter(isActiveOnPitch);
   const eff = (s: LineupSlot) => effective(s, 1, ctx.home ? 1.02 : 0.99) // §9.1 mütevazı ev avantajı
     ;
   const byGroup = (g: PositionGroup[]) => activeSlots.filter((s) => g.includes(s.slotGroup));
@@ -161,7 +193,18 @@ export function teamProfile(slots: LineupSlot[], tactic: TacticPlan, ctx: { home
   let transition = mean([...mids, ...att], (s) => eff(s) * ((s.player.ratings.fiz * 0.4 + s.player.ratings.tek * 0.3 + s.player.ratings.men * 0.3) / 100));
   let setAtt = mean(att.slice(0, 4), (s) => eff(s) * ((s.player.ratings.att + s.player.ratings.fiz) / 180));
   let setDef = mean(defs.slice(0, 4), (s) => eff(s) * ((s.player.ratings.def + s.player.ratings.fiz) / 185));
-  const keeper = mean(gk, (s) => effective(s, 1, ctx.home ? 1.02 : 1) * (((s.player.ratings.kal ?? 50) + s.player.ratings.men) / 160));
+  const keeper = hasMatchFlowV7(ctx.ruleset)
+    ? (gk.length ? mean(gk, (s) => {
+      // Preserve the v6 team-profile fallback for an active specialist whose
+      // optional keeper rating is absent (the shot model still uses its own
+      // historical fallback). Only an outfielder needs the emergency estimate.
+      if (s.player.group === 'GK') return effective(s, 1, ctx.home ? 1.02 : 1) * (((s.player.ratings.kal ?? 50) + s.player.ratings.men) / 160);
+      const ability = keeperAbility(s);
+      const rated = s.player.ratings.kal === undefined
+        ? { ...s, player: { ...s.player, ratings: { ...s.player.ratings, kal: ability } } } : s;
+      return effective(rated, 1, ctx.home ? 1.02 : 1) * ((ability + s.player.ratings.men) / 160);
+    }) : 0)
+    : mean(gk, (s) => effective(s, 1, ctx.home ? 1.02 : 1) * (((s.player.ratings.kal ?? 50) + s.player.ratings.men) / 160));
 
   // §5.1 plan etkileri
   switch (tactic.plan) {
@@ -193,7 +236,36 @@ export function teamProfile(slots: LineupSlot[], tactic: TacticPlan, ctx: { home
   // Aynı yönlü aşırılık bedeli: yüksek pres + önde çizgi → savunma-arkası risk
   if (tactic.press === 'high' && tactic.defLine === 'high') block *= 0.95;
 
+  // Explicitly versioned: historic checkpoint inputs omit ruleset and must replay
+  // bit-for-bit. Neutral values are exactly 1; extremes trade one channel for another.
+  if (hasTacticsV2(ctx.ruleset)) {
+    const line = tri[tactic.midLine] ?? 0; // higher line contests midfield, leaves space behind
+    const distance = tri[tactic.strikerSupport] ?? 0; // low = close support, high = long separation
+    midfield *= 1 + line * 0.04 - distance * 0.025;
+    press *= 1 + line * 0.04;
+    block *= 1 - line * 0.04;
+    buildUp *= 1 - distance * 0.02;
+    centralAttack *= 1 - distance * 0.03;
+    finalThird *= 1 + distance * 0.025;
+    transition *= 1 + line * 0.015 + distance * 0.035;
+  }
+
   if (ctx.derby) { press *= 1.03; block *= 1.02; } // §9.1 derbi atmosferi (güçlendirilmemiş ince fark)
+
+  if (hasMatchFlowV5(ctx.ruleset)) {
+    // Averaging only the remaining players can hide a dismissal. A bounded
+    // shared numerical disadvantage plus a small role-specific cost makes
+    // missing players matter without making a ten-player team helpless.
+    const missing = Math.min(5, Math.max(0, 11 - activeSlots.length));
+    const inactive = slots.filter((slot) => !isActiveOnPitch(slot));
+    const missingDefence = inactive.filter((slot) => ['CB', 'FB', 'WB', 'DM'].includes(slot.slotGroup)).length;
+    const missingAttack = inactive.filter((slot) => ['AM', 'WG', 'ST'].includes(slot.slotGroup)).length;
+    const shared = 1 - missing * 0.065;
+    buildUp *= shared; midfield *= shared; wideAttack *= shared; centralAttack *= shared;
+    transition *= shared; press *= shared; setAtt *= shared; setDef *= shared;
+    block *= shared * Math.max(0.9, 1 - missingDefence * 0.02);
+    finalThird *= shared * Math.max(0.9, 1 - missingAttack * 0.02);
+  }
 
   // Dalga 4: taktiksel uyum yalnız pas/top tutma kanallarına ince etki yapar.
   // Damgasız plan (eski kayıt/AI/henüz maç oynamamış) çarpanı 1.00 olduğu için denge değişmez.

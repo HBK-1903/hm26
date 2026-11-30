@@ -171,7 +171,13 @@ try {
       data = await model(page);
       dialog = await openRoster(page);
       modalIds = await dialog.locator('[data-roster-list-id]').evaluateAll((els) => els.map((el) => el.dataset.rosterListId));
-      check(`${prefix}: eski kayıttaki çift oyuncu taktik listesinde ve maç yedeğinde tekrarlanmaz`, data.squad.length === 25 && new Set(data.squad.map((p) => p.id)).size === 24 && modalIds.length === 13 && new Set(modalIds).size === 13 && data.matchBench.length === 9 && new Set(data.matchBench).size === 9 && data.matchBench.every((id) => !data.lineup.includes(id)));
+      const duplicateId = await page.evaluate(() => window.__duplicatePlayer);
+      const rawSnapshot = JSON.parse(await page.evaluate(() => window.__rosterSnapshot()));
+      check(`${prefix}: eski kayıttaki çift oyuncu dünya kadrosunda, taktik listesinde ve maç yedeğinde tekrarlanmaz`,
+        rawSnapshot.extraSquads.denizli_yesilova.some((p) => p.id === duplicateId) &&
+        data.squad.length === 24 && new Set(data.squad.map((p) => p.id)).size === 24 && data.squad.filter((p) => p.id === duplicateId).length === 1 &&
+        modalIds.length === 13 && new Set(modalIds).size === 13 && modalIds.filter((id) => id === duplicateId).length === 1 &&
+        data.matchBench.length === 9 && new Set(data.matchBench).size === 9 && data.matchBench.every((id) => !data.lineup.includes(id)));
       await finish(dialog);
       await page.getByRole('button', { name: 'Test: Kadro', exact: true }).click();
       badges = await squadBadges(page);

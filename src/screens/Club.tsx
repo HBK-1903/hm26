@@ -1,22 +1,24 @@
 // HM26 — UI/UX §5.10 Kulüp Merkezi + §12 tesis/finans
 import { GameIcon } from '../components/icons';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useGame } from '../store/game';
 import { Card, Badge, Btn, Sheet, useToast } from '../components/ui/kit';
 import { StadiumArt } from '../components/assets/Stadium';
-import { FACILITY_TIERS } from '../data/meta';
+import { balanceM, facilityProjectQuote, matchdayGate, stadiumStatus, type FacilityKind } from '../data/clubDevelopment';
 import { archiveSummary } from '../data/history';
 import { clubById } from '../data/clubs';
 import { academyIntakeExpired, academySigningFeeM, evaluateAcademySigning } from '../data/academy';
-import { assessFfp, clubSeasonTransferTotals, normalizeClubCulture, type CultureChoice } from '../data/culture';
+import { academyCandidateForOffer } from '../data/wageBalance';
+import { FACILITY_MAINTENANCE_BIN_PER_LEVEL, monthlyClubFinance, startingWageBudgetB } from '../data/clubEconomy';
+import { assessFfp, canAffordCultureCost, clubSeasonTransferTotals, normalizeClubCulture, type CultureChoice } from '../data/culture';
 
-type FacKind = 'training' | 'health' | 'academy' | 'analysis' | 'stadium';
+type FacKind = FacilityKind;
 const FAC_META: Record<FacKind, { icon: string; name: string; effect: string }> = {
   training: { icon: 'gym', name: 'Antrenman Tesisi', effect: 'Haftalık gelişim ve forma verimliliği' },
   health: { icon: 'medical', name: 'Sağlık Tesisi', effect: 'Sakatlık riski ve toparlanma süresi' },
   academy: { icon: 'sprout', name: 'Akademi', effect: '2–6 aday sayısı ve kalite dağılımı' },
-  analysis: { icon: 'chart', name: 'Analiz Birimi', effect: 'Piyasa önerileri + rakip raporu kalitesi' },
-  stadium: { icon: 'club', name: 'Stadyum', effect: 'Kapasite, maç günü geliri, konfor' },
+  analysis: { icon: 'chart', name: 'Analiz Birimi', effect: 'Kulüp altyapısı · rapor kalitesine ek etkisi yok' },
+  stadium: { icon: 'club', name: 'Stadyum', effect: 'Kalıcı kapasite ve maç günü bilet geliri' },
 };
 
 export const ClubScreen: React.FC = () => {
@@ -26,15 +28,29 @@ export const ClubScreen: React.FC = () => {
   const [tab, setTab] = useState('genel');
   const [project, setProject] = useState<FacKind | null>(null);
   const [moveTb, setMoveTb] = useState(0); // Dalga 9: TB→maaş aktarım miktarı
+  const moveSubmitted = useRef(false); // One selection is one transaction, even on a rapid double click.
   const { show: showToast, ToastView } = useToast();
 
-  const wageUse = g.mySquad.reduce((x, p) => x + p.wage, 0) / 1000; // ₺M/ay
-  const wbExtra = g.budget?.wbExtra ?? 0;            // Dalga 9: TB'den aktarılan aylık maaş payı
-  const wageCap = c.wageBudget + wbExtra;            // efektif aylık maaş tavanı
-  const wagePct = Math.min(99, Math.round((wageUse / wageCap) * 100));
+  const wageUseB = g.mySquad.reduce((x, p) => x + p.wage, 0); // ₺ bin/ay
+  const wageUse = wageUseB / 1000;                    // ₺M/ay
+  const wbExtra = g.budget?.wbExtra ?? 0;             // Dalga 9: TB'den aktarılan aylık maaş payı
+  const wageCapB = Math.round((c.wageBudget + wbExtra) * 1000); // store ile aynı binlik tavan
+  const wageCap = wageCapB / 1000;                    // efektif aylık tavan, ₺M
+  const wageRatioRaw = wageCapB > 0 ? wageUseB / wageCapB * 100 : wageUseB > 0 ? 100 : 0;
+  const wagePct = Math.round(wageRatioRaw);
+  const wageBarPct = Math.max(0, Math.min(100, wagePct));
+  const wageHeadroomB = wageCapB - wageUseB;
+  const wagePctLabel = wageHeadroomB < 0 && wagePct === 100 ? wageRatioRaw.toFixed(2).replace('.', ',') : String(wagePct);
   const boardRequest = g.boardBudgetRequest;
   const trust = g.career.boardConfidence ?? 70;
   const projectInfo = g.career.pending.activeProject;
+  const baseClub = clubById(c.id);
+  const initialCapB = startingWageBudgetB(baseClub);
+  const leagueAllowanceB = Math.round(c.wageBudget * 1000) - initialCapB;
+  const monthlyFinance = monthlyClubFinance(baseClub, g.myLeague, g.mySquad, facilities);
+  const development = g.career.clubDevelopments?.[c.id];
+  const stadium = stadiumStatus(baseClub, development);
+  const receipts = development?.gateReceipts?.seasonNo === g.seasonNo ? development.gateReceipts : null;
   const culture = normalizeClubCulture(g.career.culture, g.career.seed, g.career.clubId, c.rivalIds ?? []);
   const seasonTransfers = g.transferLog.filter((entry) => entry.seasonNo === g.seasonNo && (entry.kind === 'in' ? entry.toClubId === c.id : entry.kind === 'out' && entry.fromClubId === c.id));
   const totals = clubSeasonTransferTotals(g.transferLog, c.id, g.seasonNo);
@@ -55,7 +71,7 @@ export const ClubScreen: React.FC = () => {
       </div>
       <div className="px-4 pb-2 flex gap-1.5 overflow-x-auto no-scrollbar">
         {([['genel', 'Genel'], ['finans', 'Finans'], ['kultur', 'Kültür'], ['tesis', 'Tesisler'], ['akademi', 'Akademi'], ['arsiv', 'Arşiv']] as const).map(([v, l]) => (
-          <button key={v} onClick={() => setTab(v)} className={`shrink-0 min-h-touch px-3 rounded-xl text-[12px] font-bold border ${tab === v ? 'bg-amber text-base border-amber' : 'bg-surface text-secondary border-line'}`}>{l}</button>
+          <button key={v} onClick={() => setTab(v)} className={`shrink-0 min-h-touch px-3 rounded-xl text-[12px] font-bold border ${tab === v ? 'bg-amber text-on-accent border-amber' : 'bg-surface text-secondary border-line'}`}>{l}</button>
         ))}
       </div>
 
@@ -74,8 +90,8 @@ export const ClubScreen: React.FC = () => {
               <p className="text-muted text-[11px] mt-2">Güven öncelikle lig hedefi, kupa, derbi ve form serisiyle değişir.</p>
             </Card>
             <div className="grid grid-cols-2 gap-2.5">
-              <Card accent="var(--c-accent)"><div className="text-muted text-[12px] uppercase tracking-[0.08em]">Transfer Bütçesi</div><div className="num text-amber text-xl font-bold mt-1">₺{(g.budget?.tb ?? c.transferBudget).toFixed(1)}M</div></Card>
-              <Card accent="var(--c-info)"><div className="text-muted text-[12px] uppercase tracking-[0.08em]">Maaş Bütçesi/ay</div><div className="num text-xl font-bold mt-1 text-info">₺{(c.wageBudget + (g.budget?.wbExtra ?? 0)).toFixed(2)}M</div></Card>
+              <Card accent="var(--c-accent)"><div className="text-muted text-[12px] uppercase tracking-[0.08em]">Transfer Bütçesi</div><div className="num text-amber text-xl font-bold mt-1">₺{(g.budget?.tb ?? c.transferBudget).toFixed(3)}M</div></Card>
+              <Card accent="var(--c-info)"><div className="text-muted text-[12px] uppercase tracking-[0.08em]">Maaş Tavanı/ay</div><div className="num text-xl font-bold mt-1 text-info">₺{(wageCapB / 1000).toFixed(3)}M</div></Card>
             </div>
             <Card>
               <div className="text-[11px] text-muted uppercase mb-1.5">Aktif Proje</div>
@@ -94,19 +110,36 @@ export const ClubScreen: React.FC = () => {
         {tab === 'finans' && (
           <div className="space-y-2.5 m26-in">
             <Card>
-              <div className="flex justify-between text-[12.5px] mb-1.5"><span className="text-primary font-semibold">Maaş Kullanımı</span><span className={`num font-bold ${wagePct > 85 ? 'text-danger' : wagePct > 70 ? 'text-warn' : 'text-ok'}`}>%{wagePct}</span></div>
-              <div className="h-2.5 bg-base rounded-full overflow-hidden"><div className={`h-full rounded-full ${wagePct > 85 ? 'bg-danger' : 'bg-ok'}`} style={{ width: `${wagePct}%` }} /></div>
-              <div className="text-muted text-[11px] mt-1.5">Kullanılan: ₺{wageUse.toFixed(2)}M / ay · Bütçe: ₺{wageCap.toFixed(2)}M{g.budget?.wbExtra ? ' (+TB aktarımı)' : ''}</div>
+              <div data-testid="wage-budget-card">
+                <div className="flex justify-between text-[12.5px] mb-1.5"><span className="text-primary font-semibold">Maaş Kullanımı</span><span data-testid="wage-usage-percent" className={`num font-bold ${wagePct > 85 || wageHeadroomB < 0 ? 'text-danger' : wagePct > 70 ? 'text-warn' : 'text-ok'}`}>%{wagePctLabel}</span></div>
+                <div role="progressbar" aria-label="Maaş bütçesi kullanımı" aria-valuemin={0} aria-valuemax={100} aria-valuenow={wageBarPct} aria-valuetext={`Yüzde ${wagePctLabel}${wageHeadroomB < 0 ? ', tavan aşıldı' : ''}`} className="h-2.5 bg-base rounded-full overflow-hidden"><div className={`h-full rounded-full ${wagePct > 85 || wageHeadroomB < 0 ? 'bg-danger' : 'bg-ok'}`} style={{ width: `${wageBarPct}%` }} /></div>
+                <div className="text-muted text-[11px] mt-1.5">Kullanılan: ₺{wageUse.toFixed(3)}M / ay · Tavan: ₺{(wageCapB / 1000).toFixed(3)}M / ay</div>
+                <div data-testid="wage-headroom" className={`text-[11.5px] mt-1 font-semibold ${wageHeadroomB < 0 ? 'text-danger' : 'text-secondary'}`}>{wageHeadroomB < 0 ? `Tavan aşımı: ₺${(-wageHeadroomB / 1000).toFixed(3)}M/ay` : `Kullanılabilir maaş alanı: ₺${(wageHeadroomB / 1000).toFixed(3)}M/ay`}</div>
+                <p className="text-muted text-[11px] mt-1.5 leading-snug">Kulüp tabanı ₺{(initialCapB / 1000).toFixed(3)}M{leagueAllowanceB > 0 ? ` · lig payı +₺${(leagueAllowanceB / 1000).toFixed(3)}M` : ''}{wbExtra ? ` · aktarım +₺${wbExtra.toFixed(3)}M` : ''} / ay. Taban, kulübün eski tavanı ile başlangıç ligindeki 22 kişilik ücret ölçeğine %18 pay eklenmiş tutardan büyük olanıdır. Terfide lig payı artabilir; düşüşte azalabilir ama tabanın altına inmez. Mevcut sözleşmeler değişmez.</p>
+              </div>
             </Card>
+            {!g.career.jobSearch && <Card>
+              <div data-testid="monthly-finance-projection">
+                <div className="text-primary text-[13px] font-bold">Aylık nakit öngörüsü</div>
+                <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 mt-2 text-[11.5px]">
+                  <span className="text-secondary">Sponsorluk</span><span className="num text-right text-ok">+₺{(monthlyFinance.sponsorB / 1000).toFixed(3)}M</span>
+                  <span className="text-secondary">Mevcut maaşlar</span><span className="num text-right text-danger">−₺{(monthlyFinance.payrollB / 1000).toFixed(3)}M</span>
+                  <span className="text-secondary">Tesisler</span><span className="num text-right text-danger">−₺{(monthlyFinance.facilitiesB / 1000).toFixed(3)}M</span>
+                  <span className="text-primary font-semibold">Tahmini aylık net</span><span className={`num text-right font-bold ${monthlyFinance.netB < 0 ? 'text-danger' : 'text-ok'}`}>{monthlyFinance.netB < 0 ? '−' : '+'}₺{(Math.abs(monthlyFinance.netB) / 1000).toFixed(3)}M</span>
+                </div>
+                <p className="text-muted text-[11px] mt-2 leading-snug">Sponsorluk, kulüp gücü başına aylık Zirve ₺28 bin, Geçit ₺18 bin, Kök ₺10 bindir. Antrenman, sağlık, akademi ve analiz için seviye başına aylık ₺{(FACILITY_MAINTENANCE_BIN_PER_LEVEL / 1000).toFixed(3)}M gider vardır; stadyum bu giderin dışındadır. Bu, mevcut kadro ve tesislerle tahmindir; bilet, ödül ve transferler ayrı işlenir. Maaş tavanı para değildir: gerçek maaşlar her 30 günde kasadan ödenir.</p>
+              </div>
+            </Card>}
             <Card className="!p-0 overflow-hidden">
-              <div className="px-4 py-2.5 border-b border-line font-display font-bold text-[13px]">Gerçekleşen sezon hareketleri</div>
-              <div className="px-4 py-1 text-[10.5px] text-muted border-b border-line/40">Yalnız kayıtlardaki gerçek kalemler; tahmini gelir kalemi gösterilmez.</div>
+              <div className="px-4 py-2.5 border-b border-line font-display font-bold text-[13px]">Mevcut durum ve sezon hareketleri</div>
+              <div className="px-4 py-1 text-[10.5px] text-muted border-b border-line/40">Maaş mevcut kadroyu, diğer satırlar kayıtlı hareketleri gösterir; bilet geliri basit doluluk modeliyle bütçeye işlenir.</div>
               {[
-                ['Aylık maaş yükü', `−₺${wageUse.toFixed(2)}M`, 'var(--c-danger)', `${g.mySquad.length} futbolcu · tavan ₺${wageCap.toFixed(2)}M`],
+                ['Mevcut aylık maaş', `−₺${wageUse.toFixed(3)}M`, 'var(--c-danger)', `${g.mySquad.length} futbolcu · tavan ₺${wageCap.toFixed(3)}M`],
                 ['Transfer harcaması', `−₺${transferSpend.toFixed(2)}M`, 'var(--c-danger)', `${seasonTransfers.filter((e) => e.kind === 'in').length} oyuncu`],
                 ['Transfer geliri', `+₺${transferIncome.toFixed(2)}M`, 'var(--c-ok)', `${seasonTransfers.filter((e) => e.kind === 'out').length} satış · paylar sonrası`],
+                ['Kaydedilen bilet geliri', receipts ? `+₺${receipts.amountM.toFixed(2)}M` : '—', 'var(--c-ok)', receipts ? `${receipts.matches} iç saha maçı · özellikten sonra kaydedilen` : 'Henüz kayıt yok; eski maçlar hesaplanmaz'],
                 ['Net transfer harcaması', `${netTransfer >= 0 ? '−' : '+'}₺${Math.abs(transferSpend - transferIncome).toFixed(2)}M`, (transferSpend - transferIncome) > 0 ? 'var(--c-warn)' : 'var(--c-ok)', 'FFP hesabına giren kalem'],
-                ['Kalan transfer bütçesi', `₺${(g.budget?.tb ?? c.transferBudget).toFixed(1)}M`, 'var(--c-special)', 'sezon içi kullanılabilir'],
+                ['Kalan transfer bütçesi', `₺${(g.budget?.tb ?? c.transferBudget).toFixed(3)}M`, 'var(--c-special)', 'sezon içi kullanılabilir'],
               ].map(([k, v, col, sub]) => (
                 <div key={k} className="flex items-center justify-between gap-3 px-4 py-2 border-b border-line/40 last:border-0">
                   <div className="min-w-0">
@@ -119,18 +152,20 @@ export const ClubScreen: React.FC = () => {
             </Card>
             <Card>
               <div className="text-primary text-[13px] font-bold">Bütçe Aktarımı: Transfer → Maaş</div>
-              <p className="text-secondary text-[12px] mt-1 leading-snug">₺1M transfer bedeli = <b className="text-amber">+₺0,05M/ay</b> maaş payı (20 ay vade dengesi). Aktarım tek yön; bankaya dönmez.</p>
+              <p className="text-secondary text-[12px] mt-1 leading-snug">Kasadan bir kez ₺1M düşülür; maaş tavanı <b className="text-amber">+₺0,05M/ay</b> artar. Aktarım geri alınmaz ve otomatik bitişi yoktur. Gerçek maaşlar kasadan ayrıca ödenir; kasada en az ₺1M bırakılır.</p>
               <div className="flex items-center gap-2 mt-2.5">
-                <input type="range" min={0} max={Math.min(5, Math.max(0, (g.budget?.tb ?? 0) - 1))} step={0.1} value={moveTb}
-                  onChange={(e) => setMoveTb(+e.target.value)} className="w-full accent-amber h-6" disabled={(g.budget?.tb ?? 0) <= 1} />
+                <input aria-label="Maaş tavanına aktarılacak transfer bütçesi" type="range" min={0} max={Math.min(5, Math.max(0, (g.budget?.tb ?? 0) - 1))} step={0.1} value={moveTb}
+                  onChange={(e) => { moveSubmitted.current = false; setMoveTb(+e.target.value); }} className="w-full accent-amber h-6" disabled={!!g.career.jobSearch || (g.budget?.tb ?? 0) <= 1} />
               </div>
               <div className="flex justify-between text-[11.5px] mt-1">
-                <span className="text-primary font-semibold">−₺{moveTb.toFixed(1)}M TB</span>
-                <span className="text-info font-bold">+₺{(moveTb * 0.05).toFixed(2)}M/ay maaş</span>
+                <span className="text-primary font-semibold">−₺{moveTb.toFixed(1)}M kasa</span>
+                <span className="text-info font-bold">+₺{(moveTb * 0.05).toFixed(3)}M/ay tavan</span>
               </div>
-              <Btn variant="amber" className="w-full mt-2 !text-[12.5px]" disabled={moveTb <= 0 || (g.budget?.tb ?? 0) < moveTb} onClick={() => {
-                g.setBudget((b) => ({ tb: Math.round((b.tb - moveTb) * 10) / 10, wbExtra: Math.round(((b.wbExtra ?? 0) + moveTb * 0.05) * 1000) / 1000 }));
-                g.setInbox((ms) => [...ms, { id: `fx-${g.career.day}-${Date.now() % 997}`, kind: 'yonetim', title: 'Bütçe aktarımı onaylandı', body: `₺${moveTb.toFixed(1)}M transfer bütçesinden aylık maaş payına +₺${(moveTb * 0.05).toFixed(2)}M aktarıldı (20 ay vade). Yeni maaş tavanı: ₺${(wageCap + moveTb * 0.05).toFixed(2)}M/ay.`, day: g.career.day, read: false }]);
+              <Btn variant="amber" className="w-full mt-2 !text-[12.5px]" disabled={!!g.career.jobSearch || moveTb <= 0 || (g.budget?.tb ?? 0) < moveTb + 1} onClick={() => {
+                if (moveSubmitted.current) return;
+                moveSubmitted.current = true;
+                const result = g.transferToWageBudget(moveTb);
+                if (!result.ok) { moveSubmitted.current = false; showToast(result.reason ?? 'Aktarım yapılamadı.', 'warn'); return; }
                 setMoveTb(0);
               }}>Aktarımı Onayla</Btn>
             </Card>
@@ -191,12 +226,13 @@ export const ClubScreen: React.FC = () => {
               return <Card accent="var(--c-warn)">
                 <div className="flex items-center justify-between gap-2"><div className="text-primary font-bold text-[14px]">{issue.headline}</div><Badge kind="warn">Karar bekliyor</Badge></div>
                 <p className="text-secondary text-[12px] leading-relaxed mt-1.5">{issue.body}</p>
-                <div className="mt-3 space-y-2">{options.map((option) => (
-                  <div key={option.choice} className="rounded-xl border border-line bg-base/60 p-2.5">
+                <div className="mt-3 space-y-2">{options.map((option) => {
+                  const affordable = canAffordCultureCost(g.budget.tb, option.cost);
+                  return <div key={option.choice} className="rounded-xl border border-line bg-base/60 p-2.5">
                     <div className="text-primary text-[12.5px] font-bold">{option.label}</div><div className="text-muted text-[11px] mt-0.5">{option.note}{option.cost > 0 ? ` · ₺${option.cost.toFixed(2)}M` : ' · Ücretsiz'}</div>
-                    <Btn variant="secondary" className="w-full mt-2 !min-h-[38px] !text-[12px]" disabled={g.budget.tb < option.cost} onClick={() => { const result = g.resolveCultureIssue(issue.id, option.choice); if (result.ok) showToast('Kulüp kültürü kararı uygulandı.', 'ok'); else showToast(result.reason ?? 'Karar uygulanamadı.', 'warn'); }}>{g.budget.tb < option.cost ? 'Bütçe yetersiz' : 'Bu kararı uygula'}</Btn>
-                  </div>
-                ))}</div>
+                    <Btn variant="secondary" className="w-full mt-2 !min-h-[38px] !text-[12px]" disabled={!affordable} onClick={() => { const result = g.resolveCultureIssue(issue.id, option.choice); if (result.ok) showToast('Kulüp kültürü kararı uygulandı.', 'ok'); else showToast(result.reason ?? 'Karar uygulanamadı.', 'warn'); }}>{affordable ? 'Bu kararı uygula' : 'Bütçe yetersiz'}</Btn>
+                  </div>;
+                })}</div>
               </Card>;
             })() : <Card className="border-dashed"><div className="text-primary font-bold text-[13px]">Bekleyen kulüp kararı yok</div><p className="text-secondary text-[12px] mt-1">Taraftar, toplum, disiplin ve mali uyum gelişmeleri kaydedildikçe burada karar seçenekleri açılır.</p></Card>}
 
@@ -212,8 +248,8 @@ export const ClubScreen: React.FC = () => {
         {tab === 'tesis' && (
           <div className="space-y-2.5 m26-in">
             {(Object.keys(FAC_META) as FacKind[]).map((k) => {
-              const lvl = k === 'stadium' ? Math.min(4, Math.round(c.capacity / 10000) + 1) : facilities[k as keyof typeof facilities];
-              const nextTier = lvl < 5 ? FACILITY_TIERS[lvl - 1] : null;
+              const quote = facilityProjectQuote(baseClub, facilities, development, k);
+              const lvl = k === 'stadium' ? stadium.level : facilities[k as keyof typeof facilities];
               const isActive = projectInfo?.kind === k;
               const anyActive = !!projectInfo;
               return (
@@ -231,15 +267,16 @@ export const ClubScreen: React.FC = () => {
                       {isActive && <Badge kind="warn">Sürüyor</Badge>}
                     </div>
                   </div>
+                  {k === 'stadium' && <div className="text-secondary text-[11px] mt-2">{stadium.capacity.toLocaleString('tr-TR')} koltuk · model bilet geliri ≈₺{matchdayGate(stadium.capacity).incomeM.toFixed(2)}M/iç saha maçı (tarafsız Miras Kupası finali hariç)</div>}
                   {isActive && <div className="mt-2 text-warn text-[12px]">“{projectInfo!.fromTo}” — bitmesine {projectInfo!.daysLeft} gün.</div>}
-                  {!isActive && nextTier && (
-                    <div className="flex items-center justify-between mt-3">
-                      <div className="text-secondary text-[12px]">₺{(k === 'stadium' ? nextTier.cost * 1.5 : nextTier.cost).toFixed(1)}M · {k === 'stadium' ? Math.round(nextTier.days * 1.5) : nextTier.days} gün · <span className="text-muted">{nextTier.note}</span></div>
-                      <Btn variant="secondary" className="!min-h-[38px] !px-3 !text-[12px]" disabled={anyActive} onClick={() => setProject(k)}>{anyActive ? 'Kilitli' : 'Proje'}</Btn>
+                  {!isActive && quote && (
+                    <div className="flex items-center justify-between mt-3 gap-2">
+                      <div className="text-secondary text-[12px]">₺{quote.costM.toFixed(2)}M · {quote.days} gün · <span className="text-muted">{quote.note}</span></div>
+                      <Btn variant="secondary" className="!min-h-[38px] !px-3 !text-[12px]" disabled={anyActive || !!g.career.jobSearch} onClick={() => setProject(k)}>{anyActive ? 'Kilitli' : 'Proje'}</Btn>
                     </div>
                   )}
-                  {!nextTier && <div className="text-ok text-[12px] mt-2">✓ Maksimum seviye</div>}
-                  {anyActive && !isActive && nextTier && <div className="text-muted text-[10.5px] mt-1.5">Aynı anda yalnızca bir proje.</div>}
+                  {!quote && <div className="text-ok text-[12px] mt-2">✓ Maksimum seviye</div>}
+                  {anyActive && !isActive && quote && <div className="text-muted text-[10.5px] mt-1.5">Aynı anda yalnızca bir proje.</div>}
                 </Card>
               );
             })}
@@ -264,27 +301,29 @@ export const ClubScreen: React.FC = () => {
                       <div className="flex items-center gap-1.5"><Badge kind={decided === intake.candidates.length ? 'ok' : 'warn'}>{decided}/{intake.candidates.length}</Badge><Badge kind={academyIntakeExpired(intake, g.career.day) ? 'danger' : 'info'}>{academyIntakeExpired(intake, g.career.day) ? 'Kapandı' : `${Math.max(0, (intake.expiresDay ?? intake.day + 10) - g.career.day)}g kaldı`}</Badge></div>
                     </div>
                     <div className="mt-2.5 space-y-2">
-                      {intake.candidates.map((p) => {
-                        const signed = intake.signed.includes(p.id);
-                        const passed = intake.passed.includes(p.id);
+                      {intake.candidates.map((savedCandidate) => {
+                        const signed = intake.signed.includes(savedCandidate.id);
+                        const passed = intake.passed.includes(savedCandidate.id);
+                        const registered = g.playerOf(savedCandidate.id);
+                        const p = registered ?? (passed || signed ? savedCandidate : academyCandidateForOffer(intake, savedCandidate, c.id, g.myLeague));
                         const expired = academyIntakeExpired(intake, g.career.day);
                         const level = intake.academyLevel ?? facilities.academy;
-                        const decision = evaluateAcademySigning({ player: p, academyLevel: level, transferBudgetM: g.budget.tb, currentMonthlyWage: wageUse * 1000, monthlyWageCap: wageCap * 1000, rosterSize: g.mySquad.length });
+                        const decision = evaluateAcademySigning({ player: p, academyLevel: level, transferBudgetM: g.budget.tb, currentMonthlyWage: wageUseB, monthlyWageCap: wageCapB, rosterSize: g.mySquad.length });
                         const fee = intake.signingFees?.[p.id] ?? academySigningFeeM(p, level);
                         return (
-                          <div key={p.id} className={`rounded-xl border px-3 py-2.5 ${signed ? 'border-ok/40 bg-ok/5' : passed ? 'border-line opacity-55' : 'border-line bg-surface'}`}>
+                          <div key={p.id} data-testid="academy-candidate" data-player-id={p.id} className={`rounded-xl border px-3 py-2.5 ${signed ? 'border-ok/40 bg-ok/5' : passed ? 'border-line opacity-55' : 'border-line bg-surface'}`}>
                             <div className="flex items-center justify-between gap-2 text-[12.5px]">
                               <span className="text-primary font-semibold truncate">{p.name} <span className="text-muted">({p.age}) · {p.group}</span></span>
                               <span className="flex gap-1 shrink-0"><Badge kind="info">GEN {p.ratings.gen}</Badge><Badge kind="ok">POT {p.potential}</Badge></span>
                             </div>
-                            <div className="text-secondary text-[12px] mt-1">Potansiyel farkı +{p.potential - p.ratings.gen} · Maaş ₺{p.wage}B/ay · Kayıt ₺{fee.toFixed(2)}M</div>
+                            <div className="text-secondary text-[12px] mt-1">Potansiyel farkı +{p.potential - p.ratings.gen} · Maaş ₺{p.wage} bin/ay · Kayıt ₺{fee.toFixed(2)}M</div>
                             {!signed && !passed && !expired && (
                               <div className="mt-2 space-y-1.5">
                                 <div className="flex gap-2">
-                                  <Btn variant="amber" disabled={!decision.ok} className="flex-1 !text-[12px]" onClick={() => { const result = g.signAcademyCandidate(p.id); if (result.ok) showToast(`${p.name} imzalandı · ₺${fee.toFixed(2)}M kayıt bedeli.`, 'ok'); else showToast(result.reason ?? 'Sözleşme başarısız.', 'warn'); }}>İmzala · ₺{fee.toFixed(2)}M</Btn>
+                                  <Btn variant="amber" disabled={!!registered || !decision.ok} className="flex-1 !text-[12px]" onClick={() => { const result = g.signAcademyCandidate(p.id); if (result.ok) showToast(`${p.name} imzalandı · ₺${fee.toFixed(2)}M kayıt bedeli.`, 'ok'); else showToast(result.reason ?? 'Sözleşme başarısız.', 'warn'); }}>İmzala · ₺{fee.toFixed(2)}M</Btn>
                                   <Btn variant="secondary" className="!text-[12px] !px-3" onClick={() => g.passAcademyCandidate(p.id)}>Pas geç</Btn>
                                 </div>
-                                {!decision.ok && <p className="text-danger text-[11.5px]" role="status">{decision.reason}</p>}
+                                {(registered || !decision.ok) && <p className="text-danger text-[11.5px]" role="status">{registered ? 'Aday zaten kayıtlı bir kadroda.' : decision.reason}</p>}
                               </div>
                             )}
                             {signed && <div className="text-ok text-[12px] mt-1.5 font-semibold">Kadroya katıldı · 4 yıl · kayıt bedeli ₺{fee.toFixed(2)}M</div>}
@@ -418,31 +457,39 @@ export const ClubScreen: React.FC = () => {
 
       <Sheet open={!!project} onClose={() => setProject(null)} title={`${project ? FAC_META[project].name : ''} Proje Onayı`}>
         {project && (() => {
-          const lvl = project === 'stadium' ? Math.min(4, Math.round(c.capacity / 10000) + 1) : facilities[project as keyof typeof facilities];
-          const t = FACILITY_TIERS[lvl - 1];
-          const stadium = project === 'stadium';
-          const cost = stadium ? t.cost * 1.5 : t.cost;
-          const days = stadium ? Math.round(t.days * 1.5) : t.days;
+          const quote = facilityProjectQuote(baseClub, facilities, development, project);
+          if (!quote) return <p className="text-secondary text-[12px]">Bu tesis zaten en yüksek seviyede.</p>;
+          const extraUpkeepB = project === 'stadium' ? 0 : FACILITY_MAINTENANCE_BIN_PER_LEVEL;
+          const projectedNetB = monthlyFinance.netB - extraUpkeepB;
+          // An indicative buffer, not a restriction or guaranteed forecast:
+          // gate receipts, prizes, transfers and future squad changes are unknown.
+          const reserveB = Math.max(0, -projectedNetB) * 3;
+          const remainingB = Math.round(balanceM(g.budget.tb - quote.costM) * 1000);
+          const lowReserve = remainingB < reserveB;
           return (
             <div className="m26-in">
               <div className="grid grid-cols-2 gap-2 mb-4">
-                <div className="bg-base rounded-xl p-3 text-center"><div className="text-muted text-[10px] uppercase">Maliyet</div><div className="num text-amber text-lg font-bold">₺{cost.toFixed(1)}M</div></div>
-                <div className="bg-base rounded-xl p-3 text-center"><div className="text-muted text-[10px] uppercase">Süre</div><div className="num text-lg font-bold text-primary">{days} gün</div></div>
+                <div className="bg-base rounded-xl p-3 text-center"><div className="text-muted text-[10px] uppercase">Maliyet</div><div className="num text-amber text-lg font-bold">₺{quote.costM.toFixed(2)}M</div></div>
+                <div className="bg-base rounded-xl p-3 text-center"><div className="text-muted text-[10px] uppercase">Süre</div><div className="num text-lg font-bold text-primary">{quote.days} gün</div></div>
               </div>
               <div className="text-secondary text-[12.5px] leading-snug mb-3">
-                <b className="text-primary">Somut etki:</b> {FAC_META[project].effect}. {lvl}→{lvl + 1} geçişi “{t.note}” getirir.
-                {project === 'health' && lvl === 3 && <div className="mt-2 text-info text-[12px]">Örnek şeffaf etki: sakatlık dönüşü %10 hızlanır, ağır sakatlık riski %4 düşer, yoğun antrenman sonrası toparlanma %6 hızlanır.</div>}
+                <b className="text-primary">Etki:</b> {FAC_META[project].effect}. Seviye {quote.level}→{quote.nextLevel}.
+                {project === 'stadium' && stadium.nextCapacity !== null && <p className="mt-2">Kapasite {stadium.capacity.toLocaleString('tr-TR')} → {stadium.nextCapacity.toLocaleString('tr-TR')}. Her seviye başlangıç kapasitesinin yaklaşık %25'ini ekler. Model: %65 doluluk, bilet ₺50; maç başına ≈₺{matchdayGate(stadium.capacity).incomeM.toFixed(2)}M → ≈₺{matchdayGate(stadium.nextCapacity).incomeM.toFixed(2)}M. Gelir maç sonucu işlendiğinde bütçeye eklenir ve ₺0,01M'ye yuvarlanır.</p>}
               </div>
-              <div className={`flex items-center gap-2 text-[12px] mb-4 ${c.transferBudget >= cost ? 'text-ok' : 'text-danger'}`}>
-                {g.budget.tb >= cost ? `✓ Bütçe yeterli (kalan ₺${(g.budget.tb - cost).toFixed(1)}M)` : '✕ Transfer bütçesi yetersiz — yönetim talebi gerekebilir.'}
+              <div data-testid="project-finance-forecast" className="bg-base rounded-xl p-3 mb-3 text-[11.5px] leading-snug">
+                <div className="text-primary font-bold">Tamamlanınca aylık öngörü</div>
+                <div className="text-secondary mt-1">Tesis gideri: ₺{(monthlyFinance.facilitiesB / 1000).toFixed(3)}M → ₺{((monthlyFinance.facilitiesB + extraUpkeepB) / 1000).toFixed(3)}M{project === 'stadium' ? ' (stadyum için ek tesis gideri yok)' : ` (ayda +₺${(extraUpkeepB / 1000).toFixed(3)}M)`}.</div>
+                <div className="text-secondary mt-1">Tahmini net: {projectedNetB < 0 ? '−' : '+'}₺{(Math.abs(projectedNetB) / 1000).toFixed(3)}M/ay · 3 aylık açık için önerilen rezerv: ₺{(reserveB / 1000).toFixed(3)}M.</div>
+                <p className="text-muted mt-1">Mevcut sponsor, kadro ve tesislerle basit tahmindir; bilet, ödül, transfer ve sonraki değişiklikler dahil değildir. Garanti veya harcama engeli değildir.</p>
+                {g.budget.tb >= quote.costM && lowReserve && <p className="text-warn font-semibold mt-1.5" role="status">Proje sonrası kasa önerilen rezervin altında kalacak; aylık giderler borca yol açabilir.</p>}
               </div>
-              <Btn variant="amber" className="w-full" disabled={g.budget.tb < cost} onClick={() => {
-                // P1 (SPEC Böl.I/3): maliyet DİNAMİK bütçeden kesilir
-                g.setBudget((b) => ({ tb: Math.round((b.tb - cost) * 10) / 10 }));
-                g.setCareer((cc) => ({ ...cc, pending: { ...cc.pending, activeProject: { kind: project, daysLeft: days, fromTo: `${FAC_META[project].name} ${lvl}→${lvl + 1}` } } }));
-                g.setInbox((ms) => [{ id: `prj-${g.career.day}-${project}`, kind: 'yonetim', title: `${FAC_META[project].name} yatırımı başladı`, body: `Seviye ${lvl}→${lvl + 1}. Maliyet: ₺${cost.toFixed(1)}M kasadan kesildi. Süre: ${days} gün.`, day: g.career.day, read: false } as never, ...ms]);
-                g.setInbox((ms) => [...ms, { id: `prj-${Date.now()}`, kind: 'yonetim', title: 'Proje başlatıldı', body: `${FAC_META[project].name} ${lvl}→${lvl + 1}: ₺${cost.toFixed(1)}M, ${days} gün. Takvim işlendi.`, day: g.career.day, read: false }]);
-                setProject(null);
+              <div className={`flex items-center gap-2 text-[12px] mb-4 ${g.budget.tb >= quote.costM ? 'text-ok' : 'text-danger'}`}>
+                {g.budget.tb >= quote.costM ? `✓ Bütçe yeterli (kalan ₺${balanceM(g.budget.tb - quote.costM).toFixed(3)}M)` : '✕ Transfer bütçesi yetersiz — yönetim talebi gerekebilir.'}
+              </div>
+              <Btn variant="amber" className="w-full" disabled={g.budget.tb < quote.costM || !!projectInfo || !!g.career.jobSearch} onClick={() => {
+                const result = g.startFacilityProject(project);
+                if (result.ok) { showToast('Proje başladı.', 'ok'); setProject(null); }
+                else showToast(result.reason ?? 'Proje başlatılamadı.', 'warn');
               }}>Başlatmayı Onayla</Btn>
             </div>
           );

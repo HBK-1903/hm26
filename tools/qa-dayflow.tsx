@@ -1,5 +1,5 @@
 // HM26 — Maç sonu akışı regresyon testi.
-// Kapsam: canlı maçta "Maçtan çık" olmaması · maç bitince röportajın yalnız kullanıcı isteğiyle açılması ·
+// Kapsam: canlı maçta güvenli ayrılma · maç bitince röportajın yalnız kullanıcı isteğiyle açılması ·
 // röportaj seçiminin kültür + inbox etkisi · reddetme yolunun kayıtsız kalması ·
 // maç sonu analizi → "Sonucu Kaydet — Ana Merkez" → Hub → "Sonraki Gün" zinciri ·
 // röportaj sonrası "Kaydet ve Günü Bitir" kısayolu (kaydet + gün ilerletme + özet sheet).
@@ -31,7 +31,7 @@ import { act } from 'react-dom/test-utils';
 import { createRoot } from 'react-dom/client';
 import { GameProvider, useGame } from '../src/store/game';
 import type { Screen } from '../src/types';
-import { applyInterviewEffect, buildPostMatchInterview, outcomeOfResult, INTERVIEW_DECLINE_ID, INTERVIEW_INBOX_TITLE } from '../src/data/interview';
+import { applyInterviewEffect, buildPostMatchInterview, buildThemedInterview, outcomeOfResult, INTERVIEW_DECLINE_ID, INTERVIEW_INBOX_TITLE } from '../src/data/interview';
 import { clubById } from '../src/data/clubs';
 const { AppShell } = await import('../src/screens/Shell');
 
@@ -60,6 +60,7 @@ const clamp100 = (v: number) => Math.max(0, Math.min(100, Math.round(v)));
 
 const checks: string[] = [];
 const ok = (cond: boolean, label: string) => checks.push(`${cond ? '✅' : '❌'} ${label}`);
+const selectedAnswers: { label: string; quote: string }[] = [];
 
 const career: any = {
   slot: 1,
@@ -97,10 +98,10 @@ async function playLiveMatch(mode: 'answer' | 'decline', endDay = false) {
   ok(await click([/Maça Başla/]), 'Canlı maç başlatıldı');
   await tick(120);
 
-  // YENİ KURAL: canlı maç sırasında "Maçtan çık" yok; manuel röportaj geçişini anlatan şerit var
-  ok(!findBtn([/Maçtan çık/], true), 'Canlı maçta "Maçtan çık" butonu YOK');
-  const liveNotice = dom.window.document.querySelector('footer [aria-live="polite"]')?.textContent ?? '';
-  ok(/düdükten sonra.*röportaja.*sen geç/i.test(liveNotice), 'Manuel röportaj geçişi bilgilendirme şeridi görünüyor');
+  // The match-day shell has an explicit, confirmation-protected exit. Until
+  // the whistle neither the interview nor its transition action is available.
+  ok(!!dom.window.document.querySelector('[aria-label="Maçtan ayrıl"]'), 'Canlı maçta bilinçli ayrılma yolu var');
+  ok(!!dom.window.document.querySelector('[data-testid="matchday-live"]') && !/Maç Sonu Röportajına Geç|Flash Röportaj/.test(body()), 'Röportaj düdükten önce açılmaz');
 
   ok(await click([/^4×$/]), '4× hız açıldı');
   let ctaSeen = false;
@@ -138,14 +139,17 @@ async function playLiveMatch(mode: 'answer' | 'decline', endDay = false) {
     const optButtons = [0, 1, 2].map((i) => dom.window.document.querySelector(`[data-testid="interview-option-${i}"]`));
     ok(optButtons.every(Boolean), 'Üç röportaj seçeneği render oldu');
     ok(!!dom.window.document.querySelector(`[data-testid="${INTERVIEW_DECLINE_ID}"]`), 'Röportajı reddetme seçeneği var');
+    const selectedLabel = optButtons[0]?.querySelector('strong')?.textContent?.trim() ?? '';
     ok(await clickTestId('interview-option-0'), 'İlk röportaj seçeneği işaretlendi');
+    const selectedQuote = (dom.window.document.querySelector('[data-testid="interview-subtitle"] p')?.textContent ?? '').trim().replace(/^“|”$/g, '');
+    selectedAnswers.push({ label: selectedLabel, quote: selectedQuote });
     ok(!!dom.window.document.querySelector('[data-testid="interview-answer"]') && !/Sonucu Kaydet — Ana Merkez/.test(body()), 'Cevap sahnede kalır, analiz kendiliğinden açılmaz');
     ok(await clickTestId('interview-continue'), 'Maç analizine kullanıcı devam etti');
   } else {
     ok(await clickTestId(INTERVIEW_DECLINE_ID), 'Röportaj reddedildi');
   }
   await tick(100);
-  ok(/Maç Sonu Analizi/.test(body()), 'Maç sonu analizi (MatchReport) açıldı');
+  ok(!!dom.window.document.querySelector('[data-testid="matchday-report"]'), 'Maç sonu analizi (MatchReport) açıldı');
 
   // analiz sekmeleri
   for (const tab of [/^İstatistik$/, /^Analiz$/, /^Karneler$/, /^Olaylar$/, /^Özet$/]) {
@@ -190,16 +194,25 @@ ok(gRef.inbox.filter((m: any) => m.title === INTERVIEW_INBOX_TITLE).length === i
   const mine = report.homeId === gRef.myClub.id ? 'home' : 'away';
   const oppId = mine === 'home' ? report.awayId : report.homeId;
   const outcome = outcomeOfResult(gRef.myClub.id, report.homeId, report.awayId, report.hg, report.ag);
-  const option = buildPostMatchInterview(outcome, clubById(oppId).short ?? clubById(oppId).name).options[0];
+  const opponent = clubById(oppId).short ?? clubById(oppId).name;
+  // The selected answer may be contextual (e.g. comeback or late goal), not
+  // the classic option for the score. Match the actual visible quote and label
+  // against the real catalogue, then independently verify its recorded effect.
+  const themes = ['comeback', 'collapse', 'derby', 'redcard', 'var', 'xg-over', 'xg-under', 'late', 'streak'] as const;
+  const options = [buildPostMatchInterview(outcome, opponent), ...themes.map((theme) => buildThemedInterview(theme, outcome, opponent))].flatMap((interview) => interview?.options ?? []);
+  const selected = selectedAnswers[0];
+  const option = options.find((candidate) => candidate.label === selected?.label && candidate.quote === selected?.quote);
+  const actualChoice = !!option && !!interviewMsg?.body.includes(`“${option.quote}”`);
   const myReds = mine === 'home' ? report.redsHome : report.redsAway;
   const isDerby = (clubById(report.homeId).rivalIds ?? []).includes(report.awayId) || (clubById(report.awayId).rivalIds ?? []).includes(report.homeId);
   // Store sırası: kırmızı kart disiplin cezası → röportaj etkisi (derbi mantığı hazırlık maçında tetiklenmez)
   const afterReds = { ...cultureBefore, discipline: clamp100(cultureBefore.discipline - (myReds ? Math.min(8, myReds * 4) : 0)) };
-  const expected = applyInterviewEffect(afterReds, option.effect);
+  const expected = applyInterviewEffect(afterReds, option?.effect ?? {});
+  ok(actualChoice, `Görünen temalı/klasik cevap ile kaydedilen gerçek söz aynı (${option?.id ?? 'bulunamadı'})`);
   ok(!isDerby, 'Hazırlık maçı derbi değil (kültür beklentisi saf röportaj etkisi)');
-  ok(gRef.career.culture.fanTrust === expected.fanTrust, `fanTrust beklenen değerde (${expected.fanTrust})`);
-  ok(gRef.career.culture.discipline === expected.discipline, `discipline beklenen değerde (${expected.discipline})`);
-  ok(gRef.career.culture.ultrasHeat === expected.ultrasHeat, `ultrasHeat beklenen değerde (${expected.ultrasHeat})`);
+  ok(actualChoice && gRef.career.culture.fanTrust === expected.fanTrust, `fanTrust beklenen değerde (${expected.fanTrust})`);
+  ok(actualChoice && gRef.career.culture.discipline === expected.discipline, `discipline beklenen değerde (${expected.discipline})`);
+  ok(actualChoice && gRef.career.culture.ultrasHeat === expected.ultrasHeat, `ultrasHeat beklenen değerde (${expected.ultrasHeat})`);
   ok(gRef.career.culture.communityTrust === cultureBefore.communityTrust, 'Röportaj topluluk güvenine dokunmadı');
 }
 

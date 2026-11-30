@@ -2,6 +2,11 @@
 .highlights { display:flex; flex-direction:column; gap:10px; min-width:0; }
 .highlights__stage { position:relative; overflow:hidden; isolation:isolate; width:100%; aspect-ratio:1.45; border-radius:16px; border:1px solid #d8bc7b66; color:#fff9ed; background:#102719 url('/assets/transfer/stadium.webp') center 48% / cover no-repeat; box-shadow:0 8px 22px #0004, inset 0 1px #fff4; }
 .highlights__stage-shade { position:absolute; inset:0; z-index:-1; background:linear-gradient(180deg,rgba(4,15,22,.9),rgba(6,20,16,.38) 38%,rgba(3,12,16,.9)); }
+/* One gentle, event-coloured frame on playback; paused and reduced modes stay still. */
+.highlights__focus { position:absolute; inset:3px; z-index:3; border:2px solid var(--highlight-tone); border-radius:13px; pointer-events:none; opacity:0; animation:highlight-focus 1.2s ease-out both paused; }
+.highlights[data-playing="true"] .highlights__focus { animation-play-state:running; }
+.highlights[data-reduce-motion="true"] .highlights__focus, html.m26-rm .highlights__focus { animation:none; opacity:0; }
+@keyframes highlight-focus { 0% { opacity:0; transform:scale(.99); } 22% { opacity:.55; } 100% { opacity:0; transform:scale(1); } }
 .highlights__topline { position:absolute; top:10px; left:12px; right:12px; display:flex; justify-content:space-between; color:#f2ce8b; font-size:8px; font-weight:900; letter-spacing:.14em; text-shadow:0 1px 5px #000; }
 .highlights__scoreboard { position:absolute; top:25px; left:10%; right:10%; display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:6px; background:#071520d9; border:1px solid #ffffff36; border-radius:10px; padding:5px 8px; box-shadow:0 3px 12px #0008; }
 .highlights__team { display:flex; align-items:center; gap:5px; min-width:0; font-size:10px; font-weight:900; }
@@ -33,4 +38,4 @@
 .highlights__timeline button { display:flex; flex-direction:column; align-items:center; justify-content:center; flex:0 0 45px; min-height:46px; border:1px solid var(--c-line); border-radius:9px; background:var(--c-surface); color:var(--c-secondary); scroll-snap-align:start; }
 .highlights__timeline button[aria-pressed="true"] { border-color:#d6ab53; color:#f0c766; background:#664e1c40; }
 .highlights__timeline b { font-size:14px; line-height:1; }.highlights__timeline span { margin-top:3px; font-size:10px; font-weight:800; }
-@media (prefers-reduced-motion:reduce) { .highlights__timeline { scroll-snap-type:none; } }
+@media (prefers-reduced-motion:reduce) { .highlights__timeline { scroll-snap-type:none; } .highlights__focus { animation:none; opacity:0; } }

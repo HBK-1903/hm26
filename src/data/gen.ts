@@ -1,6 +1,7 @@
 // HM26 — GDD §8/§16.3 uyumlu seedli üretim katmanı
 import { LeagueId, Player, PositionGroup, PlayerRatings, Club } from '../types';
 import { MALE_FIRST, SURNAME, FOREIGN_FIRST, FOREIGN_SURNAME, KEY_PLAYERS, isBlacklistedName } from './names';
+import { generatedFreeWage, generatedYouthWage, squadWageBase } from './wageBalance';
 
 // Kara listedeki gerçek futbolcu adlarını üretmeyen güvenli isim üretici (tüm üretim noktaları bunu kullanır)
 function randomFullName(rng: () => number, foreign: boolean): string {
@@ -126,9 +127,8 @@ export function genSquad(club: Club, careerSeed: number): Player[] {
       });
       const foreign = fLeft > 0 && rng() < 0.75 ? (fLeft--, true) : false;
       const potential = clamp(ratings.gen + (age <= 21 ? 8 + Math.floor(rng() * 10) : age <= 27 ? 2 + Math.floor(rng() * 5) : 0), ratings.gen, 97);
-      // Maaş: gen puanından türetilmiş basit ölçek (₺bin/ay)
-      // Bütçeye uyumlama: gen lineer taban + rütbe bonusu (genç=ucuz, yıldız=pahalı)
-      const baseWage = ratings.gen * (club.league === 'zirve' ? 1.55 : club.league === 'gecit' ? 0.5 : 0.22);
+      // Mevcut başlangıç sözleşmelerinin hesap ve RNG sırası aynen korunur.
+      const baseWage = squadWageBase(ratings.gen, club.league);
       const wage = Math.round(baseWage + (rng() - 0.5) * baseWage * 0.25);
       players.push({
         id: `${club.id}_${slot.group}_${i}`,
@@ -212,7 +212,7 @@ export function genFreeAgent(seed: number, league: LeagueId, idx: number, clubId
     side: pick(rng, group === 'WG' || group === 'FB' ? (['L', 'R'] as const) : (['C', 'ANY'] as const)),
     secondary: SECONDARY[group].slice(0, 1),
     ratings, potential: clamp(g + (age <= 21 ? 8 : 0), g, 96),
-    wage: Math.round(g ** 2 * 0.06), foreign,
+    wage: generatedFreeWage(g, league), foreign,
     form: clamp(60 + Math.round(rng() * 30), 40, 95),
     fitness: clamp(75 + Math.round(rng() * 20), 60, 98),
     sharpness: clamp(45 + Math.round(rng() * 30), 35, 90),
@@ -221,7 +221,7 @@ export function genFreeAgent(seed: number, league: LeagueId, idx: number, clubId
 }
 
 // Genç altyapı oyuncusu üretimi (emekli yerine sezon geçişinde kadroya girer)
-export function genYouthRegen(club: Club, careerSeed: number, seasonNo: number, idx: number): Player {
+export function genYouthRegen(club: Club, careerSeed: number, seasonNo: number, idx: number, league: LeagueId = club.league): Player {
   const rng = mulberry32(careerSeed + seasonNo * 7331 + idx * 131);
   const groups: PositionGroup[] = ['GK', 'CB', 'FB', 'DM', 'CM', 'AM', 'WG', 'ST'];
   const group = groups[idx % groups.length];
@@ -237,7 +237,7 @@ export function genYouthRegen(club: Club, careerSeed: number, seasonNo: number, 
     side: 'ANY', secondary: SECONDARY[group],
     ratings: { ...rr, gen: g, ...(group === 'GK' ? { kal: rr.kal } : {}) },
     potential: clamp(g + 9 + Math.floor(rng() * 9), g, 95),
-    wage: Math.round(g ** 2 * 0.05), foreign: false,
+    wage: generatedYouthWage(g, league), foreign: false,
     form: 70, fitness: 92, sharpness: 40,
     injuredDays: 0, suspendedMatches: 0, contractYears: 4,
   };
@@ -270,12 +270,12 @@ export function autoXI(players: Player[], formation: string) {
  * Kalite: regen tabanı + akademi seviyesi düzeltmesi (seviye 1 → hafif, 5 → belirgin boost).
  * Deterministik: (careerSeed, seasonNo, idx). ID'ler sezon-geçişi regenleriyle çakışmasın diye `yi_` öneki.
  */
-export function genAcademyDay(club: Club, careerSeed: number, seasonNo: number, academyLevel: number): Player[] {
+export function genAcademyDay(club: Club, careerSeed: number, seasonNo: number, academyLevel: number, league: LeagueId = club.league): Player[] {
   const lvl = Math.max(1, Math.min(5, academyLevel));
   const count = 1 + lvl; // 2..6
   const out: Player[] = [];
   for (let i = 0; i < count; i++) {
-    const base = genYouthRegen(club, careerSeed, seasonNo, i + 40); // 40 kayması: geçiş regen id alanından ayrış
+    const base = genYouthRegen(club, careerSeed, seasonNo, i + 40, league); // 40 kayması: geçiş regen id alanından ayrış
     const boost = lvl - 2; // -1..+3
     const bump = (v: number) => clamp(v + boost, 30, 95);
     const w = W[base.group];
@@ -287,7 +287,7 @@ export function genAcademyDay(club: Club, careerSeed: number, seasonNo: number, 
       id: `yi_${club.id}_s${seasonNo}_${i}`,
       ratings: { ...rr, gen: g, ...(base.group === 'GK' ? { kal: rr.kal } : {}) },
       potential: clamp(g + 8 + lvl * 2, g, 96),
-      wage: Math.round(g ** 2 * 0.05),
+      wage: generatedYouthWage(g, league),
       contractYears: 4,
     });
   }

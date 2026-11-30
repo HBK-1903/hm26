@@ -18,8 +18,9 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { GameProvider, useGame, type DemoMatchResult } from '../src/store/game';
 import { readSave, SAVE_VERSION, type SaveBlob } from '../src/store/persist';
-import { autoLineup } from '../src/engine/profiles';
+import { autoLineup, resolveKeeper } from '../src/engine/profiles';
 import { MatchSession } from '../src/engine/session';
+import { toSimulationInput } from '../src/engine/adapters/simulationInput';
 import { buildEngineInput, matchEngineToDemo, matchEventsToDemo } from '../src/engine/adapter';
 import { makeLiveCheckpoint, restoreLiveCheckpoint, type LiveMatchViewState } from '../src/engine/liveCheckpoint';
 import { aiDefaultTactic } from '../src/engine/tactics';
@@ -260,17 +261,18 @@ try {
   const replayed = restoreLiveCheckpoint(oldCheckpoint, g.seasonNo, career.clubId, fixture.day);
   check('Eski canlı maçın ham iğne girdisi değiştirilmeden deterministik tekrar açılır', replayed.getSimulationInput().riskIds?.includes(keeper.id) && replayed.getStepCount() === historicalSession.getStepCount());
 
-  // Search real deterministic matches for each rarer health/card event. Each
-  // result is tested independently against its own starting snapshot.
+  // Genuine v4 fixtures for each rare event, each tested independently from
+  // its own starting snapshot. A second yellow only carries a one-match ban;
+  // the serving regression below needs an actual direct-red three-match ban.
   const own = new Set(g.mySquad.map((p) => p.id));
-  let injuryEvidence: ReturnType<MatchSession['toResult']> | undefined;
-  let banEvidence: ReturnType<MatchSession['toResult']> | undefined;
-  for (let seed = 45500; seed < 48500 && (!injuryEvidence || !banEvidence); seed++) {
-    const result = new MatchSession(inputFor(seed)).finishNow();
-    if (!injuryEvidence && result.injuries.some((row) => own.has(row.playerId))) injuryEvidence = result;
-    if (!banEvidence && result.suspensions.some((row) => own.has(row.playerId))) banEvidence = result;
+  const injurySession = new MatchSession({ ...toSimulationInput(inputFor(45505)), ruleset: 'possession-v4' });
+  const injuryEvidence = injurySession.finishNow();
+  const banSession = new MatchSession({ ...toSimulationInput(inputFor(14541)), ruleset: 'possession-v4' });
+  const banEvidence = banSession.finishNow();
+  if (!injuryEvidence.injuries.some((row) => own.has(row.playerId)) || !banEvidence.suspensions.some((row) => own.has(row.playerId) && row.matches === 3)) {
+    throw new Error('Gerçek v4 sakatlık veya direkt kırmızı kart fikstürü değişti');
   }
-  if (!injuryEvidence || !banEvidence) throw new Error('Gerçek sakatlık veya kırmızı kart senaryosu bulunamadı');
+  check('Üç maçlık ceza gerçek direkt kırmızı kart defterine bağlıdır', banSession.getCoreEvents().some((event) => event.type === 'RED_CARD' && event.reason === 'direct' && own.has(event.playerId) && banEvidence.suspensions.some((row) => row.playerId === event.playerId && row.matches === 3)), `seed=${banEvidence.seed}`);
   const injuryReport = { ...matchEngineToDemo(injuryEvidence), homeId: fixture.homeId, awayId: fixture.awayId };
   const injuries = injuryEvidence.injuries.filter((row) => own.has(row.playerId));
   check('Hızlı maç adaptörü motorun gerçek sakatlıklarını taşır', JSON.stringify(injuryReport.injuries) === JSON.stringify(injuryEvidence.injuries), `seed=${injuryEvidence.seed}, sakat=${injuries.length}`);
@@ -314,6 +316,95 @@ try {
     check('Üç maçlık kırmızı kart cezası maçsız günlerde sabit kalır ve sonraki üç maçta çekilir', correct);
   } else check('Üç maçlık kırmızı kart cezası gerçek motorda bulunur', false);
 
+  // Exercise a real new-ruleset card as well as the frozen v4 fixtures above.
+  // The report is still passed through the normal career commit and save path.
+  await mount(stale);
+  const latestSession = new MatchSession(inputFor(46007));
+  const latestEvidence = latestSession.finishNow();
+  if (!latestEvidence.suspensions.some((row) => own.has(row.playerId))) throw new Error('Gerçek güncel kırmızı kart fikstürü değişti');
+  const latestBans = latestEvidence.suspensions.filter((row) => own.has(row.playerId));
+  const latestReds = latestSession.getCoreEvents().filter((event) => event.type === 'RED_CARD' && own.has(event.playerId));
+  const latestReport = { ...matchEngineToDemo(latestEvidence), homeId: fixture.homeId, awayId: fixture.awayId };
+  await act(async () => { g.playLeagueMatch({ ...fixture }, latestReport); });
+  check('Yeni v8 maçının gerçek kırmızı kart ve cezası kariyere aynen işlenir',
+    latestSession.getSimulationInput().ruleset === 'match-flow-v8' && latestBans.length > 0
+    && latestBans.every((ban) => latestReds.some((red) => red.type === 'RED_CARD' && red.playerId === ban.playerId
+      && ban.matches === (red.reason === 'direct' ? 3 : 1)) && g.playerOf(ban.playerId)?.suspendedMatches === ban.matches),
+    `seed=${latestEvidence.seed}, kart=${latestReds.length}, ceza=${latestBans.length}`);
+  await act(async () => { await g.saveNow(); });
+  await mount((await readSave(career.slot))!.blob);
+  check('Yeni v8 kırmızı kart cezaları kayıt yeniden açılınca korunur', latestBans.every((ban) => g.playerOf(ban.playerId)?.suspendedMatches === ban.matches));
+
+  // Find two natural injury cases: an outfielder who both saves and concedes,
+  // and another who saves without conceding. The latter must not earn a
+  // goalkeeper clean sheet. No player, injury, shot or result is injected.
+  await mount(stale);
+  type KeeperCase = { session: MatchSession; original: string; temporary: string; seed: number; saves: number; goals: number };
+  let concededCase: KeeperCase | undefined, zeroCase: KeeperCase | undefined;
+  for (let seed = 85000; seed < 85500 && (!concededCase || !zeroCase); seed++) {
+    const candidate = new MatchSession(inputFor(seed));
+    const original = candidate.getSlots(side).find((slot) => slot.slotGroup === 'GK')?.player.id;
+    if (!original) continue;
+    while (!candidate.done) {
+      const slots = candidate.getSlots(side);
+      const absent = slots.some((slot) => slot.player.id === original && slot.injured);
+      const temp = absent ? resolveKeeper(slots, 'match-flow-v7') : undefined;
+      const count = candidate.getCoreEvents().length;
+      candidate.step();
+      const fresh = candidate.getCoreEvents().slice(count);
+      if (!temp || temp.player.id === original || temp.player.group === 'GK') continue;
+      const shotIds = fresh.filter((event) => event.type === 'SHOT' && event.side !== side && event.goalkeeperId === temp.player.id)
+        .map((event) => event.type === 'SHOT' ? event.shotId : '');
+      if (!fresh.some((event) => event.type === 'SHOT_RESOLVED' && event.outcome === 'save' && shotIds.includes(event.shotId))) continue;
+      candidate.finishNow();
+      const facts = candidate.getCoreEvents();
+      const allShots = facts.filter((event) => event.type === 'SHOT' && event.side !== side
+        && event.goalkeeperId === temp.player.id && event.keeperOfRecordId === temp.player.id)
+        .map((event) => event.type === 'SHOT' ? event.shotId : '');
+      const saves = facts.filter((event) => event.type === 'SHOT_RESOLVED' && event.outcome === 'save'
+        && event.goalkeeperId === temp.player.id && event.keeperOfRecordId === temp.player.id && allShots.includes(event.shotId)).length;
+      const goals = facts.filter((event) => event.type === 'GOAL_CONFIRMED' && allShots.includes(event.shotId)).length;
+      const found = { session: candidate, original, temporary: temp.player.id, seed, saves, goals };
+      if (saves && goals && !concededCase) concededCase = found;
+      if (saves && !goals && !zeroCase) zeroCase = found;
+      break;
+    }
+  }
+  if (!concededCase || !zeroCase) throw new Error('Gerçek geçici kaleci kurtarış/gol ve sıfır gol örnekleri bulunamadı');
+  const keeperResult = concededCase.session.toResult();
+  const originalRow = keeperResult.stats.playerRows[concededCase.original], temporaryRow = keeperResult.stats.playerRows[concededCase.temporary];
+  const keeperReport = { ...matchEngineToDemo(keeperResult), homeId: fixture.homeId, awayId: fixture.awayId };
+  const keeperBeforeStats = g.playerStats ?? {};
+  const previous = (id: string, field: 'saves' | 'conceded' | 'cleanSheets') => keeperBeforeStats[id]?.[field] ?? 0;
+  await act(async () => { g.playLeagueMatch({ ...fixture }, keeperReport); });
+  check('Gerçek geçici kalecinin kurtarış ve yediği gol olguları kendi kariyer satırına yazılır',
+    temporaryRow.posGroup !== 'GK' && concededCase.saves > 0 && concededCase.goals > 0
+    && temporaryRow.saves === concededCase.saves && temporaryRow.conceded === concededCase.goals
+    && g.playerStats?.[concededCase.temporary]?.saves === previous(concededCase.temporary, 'saves') + temporaryRow.saves
+    && g.playerStats?.[concededCase.temporary]?.conceded === previous(concededCase.temporary, 'conceded') + temporaryRow.conceded
+    && g.playerStats?.[concededCase.original]?.saves === previous(concededCase.original, 'saves') + originalRow.saves
+    && g.playerStats?.[concededCase.original]?.conceded === previous(concededCase.original, 'conceded') + originalRow.conceded,
+    `seed=${concededCase.seed}, kurtarış=${concededCase.saves}, gol=${concededCase.goals}`);
+  await act(async () => { await g.saveNow(); });
+  await mount((await readSave(career.slot))!.blob);
+  check('Geçici ve asıl kalecinin gerçek toplamları kayıt yeniden açılınca korunur',
+    g.playerStats?.[concededCase.temporary]?.saves === previous(concededCase.temporary, 'saves') + temporaryRow.saves
+    && g.playerStats?.[concededCase.temporary]?.conceded === previous(concededCase.temporary, 'conceded') + temporaryRow.conceded
+    && g.playerStats?.[concededCase.original]?.saves === previous(concededCase.original, 'saves') + originalRow.saves
+    && g.playerStats?.[concededCase.original]?.conceded === previous(concededCase.original, 'conceded') + originalRow.conceded);
+
+  await mount(stale);
+  const zeroResult = zeroCase.session.toResult(), zeroRow = zeroResult.stats.playerRows[zeroCase.temporary];
+  const previousCleanSheets = g.playerStats?.[zeroCase.temporary]?.cleanSheets ?? 0;
+  await act(async () => { g.playLeagueMatch({ ...fixture }, { ...matchEngineToDemo(zeroResult), homeId: fixture.homeId, awayId: fixture.awayId }); });
+  check('Gol yemeden gerçek kurtarış yapan geçici saha kalecisine clean sheet uydurulmaz',
+    zeroRow.posGroup !== 'GK' && zeroCase.saves > 0 && zeroCase.goals === 0 && zeroRow.conceded === 0
+    && zeroRow.saves === zeroCase.saves && (g.playerStats?.[zeroCase.temporary]?.cleanSheets ?? 0) === previousCleanSheets,
+    `seed=${zeroCase.seed}, kurtarış=${zeroCase.saves}`);
+  await act(async () => { await g.saveNow(); });
+  await mount((await readSave(career.slot))!.blob);
+  check('Geçici saha kalecisine yazılmayan clean sheet yeniden açılışta da yoktur',
+    (g.playerStats?.[zeroCase.temporary]?.cleanSheets ?? 0) === previousCleanSheets);
 
 } catch (error) { failed++; console.error('❌', error); }
 finally { await act(async () => root.unmount()); dom.window.close(); }

@@ -63,6 +63,13 @@ for (const baseDemand of [1, 20, 99, 100, 108, 250, 1000]) for (let seed = 0; se
 }
 check('Oyuncu: kararlı, ücret beklentisinde toplam en fazla %3 indirim', playerBounded && playerStable && playerDiscountHits > 0, `indirim=${playerDiscountHits}`);
 check('Oyuncu: aynı üslup yeniden indirim üretmez; seçenek ipuçları doğru', playerRepeat && playerHints);
+let demandStableAcrossOffers = true;
+for (let seed = 0; seed < 200; seed++) for (const tone of ['calm', 'witty', 'firm'] as TransferTone[]) {
+  const base = { baseDemand: 250, usedDiscount: 0, tone, alreadyTried: false, seed, day: 3, playerId: 'scene-test' };
+  const demands = [100, 200, 250, 300].map((offeredWage) => respondToPlayerWithTone({ ...base, offeredWage }).demand);
+  demandStableAcrossOffers &&= demands.every((demand) => demand === demands[0]);
+}
+check('Oyuncu aynı koşul ve üslupta yalnız teklif edilen maaş değişti diye beklentisini rastgele değiştirmez', demandStableAcrossOffers);
 
 const ids = new Set(ALL_TRANSFER_VOICES.map((line) => line.id));
 const filesExist = ALL_TRANSFER_VOICES.every((line) => existsSync(resolve('public', `.${line.src}`)) && statSync(resolve('public', `.${line.src}`)).size > 1000 && line.text.length > 10);

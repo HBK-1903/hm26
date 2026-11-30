@@ -22,6 +22,15 @@
           const themeMeta = document.querySelector('meta[name="theme-color"]');
           if (themeMeta) themeMeta.content = dark ? '#091521' : '#FAF5EA';
         } catch { /* first paint remains the accessible paper theme */ }
+        try {
+          const comfort = JSON.parse(localStorage.getItem('manager26-comfort') || 'null');
+          if (comfort && ['kucuk', 'normal', 'buyuk'].includes(comfort.textSize)) {
+            const root = document.documentElement;
+            root.dataset.textSize = comfort.textSize;
+            root.classList.toggle('m26-hc', !!comfort.highContrast);
+            root.classList.toggle('m26-rm', !!comfort.reduceMotion);
+          }
+        } catch { /* invalid or inaccessible preferences leave the defaults */ }
       })();
     </script>
 

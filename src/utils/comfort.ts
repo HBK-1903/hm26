@@ -16,10 +16,26 @@ function resolveAuto(): ResolvedTheme {
   catch { return 'light'; }
 }
 
+let transitionFrame: number | undefined;
+function suppressPaletteTransition(root: HTMLElement): void {
+  if (typeof window.requestAnimationFrame !== 'function') return;
+  if (transitionFrame !== undefined) window.cancelAnimationFrame(transitionFrame);
+  root.classList.add('m26-theme-switching');
+  // Keep color transitions disabled through a paint, including React's update
+  // to the selected control. Cancel the pending frame on rapid theme changes.
+  transitionFrame = window.requestAnimationFrame(() => {
+    transitionFrame = window.requestAnimationFrame(() => {
+      root.classList.remove('m26-theme-switching');
+      transitionFrame = undefined;
+    });
+  });
+}
+
 export function applyTheme(pref: ThemePref): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
   const t = pref === 'auto' ? resolveAuto() : pref;
+  if (root.dataset.theme !== t) suppressPaletteTransition(root);
   root.classList.toggle('m26-dark', t === 'dark');
   root.classList.toggle('m26-light', t === 'light');
   root.dataset.theme = t;
@@ -44,7 +60,7 @@ try {
   else media.addListener(syncSystemTheme);
 } catch { /* boş */ }
 
-export function applyComfortSettings(s: CareerSettings): void {
+export function applyComfortSettings(s: Pick<CareerSettings, 'textSize' | 'highContrast' | 'reduceMotion'>): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
   root.dataset.textSize = s.textSize;
@@ -63,7 +79,9 @@ export function loadLocalComfort(): Pick<CareerSettings, 'textSize' | 'highContr
     const v = localStorage.getItem(KEY);
     if (!v) return null;
     const d = JSON.parse(v);
-    if (typeof d.textSize === 'string') return { textSize: d.textSize, highContrast: !!d.highContrast, reduceMotion: !!d.reduceMotion };
+    if (d && (d.textSize === 'kucuk' || d.textSize === 'normal' || d.textSize === 'buyuk')) {
+      return { textSize: d.textSize, highContrast: !!d.highContrast, reduceMotion: !!d.reduceMotion };
+    }
     return null;
   } catch { return null; }
 }

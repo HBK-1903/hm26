@@ -25,7 +25,7 @@ export class ScreenBoundary extends React.Component<Props, State> {
           <p className="text-secondary text-[12px] mt-1">{(this.state.err as Error).message?.slice(0, 80)}</p>
           <button
             onClick={() => { this.setState({ err: null }); this.props.onBackToHub?.(); }}
-            className="mt-4 min-h-touch px-4 rounded-xl bg-amber text-base font-bold text-[13px]"
+            className="mt-4 min-h-touch px-4 rounded-xl bg-amber text-on-accent font-bold text-[13px]"
           >
             ← Ana Merkez'e dön
           </button>

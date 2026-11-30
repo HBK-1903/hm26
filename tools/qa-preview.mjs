@@ -1,4 +1,22 @@
 import { spawn } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+/** Verify a reachable preview is serving this build, not another app/build. */
+export async function checkQaPreviewBuild(root, origin, timeoutMs = 1200) {
+  for (const [urlPath, localPath] of [['/', 'index.html'], ['/sw.js', 'sw.js']]) {
+    let response;
+    try { response = await fetch(new URL(urlPath, origin), { signal: AbortSignal.timeout(timeoutMs), cache: 'no-store' }); }
+    catch (error) { return { ok: false, reachable: false, reason: `Preview unavailable: ${error.message}` }; }
+    if (!response.ok) return { ok: false, reachable: true, reason: `${urlPath}: HTTP ${response.status}` };
+    try {
+      const expected = await readFile(join(root, 'dist', localPath));
+      const actual = Buffer.from(await response.arrayBuffer());
+      if (!actual.equals(expected)) return { ok: false, reachable: true, reason: `${urlPath} differs from dist/${localPath}` };
+    } catch (error) { return { ok: false, reachable: true, reason: `${urlPath}: ${error.message}` }; }
+  }
+  return { ok: true, reachable: true, reason: '' };
+}
 
 /** Start Vite directly, so the runner owns the actual listening process. */
 export function startQaPreview(root, port = 4173) {

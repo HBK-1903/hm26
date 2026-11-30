@@ -54,6 +54,37 @@ const club = CLUBS[0];
 }
 
 {
+  const original = createClubCulture(140005, club.id);
+  const snapshot = JSON.stringify(original);
+  const freeChoices = [
+    ['discipline', 'stand_by'], ['scandal', 'stand_by'], ['community', 'defer'],
+    ['ultras', 'firm_statement'], ['ffp', 'appeal'],
+  ] as const;
+  const balances = [-2.250123, -0.001, 0, 0.000123, 0.2];
+  const freeResults = freeChoices.flatMap(([kind, choice]) => balances.map((transferBudgetM) => ({
+    kind, choice, transferBudgetM,
+    result: resolveCultureChoice({ culture: original, kind, choice, transferBudgetM, seasonNo: 2, day: 30 }),
+  })));
+  check('All five free culture choices work in debt and preserve the exact balance', freeResults.every(({ transferBudgetM, result }) => result.ok
+    && result.budget === transferBudgetM) && JSON.stringify(original) === snapshot,
+    `${freeResults.filter(({ transferBudgetM, result }) => result.ok && result.budget === transferBudgetM).length}/${freeResults.length}; original unchanged=${JSON.stringify(original) === snapshot}`);
+
+  const paidChoices = [
+    ['discipline', 'apologize', 0.08], ['scandal', 'apologize', 0.12], ['community', 'open_day', 0.12],
+    ['ultras', 'meet_ultras', 0.10], ['ffp', 'audit', 0.15],
+  ] as const;
+  const paidResults = paidChoices.map(([kind, choice, cost]) => {
+    const attempt = (transferBudgetM: number) => resolveCultureChoice({ culture: original, kind, choice, transferBudgetM, seasonNo: 2, day: 30 });
+    return { kind, debt: attempt(-0.001), zero: attempt(0), short: attempt(cost - 0.001), exact: attempt(cost) };
+  });
+  const invalidInDebt = resolveCultureChoice({ culture: original, kind: 'community', choice: 'appeal', transferBudgetM: -1, seasonNo: 2, day: 30 });
+  check('Paid choices reject debt and insufficient cash, accept exact cost, and invalid free choices still fail',
+    paidResults.every(({ debt, zero, short, exact }) => !debt.ok && !zero.ok && !short.ok && exact.ok && exact.budget === 0)
+    && !invalidInDebt.ok && /geçerli değil/.test(invalidInDebt.reason ?? ''),
+    `${paidResults.filter(({ debt, zero, short, exact }) => !debt.ok && !zero.ok && !short.ok && exact.ok && exact.budget === 0).length}/${paidResults.length}; invalid=${invalidInDebt.ok}`);
+}
+
+{
   const culture: OffPitchCulture = { ...createClubCulture(140004, club.id), discipline: 90, communityTrust: 90, fanTrust: 88, ultrasHeat: 20 };
   const first = addSeasonCultureHonors(culture, 1, 300);
   const repeated = addSeasonCultureHonors(first, 2, 600);

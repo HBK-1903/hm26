@@ -1,11 +1,14 @@
 // HM26 E2E — Yuva kartı silme özelliği: ⋯ menü balonlanma fixi + görünür 🗑 + iki aşamalı onay + lastActive temizliği
 import { chromium } from 'playwright';
+import { waitForCareerSave } from './qa-browser-save.mjs';
 const BASE = process.env.HM26_BASE_URL ?? 'http://localhost:4173';
 let failures = 0;
 const ok = (n, c, x = '') => { console.log((c ? '✅ ' : '❌ ') + n + (x ? ` | ${x}` : '')); if (!c) failures++; };
-const browser = await chromium.launch();
+const executablePath = process.env.HM26_CHROMIUM;
+const browser = await chromium.launch(executablePath ? { executablePath, args: ['--no-sandbox', '--single-process', '--no-zygote', '--disable-gpu', '--disable-dev-shm-usage'] } : {});
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'tr' });
-page.on('pageerror', (e) => console.log('   PAGEERROR:', String(e).slice(0, 160)));
+const pageErrors = [];
+page.on('pageerror', (e) => { pageErrors.push(String(e)); console.log('   PAGEERROR:', String(e).slice(0, 160)); });
 
 try {
   // kariyer kur
@@ -18,13 +21,15 @@ try {
   await page.getByText('Denizli Yeşilova').first().click({ force: true });
   await page.getByRole('button', { name: /Kulüp Brifingine Git/ }).first().click({ force: true });
   await page.getByRole('button', { name: /Kariyeri Başlat/ }).first().click({ force: true, timeout: 8000 });
-  await page.waitForSelector('text=/Time|MERKEZ|Merkez/', { timeout: 8000 }).catch(() => {});
-  await page.waitForTimeout(600);
-  ok('kariyer kuruldu', true);
+  await page.waitForSelector('text=/Time|MERKEZ|Merkez/', { timeout: 12000 });
+  // The wizard can finish before IndexedDB commits. Reload only after the
+  // expected new career is durable, not after an arbitrary sleep or stale save.
+  await waitForCareerSave(page, 'Silme Testi');
+  ok('kariyer kuruldu ve doğru kayıt IndexedDB’ye yazıldı', true);
 
   // reload → splash → yuvalar
   await page.reload({ waitUntil: 'networkidle' });
-  await page.waitForTimeout(700);
+  await page.getByRole('button', { name: /Devam Et —/ }).waitFor({ state: 'visible', timeout: 12000 });
   const quick = await page.getByRole('button', { name: /Devam Et —/ }).count();
   ok('splash hızlı devam rozeti var (silmeden önce)', quick === 1);
   // Eski sürümlerin sabit etiketini çok sezonlu bir kayıtla canlandır: sadece geçici test DB'si.
@@ -40,12 +45,14 @@ try {
       const req = store.get(1);
       req.onsuccess = () => {
         const record = req.result;
+        if (!record?.blob || !record?.meta) { tx.abort(); return; }
         record.blob.seasonNo = 3;
         record.meta.season = '2026–27';
         store.put(record);
       };
       tx.oncomplete = resolve;
       tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error ?? new Error('Test kaydı bulunamadı veya işlem iptal edildi'));
     });
     db.close();
   });
@@ -93,6 +100,7 @@ try {
   await page.waitForTimeout(800);
   const quickAfter = await page.getByRole('button', { name: /Devam Et —/ }).count();
   ok('silinen aktif yuvanın hızlı-devam hayaleti yok', quickAfter === 0);
+  ok('tarayıcıda yakalanmamış uygulama hatası yok', pageErrors.length === 0, pageErrors.join(' | '));
 
   console.log(failures ? `\nSONUÇ: ${failures} BAŞARISIZ` : '\nSONUÇ: YUVA SİLME TAMAM');
 } catch (e) {

@@ -4,20 +4,24 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Tema tokenları: CSS var üzerinden — yön A "Spor Gazetesi" varsayılan (m26-light), m26-dark korunur
-        base: 'var(--c-base)',
-        surface: 'var(--c-surface)',
-        elevated: 'var(--c-elevated)',
-        line: 'var(--c-line)',
-        primary: 'var(--c-primary)',
-        secondary: 'var(--c-secondary)',
-        muted: 'var(--c-muted)',
-        amber: 'var(--c-accent)',
-        ok: 'var(--c-ok)',
-        warn: 'var(--c-warn)',
-        danger: 'var(--c-danger)',
-        info: 'var(--c-info)',
-        special: 'var(--c-special)',
+        // The channel tokens also support Tailwind opacity modifiers (bg-amber/10,
+        // border-line/60, gradients, etc.) in both themes and high contrast.
+        base: 'rgb(var(--c-base-rgb) / <alpha-value>)',
+        surface: 'rgb(var(--c-surface-rgb) / <alpha-value>)',
+        elevated: 'rgb(var(--c-elevated-rgb) / <alpha-value>)',
+        line: 'rgb(var(--c-line-rgb) / <alpha-value>)',
+        primary: 'rgb(var(--c-primary-rgb) / <alpha-value>)',
+        ink: 'rgb(var(--c-primary-rgb) / <alpha-value>)',
+        secondary: 'rgb(var(--c-secondary-rgb) / <alpha-value>)',
+        muted: 'rgb(var(--c-muted-rgb) / <alpha-value>)',
+        amber: 'rgb(var(--c-accent-rgb) / <alpha-value>)',
+        accent: 'rgb(var(--c-accent-rgb) / <alpha-value>)',
+        'on-accent': 'var(--c-on-accent)',
+        ok: 'rgb(var(--c-ok-rgb) / <alpha-value>)',
+        warn: 'rgb(var(--c-warn-rgb) / <alpha-value>)',
+        danger: 'rgb(var(--c-danger-rgb) / <alpha-value>)',
+        info: 'rgb(var(--c-info-rgb) / <alpha-value>)',
+        special: 'rgb(var(--c-special-rgb) / <alpha-value>)',
       },
       fontFamily: {
         display: ['Georgia', 'Times New Roman', 'serif'],

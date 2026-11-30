@@ -2,8 +2,33 @@
 import type { SellOnClause } from '../types';
 
 export type SellOnClauses = Record<string, SellOnClause[]>;
+export type TransferPlayerStatus = 'rotasyon' | 'ilk11' | 'yildiz';
+export type TransferContractYears = 2 | 3 | 4 | 5;
+
+const STATUS_MUL: Record<TransferPlayerStatus, number> = { rotasyon: 0.95, ilk11: 1.08, yildiz: 1.22 };
+const YEAR_MUL: Record<TransferContractYears, number> = { 2: 1.10, 3: 1, 4: 0.97, 5: 0.95 };
+
+export const defaultTransferStatus = (gen: number): TransferPlayerStatus => gen >= 72 ? 'yildiz' : 'ilk11';
+
+/** The existing negotiation multipliers, applied to a monthly ₺ bin reference. */
+export function transferWageDemand(referenceWage: number, status: TransferPlayerStatus, years: TransferContractYears, leaked = false): number {
+  return Math.round(referenceWage * STATUS_MUL[status] * YEAR_MUL[years] * (leaked ? 1.05 : 1));
+}
+
+/** A lower offer must remain possible: rotation/long terms and dialogue can
+ * put the actual demand below the prior wage. Offers are whole ₺ thousand. */
+export function transferWageRange(referenceWage: number): { min: number; max: number } {
+  return { min: Math.max(0, Math.floor(referenceWage * 0.75)), max: Math.max(1, Math.ceil(referenceWage * 2.5)) };
+}
 
 const roundMoney = (value: number) => Math.round(value * 100) / 100;
+
+/** Show the ledger's full thousandth-million precision when needed, without
+ * adding a distracting trailing zero to ordinary hundredth-million fees. */
+export function formatTransferMoney(amount: number): string {
+  const units = Number.isFinite(amount) ? Math.round(amount * 1000) : 0;
+  return `₺${(units / 1000).toFixed(units % 10 === 0 ? 2 : 3)}M`;
+}
 
 export function normalizeSellOnClauses(value: unknown): SellOnClauses {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
@@ -37,18 +62,33 @@ export interface SellOnSettlement {
   payouts: { clubId: string; pct: number; amount: number }[];
 }
 
-/** Sell-on is paid from the gross resale fee; combined clauses are capped at 50%. */
+/** Sell-on comes from the gross cash fee; combined obligations are capped at 50%.
+ * The career ledger uses thousandths of a million. Allocate those units by
+ * largest remainder instead of rounding each beneficiary independently: the
+ * latter can pay more than the entire fee on small multi-clause transfers. */
 export function calculateSellOnSettlement(grossFee: number, clauses: SellOnClause[] = []): SellOnSettlement {
   const valid = normalizeSellOnClauses({ player: clauses }).player ?? [];
   const requestedPct = valid.reduce((sum, row) => sum + row.pct, 0);
   const scale = requestedPct > 50 ? 50 / requestedPct : 1;
-  const payouts = valid.map((row) => ({
+  const grossUnits = Number.isFinite(grossFee) ? Math.max(0, Math.round(grossFee * 1000)) : 0;
+  const shares = valid.map((row, index) => {
+    const exact = grossUnits * row.pct * scale / 100;
+    const units = Math.floor(exact + 1e-9);
+    return { index, exact, units };
+  });
+  // Round down the aggregate so even the smallest sale cannot exceed the cap.
+  const totalUnits = Math.min(grossUnits, Math.floor(grossUnits * Math.min(requestedPct, 50) / 100 + 1e-9));
+  let remainder = Math.max(0, totalUnits - shares.reduce((sum, row) => sum + row.units, 0));
+  for (const row of [...shares].sort((a, b) => (b.exact - b.units) - (a.exact - a.units) || a.index - b.index)) {
+    if (!remainder) break;
+    row.units++; remainder--;
+  }
+  const payouts = valid.map((row, index) => ({
     clubId: row.beneficiaryClubId,
     pct: roundMoney(row.pct * scale),
-    amount: roundMoney(Math.max(0, grossFee) * row.pct * scale / 100),
+    amount: shares[index].units / 1000,
   }));
-  const totalPaid = roundMoney(payouts.reduce((sum, row) => sum + row.amount, 0));
-  return { retainedFee: roundMoney(Math.max(0, grossFee) - totalPaid), totalPaid, payouts };
+  return { retainedFee: (grossUnits - totalUnits) / 1000, totalPaid: totalUnits / 1000, payouts };
 }
 
 export interface SellerResponse {

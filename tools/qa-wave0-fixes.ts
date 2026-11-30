@@ -1,6 +1,6 @@
 // HM26 — Dalga 0 düzeltmeleri QA:
 // 1) İsim kara listesi (Modric ve gerçek futbolcu adları üretilmez)
-// 2) Kaleci sakatlık/kırmızı kart: gol yeme/kurtarış asla savunmacıya yazılmaz
+// 2) Kaleci sakatlık/kırmızı kart: yalnız sahadaki geçici kaleciye doğru istatistik yazılır
 // 3) Maaş bütçesi dengelemeleri yalnız hedef kulüplerde
 // 4) Ortak dünya tarihçesi: 2025 demiri, tek sezonluk lig geçişleri, sıra benzersizliği, determinizm
 // Çalıştırma: npx tsx tools/qa-wave0-fixes.ts
@@ -61,52 +61,43 @@ function buildSession(seed: number) {
 }
 
 {
-  let outfieldConceded = 0;
-  let outfieldSaves = 0;
-  let gkConcededMismatch = 0;
-  let sessionsChecked = 0;
+  let outfieldConceded = 0, outfieldSaves = 0, offKeeperLeaks = 0, totalsMismatch = 0;
   for (let seed = 1; seed <= 24; seed++) {
     const session = buildSession(seed * 37);
-    // Her iki takımın kalecisini maç başlamadan saha dışına it (sakatlık + kırmızı kart karışık)
+    const originalKeepers: string[] = [];
+    // Rare-state fault injection only: the public getSlots() is detached.
     for (const side of ['home', 'away'] as const) {
-      // Deliberate rare-state fault injection; the public getSlots() is a detached view.
       const core = (session as unknown as { core: { homeLine: { slots: import('../src/engine/profiles').LineupSlot[] }; awayLine: { slots: import('../src/engine/profiles').LineupSlot[] } } }).core;
       const gk = (side === 'home' ? core.homeLine.slots : core.awayLine.slots).find((s) => s.slotGroup === 'GK');
       if (!gk) continue;
-      if (seed % 2 === 0) gk.injured = true;
-      else gk.sentOff = true;
+      originalKeepers.push(gk.player.id);
+      if (seed % 2 === 0) gk.injured = true; else gk.sentOff = true;
     }
-    session.finishNow();
-    const res = session.toResult();
-    sessionsChecked++;
-    for (const [pid, row] of Object.entries(res.stats.playerRows)) {
-      if (row.posGroup !== 'GK') {
-        if ((row.conceded ?? 0) > 0) outfieldConceded++;
-        if (row.saves > 0) outfieldSaves++;
-      }
-    }
-    // Takımın yediği gol sayısı ile GK satırlarındaki conceded toplamı örtüşmeli
-    const gkRows = Object.values(res.stats.playerRows).filter((r) => r.posGroup === 'GK');
-    const concededTotal = gkRows.reduce((sum, r) => sum + (r.conceded ?? 0), 0);
-    if (concededTotal !== res.stats.hg + res.stats.ag) gkConcededMismatch++;
+    const res = session.finishNow();
+    offKeeperLeaks += originalKeepers.filter((id) => res.stats.playerRows[id].conceded || res.stats.playerRows[id].saves).length;
+    const rows = Object.values(res.stats.playerRows);
+    outfieldConceded += rows.filter((row) => row.posGroup !== 'GK' && row.conceded > 0).length;
+    outfieldSaves += rows.filter((row) => row.posGroup !== 'GK' && row.saves > 0).length;
+    if (rows.reduce((sum, row) => sum + row.conceded, 0) !== res.stats.hg + res.stats.ag
+        || rows.reduce((sum, row) => sum + row.saves, 0) !== res.stats.savesH + res.stats.savesA) totalsMismatch++;
   }
-  check('GK saha dışındayken hiçbir savunmacıya gol yeme yazılmıyor', outfieldConceded === 0, `24 oturum, hatalı satır=${outfieldConceded}`);
-  check('GK saha dışındayken hiçbir savunmacıya kurtarış yazılmıyor', outfieldSaves === 0, `hatalı satır=${outfieldSaves}`);
-  check('Yenen goller hep GK satırlarında toplanıyor', gkConcededMismatch === 0, `${sessionsChecked} oturumda mutabakat`);
+  check('Başlangıçta saha dışına çıkarılan kaleci gol yeme/kurtarış almıyor', offKeeperLeaks === 0, `24 enjekte edilmiş oturum, hata=${offKeeperLeaks}`);
+  check('Aktif geçici kalecilere gerçek gol yeme ve kurtarış yazılabiliyor', outfieldConceded > 0 && outfieldSaves > 0, `gol yiyen=${outfieldConceded}, kurtaran=${outfieldSaves}`);
+  check('Oyuncu toplamları gerçek takım golü ve kurtarışıyla örtüşüyor', totalsMismatch === 0, `24 oturum, hata=${totalsMismatch}`);
 }
 
-// Normal maçlarda da GK istatistiği mantıklı kalmalı (regresyon koruması)
+// An outfielder can earn keeper stats only when an actual shot identifies them.
 {
   let anomalies = 0;
   for (let seed = 1; seed <= 12; seed++) {
     const session = buildSession(seed * 53);
-    session.finishNow();
-    const res = session.toResult();
-    for (const row of Object.values(res.stats.playerRows)) {
-      if (row.posGroup !== 'GK' && ((row.conceded ?? 0) > 0 || row.saves > 0)) anomalies++;
+    const res = session.finishNow();
+    const keeperIds = new Set(session.getCoreEvents().flatMap((event) => event.type === 'SHOT' && event.goalkeeperId ? [event.goalkeeperId] : []));
+    for (const [id, row] of Object.entries(res.stats.playerRows)) {
+      if (row.posGroup !== 'GK' && (row.conceded > 0 || row.saves > 0) && !keeperIds.has(id)) anomalies++;
     }
   }
-  check('Normal oturumlarda GK dışı oyuncu kurtarış/gol yeme almıyor', anomalies === 0);
+  check('Normal maçta saha oyuncusunun kaleci istatistiği gerçek şut aktörüne dayanıyor', anomalies === 0);
 }
 
 // ——— 3. Bütçe dengelemeleri ———

@@ -48,14 +48,14 @@ export const PlaceholderScreen: React.FC<{ id: 'careerProfile' | 'settings' | 'b
             <ManagerPortrait index={g.career.manager.portrait} size={64} selected face={(g.career.manager as any).face ?? null} />
             <div>
               <div className="text-primary font-display text-lg">{g.career.manager.name}</div>
-              <div className="text-secondary text-[12px] mt-0.5">{bg.name} · {g.myClub.name}</div>
+              <div className="text-secondary text-[12px] mt-0.5">{bg.name} · {g.career.jobSearch ? 'İş arıyor' : g.myClub.name}</div>
             </div>
           </div>
         </Card>
-        <CareerTimeline seasonNo={g.seasonNo} day={g.career.day} reports={g.matchReports} transfers={g.transferLog} trophies={g.career.trophyCabinet} />
+        <CareerTimeline seasonNo={g.seasonNo} day={g.career.day} reports={g.matchReports} transfers={g.transferLog} trophies={g.career.trophyCabinet} inbox={g.inbox} />
         <Card>
           <div className="m26-overline mb-2">Kariyer Kurulumu</div>
-          {[['Dünya Dönemi', era.name], ['Zorluk', `${diff.name} (KZP ${g.career.manager.challengePoints})`], ['İlk Sezon Kaynağı', bg.bonus], ['Kulüp', `${g.myClub.name} — ${g.myClub.stadium}`]].map(([k, v]) => (
+          {[['Dünya Dönemi', era.name], ['Zorluk', `${diff.name} (KZP ${g.career.manager.challengePoints})`], ['İlk Sezon Kaynağı', bg.bonus], ['Kulüp', g.career.jobSearch ? 'Görevde değil' : `${g.myClub.name} — ${g.myClub.stadium}`]].map(([k, v]) => (
             <div key={k} className="flex justify-between items-start py-1.5 text-[12.5px]">
               <span className="text-secondary">{k}</span>
               <span className="text-primary font-semibold text-right max-w-[60%]">{v}</span>
@@ -147,15 +147,15 @@ export const PlaceholderScreen: React.FC<{ id: 'careerProfile' | 'settings' | 'b
           <p className="text-muted text-[12px] leading-relaxed mt-2">Açık tema: <b className="text-primary">Spor Gazetesi</b>. Sistem seçimi cihazının görünüm tercihine uyar; maç sahası gece yeşilinde kalır.</p>
         </Card>
         <Card>
-          <div className="m26-overline mb-2.5">Konfor (sonradan değişebilir —)</div>
+          <div className="m26-overline mb-2.5">Konfor · Sonradan değişebilir</div>
           <div className="space-y-3">
             <div>
               <div className="text-[12.5px] text-primary font-semibold mb-1.5">Metin boyutu</div>
-              <Seg options={[{ v: 'kucuk', label: 'Küçük' }, { v: 'normal', label: 'Normal' }, { v: 'buyuk', label: 'Büyük' }]} value={st.textSize} onChange={(v) => patch('textSize', v as CareerSettings['textSize'])} />
+              <Seg ariaLabel="Metin boyutu" options={[{ v: 'kucuk', label: 'Küçük' }, { v: 'normal', label: 'Normal' }, { v: 'buyuk', label: 'Büyük' }]} value={st.textSize} onChange={(v) => patch('textSize', v as CareerSettings['textSize'])} />
             </div>
             <div>
               <div className="text-[12.5px] text-primary font-semibold mb-1.5">Varsayılan maç hızı</div>
-              <Seg options={[{ v: 'yavas', label: 'Yavaş' }, { v: 'normal', label: 'Normal' }, { v: 'hizli', label: 'Hızlı' }]} value={st.matchSpeed} onChange={(v) => patch('matchSpeed', v as CareerSettings['matchSpeed'])} />
+              <Seg ariaLabel="Varsayılan maç hızı" options={[{ v: 'yavas', label: 'Yavaş' }, { v: 'normal', label: 'Normal' }, { v: 'hizli', label: 'Hızlı' }]} value={st.matchSpeed} onChange={(v) => patch('matchSpeed', v as CareerSettings['matchSpeed'])} />
             </div>
           </div>
         </Card>
@@ -167,9 +167,9 @@ export const PlaceholderScreen: React.FC<{ id: 'careerProfile' | 'settings' | 'b
           <p className="text-muted text-[10.5px] mt-1">Kariyerin maç/dünya ayarları (gol ritmi, rastgelelik, piyasa) buradan değiştirilemez; bu ayarlar kariyer başında belirlenir.</p>
         </Card>
         <Card>
-          <div className="m26-overline mb-2.5">Ses ( kanallar ayrı)</div>
+          <div className="m26-overline mb-2.5">Ses · Ayrı kanallar</div>
           <Toggle label="Ana ses" note="Tüm sesleri aç/kapat" v={prefs.master > 0} set={(b) => { audio.setPrefs({ master: b ? 0.8 : 0 }); setPrefs((p) => ({ ...p, master: b ? 0.8 : 0 })); }} />
-          <Toggle label="Tribün atmosferi" note="Maçta dinamik yenen tribün" v={prefs.crowd > 0} set={(b) => { audio.setPrefs({ crowd: b ? 0.7 : 0 }); setPrefs((p) => ({ ...p, crowd: b ? 0.7 : 0 })); if (b) audio.unlock(); }} />
+          <Toggle label="Tribün atmosferi" note="Maçta dinamik tribün sesi" v={prefs.crowd > 0} set={(b) => { audio.setPrefs({ crowd: b ? 0.7 : 0 }); setPrefs((p) => ({ ...p, crowd: b ? 0.7 : 0 })); if (b) audio.unlock(); }} />
           <Toggle label="Efektler" note="Düdük, gol, kart, VAR sesleri" v={prefs.fx > 0} set={(b) => { audio.setPrefs({ fx: b ? 0.9 : 0 }); setPrefs((p) => ({ ...p, fx: b ? 0.9 : 0 })); if (b) audio.unlock(); }} />
           <Toggle label="Müzik (menü ambient)" note="Sakin arka plan (menüde)" v={prefs.music > 0} set={(b) => { audio.setPrefs({ music: b ? 0.45 : 0 }); setPrefs((p) => ({ ...p, music: b ? 0.45 : 0 })); }} />
           <div className="flex justify-between items-center">
@@ -241,7 +241,7 @@ export const PlaceholderScreen: React.FC<{ id: 'careerProfile' | 'settings' | 'b
           </div>
           <Badge kind={g.saveError ? 'danger' : 'ok'}>{g.saveError ? 'Kayıt hatası' : 'Otomatik'}</Badge>
         </div>
-        <p className="text-muted text-[11px] mt-2.5 leading-relaxed">Otomatik kayıt: gün sonu, maç sonu, transfer, sezon geçişi ve uygulama kapanışı. Kayıtlar bu cihazın yerel hafızasında kalır; internet gerekmez.</p>
+        <p className="text-muted text-[11px] mt-2.5 leading-relaxed">Otomatik kayıt: gün sonu, maç sonu, transfer, sezon geçişi ve uygulama kapanışı. Kayıtlar bu cihazın yerel hafızasında kalır; internet gerekmez. Özel Dolaşma’da kayıtlar kalıcı olmayabilir; düzenli yedek al.</p>
         <Btn variant="secondary" disabled={backupBusy} className="w-full mt-3 !text-[12.5px]" onClick={() => {
           setBackupBusy(true);
           void g.saveNow(false).then((ok) => setBackupMsg(ok
@@ -252,6 +252,7 @@ export const PlaceholderScreen: React.FC<{ id: 'careerProfile' | 'settings' | 'b
       <Card>
         <div className="text-primary text-[13px] font-bold">Dışa / İçe Aktarma</div>
         <p className="text-secondary text-[12px] mt-1.5 leading-snug">Tek dosya — kulüp adı ve gün etiketli JSON. İçe aktarımda dosya doğrulanır, sürüm uyumsuzsa reddedilir.</p>
+        <p className="text-secondary text-[12px] mt-2 leading-snug">iPhone’da Safari ile Ana Ekran’a eklenen oyun ayrı kayıtlar kullanabilir. Geçişten önce kariyerini dışa aktar; diğer ortamda dosyayı içe aktar. Simge eklemek kariyeri otomatik taşımaz.</p>
         <div className="grid grid-cols-2 gap-2 mt-3">
           <Btn variant="amber" disabled={backupBusy} className="!text-[12.5px]" onClick={() => void backupExport()}>Dışa Aktar</Btn>
           <Btn variant="secondary" disabled={backupBusy} className="!text-[12.5px]" onClick={() => backupInputRef.current?.click()}>İçe Aktar</Btn>
@@ -285,8 +286,8 @@ const Toggle: React.FC<{ label: string; note: string; v: boolean; set: (b: boole
   <div className="mb-3">
     <button type="button" role="switch" aria-checked={v} aria-label={label} onClick={() => set(!v)} className="w-full min-h-touch flex items-center justify-between">
       <span className="text-[13px] text-primary font-semibold">{label}</span>
-      <span className={`w-11 h-6 rounded-full transition-colors relative ${v ? 'bg-amber' : 'bg-line'}`}>
-        <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-primary transition-all ${v ? 'left-5' : 'left-0.5'}`} />
+      <span className={`w-11 h-6 rounded-full relative ${v ? 'bg-amber' : 'bg-line'}`}>
+        <span className={`absolute top-0.5 w-5 h-5 rounded-full transition-[left] ${v ? 'left-5 bg-[var(--c-on-accent)]' : 'left-0.5 bg-primary'}`} />
       </span>
     </button>
     <p className="text-muted text-[10.5px] -mt-0.5">{note}</p>

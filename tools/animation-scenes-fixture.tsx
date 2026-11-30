@@ -35,6 +35,8 @@ const reactionEvents: Record<string, DemoMatchEvent | null> = {
   awayGoal: moments[3],
   save: { minute: 22, kind: 'save', side: 'home', playerId: 'example-keeper', text: 'Örnek kurtarış.' },
   card: { minute: 29, kind: 'card', side: 'home', text: 'Örnek kart.' },
+  yellowCard: { minute: 30, kind: 'card', side: 'home', text: 'Örnek sarı kart.', anim: { eventType: 'card', outcome: 'yellow' } },
+  redCard: { minute: 31, kind: 'card', side: 'home', text: 'Örnek kırmızı kart.', anim: { eventType: 'card', outcome: 'red-direct' } },
   cancelled: { minute: 51, kind: 'goal', side: 'home', text: 'Örnek gol iptal edildi.' },
 };
 const query = new URLSearchParams(location.search);
@@ -107,7 +109,7 @@ function Showcase() {
       <label>İmza türü <select data-testid="fixture-signing-context" value={signingContext} onChange={(e) => setSigningContext(e.target.value as typeof signingContext)} style={selectStyle}><option value="transfer">Transfer</option><option value="sale">Satış</option></select></label>
     </div><TransferTheatre mode={transferMode} player={previewPlayer} club={home} seller={away} manager={career.manager} speaking={speaker} beat={transferBeat} signingContext={signingContext} /></>}
     {scene === 'atmosphere' && <><div style={controlsStyle}>
-      <label>Örnek olay <select data-testid="fixture-reaction" value={reactionKind} onChange={(e) => { setReactionKind(e.target.value); setSequence((x) => x + 1); }} style={selectStyle}><option value="idle">Bekleme</option><option value="ownGoal">Takımımız gol</option><option value="awayGoal">Rakip gol</option><option value="save">Kurtarış</option><option value="card">Kart</option><option value="cancelled">İptal gol</option></select></label>
+      <label>Örnek olay <select data-testid="fixture-reaction" value={reactionKind} onChange={(e) => { setReactionKind(e.target.value); setSequence((x) => x + 1); }} style={selectStyle}><option value="idle">Bekleme</option><option value="ownGoal">Takımımız gol</option><option value="awayGoal">Rakip gol</option><option value="save">Kurtarış</option><option value="card">Rengi bilinmeyen kart</option><option value="yellowCard">Sarı kart</option><option value="redCard">Kırmızı kart</option><option value="cancelled">İptal gol</option></select></label>
       <label>Yedek <select data-testid="fixture-bench" value={bench} onChange={(e) => setBench(Number(e.target.value))} style={selectStyle}>{[3, 2, 1, 0].map((n) => <option key={n}>{n}</option>)}</select></label>
       <div><label><input data-testid="fixture-paused" type="checkbox" checked={paused} onChange={(e) => setPaused(e.target.checked)} /> Duraklat</label><br /><label><input data-testid="fixture-done" type="checkbox" checked={done} onChange={(e) => setDone(e.target.checked)} /> Son düdük</label><br /><label><input data-testid="fixture-suspended" type="checkbox" checked={suspended} onChange={(e) => setSuspended(e.target.checked)} /> Cezalı menajer</label></div>
     </div><LiveAtmosphere club={home} manager={career.manager} bench={g.mySquad.slice(0, bench)} managerSuspended={suspended} reaction={reaction} reactionSequence={sequence} paused={paused} done={done} reducedMotion={reduced} /></>}

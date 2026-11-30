@@ -67,23 +67,59 @@ export const CinematicLayout = React.forwardRef<HTMLDivElement, {
   scene: React.ReactNode;
   subtitle: React.ReactNode;
   children: React.ReactNode;
+  /** Optional persistent action area, separate from scrollable decisions. */
+  footer?: React.ReactNode;
   testId?: string;
   stage?: string;
   className?: string;
-}>(function CinematicLayout({ scene, subtitle, children, testId, stage, className = '' }, ref) {
+}>(function CinematicLayout({ scene, subtitle, children, footer, testId, stage, className = '' }, ref) {
+  const content = <div className="cinematic-layout__content overflow-y-auto" data-testid="cinematic-decisions">
+    <div className="cinematic-layout__inner">{children}</div>
+  </div>;
   return <div ref={ref} className={`cinematic-layout ${className}`} data-testid={testId} data-stage={stage}>
     <div className="cinematic-layout__scene">{scene}</div>
     <div className="cinematic-layout__subtitle">{subtitle}</div>
-    <div className="cinematic-layout__content overflow-y-auto" data-testid="cinematic-decisions">
-      <div className="cinematic-layout__inner">{children}</div>
-    </div>
+    {footer === undefined ? content : <div className="cinematic-layout__panel">
+      {content}
+      <div className="cinematic-layout__footer"><div className="cinematic-layout__footer-inner">{footer}</div></div>
+    </div>}
   </div>;
 });
 
+/** A pointer position from the action that opened a new decision. Kept only in
+ * memory: it is not part of the save or replay state. Keyboard/assistive clicks
+ * without coordinates must remain usable immediately. */
+export type ActionOrigin = { x: number; y: number; at: number };
+export function actionOrigin(event: React.MouseEvent): ActionOrigin | null {
+  if (!(event.detail > 0) && !event.clientX && !event.clientY) return null;
+  return { x: event.clientX, y: event.clientY, at: event.timeStamp };
+}
+
+/** Only a nearby, recent pointer can be the continuation of a previous
+ * gesture. Coordinate-free keyboard and assistive clicks are never delayed. */
+export function isRepeatedTransitionClick(event: React.MouseEvent, previousAction?: ActionOrigin | null): boolean {
+  if (!previousAction || (!(event.detail > 0) && !event.clientX && !event.clientY)) return false;
+  // Event timestamps share a document clock, even when a busy frame delays rendering.
+  const elapsed = event.timeStamp - previousAction.at;
+  return elapsed >= 0 && elapsed < 600 && Math.hypot(event.clientX - previousAction.x, event.clientY - previousAction.y) <= 36;
+}
+
 /** A repeated gesture from a previous decision must not activate the new
- * confirmation. A fresh click or key press remains immediately available. */
-export const CinematicActionGuard: React.FC<{ children: React.ReactNode }> = ({ children }) => <div
-  onClickCapture={(event) => { if (event.detail > 1) { event.preventDefault(); event.stopPropagation(); } }}
+ * confirmation. Some mobile browsers reset click.detail across DOM changes, so
+ * an optionally supplied prior pointer also guards a rapid tap in the same
+ * small area. A fresh click elsewhere or a fresh key press stays available. */
+export const CinematicActionGuard: React.FC<{
+  children: React.ReactNode;
+  className?: string;
+  previousAction?: ActionOrigin | null;
+  onBlocked?: () => void;
+  /** For idempotent commits with a tracked prior gesture, avoid treating an
+   * unrelated click as a repeat solely because the browser reports detail > 1. */
+  blockMultiClick?: boolean;
+}> = ({ children, className, previousAction, onBlocked, blockMultiClick = true }) => <div className={className}
+  onClickCapture={(event) => {
+    if ((blockMultiClick && event.detail > 1) || isRepeatedTransitionClick(event, previousAction)) { event.preventDefault(); event.stopPropagation(); onBlocked?.(); }
+  }}
   onKeyDownCapture={(event) => { if (event.repeat && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); event.stopPropagation(); } }}>
   {children}
 </div>;

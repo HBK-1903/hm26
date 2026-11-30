@@ -302,6 +302,28 @@ function validImportedBlob(value: unknown): value is SaveBlob {
       !['yerlesik', 'gecis', 'acik'].includes(String(manager.era)) ||
       !['rahat', 'dengeli', 'zorlu', 'efsanevi', 'ozel'].includes(String(manager.difficulty)) ||
       !isFiniteNumber(manager.challengePoints)) return false;
+  // New optional club-owned records are absent in old saves, but malformed
+  // records must not replace a working career during backup import.
+  if (career.jobCooldownDays !== undefined && (!Number.isSafeInteger(career.jobCooldownDays) || (career.jobCooldownDays as number) < 0 || (career.jobCooldownDays as number) > 30)) return false;
+  if (career.clubDevelopments != null) {
+    if (!isRecord(career.clubDevelopments)) return false;
+    for (const [clubId, development] of Object.entries(career.clubDevelopments)) {
+      if (!clubByIdSafe(clubId) || !isRecord(development)) return false;
+      if (development.stadiumUpgrades !== undefined && (!Number.isSafeInteger(development.stadiumUpgrades) || (development.stadiumUpgrades as number) < 0 || (development.stadiumUpgrades as number) > 4)) return false;
+      if (development.gateReceipts != null && (!isRecord(development.gateReceipts) || !isPositiveInteger(development.gateReceipts.seasonNo) ||
+          !Number.isSafeInteger(development.gateReceipts.matches) || (development.gateReceipts.matches as number) < 0 ||
+          !isFiniteNumber(development.gateReceipts.amountM) || development.gateReceipts.amountM < 0)) return false;
+      if (development.budget != null && (!isRecord(development.budget) || !isFiniteNumber(development.budget.tb) ||
+          (development.budget.wbExtra !== undefined && !isFiniteNumber(development.budget.wbExtra)))) return false;
+      if (development.facilities != null && (!isRecord(development.facilities) || !['training', 'health', 'academy', 'analysis'].every((key) =>
+          Number.isSafeInteger((development.facilities as Record<string, unknown>)[key]) && Number((development.facilities as Record<string, unknown>)[key]) >= 1 && Number((development.facilities as Record<string, unknown>)[key]) <= 5))) return false;
+      if (development.activeProject != null && (!isRecord(development.activeProject) ||
+          !['training', 'health', 'academy', 'analysis', 'stadium'].includes(String(development.activeProject.kind)) ||
+          !Number.isSafeInteger(development.activeProject.daysLeft) || (development.activeProject.daysLeft as number) < 0 || typeof development.activeProject.fromTo !== 'string')) return false;
+      if ((development.culture != null && !isRecord(development.culture)) || (development.pendingCultureIssue != null && !isRecord(development.pendingCultureIssue)) ||
+          (development.cultureHistory != null && !isObjectArray(development.cultureHistory)) || (development.academyIntake != null && !isRecord(development.academyIntake))) return false;
+    }
+  }
   if (value.version !== undefined && (!isPositiveInteger(value.version) || value.version > SAVE_VERSION)) return false;
   if (value.seasonNo !== undefined && !isPositiveInteger(value.seasonNo)) return false;
   if (value.liveMatchCheckpoint !== undefined) {
@@ -325,6 +347,7 @@ function validImportedBlob(value: unknown): value is SaveBlob {
   for (const key of ['extraPlayers', 'incomingOffers', 'transferLog', 'matchReports', 'loans', 'internationalArchive', 'transfers']) {
     if (value[key] != null && !isObjectArray(value[key])) return false;
   }
+  if (Array.isArray(value.loans) && value.loans.some((loan) => loan.parentWage !== undefined && (!isFiniteNumber(loan.parentWage) || loan.parentWage < 0))) return false;
   for (const key of ['removedPlayers', 'transferListed']) {
     if (value[key] != null && (!Array.isArray(value[key]) || !(value[key] as unknown[]).every((item) => typeof item === 'string'))) return false;
   }

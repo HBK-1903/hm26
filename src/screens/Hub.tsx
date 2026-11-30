@@ -8,11 +8,16 @@ import { GameIcon } from '../components/icons';
 import { clubById, LEAGUES } from '../data/clubs';
 import { InstallBanner } from '../components/ui/InstallBanner';
 import { opponentScout } from '../engine/scout';
+import { normalizeMyMatches } from '../engine/teamInsights';
 import { TrainingGround } from '../components/TrainingGround';
 
 export const Hub: React.FC<{ go: (s: Screen) => void; onOpenWeekly?: () => void }> = ({ go, onOpenWeekly }) => {
   const g = useGame();
   const [trainingOpen, setTrainingOpen] = useState(false);
+  const [jobsOpen, setJobsOpen] = useState(false);
+  const [jobSelection, setJobSelection] = useState<string | null>(null);
+  const [joblessSelection, setJoblessSelection] = useState<string | null>(null);
+  const [jobNotice, setJobNotice] = useState('');
   const next = g.nextFixture;
   const opponent = next ? clubById(next.homeId === g.myClub.id ? next.awayId : next.homeId) : null;
   const daysLeft = next ? Math.max(0, next.day - g.career.day) : 0;
@@ -20,14 +25,16 @@ export const Hub: React.FC<{ go: (s: Screen) => void; onOpenWeekly?: () => void 
   // Rakibin gerçek lig verisi: son 5 maç formu ve lig sırası (yalnız oynanmış fikstürler)
   const oppScout = opponent ? opponentScout(g.fixtures, opponent.id, g.table[g.leagueOf[opponent.id]] ?? []) : null;
   const squadFitRate = Math.round(g.mySquad.filter((p) => p.injuredDays === 0 && p.suspendedMatches === 0).length / Math.max(1, g.mySquad.length) * 100);
-  const wageRatio = (() => {
-    const totalWageM = g.mySquad.reduce((x, p) => x + (p.wage ?? 0), 0) / 1000;
-    const capM = g.myClub.wageBudget + (g.budget?.wbExtra ?? 0);
-    return Math.min(100, Math.round((totalWageM / capM) * 100));
-  })();
+  const totalWageB = g.mySquad.reduce((sum, p) => sum + (p.wage ?? 0), 0);
+  const wageCapB = Math.round((g.myClub.wageBudget + (g.budget?.wbExtra ?? 0)) * 1000);
+  const wageOverCap = totalWageB > wageCapB;
+  const wageRatioRaw = wageCapB > 0 ? totalWageB / wageCapB * 100 : totalWageB > 0 ? 100 : 0;
+  const wageRatio = Math.round(wageRatioRaw);
+  const wageRatioLabel = wageOverCap && wageRatio === 100 ? wageRatioRaw.toFixed(2).replace('.', ',') : String(wageRatio);
   const priority = g.inbox.find((m) => m.kind === 'kritik' && !m.read) ?? g.inbox.find((m) => !m.read);
   const tf = g.career.trainingFocus ?? { area: 'Teknik' as const, intensity: 'normal' as const, sinceDay: 1 };
   const tlvl = (g.career.clubFacilities ?? g.myClub.facilities).training;
+  const recentManaged = normalizeMyMatches(g.matchReports ?? [], g.career.clubId, g.seasonNo).filter((match) => match.comp === 'lig').slice(-5);
 
   const Icon = ({ id, className }: { id: string; className?: string }) => <GameIcon id={id} className={className ?? 'w-4 h-4'} />;
 
@@ -44,23 +51,37 @@ export const Hub: React.FC<{ go: (s: Screen) => void; onOpenWeekly?: () => void 
               <div className="space-y-2 mt-2.5">
                 {js.offers.map((cid) => {
                   const c = clubById(cid);
+                  const savedBudget = g.career.clubDevelopments?.[cid]?.budget;
+                  const amount = savedBudget && Number.isFinite(savedBudget.tb) ? savedBudget.tb : c.transferBudget;
+                  const league = g.leagueOf[c.id] ?? c.league;
+                  const scout = opponentScout(g.fixtures, c.id, g.table[league] ?? []);
                   return (
                     <div key={cid} className="flex items-center gap-2.5 bg-surface rounded-xl px-3 py-2 border border-line">
                       <Crest club={c} size={30} />
                       <div className="flex-1 min-w-0">
                         <div className="text-primary text-[12.5px] font-bold truncate">{c.name}</div>
-                        <div className="text-muted text-[10.5px]">{LEAGUES[c.league].short} · Güç {c.strength} · TB ₺{c.transferBudget}M</div>
+                        <div className="text-muted text-[10.5px]">{LEAGUES[league].short} · Güç {c.strength} · {savedBudget ? 'Son kayıtlı TB' : 'Başlangıç TB modeli'} ₺{amount.toFixed(2)}M</div>
+                        <div className="text-muted text-[10.5px]">Hedef: {c.boardGoal} · {scout.played && scout.rank !== null ? `${scout.rank}. sıra · ${scout.points} puan` : 'Lig sırası yok'}</div>
+                        <div className="text-muted text-[10.5px]">Son lig formu: {scout.form.length ? scout.form.map((result) => result === 'W' ? 'G' : result === 'D' ? 'B' : 'M').join(' – ') : 'Kayıt yok'}</div>
                       </div>
-                      <Btn variant="amber" className="!min-h-[38px] !px-3 !text-[12px]" onClick={() => { const r = g.acceptJob(cid); if (!r.ok) alert(r.reason ?? 'Teklif kabul edilemedi'); }}>İmzala</Btn>
+                      <Btn variant="amber" className="!min-h-[38px] !px-3 !text-[12px]" onClick={() => { setJoblessSelection(cid); setJobNotice(''); }}>İncele</Btn>
                     </div>
                   );
                 })}
               </div>
-              <p className="text-muted text-[11px] mt-2">İmzayana dek kulübün maçları AI'ya devredilir — gün ilerletilebilir, dünya durmaz.</p>
+              {joblessSelection && js.offers.includes(joblessSelection) && <div className="mt-2 rounded-xl border border-amber/40 bg-base p-3" data-testid="jobless-job-confirm">
+                <div className="text-primary text-[12px] font-bold">{clubById(joblessSelection).name} ile sözleşme imzalansın mı?</div>
+                <p className="text-secondary text-[11px] mt-1">Eski kulübün varlıkları ve projesi orada kalır; yeni kulübün değerleri devralınır. Kadro atamaları ve eski açık teklifler temizlenir.</p>
+                {jobNotice && <p role="status" className="text-warn text-[11px] mt-1">{jobNotice}</p>}
+                <div className="flex gap-2 mt-2"><Btn variant="secondary" className="flex-1 !min-h-[40px] !text-[11px]" onClick={() => setJoblessSelection(null)}>Vazgeç</Btn><Btn variant="amber" className="flex-1 !min-h-[40px] !text-[11px]" onClick={() => { const result = g.acceptJob(joblessSelection); if (result.ok) setJoblessSelection(null); else setJobNotice(result.reason ?? 'Teklif kabul edilemedi.'); }}>İmzala</Btn></div>
+              </div>}
+              <p className="text-muted text-[11px] mt-2">İmzayana dek eski kulübün maçları AI'ya devredilir, gün ilerletilebilir. Önceki kulübün tesisleri ve projesi orada kalır. Daha önce yönetilen kulüplerde son kayıtlı bütçe gösterilir; aradaki AI finansı hesaplanmaz.</p>
+              <Btn variant="secondary" className="w-full mt-2 !text-[12px]" onClick={() => go('careerProfile')}>Kariyer geçmişi</Btn>
             </Card>
           );
         })()}
 
+        {!g.career.jobSearch && <>
         {/* Prototip §club-heading: arma + kulüp adı + tarih */}
         <div className="flex items-center gap-3 m26-in">
           <Crest club={g.myClub} size={39} />
@@ -137,16 +158,17 @@ export const Hub: React.FC<{ go: (s: Screen) => void; onOpenWeekly?: () => void 
         <div className="grid grid-cols-2 gap-2 m26-in" aria-label="Kulüp özeti">
           <button onClick={() => go('club')} className="text-left bg-surface border border-line rounded-card px-3 py-2.5 min-h-[64px]">
             <div className="text-muted text-[10px] mb-1">Transfer bütçesi</div>
-            <div className="num text-primary font-extrabold text-[19px] leading-none">₺{(g.budget?.tb ?? g.myClub.transferBudget).toFixed(1)}<span className="text-muted text-[11px] font-normal"> M</span></div>
+            <div className="num text-primary font-extrabold text-[19px] leading-none">₺{(g.budget?.tb ?? g.myClub.transferBudget).toFixed(3)}<span className="text-muted text-[11px] font-normal"> M</span></div>
           </button>
           <button onClick={() => go('comps')} className="text-left bg-surface border border-line rounded-card px-3 py-2.5 min-h-[64px]">
             <div className="text-muted text-[10px] mb-1">Sezon hedefi</div>
             <div className="text-primary font-extrabold text-[17px] leading-tight mt-0.5">{g.myClub.boardGoal}</div>
           </button>
-          <button onClick={() => go('club')} className="text-left bg-surface border border-line rounded-card px-3 py-2.5 min-h-[64px]">
+          <button onClick={() => go('club')} data-testid="hub-wage-usage" className="text-left bg-surface border border-line rounded-card px-3 py-2.5 min-h-[64px]">
             <div className="text-muted text-[10px] mb-1 flex items-center justify-between"><span>Maaş kullanımı</span></div>
-            <div className="num text-primary font-extrabold text-[19px] leading-none">%{wageRatio}</div>
-            <div className="h-[3px] bg-line rounded-full mt-2 overflow-hidden"><span className={`block h-full rounded-full ${wageRatio > 90 ? 'bg-warn' : 'bg-ok'}`} style={{ width: `${wageRatio}%` }} /></div>
+            <div className={`num font-extrabold text-[19px] leading-none ${wageOverCap ? 'text-danger' : 'text-primary'}`}>%{wageRatioLabel}</div>
+            {wageOverCap && <div className="text-danger text-[10px] mt-1">Tavan aşıldı</div>}
+            <div className="h-[3px] bg-line rounded-full mt-2 overflow-hidden"><span className={`block h-full rounded-full ${wageOverCap ? 'bg-danger' : wageRatio > 90 ? 'bg-warn' : 'bg-ok'}`} style={{ width: `${Math.max(0, Math.min(100, wageRatio))}%` }} /></div>
           </button>
           <button onClick={() => go('squad')} className="text-left bg-surface border border-line rounded-card px-3 py-2.5 min-h-[64px]">
             <div className="text-muted text-[10px] mb-1">Kadro uygunluğu</div>
@@ -154,6 +176,20 @@ export const Hub: React.FC<{ go: (s: Screen) => void; onOpenWeekly?: () => void 
             <div className="h-[3px] bg-line rounded-full mt-2 overflow-hidden"><span className="block h-full bg-ok rounded-full" style={{ width: `${squadFitRate}%` }} /></div>
           </button>
         </div>
+
+        <Card className="m26-in">
+          <div data-testid="career-pulse" className="flex items-center justify-between gap-2"><div className="m26-overline">Yönetim nabzı</div><Badge kind={(g.career.boardConfidence ?? 70) < 40 ? 'warn' : 'info'}>Güven %{g.career.boardConfidence ?? 70}</Badge></div>
+          <p className="text-secondary text-[11.5px] mt-2 leading-snug">Hedef: {g.myClub.boardGoal} · {g.boardBudgetRequest.rank === null ? 'Henüz lig sırası yok' : `${g.boardBudgetRequest.rank}. sıra (${g.boardBudgetRequest.matches} kulüp maçı)`}.</p>
+          <p className="text-muted text-[11px] mt-1">Senin kaydedilen son lig maçların: {recentManaged.length ? recentManaged.map((match) => match.result === 'W' ? 'G' : match.result === 'D' ? 'B' : 'M').join(' – ') : 'Henüz kayıt yok'}.</p>
+          {g.career.pendingCultureIssue ? <p className="text-warn text-[11px] mt-1">Karar bekliyor: {g.career.pendingCultureIssue.headline}</p>
+            : <p className="text-muted text-[11px] mt-1">Ek bütçe: {g.boardBudgetRequest.blockedReason ?? (g.boardBudgetRequest.approved ? 'Koşullar sağlanıyor; talep senin onayına bağlı.' : g.boardBudgetRequest.reasons[0] ?? 'Yönetim değerlendirecek.')}</p>}
+          <Btn variant="secondary" className="w-full mt-2 !min-h-[40px] !text-[11px]" onClick={() => go('club')}>Yönetim ve kulüp kararları →</Btn>
+        </Card>
+        <Card className="m26-in">
+          <div className="flex items-center justify-between gap-2"><div className="text-primary text-[12.5px] font-bold">Kariyer fırsatları</div><Badge kind="muted">{g.careerOpportunities.offers.length} aday</Badge></div>
+          <p className="text-secondary text-[11px] mt-1 leading-snug">{g.careerOpportunities.reason ?? 'Kayıtlı lig performansına ve güncel lige göre kulüpleri değerlendir.'}</p>
+          <Btn variant="secondary" className="w-full mt-2 !min-h-[40px] !text-[11px]" disabled={!g.careerOpportunities.offers.length} onClick={() => { setJobSelection(null); setJobNotice(''); setJobsOpen(true); }}>Fırsatları incele →</Btn>
+        </Card>
 
         {/* Dalga 7: Kadro üst sınırı uyarısı */}
         {(() => {
@@ -229,7 +265,7 @@ export const Hub: React.FC<{ go: (s: Screen) => void; onOpenWeekly?: () => void 
         <button type="button" onClick={() => onOpenWeekly ? onOpenWeekly() : go('newsroom')} data-testid="hub-weekly-paper"
           className="w-full min-h-[72px] text-left rounded-card border border-[#bd9a5c] overflow-hidden relative flex items-center gap-3 px-3 py-2.5"
           style={{ background: "linear-gradient(90deg,rgba(20,36,25,.97),rgba(20,36,25,.72)),url('/assets/transfer/stadium.webp') center/cover" }}>
-          <span className="w-10 h-10 rounded-lg border border-[#cfb57f]/70 bg-[#e9ddc1] flex items-center justify-center text-[#4a3d29] shrink-0" aria-hidden="true"><span className="w-5 h-5"><Icon id="news" className="w-5 h-5" /></span></span>
+          <span className="gi-on-light w-10 h-10 rounded-lg border border-[#cfb57f]/70 bg-[#e9ddc1] flex items-center justify-center text-[#4a3d29] shrink-0" aria-hidden="true"><span className="w-5 h-5"><Icon id="news" className="w-5 h-5" /></span></span>
           <span className="flex-1 min-w-0"><span className="block text-[#e1c992] text-[9px] font-black tracking-wider">YENİ SAYI · GÜN {g.career.day}</span><span className="block text-[#fff6df] text-[13px] font-bold">Haftanın Futbol Gazetesi</span><span className="block text-[#e1dccd] text-[10px]">Sonuçlar · transferler · form</span></span>
           <span className="text-[#f5d690] font-black" aria-hidden="true">→</span>
         </button>
@@ -255,7 +291,34 @@ export const Hub: React.FC<{ go: (s: Screen) => void; onOpenWeekly?: () => void 
             </div>
           ))}
         </Card>
+        </>}
       </div>
+
+      <Sheet open={jobsOpen && !g.career.jobSearch} onClose={() => { setJobsOpen(false); setJobSelection(null); }} title="Kariyer fırsatları">
+        <div className="space-y-2.5 pb-2" data-testid="career-opportunities">
+          <p className="text-muted text-[11px] leading-snug">Bu yerel model, kaydedilen lig maçların ve güncel lig tablolarına göre adaylar sunar; AI teknik direktör boşlukları veya görüşme sonucu simüle edilmez. Üst lig için en az 5 kayıtlı lig maçı, ilk 4 ve %70 güven gerekir. Kulüp değişiminden sonra 30 gün beklenir.</p>
+          {jobNotice && <p role="status" className="text-warn text-[11px]">{jobNotice}</p>}
+          {jobSelection ? (() => {
+            const option = g.careerOpportunities.offers.find((item) => item.club.id === jobSelection);
+            if (!option) return <p className="text-warn text-[12px]">Bu fırsat artık geçerli değil. Paneli kapatıp tekrar incele.</p>;
+            return <div className="rounded-xl border border-amber/40 bg-base p-3" data-testid="career-job-confirm">
+              <div className="text-primary text-[14px] font-bold">{option.club.name} görevini kabul et?</div>
+              <p className="text-secondary text-[11.5px] mt-2 leading-snug">Mevcut kulübünün bütçesi, tesisleri, stadyumu, devam eden projesi ve kararları orada kalır. Yeni kulübün kayıtlı varlıkları veya başlangıç değerleri açılır; kadro atamaları ve eski açık teklifler temizlenir. Bu işlem mevcut görevi bitirir.</p>
+              <div className="flex gap-2 mt-3"><Btn variant="secondary" className="flex-1 !text-[11px]" onClick={() => setJobSelection(null)}>Vazgeç</Btn><Btn variant="amber" className="flex-1 !text-[11px]" onClick={() => { const result = g.acceptCareerOpportunity(option.club.id); if (result.ok) { setJobsOpen(false); setJobSelection(null); } else setJobNotice(result.reason ?? 'Görev değiştirilemedi.'); }}>Görevi kabul et</Btn></div>
+            </div>;
+          })() : g.careerOpportunities.offers.map((option) => {
+            const club = option.club;
+            const saved = g.career.clubDevelopments?.[club.id];
+            const scout = opponentScout(g.fixtures, club.id, g.table[option.league] ?? []);
+            return <div key={club.id} className="rounded-xl border border-line bg-base p-3" data-job-club={club.id}>
+              <div className="flex items-center gap-2"><Crest club={club} size={28} /><div className="min-w-0"><div className="text-primary font-bold text-[12px]">{club.name}</div><div className="text-muted text-[10.5px]">{LEAGUES[option.league].short} · {option.rank === null ? 'Lig sırası yok' : `${option.rank}. sıra · ${option.points} puan · ${option.matches} maç`}</div></div></div>
+              <p className="text-secondary text-[11px] mt-2">Hedef: {club.boardGoal} · Güç {club.strength} · {saved?.budget ? 'Son kayıtlı bütçe' : 'Başlangıç bütçesi modeli'} ₺{(saved?.budget?.tb ?? club.transferBudget).toFixed(3)}M</p>
+              <p className="text-muted text-[10.5px] mt-1">Lig formu: {scout.form.length ? scout.form.map((result) => result === 'W' ? 'G' : result === 'D' ? 'B' : 'M').join(' – ') : 'Henüz kayıt yok'}{saved?.activeProject ? ` · Proje: ${saved.activeProject.daysLeft} gün` : ''}</p>
+              <Btn variant="secondary" className="w-full mt-2 !min-h-[40px] !text-[11px]" onClick={() => setJobSelection(club.id)}>Bu görevi değerlendir</Btn>
+            </div>;
+          })}
+        </div>
+      </Sheet>
 
       {/* Prototip §training sheet: uzun ayar ana ekrandan panele taşındı */}
       <Sheet open={trainingOpen} onClose={() => setTrainingOpen(false)} title="Haftalık Antrenman">
@@ -266,7 +329,7 @@ export const Hub: React.FC<{ go: (s: Screen) => void; onOpenWeekly?: () => void 
             <div className="flex gap-1.5 flex-wrap">
               {(['Teknik', 'Hücum', 'Defans', 'Fizik', 'Zekâ'] as const).map((a) => (
                 <button key={a} type="button" aria-pressed={tf.area === a} onClick={() => g.setTrainingFocus({ ...tf, area: a, sinceDay: g.career.day })}
-                  className={`px-3 min-h-[42px] rounded-lg text-[12px] font-bold border transition ${tf.area === a ? 'bg-amber text-base border-amber' : 'bg-surface text-secondary border-line'}`}>{a}</button>
+                  className={`px-3 min-h-[42px] rounded-lg text-[12px] font-bold border ${tf.area === a ? 'bg-amber text-on-accent border-amber' : 'bg-surface text-secondary border-line'}`}>{a}</button>
               ))}
             </div>
           </div>
@@ -275,7 +338,7 @@ export const Hub: React.FC<{ go: (s: Screen) => void; onOpenWeekly?: () => void 
             <div className="flex gap-1.5">
               {(['hafif', 'normal', 'yogun'] as const).map((iv) => (
                 <button key={iv} type="button" aria-pressed={tf.intensity === iv} onClick={() => g.setTrainingFocus({ ...tf, intensity: iv, sinceDay: g.career.day })}
-                  className={`flex-1 min-h-[42px] rounded-lg text-[12px] font-bold border transition ${tf.intensity === iv ? 'bg-amber text-base border-amber' : 'bg-surface text-secondary border-line'}`}>
+                  className={`flex-1 min-h-[42px] rounded-lg text-[12px] font-bold border ${tf.intensity === iv ? 'bg-amber text-on-accent border-amber' : 'bg-surface text-secondary border-line'}`}>
                   {iv === 'hafif' ? 'Hafif' : iv === 'normal' ? 'Normal' : 'Yoğun'}
                 </button>
               ))}

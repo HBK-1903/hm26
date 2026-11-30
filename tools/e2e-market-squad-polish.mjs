@@ -103,12 +103,16 @@ try {
   const fixture = await page.evaluate(async () => {
     const db = await new Promise((resolve, reject) => { const r = indexedDB.open('manager26', 1); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
     const entry = await new Promise((resolve, reject) => { const r = db.transaction('saves').objectStore('saves').get(1); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
-    const b = entry.blob, playerId = `${b.career.clubId}_GK_0`, offerId = 'e2e-sale-85';
+    const b = entry.blob, playerId = `${b.career.clubId}_GK_0`, offerId = 'e2e-sale-85', legacyId = 'e2e-legacy-self';
     b.playerPatch[playerId] = { ...(b.playerPatch[playerId] ?? {}), ratings: { gen: 85, tek: 72, att: 10, def: 70, fiz: 80, men: 78, kal: 88 }, potential: 88 };
-    b.incomingOffers = [{ id: offerId, playerId, fromClubId: 'sakarya_vadi', fee: 2, day: b.career.day, expiresDay: b.career.day + 5, negotiable: true, state: 'open' }];
+    b.incomingOffers = [
+      { id: offerId, playerId, fromClubId: 'sakarya_vadi', fee: 2, day: b.career.day, expiresDay: b.career.day + 5, negotiable: true, state: 'open' },
+      // Reproduce an already-saved pre-fix offer; no imaginary buyer is supplied.
+      { id: legacyId, playerId, fromClubId: b.career.clubId, fee: 2, day: b.career.day, expiresDay: b.career.day + 5, negotiable: true, state: 'open' },
+    ];
     b.sellOnClauses = { ...(b.sellOnClauses ?? {}), [playerId]: [{ beneficiaryClubId: 'aydin_efe', pct: 20, signedFee: 1, signedDay: 0 }] };
     await new Promise((resolve, reject) => { const tx = db.transaction('saves', 'readwrite'); tx.objectStore('saves').put(entry); tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error); });
-    db.close(); return { offerId, playerId, budget: b.budget.tb };
+    db.close(); return { offerId, legacyId, playerId, clubId: b.career.clubId, budget: b.budget.tb };
   });
   await page.reload({ waitUntil: 'networkidle' });
   await page.getByRole('button', { name: /Devam Et/ }).first().click();
@@ -121,6 +125,32 @@ try {
   check('320 px sözleşme kartlarında yatay taşma yok', layout.scrollWidth <= layout.width, JSON.stringify(layout));
   await page.getByRole('button', { name: /^Diğer/ }).click();
   await page.getByRole('dialog', { name: 'Diğer piyasa bölümleri' }).getByRole('button', { name: /Gelen Teklifler/ }).click();
+  const legacyButton = page.getByTestId(`sale-open-${fixture.legacyId}`), legacyCard = legacyButton.locator('xpath=../..');
+  check('320 px: eski kendine teklif açıklanır, geçersiz görüşme açılamaz',
+    await legacyButton.isDisabled() && /Geçersiz eski teklif/.test(await legacyCard.innerText()));
+  layout = await noOverflow();
+  check('320 px: eski teklif açıklaması yatay taşmaz', layout.scrollWidth <= layout.width, JSON.stringify(layout));
+  await screenshot('02a-legacy-offer-320');
+  await page.setViewportSize({ width: 390, height: 844 });
+  layout = await noOverflow();
+  check('390 px: eski teklif açıklaması yatay taşmaz', layout.scrollWidth <= layout.width, JSON.stringify(layout));
+  await screenshot('02b-legacy-offer-390');
+  await legacyCard.getByRole('button', { name: 'Reddet', exact: true }).click();
+  const rejectedLegacy = await waitForSave((blob) => blob?.incomingOffers?.some((o) => o.id === fixture.legacyId && o.state === 'rejected'));
+  check('Eski teklif kullanıcı reddiyle kapanır; kasa ve geçerli teklif değişmez',
+    rejectedLegacy.budget.tb === fixture.budget && rejectedLegacy.incomingOffers.find((o) => o.id === fixture.legacyId)?.fromClubId === fixture.clubId
+    && rejectedLegacy.incomingOffers.find((o) => o.id === fixture.offerId)?.state === 'open'
+    && !rejectedLegacy.transferLog.some((row) => row.id.startsWith(`to-${fixture.legacyId}`)));
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: /Devam Et/ }).first().click();
+  await page.getByRole('button', { name: 'Anladım' }).first().click({ timeout: 2000 }).catch(() => {});
+  await nav('Piyasa').click();
+  await page.getByRole('button', { name: /^Diğer/ }).click();
+  await page.getByRole('dialog', { name: 'Diğer piyasa bölümleri' }).getByRole('button', { name: /Gelen Teklifler/ }).click();
+  check('Yeniden açılışta eski ret korunur; geçerli teklif hâlâ açılabilir',
+    await page.getByTestId(`sale-open-${fixture.legacyId}`).count() === 0 && await page.getByTestId(`sale-open-${fixture.offerId}`).isEnabled()
+    && (await readSave()).incomingOffers.find((o) => o.id === fixture.legacyId)?.state === 'rejected');
+  await page.setViewportSize({ width: 320, height: 720 });
   const incomingText = await page.getByTestId(`sale-open-${fixture.offerId}`).locator('xpath=../..').innerText();
   check('Gelen teklif kartında da oyuncunun GEN ve POT değerleri görünür', /85 GEN/.test(incomingText) && /POT 88/.test(incomingText));
   await page.getByTestId(`sale-open-${fixture.offerId}`).click();
@@ -193,28 +223,38 @@ try {
   }
   await page.getByRole('button', { name: /Maç Merkezine Git/ }).first().click();
   await page.getByRole('button', { name: /Maça Başla/ }).first().click();
-  await page.getByRole('tab', { name: 'Spiker ve Maç Günlüğü' }).click();
-  const feed = page.getByRole('log', { name: 'Maç olay akışı' });
-  check('Gerçek maç canlı akışı başlama olayını gösterir', (await feed.innerText()).includes('Maç başladı'));
   await page.getByRole('button', { name: 'Maçı duraklat' }).click();
   await page.getByTestId('live-checkpoint-status').getByText('Maç ilerlemesi kaydedildi.').waitFor();
-  const checkpoint = (await waitForSave((blob) => !!blob?.liveMatchCheckpoint?.view?.paused)).liveMatchCheckpoint;
-  await nav('Merkez').click();
-  check('Devam eden maçta menü kariyer değişimini engeller ve maçı korur', await page.getByText(/Önce devam eden maçını tamamla/).isVisible() && await feed.isVisible());
-  await page.evaluate(() => history.back());
+  await page.getByRole('tab', { name: 'Spiker ve Maç Günlüğü' }).click();
+  const feedDesk = page.getByRole('dialog', { name: 'Spiker ve Maç Günlüğü' });
+  const feed = page.getByRole('log', { name: 'Maç olay akışı' });
+  check('Gerçek maç canlı akışı başlama olayını gösterir', (await feed.innerText()).includes('Maç başladı'));
+  check('Maç günü ana kariyer menüsü gizlenir ve canlı günlük korunur', await page.locator('nav[aria-label="Ana gezinme"]').count() === 0 && await feed.isVisible());
+  // Exercise a genuine popstate to a career screen while a checkpoint exists.
+  await page.evaluate(() => { history.pushState({ hm26s: 'squad' }, '', '#squad'); history.pushState({ hm26s: 'matchPrep' }, '', '#matchPrep'); });
+  await page.goBack();
   await page.waitForFunction(() => location.hash === '#matchPrep');
-  check('Tarayıcı geri tuşu da devam eden maçtan güvenli olmayan çıkışı engeller', await page.getByText(/Önce devam eden maçını tamamla/).isVisible() && await feed.isVisible());
+  check('Tarayıcı geri tuşu devam eden maçtan güvenli olmayan çıkışı engeller', await page.getByText(/Önce devam eden maçını tamamla/).isVisible() && await feed.isVisible());
   const unloadGuard = await page.evaluate(() => { const event = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented; });
   check('Devam eden maçta sayfayı kapatma koruması etkin', unloadGuard);
-  await nav('Daha').click();
-  let backupWarning = '';
-  page.once('dialog', async (dialog) => { backupWarning = dialog.message(); await dialog.accept(); });
-  await page.getByRole('dialog', { name: 'Kulüp ve kariyer' }).getByRole('button', { name: 'Yedekleme', exact: true }).click();
-  check('Kayıtlı maç varken yedekleme uyarıyla erişilebilir', /son kaydedilen noktasına/.test(backupWarning) && await page.getByRole('button', { name: /Kayıtlı maça dön/ }).isVisible());
+  await feedDesk.getByRole('button', { name: 'Kapat', exact: true }).click();
+  const notice = page.getByRole('status').filter({ hasText: 'Önce devam eden maçını tamamla' });
+  if (await notice.count()) await notice.getByRole('button', { name: 'Kapat' }).click();
+  const checkpoint = (await waitForSave((blob) => !!blob?.liveMatchCheckpoint?.view?.paused && blob.liveMatchCheckpoint.view.activeTab === 'pitch')).liveMatchCheckpoint;
+  let exitWarning = '';
+  page.once('dialog', async (dialog) => { exitWarning = dialog.message(); await dialog.accept(); });
+  await page.getByRole('button', { name: 'Maçtan ayrıl' }).click();
+  await page.getByRole('button', { name: 'Maça Devam Et', exact: true }).waitFor();
+  check('Maçtan ayrılma son güvenli nokta uyarısını gösterir', /son güvenli noktasına/.test(exitWarning));
+  await page.getByRole('button', { name: 'Yedekleme', exact: true }).click();
+  check('Kayıtlı maç varken yedeklemeye erişilebilir', await page.getByRole('button', { name: /Kayıtlı maça dön/ }).isVisible());
   await page.getByRole('button', { name: /Kayıtlı maça dön/ }).click();
   await page.getByRole('button', { name: 'Maça Devam Et', exact: true }).click();
   await page.getByTestId('live-checkpoint-status').getByText('Maç ilerlemesi kaydedildi.').waitFor();
-  check('Yedeklemeden dönünce maç aynı kayıt noktasında sürer', (await readSave()).liveMatchCheckpoint?.checksum === checkpoint.checksum && await feed.isVisible());
+  check('Yedeklemeden dönünce maç aynı kayıt noktasında sürer', (await readSave()).liveMatchCheckpoint?.checksum === checkpoint.checksum && await page.getByRole('button', { name: 'Maça devam et' }).isVisible());
+  await page.getByRole('tab', { name: 'Spiker ve Maç Günlüğü' }).click();
+  check('Yedeklemeden sonra canlı günlük de korunur', (await feed.innerText()).includes('Maç başladı'));
+  await feedDesk.getByRole('button', { name: 'Kapat', exact: true }).click();
   await page.getByRole('button', { name: 'Maça devam et' }).click();
   await page.getByRole('button', { name: '4 kat hız' }).click();
   const endButton = page.getByRole('button', { name: /Maç Sonu Röportajına Geç/ });
@@ -227,7 +267,10 @@ try {
     }
     await page.waitForTimeout(250);
   }
-  check('Maç bittiğinde ekran otomatik geçmez, kullanıcıyı bekler', await endButton.isVisible() && await page.getByRole('tab', { name: 'Spiker ve Maç Günlüğü' }).getAttribute('aria-selected') === 'true');
+  check('Maç bittiğinde ekran otomatik geçmez, kullanıcıyı bekler', await endButton.isVisible());
+  await page.getByRole('tab', { name: 'Spiker ve Maç Günlüğü' }).click();
+  check('Son düdükten sonra canlı günlük incelenebilir', await feed.isVisible() && await page.locator('#match-tab-feed').getAttribute('aria-selected') === 'true');
+  await feedDesk.getByRole('button', { name: 'Kapat', exact: true }).click();
   await endButton.click();
   check('Gerçek maç sonunda röportajın kendi çizimli tüneli açılır', await page.getByTestId('interview-theatre').getByTestId('scene-backdrop').getAttribute('data-atmosphere') === 'interview');
   await page.getByRole('button', { name: /Röportaj vermeden geç/ }).click();
@@ -247,11 +290,11 @@ try {
   layout = await noOverflow();
   check('320 px maç raporunda yatay taşma yok', layout.scrollWidth <= layout.width, JSON.stringify(layout));
   const footerLayout = await page.getByTestId('match-report-footer').evaluate((footer) => {
-    const box = footer.getBoundingClientRect(), nav = document.querySelector('nav[aria-label="Ana gezinme"]').getBoundingClientRect();
+    const box = footer.getBoundingClientRect();
     const buttons = [...footer.querySelectorAll('button')].map((button) => { const b = button.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, height: b.height }; });
-    return { footerBottom: box.bottom, navTop: nav.top, buttons };
+    return { footerBottom: box.bottom, viewportBottom: innerHeight, navHidden: !document.querySelector('nav[aria-label="Ana gezinme"]'), buttons };
   });
-  check('Raporun iki kayıt düğmesi alt menünün üstünde ve dokunulabilir', footerLayout.buttons.length === 2 && footerLayout.footerBottom <= footerLayout.navTop + 1 && footerLayout.buttons.every((button) => button.bottom <= footerLayout.navTop + 1 && button.height >= 44), JSON.stringify(footerLayout));
+  check('Raporun iki kayıt düğmesi ekranda ve dokunulabilir; ana menü gizli', footerLayout.navHidden && footerLayout.buttons.length === 2 && footerLayout.footerBottom <= footerLayout.viewportBottom + 1 && footerLayout.buttons.every((button) => button.bottom <= footerLayout.viewportBottom + 1 && button.height >= 44), JSON.stringify(footerLayout));
   await screenshot('07-match-events-320');
   await page.getByRole('group', { name: 'Maç olayı filtresi' }).getByRole('button', { name: 'Önemli anlar' }).click();
   const importantCount = await events.count();

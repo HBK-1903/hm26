@@ -37,3 +37,11 @@ export function isRedCard(event: DemoMatchEvent): boolean {
   if (outcome) return outcome === 'red' || outcome === 'red-direct';
   return (event.text ?? '').toLocaleLowerCase('tr-TR').includes('kırmızı');
 }
+
+/** An unspecified card has no inferred colour; explicit structured data wins. */
+export function isYellowCard(event: DemoMatchEvent): boolean {
+  if (event.kind !== 'card') return false;
+  const outcome = event.anim?.outcome?.toLowerCase();
+  if (outcome) return outcome === 'yellow';
+  return (event.text ?? '').toLocaleLowerCase('tr-TR').includes('sarı');
+}

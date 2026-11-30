@@ -9,7 +9,7 @@ import { detectInterviewContext } from '../engine/interviewContext';
 import { compactMatchEvents } from '../engine/matchEvents';
 import { normalizeMyMatches } from '../engine/teamInsights';
 import { Btn } from '../components/ui/kit';
-import { CinematicLayout, CinematicActionGuard, resetCinematicScroll, type CameraCue } from '../components/cinematic/Cinematic';
+import { CinematicLayout, CinematicActionGuard, actionOrigin, resetCinematicScroll, type ActionOrigin, type CameraCue } from '../components/cinematic/Cinematic';
 import { InterviewTheatre } from '../components/cinematic/InterviewTheatre';
 import { useLocalTurkishSpeech } from '../components/cinematic/useLocalTurkishSpeech';
 import { transferVoiceVolume } from '../components/transfer/useTransferSpeech';
@@ -17,13 +17,15 @@ import { transferVoiceVolume } from '../components/transfer/useTransferSpeech';
 export const PostMatchInterview: React.FC<{
   result: DemoMatchResult;
   fixture: DemoFixture;
-  onChoose: (option: InterviewOption | null) => void;
+  onChoose: (option: InterviewOption | null, origin: ActionOrigin | null) => void;
 }> = ({ result, onChoose }) => {
   const g = useGame();
   const speech = useLocalTurkishSpeech();
   const [selection, setSelection] = useState<{ result: DemoMatchResult; option: InterviewOption } | null>(null);
   const selected = selection?.result === result ? selection.option : null;
   const rootRef = useRef<HTMLDivElement>(null);
+  const actionOriginRef = useRef<ActionOrigin | null>(null);
+  const answerOriginRef = useRef<ActionOrigin | null>(null);
   const home = clubById(result.homeId);
   const away = clubById(result.awayId);
   const mine = result.homeId === g.myClub.id ? 'home' : 'away';
@@ -74,7 +76,19 @@ export const PostMatchInterview: React.FC<{
       : !speech.available && <small>Türkçe cihaz sesi yok; altyazı açık.</small>}
   </div>;
 
-  return <CinematicLayout ref={rootRef} testId="post-match-interview" stage={selected ? 'answer' : 'question'} scene={scene} subtitle={subtitle}>
+  // Reserve the action strip in both stages: a double tap on a scrolling
+  // answer choice cannot land on the newly shown confirmation button.
+  const footer = <div onClickCapture={(event) => { actionOriginRef.current = actionOrigin(event); }}>
+    {selected
+      ? <div className="interview-footer__actions">
+        <CinematicActionGuard previousAction={answerOriginRef.current} blockMultiClick={false}><Btn variant="secondary" testId="interview-change" className="w-full" onClick={() => { speech.stop(); setSelection(null); }}>Cevabı Değiştir</Btn></CinematicActionGuard>
+        <CinematicActionGuard previousAction={answerOriginRef.current} blockMultiClick={false}><Btn variant="amber" testId="interview-continue" className="w-full" onClick={() => { speech.stop(); onChoose(selected, actionOriginRef.current); }}>Maç Sonu Analizine Geç →</Btn></CinematicActionGuard>
+      </div>
+      : <CinematicActionGuard><button type="button" data-testid={INTERVIEW_DECLINE_ID} onClick={() => { speech.stop(); onChoose(null, actionOriginRef.current); }}
+        className="w-full min-h-[44px] text-muted text-[12px] font-bold underline">Röportaj vermeden geç →</button></CinematicActionGuard>}
+  </div>;
+
+  return <CinematicLayout ref={rootRef} testId="post-match-interview" stage={selected ? 'answer' : 'question'} scene={scene} subtitle={subtitle} footer={footer}>
     <div>
       <div className="text-[10px] text-amber uppercase tracking-[0.16em] font-black">Flash Röportaj · {resTxt}</div>
       <h1 className="text-primary font-black text-[17px] mt-2">{interview.headline}</h1>
@@ -83,18 +97,14 @@ export const PostMatchInterview: React.FC<{
       <p className="text-secondary text-[12px] leading-relaxed">Nasıl cevap vermek istersin? Seçtiğin söz önce sahnede görünür.</p>
       <div className="space-y-2.5" role="group" aria-label="Röportaj cevapları">
         {interview.options.map((opt, i) => <button key={opt.id} type="button" data-testid={`interview-option-${i}`}
-          className="interview-choice" onClick={() => { setSelection({ result, option: opt }); speech.play(opt.quote, 'manager'); }}>
+          className="interview-choice" onClick={(event) => { answerOriginRef.current = actionOrigin(event); setSelection({ result, option: opt }); speech.play(opt.quote, 'manager'); }}>
           <strong>{opt.label}</strong><span>{opt.detail}</span>
         </button>)}
       </div>
-      <button type="button" data-testid={INTERVIEW_DECLINE_ID} onClick={() => { speech.stop(); onChoose(null); }}
-        className="w-full min-h-[44px] text-muted text-[12px] font-bold underline">Röportaj vermeden geç →</button>
     </> : <>
       <div className="interview-answer" data-testid="interview-answer">
         <span>SEÇTİĞİN CEVAP</span><h3>{selected.label}</h3><p>{selected.detail}</p>
       </div>
-      <CinematicActionGuard><Btn variant="amber" testId="interview-continue" className="w-full" onClick={() => { speech.stop(); onChoose(selected); }}>Maç Sonu Analizine Geç →</Btn></CinematicActionGuard>
-      <Btn variant="secondary" testId="interview-change" className="w-full" onClick={() => { speech.stop(); setSelection(null); }}>Cevabı Değiştir</Btn>
     </>}
   </CinematicLayout>;
 };

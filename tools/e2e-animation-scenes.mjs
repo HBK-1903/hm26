@@ -248,24 +248,35 @@ try {
   check('Bekleyen tribünde takım renkli bayraklar var', await atmosphere.locator('.live-atmosphere__flags i').count() === 3 && await atmosphere.getAttribute('data-reaction') === 'idle');
   await page.getByTestId('fixture-reaction').selectOption('ownGoal');
   check('Yalnız takımın gerçek gol tepkisinde kutlama kurdeleleri görünür', await atmosphere.getAttribute('data-mood') === 'celebrate' && await atmosphere.getByTestId('live-goal-celebration').count() === 1);
+  check('Gerçek gol tribünde sembolik gol işaretiyle ayrışır', await atmosphere.getByTestId('live-reaction-mark').getAttribute('data-kind') === 'goal'
+    && await style(atmosphere.locator('.live-atmosphere__person').first(), 'animationName') === 'live-reaction-hop');
   await page.getByTestId('fixture-paused').check();
-  check('Maç duraklatılınca bayraklar ve gol tepkisi de durur', await atmosphere.getAttribute('data-motion') === 'paused' && await style(atmosphere.locator('.live-atmosphere__flags i').first(), 'animationPlayState') === 'paused' && await style(atmosphere.getByTestId('live-goal-celebration').locator('i').first(), 'animationPlayState') === 'paused');
+  check('Maç duraklatılınca bayraklar ve gol tepkisi de durur', await atmosphere.getAttribute('data-motion') === 'paused' && await style(atmosphere.locator('.live-atmosphere__flags i').first(), 'animationPlayState') === 'paused' && await style(atmosphere.getByTestId('live-goal-celebration').locator('i').first(), 'animationPlayState') === 'paused'
+    && await style(atmosphere.getByTestId('live-reaction-mark'), 'animationPlayState') === 'paused');
   await page.getByTestId('fixture-paused').uncheck();
   await page.getByTestId('fixture-reaction').selectOption('awayGoal');
   check('Rakip golünde yanlış kutlama gösterilmez', await atmosphere.getAttribute('data-mood') === 'concern' && await atmosphere.getByTestId('live-goal-celebration').count() === 0);
   await page.getByTestId('fixture-reaction').selectOption('save');
   check('Kurtarış tepkisi gol konfetisi üretmez', await atmosphere.getAttribute('data-reaction') === 'save' && await atmosphere.getByTestId('live-goal-celebration').count() === 0);
+  check('Kurtarış gol kadar abartılmadan kendi sembol ve kısa jestiyle gösterilir', await atmosphere.getByTestId('live-reaction-mark').getAttribute('data-kind') === 'save'
+    && await style(atmosphere.locator('.live-atmosphere__person').first(), 'animationName') === 'live-save-nod');
   await page.getByTestId('fixture-reaction').selectOption('cancelled');
-  check('İptal edilen gol canlı kutlama üretmez', await atmosphere.getAttribute('data-reaction') === 'idle' && await atmosphere.getByTestId('live-goal-celebration').count() === 0);
+  check('İptal edilen gol canlı kutlama veya gol işareti üretmez', await atmosphere.getAttribute('data-reaction') === 'idle' && await atmosphere.getByTestId('live-goal-celebration').count() === 0 && await atmosphere.getByTestId('live-reaction-mark').count() === 0);
   await page.getByTestId('fixture-reaction').selectOption('card');
   check('Kart tepkisi kutlama değil gerginliktir', await atmosphere.getAttribute('data-mood') === 'tense' && await atmosphere.getByTestId('live-goal-celebration').count() === 0);
+  check('Rengi bilinmeyen kartta sarı veya kırmızı uydurulmaz', await atmosphere.getByTestId('live-reaction-mark').getAttribute('data-card-tone') === 'unknown');
+  await page.getByTestId('fixture-reaction').selectOption('yellowCard');
+  check('Kaydedilmiş sarı kart sarı işaret taşır', await atmosphere.getByTestId('live-reaction-mark').getAttribute('data-card-tone') === 'yellow');
+  await page.getByTestId('fixture-reaction').selectOption('redCard');
+  check('Kaydedilmiş kırmızı kart kırmızı işaret taşır', await atmosphere.getByTestId('live-reaction-mark').getAttribute('data-card-tone') === 'red');
   await page.getByTestId('fixture-bench').selectOption('0');
   await page.getByTestId('fixture-suspended').check();
   check('Eksik yedek ve cezalı menajer doğru ve uydurma oyuncusuz gösterilir', await atmosphere.locator('[aria-label^="YEDEK:"]').count() === 0 && await atmosphere.locator('.live-atmosphere__person--stands').count() === 1 && (await atmosphere.innerText()).includes('Kayıtlı yedek yok'));
   await page.getByTestId('fixture-done').check();
   check('Son düdükte kulübe sahnesi de sabit kalır', await atmosphere.getAttribute('data-motion') === 'paused' && await style(atmosphere.locator('.live-atmosphere__flags i').first(), 'animationPlayState') === 'paused');
   await page.getByTestId('fixture-reduce').check();
-  check('Azaltılmış harekette tribün bayrakları animasyonsuzdur', await atmosphere.getAttribute('data-motion') === 'reduced' && await style(atmosphere.locator('.live-atmosphere__flags i').first(), 'animationName') === 'none');
+  check('Azaltılmış harekette tribün bayrakları ve olay işareti animasyonsuzdur', await atmosphere.getAttribute('data-motion') === 'reduced' && await style(atmosphere.locator('.live-atmosphere__flags i').first(), 'animationName') === 'none'
+    && await style(atmosphere.getByTestId('live-reaction-mark'), 'animationName') === 'none');
   await page.getByTestId('fixture-reduce').uncheck();
   check('320 px kulübe yatay taşmaz', await fits(atmosphere));
   await screenshot('04-dugout-320');

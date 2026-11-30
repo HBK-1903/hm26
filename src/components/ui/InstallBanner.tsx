@@ -24,17 +24,18 @@ export const InstallBanner: React.FC = () => {
       <div className="m26-in bg-info/10 border border-info/40 rounded-card px-3.5 py-2.5 flex items-center gap-2.5 text-[12.5px]">
         <span className="text-lg">📲</span>
         <span className="text-primary/95 flex-1 leading-snug">Ana ekrana ekle — maç günü bildirimi gibi oynarsın; tam ekran akıcı açılır.</span>
-        <Btn variant="secondary" className="!min-h-[36px] !px-2.5 !text-[11.5px]" onClick={async () => {
+        <Btn variant="secondary" className="!min-h-[44px] !px-2.5 !text-[11.5px]" onClick={async () => {
           if (evt) { evt.prompt().catch(() => {}); setEvt(null); dismiss(); }
           else setIosHelp(true);
         }}>Kur</Btn>
-        <button onClick={dismiss} className="min-w-[36px] min-h-[36px] text-muted text-lg" aria-label="Kapat">✕</button>
+        <button onClick={dismiss} className="min-w-[44px] min-h-[44px] text-muted text-lg" aria-label="Kapat">✕</button>
       </div>
       <Sheet open={iosHelp} onClose={() => { setIosHelp(false); dismiss(); }} title="Ana ekrana nasıl eklenir?">
         <div className="space-y-2.5 text-[13px] text-primary/95 leading-snug">
           <p>1. Tarayıcında <b>Paylaş</b> (□↑) düğmesine dokun.</p>
           <p>2. Listeden <b>"Ana Ekrana Ekle"</b>'yi seç.</p>
-          <p>3. HM26 simgesi ana ekranında — tam ekran uygulama gibi açılır, internet yokken bile kayıtlarına erişirsin.</p>
+          <p>3. HM26 simgesinden ilk kez internet varken aç. Sonraki açılışlarda, önbelleğe alınan oyun çevrimdışı da çalışabilir.</p>
+          <p><b>Kariyerini taşı:</b> Safari ve Ana Ekran uygulaması ayrı kayıtlar kullanabilir. Safari’de Yedekleme → Dışa Aktar; ardından Ana Ekran’daki oyunda boş yuvaya İçe Aktar.</p>
           <Btn variant="amber" className="w-full" onClick={() => { setIosHelp(false); dismiss(); }}>Tamam</Btn>
         </div>
       </Sheet>

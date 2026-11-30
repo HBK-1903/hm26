@@ -1,5 +1,5 @@
 // HM26 — UI/UX §5.8 Taktik ekranı: 5 plan şeridi + saha + formasyon + plan + talimatlar + duran toplar
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useGame } from '../store/game';
 import { Card, Btn, Badge, Sheet, Seg } from '../components/ui/kit';
 import { GameIcon } from '../components/icons';
@@ -21,12 +21,15 @@ const SHAPE: Record<Formation, { guide: string; slots: { x: number; y: number; g
   '5-3-2': { guide: '5-3-2', slots: [{ x: 50, y: 90, group: 'GK' }, { x: 10, y: 76, group: 'FB/WB' }, { x: 30, y: 80, group: 'CB' }, { x: 50, y: 82, group: 'CB' }, { x: 70, y: 80, group: 'CB' }, { x: 90, y: 76, group: 'FB/WB' }, { x: 30, y: 52, group: 'CM' }, { x: 50, y: 56, group: 'DM/CM' }, { x: 70, y: 52, group: 'CM' }, { x: 40, y: 18, group: 'ST' }, { x: 60, y: 18, group: 'ST' }] },
 };
 
-export const TacticsScreen: React.FC<{ pendingXI?: Player | null; onClearXI?: () => void }> = ({ pendingXI, onClearXI }) => {
+export const TacticsScreen: React.FC<{ pendingXI?: Player | null; onClearXI?: () => void; initialPlanIdx?: number; onPlanChange?: (index: number) => void; initialDrawer?: 'setpieces' }> = ({ pendingXI, onClearXI, initialPlanIdx = 0, onPlanChange, initialDrawer }) => {
   const g = useGame();
-  const [planIdx, setPlanIdx] = useState(0);
+  // The match-prep desk starts on the selected match plan, not always slot 1.
+  const [planIdx, setPlanIdx] = useState(() => Math.max(0, Math.min(g.tactics.length - 1, initialPlanIdx)));
   const plan = g.tactics[planIdx];
   const [tab, setTab] = useState<'formation' | 'plan' | 'instr'>('formation');
   const [drawer, setDrawer] = useState<'setpieces' | 'roster' | 'bench' | null>(null);
+  // Open the nested sheet after its parent desk has registered its focus trap.
+  useEffect(() => { if (initialDrawer) setDrawer(initialDrawer); }, [initialDrawer]);
   const [benchDraft, setBenchDraft] = useState<string[]>([]);
   const [editName, setEditName] = useState(false);
   const [availabilityWarning, setAvailabilityWarning] = useState<string | null>(null);
@@ -203,7 +206,7 @@ export const TacticsScreen: React.FC<{ pendingXI?: Player | null; onClearXI?: ()
         {/* §5.8: 5 taktik plan şeridi */}
         <div className="flex gap-1.5 overflow-x-auto no-scrollbar" aria-label="Taktik planları">
           {g.tactics.map((_, i) => (
-            <button key={i} onClick={() => { setArm(null); setSlotPick(null); setBenchPick(null); setAvailabilityWarning(null); setPlanIdx(i); }} className={`shrink-0 min-h-[44px] px-3 rounded-lg text-[11px] font-bold border ${i === planIdx ? 'text-amber border-amber/60 bg-amber/10' : 'text-muted border-line bg-surface'}`}>
+            <button key={i} aria-pressed={i === planIdx} onClick={() => { setArm(null); setSlotPick(null); setBenchPick(null); setAvailabilityWarning(null); setPlanIdx(i); onPlanChange?.(i); }} className={`shrink-0 min-h-[44px] px-3 rounded-lg text-[11px] font-bold border ${i === planIdx ? 'text-amber border-amber/60 bg-amber/10' : 'text-muted border-line bg-surface'}`}>
               {PLAN_SLOTS[i]}
             </button>
           ))}
@@ -323,7 +326,7 @@ export const TacticsScreen: React.FC<{ pendingXI?: Player | null; onClearXI?: ()
                       ? { background: 'rgba(74,222,128,.30)', color: '#fff', border: '1.5px solid #4ade80', boxShadow: '0 0 0 4px #4ade8040, 0 3px 5px #07182255' }
                       : { background: '#194f3a', color: '#fff', border: `1.5px solid ${fitBorder}`, boxShadow: '0 3px 5px #07182255' }}>
                   {i + 1}
-                  {warn && <span className="absolute -top-1 -right-1.5 w-3 h-3 rounded-full bg-warn text-[7px] text-base font-bold flex items-center justify-center">!</span>}
+                  {warn && <span className="absolute -top-1 -right-1.5 w-3 h-3 rounded-full bg-warn text-[7px] text-[var(--c-base)] font-bold flex items-center justify-center">!</span>}
                   {oop && (
                     <span data-oop="true" title={`${name} mevki grubu dışında (${slot.group})`} role="img" aria-label="Mevki dışı uyarısı"
                       className="absolute -top-1 -left-1.5 w-3.5 h-3.5 flex items-center justify-center"
@@ -406,7 +409,7 @@ export const TacticsScreen: React.FC<{ pendingXI?: Player | null; onClearXI?: ()
             </div>
             <div className="grid grid-cols-3 gap-2">
               {FORMATIONS.map((f) => (
-                <button key={f} onClick={() => { setArm(null); setSlotPick(null); setBenchPick(null); setAvailabilityWarning(null); g.updateTactic(planIdx, { ...plan, formation: f, customLineup: undefined }); }} className={`min-h-touch rounded-xl border text-[13px] font-bold num ${plan.formation === f ? 'bg-amber text-base border-amber' : 'bg-base text-primary border-line'}`}>{f}</button>
+                <button key={f} onClick={() => { setArm(null); setSlotPick(null); setBenchPick(null); setAvailabilityWarning(null); g.updateTactic(planIdx, { ...plan, formation: f, customLineup: undefined }); }} className={`min-h-touch rounded-xl border text-[13px] font-bold num ${plan.formation === f ? 'bg-amber text-on-accent border-amber' : 'bg-base text-primary border-line'}`}>{f}</button>
               ))}
             </div>
             <div className="mt-4 space-y-3.5">
@@ -418,10 +421,12 @@ export const TacticsScreen: React.FC<{ pendingXI?: Player | null; onClearXI?: ()
               <div>
                 <div className="text-[12.5px] text-primary font-semibold mb-1.5">Orta saha çizgisi</div>
                 <Seg options={[{ v: 'low', label: 'Alçak' }, { v: 'mid', label: 'Orta' }, { v: 'high', label: 'Yüksek' }]} value={plan.midLine} onChange={(v) => setPlan({ midLine: v as any })} />
+                <p className="text-muted text-[11px] mt-1">Yüksek çizgi orta saha ve presi güçlendirir, savunma bloğunu zayıflatır; alçak çizgi ters etki yapar.</p>
               </div>
               <div>
                 <div className="text-[12.5px] text-primary font-semibold mb-1.5">Forvet destek mesafesi</div>
                 <Seg options={[{ v: 'low', label: 'Yakın' }, { v: 'mid', label: 'Orta' }, { v: 'high', label: 'Uzun' }]} value={plan.strikerSupport} onChange={(v) => setPlan({ strikerSupport: v as any })} />
+                <p className="text-muted text-[11px] mt-1">Yakın destek merkez bağlantısını artırır; uzun mesafe geçiş ve son bölgede güç kazandırır, orta saha bağlantısını azaltır.</p>
               </div>
             </div>
           </Card>
@@ -565,10 +570,10 @@ export const TacticsScreen: React.FC<{ pendingXI?: Player | null; onClearXI?: ()
 
 const ToggleRow: React.FC<{ label: string; note: string; value: boolean; onChange: (v: boolean) => void }> = ({ label, note, value, onChange }) => (
   <div>
-    <button onClick={() => onChange(!value)} className="w-full min-h-touch flex items-center justify-between">
+    <button type="button" role="switch" aria-checked={value} onClick={() => onChange(!value)} className="w-full min-h-touch flex items-center justify-between">
       <span className="text-[12.5px] text-primary font-semibold">{label}</span>
-      <span className={`w-11 h-6 rounded-full transition-colors relative ${value ? 'bg-amber' : 'bg-line'}`}>
-        <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-primary transition-all ${value ? 'left-5' : 'left-0.5'}`} />
+      <span className={`w-11 h-6 rounded-full relative ${value ? 'bg-amber' : 'bg-line'}`}>
+        <span className={`absolute top-0.5 w-5 h-5 rounded-full transition-[left] ${value ? 'left-5 bg-[var(--c-on-accent)]' : 'left-0.5 bg-primary'}`} />
       </span>
     </button>
     <p className="text-muted text-[10.5px] leading-snug -mt-0.5">{note}</p>

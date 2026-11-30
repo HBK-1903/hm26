@@ -3,13 +3,15 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, writeFileSync } from 'node:fs';
 import { qaChildStatus, qaFailureAnnotation } from './qa-child-status.mjs';
-import { startQaPreview, stopQaPreview } from './qa-preview.mjs';
+import { checkQaPreviewBuild, startQaPreview, stopQaPreview } from './qa-preview.mjs';
 
 const root = process.cwd();
 const reportPath = `${root}/QA-AUTOMATION-LATEST.md`;
 const rows = [];
 let previewProcess = null;
-const clean = (s = '') => s.replace(/\u001b\[[0-9;]*m/g, '').trim();
+let previewError = '';
+// Preserve diagnostic content while avoiding trailing whitespace in generated Markdown.
+const clean = (s = '') => s.replace(/\u001b\[[0-9;]*m/g, '').replace(/[\t ]+$/gm, '').trim();
 const stamp = new Date().toISOString();
 
 function run(name, command, args, timeout = 300_000, extraEnv = {}) {
@@ -28,18 +30,19 @@ function run(name, command, args, timeout = 300_000, extraEnv = {}) {
 }
 
 async function ensurePreview() {
-  try {
-    const response = await fetch('http://127.0.0.1:4173', { signal: AbortSignal.timeout(1200) });
-    if (response.ok) { console.log('\n[QA] Preview :4173 hazır; mevcut server kullanılacak.'); return true; }
-  } catch { /* start local preview below */ }
+  const origin = 'http://127.0.0.1:4173';
+  let checked = await checkQaPreviewBuild(root, origin);
+  if (checked.ok) { console.log('\n[QA] Mevcut :4173 preview index ve service worker güncel dist ile aynı.'); return true; }
+  // Never silently test a different app/build already occupying the port.
+  if (checked.reachable) { previewError = checked.reason; console.error(`\n[QA] Mevcut :4173 preview uyumsuz: ${checked.reason}`); return false; }
   previewProcess = startQaPreview(root);
   for (let i = 0; i < 40; i++) {
     await new Promise((resolve) => setTimeout(resolve, 500));
-    try {
-      const response = await fetch('http://127.0.0.1:4173', { signal: AbortSignal.timeout(1000) });
-      if (response.ok) { console.log('\n[QA] Preview :4173 otomatik başlatıldı.'); return true; }
-    } catch { /* wait for Vite */ }
+    checked = await checkQaPreviewBuild(root, origin, 1000);
+    if (checked.ok) { console.log('\n[QA] Preview :4173 başlatıldı; index ve service worker güncel dist ile aynı.'); return true; }
+    if (checked.reachable) { previewError = checked.reason; console.error(`\n[QA] Preview uyumsuz: ${checked.reason}`); return false; }
   }
+  previewError = checked.reason;
   return false;
 }
 
@@ -47,13 +50,32 @@ try {
   if (!existsSync(`${root}/node_modules/.bin/tsc`)) run('Install locked dependencies', 'npm', ['ci'], 300_000);
   run('QA runner exit, signal and timeout handling', process.execPath, ['tools/qa-child-status.test.mjs'], 60_000);
   run('Browser save readiness handles delay and stale data', process.execPath, ['tools/qa-browser-save.test.mjs'], 60_000);
-  run('Production build + TypeScript + offline manifest', 'npm', ['run', 'build'], 300_000);
+  const buildReady = run('Production build + TypeScript + offline manifest', 'npm', ['run', 'build'], 300_000);
   run('QA preview server startup and cleanup', process.execPath, ['tools/qa-preview.test.mjs'], 60_000);
   run('PWA headers, manifest, icons and update lifecycle', 'npm', ['run', 'qa:pwa'], 120_000);
   run('Content-derived service-worker build identity', 'npm', ['run', 'qa:sw-manifest'], 60_000);
   run('Save integrity, legacy migration and transaction conflicts (jsdom)', 'npm', ['run', 'qa:save-integrity'], 120_000);
   run('Career continuity, recovery, training and match health (jsdom)', 'npm', ['run', 'qa:career-continuity'], 180_000);
+  run('Club investment, stadium income and jobless continuity (jsdom)', 'npm', ['run', 'qa:club-continuity'], 180_000);
+  run('Squad planning, recommendation evidence and ownership (jsdom)', 'npm', ['run', 'qa:squad-planning'], 180_000);
+  run('Career opportunities, confirmation and recorded timeline (jsdom)', 'npm', ['run', 'qa:career-opportunities'], 180_000);
+  run('Manager trophy evidence across dismissal and club moves (jsdom)', 'npm', ['run', 'qa:trophy-evidence'], 180_000);
+  run('Domestic cup progression, final and legacy recovery (jsdom)', 'npm', ['run', 'qa:domestic-cup'], 180_000);
+  run('Loan ownership and original wage across season and reload (jsdom)', 'npm', ['run', 'qa:loan-continuity'], 180_000);
+  run('Transfer, swap, sale, renewal and wage-cap consistency (jsdom)', 'npm', ['run', 'qa:transfer-consistency'], 180_000);
+  run('Free agents, youth and roster continuity over seasons (jsdom)', 'npm', ['run', 'qa:player-season-continuity'], 180_000);
+  run('Budget precision and batched academy/finance transactions (jsdom)', 'npm', ['run', 'qa:economy-precision'], 180_000);
+  run('Club economy ceilings, cash flow and bounded opening projections', 'npm', ['run', 'qa:club-economy'], 180_000);
+  run('Legacy cash, FFP and promotion/relegation club economy (jsdom)', 'npm', ['run', 'qa:club-economy:continuity'], 180_000);
+  run('League wage balance and pre-change generation baselines', 'npm', ['run', 'qa:wage-balance'], 180_000);
+  run('Legacy wages, unsigned candidate quotes and promotion continuity (jsdom)', 'npm', ['run', 'qa:wage-continuity'], 180_000);
+  run('Versioned tactics, legacy replay and paired samples', 'npm', ['run', 'qa:tactics-v2'], 180_000);
+  run('Substitution AI, decisions and versioned replay', 'npm', ['run', 'qa:ai-manager'], 180_000);
+  run('Substitution queues, injury fitness and historical replay', 'npm', ['run', 'qa:substitution-continuity'], 180_000);
+  run('Substitution AI paired sample and legal decisions', 'npm', ['run', 'qa:ai-manager:sample'], 180_000);
+  run('Cross-stage confirmation and repeated gesture guard (jsdom)', 'npm', ['run', 'qa:cinematic:guard'], 60_000);
   run('Project-local security skill installation checks (not an audit)', 'npm', ['run', 'qa:security-skill'], 60_000);
+  run('Security skill finding and coverage validator unit tests (not an audit)', 'npm', ['run', 'qa:security-skill:validators'], 60_000);
   run('Agency development role installation checks (not independent agents)', 'npm', ['run', 'qa:agency-roles'], 60_000);
 
   const core = [
@@ -69,11 +91,15 @@ try {
     ['Medical, protest, penalty, shout and telemetry QA', ['tsx', 'tools/qa-features-v099.ts']],
     ['Pitch Wave 1 geometry and goal-line clearance QA (6 checks)', ['tsx', 'tools/qa-pitch-v0912.ts']],
     ['Pitch formation, team colors and motion cadence', ['tsx', 'tools/qa-pitch-motion.ts']],
+    ['Transient possession trace, cue matching and replay', ['tsx', 'tools/qa-possession-animation.ts']],
+    ['Twenty-four pre-animation deterministic match baselines', ['tsx', 'tools/qa-possession-baseline.ts']],
     ['Live engine projection and speed parity', ['tsx', 'tools/qa-live-projection-wave10.ts']],
     ['Shared UI notification timing', ['tsx', 'tools/qa-ui-smoothness.tsx']],
     ['New career advanced world settings', ['tsx', 'tools/qa-career-world.tsx']],
     ['Stadium arrival choreography and timeline', ['tsx', 'tools/qa-arrival-timeline.ts']],
     ['Recorded highlight route interpolation', ['tsx', 'tools/qa-highlight-motion.ts']],
+    ['Match presentation phase 1: recorded shot and replay facts', ['tsx', 'tools/qa-match-presentation-phase1.ts']],
+    ['Match presentation phase 2: ordered broadcast and recovery', ['tsx', 'tools/qa-match-presentation-phase2.ts']],
     ['Transfer presentation rules, voices and local artwork', ['tsx', 'tools/qa-transfer-scene.ts']],
     ['Newsroom saved-evidence regression', ['tsx', 'tools/qa-newsroom-wave13.ts']],
     ['Market refresh, shortlist and press-room links', ['tsx', 'tools/qa-market-improvements.ts']],
@@ -81,7 +107,22 @@ try {
   for (const [name, args] of core) run(name, 'npx', ['--yes', ...args], name.includes('simulation') ? 300_000 : 180_000);
 
   // Feature-specific suites that used to be runnable only individually.
+  // Include the remaining named QA scripts as well as their UI counterparts;
+  // a full run must not silently omit the older data-level regressions.
   const focused = [
+    ['Wave 0: corrections and club history', 'qa:wave0'],
+    ['Wave 1: player analytics', 'qa:wave1'],
+    ['Wave 2: tactical familiarity', 'qa:wave2'],
+    ['Wave 3: squad and rotation', 'qa:wave3'],
+    ['Wave 4: cohesion and match samples', 'qa:wave4'],
+    ['Wave 5: match-day decisions', 'qa:wave5'],
+    ['Wave 6: team statistics', 'qa:wave6'],
+    ['Wave 7: supporter atmosphere', 'qa:wave7'],
+    ['Match and career analytics', 'qa:analytics'],
+    ['Scout and press-profile data', 'qa:scout'],
+    ['Match preparation and league analytics data', 'qa:cwave'],
+    ['Match finish stress and seed invariants', 'qa:match-finish:stress'],
+    ['Paper theme and offline UI contracts', 'qa:ui:wave9'],
     ['MatchCore event/reducer contracts', 'qa:match-core'],
     ['Production simulation isolation, legacy adapter and replay', 'qa:production-core'],
     ['MatchCore state and deterministic input', 'qa:match-core:wave2'],
@@ -92,6 +133,11 @@ try {
     ['MatchCore injuries and substitutions', 'qa:match-core:wave6'],
     ['MatchCore referees and set pieces', 'qa:match-core:wave7'],
     ['MatchCore tactics and AI decisions', 'qa:match-core:wave8'],
+    ['Versioned possession rules, historical golden replays and v4 causality', 'qa:match-rules:phase3'],
+    ['Versioned possession rules and paired press/balance samples', 'qa:match-rules:phase3:balance'],
+    ['Match flow v5–v8: event causality, checkpoint and observations', 'qa:match-flow:v5'],
+    ['Versioned goalkeeper availability, attribution and replay (v7)', 'qa:keeper:v7'],
+    ['Match flow v5/v6: paired balance and tactical trade-offs', 'qa:match-flow:v5:balance'],
     ['Goal pace, randomness and causal score calibration (6,480 matches)', 'qa:goal-calibration'],
     ['League and favorite balance simulation (10,000 matches)', 'qa:match-core:wave8:balance'],
     ['Challenge balance simulation (15,000 matches)', 'qa:match-core:challenge-balance'],
@@ -108,6 +154,7 @@ try {
 
   run('Transfer negotiation and save integration (jsdom)', 'npm', ['run', 'qa:transfer:scene:ui'], 180_000);
   run('Sale negotiation, settlement and save integration (jsdom)', 'npm', ['run', 'qa:sale:ui'], 180_000);
+  run('Generated incoming offers, empty buyer pool and sale (jsdom)', 'npm', ['run', 'qa:incoming-offers'], 180_000);
   run('Market potential, rotation, match plan and legacy saves (jsdom)', 'npm', ['run', 'qa:market-squad:ui'], 180_000);
   run('Contract renewal and recorded match highlights (jsdom)', 'npm', ['run', 'qa:renewal-highlights:ui'], 180_000);
   run('Live reactions, player comparison and weekly paper (jsdom)', 'npm', ['run', 'qa:atmosphere-paper:ui'], 180_000);
@@ -145,9 +192,10 @@ try {
   if (missingLibraries) run('Install Chromium system libraries', 'npx', ['--yes', 'playwright', 'install-deps', 'chromium'], 600_000);
 
   const browserReady = run('Playwright Chromium launch smoke test', process.execPath, ['--input-type=module', '-e', "import { chromium } from 'playwright'; const browser = await chromium.launch(); await browser.close();"], 60_000);
-  const previewReady = browserReady && await ensurePreview();
+  const previewReady = buildReady && browserReady && await ensurePreview();
   if (!browserReady) rows.push({ name: 'Playwright UI E2Es (browser launch blocked)', code: 1, stdout: '', stderr: 'Chromium launch smoke test failed; see its captured diagnostics above.' });
-  else if (!previewReady) rows.push({ name: 'Playwright preview server', code: 1, stdout: '', stderr: 'Could not start or reach http://127.0.0.1:4173' });
+  else if (!buildReady) rows.push({ name: 'Playwright UI E2Es (build failed)', code: 1, stdout: '', stderr: 'Production build failed; browser tests were not run against stale dist.' });
+  else if (!previewReady) rows.push({ name: 'Playwright preview server', code: 1, stdout: '', stderr: `Preview not usable: ${previewError || 'could not start or reach http://127.0.0.1:4173'}` });
   else {
     const ui = [
       ['Delayed career save readiness E2E', 'tools/e2e-career-save-readiness.mjs'],
@@ -163,12 +211,18 @@ try {
       ['Multi-season archive and newsroom E2E (320px and 390px)', 'tools/e2e-season-archive.mjs'],
       ['Stacked dialogs, focus, pause and clinic E2E (320px and 390px)', 'tools/e2e-layered-dialogs.mjs'],
       ['Production service worker offline live-match resume E2E', 'tools/e2e-offline-live.mjs'],
+      ['Production splash, saved comfort and offline quick-continue E2E', 'tools/e2e-splash.mjs'],
+      ['Substitution AI advice, confirmation and recovery E2E', 'tools/e2e-ai-manager.mjs'],
+      ['Injury decisions, queued substitutions and risky reserves E2E', 'tools/e2e-substitution-continuity.mjs'],
       ['Save-slot delete flow E2E', 'tools/e2e-slots.mjs'],
       ['Unreadable save slots, retry and stale-delete E2E (320px and 390px)', 'tools/e2e-slot-failures.mjs'],
       ['Backup, storage failure, legacy migration and stale-tab E2E (390px)', 'tools/e2e-save-integrity.mjs'],
       ['Backup, storage failure, legacy migration and stale-tab E2E (320px)', 'tools/e2e-save-integrity.mjs', { HM26_VIEWPORT_WIDTH: '320' }],
       ['Board budget approval and reload on migrated career E2E (390px)', 'tools/e2e-board-budget.mjs'],
       ['Board budget approval and reload on migrated career E2E (320px)', 'tools/e2e-board-budget.mjs', { HM26_VIEWPORT_WIDTH: '320' }],
+      ['Club economy, signing and monthly cash flow E2E (320px and 390px)', 'tools/e2e-club-economy.mjs'],
+      ['Domestic cup recovery, archive and offline season closure E2E (320px and 390px)', 'tools/e2e-domestic-cup-recovery.mjs', { HM26_OFFLINE: '1' }],
+      ['Club stadium, career opportunities and squad planning E2E (320px and 390px)', 'tools/e2e-club-career-planning.mjs'],
       ['Service-worker two-release and offline isolation E2E', 'tools/e2e-sw-update.mjs'],
       ['Save-before-update and multi-tab game update E2E', 'tools/e2e-update-game.mjs'],
       ['Full profile → starting XI E2E', 'tools/e2e-xi-full.mjs'],
@@ -176,8 +230,14 @@ try {
       ['Bench-first tactical flow E2E', 'tools/e2e-benchfirst.mjs'],
       ['Medical/mentoring/trade E2E', 'tools/e2e-features-v099.mjs'],
       ['Transfer theatre, signing and offline media E2E', 'tools/e2e-transfer-scene.mjs'],
+      ['Wage balance, legacy shortlist/academy and offline signing E2E (320px and 390px)', 'tools/e2e-wage-balance.mjs'],
       ['Full-screen negotiation and interview cinematics E2E', 'tools/e2e-cinematic-scenes.mjs'],
+      ['Theme contrast, comfort settings and responsive layouts E2E', 'tools/e2e-theme-visual.mjs'],
+      ['iPhone 13 and responsive match-day device emulation E2E', 'tools/e2e-matchday-iphone.mjs'],
+      ['Match report to hub repeated-gesture and durable-save E2E', 'tools/e2e-match-report-transition.mjs'],
+      ['Match report repeat-gesture and durable-save E2E (React StrictMode)', 'tools/e2e-match-report-transition.mjs', { HM26_REACT_STRICT: '1' }],
       ['Market potential, rotation and sale negotiation E2E', 'tools/e2e-market-squad-polish.mjs'],
+      ['Loan terms, responsive sheet and durable acceptance E2E', 'tools/e2e-loan.mjs'],
       ['Contract renewal and recorded match highlights E2E', 'tools/e2e-renewal-highlights.mjs'],
       ['Live reactions, player comparison and weekly paper E2E', 'tools/e2e-atmosphere-comparison-paper.mjs'],
       ['Match arrival, award, training and career story E2E', 'tools/e2e-career-scenes.mjs'],
@@ -188,9 +248,17 @@ try {
       ['Injury treatment and return E2E (320px home, 390px away)', 'tools/e2e-injury-decision.mjs'],
       ['Live scorebug, feed, accessible Phaser pitch and action E2E (v0.9.12)', 'tools/e2e-live-v0911.mjs'],
       ['Deterministic Phaser motion and pause E2E', 'tools/e2e-pitch-motion.mjs'],
+      ['Phaser possession animation and motion controls E2E', 'tools/e2e-possession-animation.mjs'],
+      ['Real live possession, interruptions and recovery E2E', 'tools/e2e-possession-live.mjs', { HM26_POSSESSION_LIVE_SCENARIO: '' }],
+      ['Production offline possession and checkpoint E2E', 'tools/e2e-possession-production.mjs'],
+      ['Recorded highlight playback E2E (phase 1)', 'tools/e2e-phase1-highlights.mjs'],
+      ['Recorded live match presentation E2E (phase 1)', 'tools/e2e-phase1-live.mjs'],
+      ['Ordered broadcast, checkpoints and fallback E2E (phase 2)', 'tools/e2e-phase2-broadcast.mjs'],
+      ['Genuine current-rules possession, live cues, analysis, quick result and archive E2E (phase 3)', 'tools/e2e-phase3-possession.mjs'],
       ['PWA offline shell + cached bundles E2E (v0.9.12)', 'tools/e2e-offline-v0911.mjs'],
     ];
-    for (const [name, script, extraEnv] of ui) run(name, process.execPath, [script], 240_000, extraEnv);
+    for (const [name, script, extraEnv] of ui) run(name, process.execPath, [script],
+      ['tools/e2e-phase2-broadcast.mjs', 'tools/e2e-atmosphere-comparison-paper.mjs'].includes(script) ? 360_000 : 240_000, extraEnv);
   }
 } catch (error) {
   rows.push({ name: 'QA automation runner', code: 1, stdout: '', stderr: String(error) });

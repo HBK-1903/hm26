@@ -23,7 +23,10 @@ async function open(page, title) {
   await dialog.waitFor({ state: 'visible' });
   return dialog;
 }
-async function close(dialog) { await dialog.getByRole('button', { name: 'Kapat', exact: true }).click(); }
+async function close(dialog, timeout = 8000) {
+  await dialog.getByRole('button', { name: 'Kapat', exact: true }).click({ timeout });
+  await dialog.waitFor({ state: 'detached', timeout });
+}
 async function verifyRanking(page, prefix, title, expected) {
   const dialog = await open(page, title);
   const texts = await dialog.locator('ol > li').allTextContents();
@@ -173,9 +176,15 @@ try {
       await largeRows.last().scrollIntoViewIfNeeded();
       const largeLast = await largeRows.last().boundingBox();
       check(`${prefix}: yüzlerce kaydın sonuna kaydırılabilir`, largeLast.y >= 0 && largeLast.y + largeLast.height <= (width === 320 ? 720 : 844) + 1);
-      await close(largeDialog);
-      await page.getByRole('button', { name: 'Test: Müsabakalar' }).click();
-      await page.getByRole('button', { name: 'Krallıklar', exact: true }).click();
+      // The 300+ row stress case can take longer in software-rendered
+      // Chromium; keep the usual short timeout for all ordinary interactions.
+      await close(largeDialog, 30000);
+      // Sheet cleanup restores focus asynchronously. Finish that transition
+      // before changing screens, including after the long-list stress case.
+      await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === '⚽ Gol Kralı sıralamasının tümünü gör', null, { timeout: 30000 });
+      check(`${prefix}: kalabalık liste kapanınca odak açan düğmeye döner`, await goalButton.evaluate((el) => document.activeElement === el));
+      await page.getByRole('button', { name: 'Test: Müsabakalar' }).click({ timeout: 30000 });
+      await page.getByRole('button', { name: 'Krallıklar', exact: true }).click({ timeout: 30000 });
       const largeLeague = await open(page, compGoals);
       const largeLeagueRows = largeLeague.locator('ol > li');
       check(`${prefix}: kalabalık ligde portreli tüm oyuncular gösterilir`, large.leagueGoals.length >= 200 && equalRows(await largeLeagueRows.allTextContents(), large.leagueGoals));

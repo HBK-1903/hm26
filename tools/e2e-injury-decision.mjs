@@ -42,11 +42,14 @@ try {
       await page.evaluate(() => window.__injuryFixture.allowReturn());
       await page.waitForFunction(() => window.__injuryFixture.state().phase === 'returned', null, { timeout: 5000 });
       await page.waitForFunction(() => document.body.textContent?.includes('QA: oyuncu tedaviden döndü.'), null, { timeout: 5000 });
-      const dialogsAfterReturn = (await page.locator('[role="dialog"]').allTextContents()).join(' ');
-      check(`${width}px ${side}: dönüş yeni sakatlık kararı açmaz`, !/QA: oyuncu tedaviden döndü/.test(dialogsAfterReturn));
-      // An unrelated genuine decision may be displayed; resolve it before opening the feed.
-      const dialog = page.getByRole('dialog');
-      if (await dialog.count()) await dialog.first().getByRole('button', { name: 'Kapat', exact: true }).click();
+      // The feed itself is a dialog now, so search only the actual injury
+      // decision; its text in the journal must not count as a repeated prompt.
+      const injuryAfterReturn = page.getByRole('dialog', { name: 'Sakatlık Kararı' });
+      const injuryText = await injuryAfterReturn.count() ? await injuryAfterReturn.innerText() : '';
+      check(`${width}px ${side}: dönüş yeni sakatlık kararı açmaz`, !/QA: oyuncu tedaviden döndü/.test(injuryText));
+      // Resolve only an unrelated real decision, never the journal desk itself.
+      const decision = page.getByRole('dialog', { name: /^(Devre Arası|Sakatlık Kararı|VAR İncelemesi|Karar Anı)/ });
+      if (await decision.count()) await decision.last().getByRole('button', { name: 'Kapat', exact: true }).click();
       const feed = await page.getByRole('log', { name: 'Maç olay akışı' }).innerText();
       check(`${width}px ${side}: tedavi kararı ve dönüş gerçek akışta kalır`, /Tedavi kararı: iki maç dakikası/.test(feed) && /QA: oyuncu tedaviden döndü/.test(feed));
       check(`${width}px ${side}: yakalanmamış tarayıcı hatası yok`, errors.length === 0, errors.join(' | '));

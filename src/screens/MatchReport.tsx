@@ -9,9 +9,12 @@ import { selectMatchAward } from '../data/matchAward';
 import { Crest } from '../components/assets/Crest';
 import { clubById } from '../data/clubs';
 import { expectedMatchPoints } from '../engine/analytics';
+import { MatchDayHeader } from '../components/match/MatchDayUI';
+import { CinematicActionGuard, actionOrigin, type ActionOrigin } from '../components/cinematic/Cinematic';
 
-export const MatchReport: React.FC<{ result: DemoMatchResult; fixture: DemoFixture; onDone: () => void; onEndDay?: () => void; saveDisabled?: boolean }> = ({ result, onDone, onEndDay, saveDisabled = false }) => {
+export const MatchReport: React.FC<{ result: DemoMatchResult; fixture: DemoFixture; onDone: (origin: ActionOrigin | null) => void; onEndDay?: (origin: ActionOrigin | null) => void; onBackToMatch?: () => void; saveDisabled?: boolean; previousAction?: ActionOrigin | null }> = ({ result, onDone, onEndDay, onBackToMatch, saveDisabled = false, previousAction }) => {
   const g = useGame();
+  const [repeatBlocked, setRepeatBlocked] = useState(false);
   const home = clubById(result.homeId);
   const away = clubById(result.awayId);
   const [tab, setTab] = useState<'ozet' | 'istatistik' | 'analiz' | 'karne' | 'events'>('ozet');
@@ -51,32 +54,29 @@ export const MatchReport: React.FC<{ result: DemoMatchResult; fixture: DemoFixtu
   const actualPts = result.hg === result.ag ? 1 : (mine === 'home' ? result.hg > result.ag : result.ag > result.hg) ? 3 : 0;
 
   return (
-    <div className="h-full min-h-0 flex flex-col">
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar safe-t">
-        <div className="relative pt-8 pb-6 text-center">
-          <div className="text-[11px] text-muted uppercase tracking-wide">Maç Sonu Analizi</div>
-          <div className="mt-3 inline-flex items-center gap-3 bg-surface border border-line rounded-2xl px-5 py-3">
-            <Crest club={home} size={36} />
-            <div>
-              <div className="num text-primary font-display text-3xl leading-none">{result.hg}–{result.ag}</div>
-              <div className="text-[10px] font-bold mt-1" style={{ color: resColor }}>{resTxt}</div>
+    <div className="matchday-page matchday-report" data-testid="matchday-report">
+      <MatchDayHeader title="Maç sonu analizi" status="SONUÇ ONAY BEKLİYOR" onBack={onBackToMatch} backLabel="Maç ekranına dön" backShortLabel="Maça dön" />
+      <div className="matchday-report__scroll">
+        <div className="matchday-report__inner">
+          <div className="matchday-report__intro"><div><span className="matchday-section-label">SON DÜDÜK <i /> MAÇ RAPORU</span><h1>Hikâye sahada yazıldı<span>.</span></h1><p>Sonucu ve maçın öne çıkan verilerini incele.</p></div><span>HM26 / MAÇ GÜNÜ</span></div>
+          <div className="matchday-result-hero matchday-report__hero">
+            <span className="matchday-eyebrow">MAÇ SONU ANALİZİ <i /> {resTxt.toUpperCase()}</span>
+            <div className="matchday-result-score">
+              <div><Crest club={home} size={58} variant="full" /><strong>{home.short}</strong><small>EV SAHİBİ</small></div>
+              <div><span className="matchday-result-score__score num">{result.hg}<em>:</em>{result.ag}</span><small>MAÇ SONU</small></div>
+              <div><Crest club={away} size={58} variant="full" /><strong>{away.short}</strong><small>DEPLASMAN</small></div>
             </div>
-            <Crest club={away} size={36} />
+            <p>{home.name} <span>—</span> {away.name} <span> · </span> {home.stadium}</p>
+            <div className="matchday-report__motm"><span>MAÇIN ADAMI</span><strong>{motmName} {award ? `· ${award.row.rating.toFixed(2)}` : ''}</strong></div>
           </div>
-          <div className="text-secondary text-[12px] mt-3">{home.name} vs {away.name} · {home.stadium}</div>
-          <div className="mt-2 inline-flex items-center gap-2 bg-elevated border border-line rounded-full px-3 py-1">
-            <span className="text-muted text-[11px]">Maçın Adamı:</span>
-            <span className="text-amber font-bold text-[12px]">{motmName} ★ {award ? award.row.rating.toFixed(2) : ''}</span>
-          </div>
-          {award && !awardOpen && <div className="px-4 mt-3"><Btn variant="secondary" testId="open-match-award" className="w-full !text-[12px]" onClick={() => setAwardOpen(true)}>Maçın Adamı Törenini İzle</Btn></div>}
-        </div>
 
-        <div className="px-4 pb-4">
+          <div className="matchday-report__content">
+            {award && !awardOpen && <Btn variant="secondary" testId="open-match-award" className="w-full mb-3 !text-[12px]" onClick={() => setAwardOpen(true)}>Maçın Adamı Törenini İzle</Btn>}
           {award && awardOpen && <div className="mb-3"><MatchAwardCeremony award={award} reducedMotion={g.career.settings.reduceMotion} onClose={() => setAwardOpen(false)} /></div>}
           <Seg ariaLabel="Maç raporu sekmeleri" className="[&>button]:text-[11px]" options={[{ v: 'ozet', label: 'Özet' }, { v: 'istatistik', label: 'İstatistik' }, { v: 'analiz', label: 'Analiz' }, { v: 'karne', label: 'Karneler' }, { v: 'events', label: 'Olaylar' }]} value={tab} onChange={(v) => setTab(v as any)} />
 
           {tab === 'ozet' && (
-            <div className="mt-4 space-y-2.5 m26-in">
+            <div className="matchday-report__summary mt-4 m26-in">
               <Card className="!p-3" accent="var(--c-accent)">
                 <div className="flex items-center gap-3">
                   <div className="flex-1 min-w-0"><div className="font-display text-primary font-bold text-[14px]">Öne Çıkan Anlar</div><p className="text-muted text-[11px] mt-0.5">Gerçek maç olaylarını sahada incele.</p></div>
@@ -217,7 +217,7 @@ export const MatchReport: React.FC<{ result: DemoMatchResult; fixture: DemoFixtu
                   </div>
                   {block.rows.sort((x, y) => y[1].rating - x[1].rating).map(([pid, r]) => {
                     const p = g.playerOf(pid);
-                    const rc = r.rating >= 8 ? 'var(--c-ok)' : r.rating >= 7 ? '#f59e0b' : r.rating >= 6.2 ? 'var(--c-info)' : 'var(--c-danger)';
+                    const rc = r.rating >= 8 ? 'var(--c-ok)' : r.rating >= 7 ? 'var(--c-accent)' : r.rating >= 6.2 ? 'var(--c-info)' : 'var(--c-danger)';
                     return (
                       <div key={pid} className="flex items-center gap-2 py-1.5 border-b border-line/40 last:border-0">
                         <span className="num text-[10px] text-muted w-8">{r.min}'</span>
@@ -254,28 +254,29 @@ export const MatchReport: React.FC<{ result: DemoMatchResult; fixture: DemoFixtu
                   <div key={i} data-testid="match-report-event" className="flex items-start gap-2 text-[12px] leading-snug border-b border-line/40 pb-2 last:border-0">
                     <span className="num text-muted shrink-0 w-8">{e.minute}'</span>
                     <span className={`flex-1 ${e.kind === 'goal' ? 'text-amber font-bold' : e.kind === 'save' ? 'text-info' : e.kind === 'card' ? 'text-warn' : 'text-primary/85'}`}>{e.text}</span>
-                    {e.side && <span className="text-muted text-[9px] font-bold shrink-0">{e.side === 'home' ? home.short : away.short}</span>}
+                    {(e.side === 'home' || e.side === 'away') && <span className="text-muted text-[9px] font-bold shrink-0">{e.side === 'home' ? home.short : away.short}</span>}
                   </div>
                 ))}
                 {visibleEvents.length === 0 && <p className="text-secondary text-[12px] leading-relaxed py-2">{events.length === 0 ? 'Bu maç için olay kaydı bulunmuyor.' : 'Bu filtrede önemli olay bulunmuyor.'}</p>}
               </div>
             </Card>
           )}
+          </div>
         </div>
       </div>
 
       <Sheet open={highlightsOpen} onClose={() => setHighlightsOpen(false)} title="Öne Çıkan Anlar" tall>
         {highlightsOpen && <MatchHighlights home={home} away={away} homeGoals={result.hg} awayGoals={result.ag} events={events} reduceMotion={g.career.settings.reduceMotion} />}
       </Sheet>
-      {/* Keep both actions inside the content area, above the shell navigation. */}
-      <div className="shrink-0 px-4 py-3 border-t border-line/50 bg-base" data-testid="match-report-footer">
-        <div className="space-y-2">
-          {onEndDay && (
-            <Btn variant="amber" testId="end-day-after-match" className="w-full !min-h-[50px]" disabled={saveDisabled} onClick={onEndDay}>Kaydet ve Günü Bitir →</Btn>
-          )}
-          <Btn variant={onEndDay ? 'secondary' : 'amber'} className="w-full !min-h-[46px]" disabled={saveDisabled} onClick={onDone}>Sonucu Kaydet — Ana Merkez</Btn>
+      <footer className="matchday-report__footer" data-testid="match-report-footer">
+        <div className="matchday-report__footer-inner">
+          <p><b>Son karar senin.</b><span aria-live="polite">{repeatBlocked ? 'Kaydetmek için düğmeye yeniden bas.' : 'Sonuç kaydedildiğinde kariyerine işlenir.'}</span></p>
+          <CinematicActionGuard className="matchday-report__actions" previousAction={previousAction} blockMultiClick={false} onBlocked={() => setRepeatBlocked(true)}>
+            <Btn variant={onEndDay ? 'secondary' : 'amber'} disabled={saveDisabled} onClick={(event) => onDone(actionOrigin(event))}>Sonucu Kaydet — Ana Merkez</Btn>
+            {onEndDay && <Btn variant="amber" testId="end-day-after-match" disabled={saveDisabled} onClick={(event) => onEndDay(actionOrigin(event))}>Kaydet ve Günü Bitir →</Btn>}
+          </CinematicActionGuard>
         </div>
-      </div>
+      </footer>
     </div>
   );
 };

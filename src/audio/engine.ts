@@ -34,9 +34,15 @@ class AudioEngine {
   /** Etkin kanal ayarları: localStorage kullanılamasa da geçerli kullanıcı tercihini döndürür. */
   getPrefs(): AudioPrefs { return { ...this.prefs }; }
 
-  /** iOS unlock: ilk dokunuşta çağrılmalı */
+  /** Call on user interaction: iOS can interrupt an already-unlocked context
+   * after a phone call, app switch or screen lock. Do not recreate its graph. */
   unlock() {
-    if (this.unlocked) return;
+    if (this.unlocked && this.ctx) {
+      if (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted') {
+        void this.ctx.resume().catch(() => { /* a later user gesture may resume it */ });
+      }
+      return;
+    }
     try {
       const Ctx = (window as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext }).AudioContext
         ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -45,7 +51,9 @@ class AudioEngine {
       this.masterGain = this.ctx.createGain();
       this.masterGain.gain.value = this.prefs.master;
       this.masterGain.connect(this.ctx.destination);
-      if (this.ctx.state === 'suspended') void this.ctx.resume();
+      if (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted') {
+        void this.ctx.resume().catch(() => { /* wait for another user gesture */ });
+      }
       this.unlocked = true;
     } catch { /* sessiz düş */ }
   }

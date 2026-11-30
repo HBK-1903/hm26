@@ -3,7 +3,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import Phaser from 'phaser';
 import { FORMATION_SLOTS } from '../src/engine/profiles';
-import { PhaserPitch, PitchScene, type PitchPresentationState, type TeamDots } from '../src/components/assets/PhaserPitch';
+import { PhaserPitch, PitchScene, type PitchEvent, type PitchPresentationState, type TeamDots } from '../src/components/assets/PhaserPitch';
 
 function team(side: 'home' | 'away', formation: '4-1-4-1' | '4-4-2'): TeamDots {
   return {
@@ -18,31 +18,118 @@ const initial: PitchPresentationState = {
   heatPoints: [], heatEnabled: false, heatTeam: 'all', paused: true, completed: false, reduceMotion: false, stepMs: 260,
 };
 let reactSet: React.Dispatch<React.SetStateAction<PitchPresentationState>>;
+let reactSetEvent: React.Dispatch<React.SetStateAction<PitchEvent | null>>;
 function ReactHarness() {
   const [state, setState] = React.useState(initial);
-  reactSet = setState;
-  return <PhaserPitch event={null} homeDots={state.home} awayDots={state.away} runtime={state.runtime} paused={state.paused}
+  const [event, setEvent] = React.useState<PitchEvent | null>(null);
+  reactSet = setState; reactSetEvent = setEvent;
+  return <PhaserPitch event={event} homeDots={state.home} awayDots={state.away} runtime={state.runtime} paused={state.paused}
     completed={state.completed} reduceMotion={state.reduceMotion} stepMs={state.stepMs} />;
 }
 createRoot(document.getElementById('react-pitch')!).render(<ReactHarness />);
 
+type MotionFrame = { time: number; ball: { x: number; y: number }; alpha: number; carrier: string | null;
+  lift: number; rotation: number; cinematic: boolean; rebasing: boolean; progress: number;
+  possession: { side: 'home' | 'away'; index: number; phase: 'align' | 'flight'; fromId: string; toId: string; intent: string } | null;
+  resolved: number[]; goalBadge: boolean; goalNet: boolean;
+  sprites: Record<string, { x: number; y: number; focus: string }> };
+let motionTrace: MotionFrame[] | null = null;
 let state = structuredClone(initial);
+const resolvedSequences: number[] = [];
 const scene = new PitchScene((created) => {
   created.game.events.emit('pitchstate', state, true);
+  created.events.on(Phaser.Scenes.Events.POST_UPDATE, () => {
+    if (!motionTrace) return;
+    const internal = created as any;
+    const sprites: MotionFrame['sprites'] = {};
+    for (const [id, sprite] of internal.spriteById) sprites[id] = { x: sprite.x, y: sprite.y, focus: sprite.getData('focusMode') };
+    const cues = [...internal.cueObjects] as Phaser.GameObjects.GameObject[];
+    const focus = internal.possessionFocus;
+    motionTrace.push({ time: performance.now(), ball: { ...internal.ballGround }, alpha: internal.ballOpacity,
+      carrier: internal.ballCarrierKey, lift: internal.ballLift, rotation: internal.ballDetail.rotation,
+      cinematic: internal.cinematic, rebasing: internal.routeRebasing, progress: internal.trailProgress,
+      possession: focus ? { side: focus.side, index: focus.index, phase: focus.phase,
+        fromId: focus.action.fromId, toId: focus.action.toId, intent: focus.action.intent } : null,
+      resolved: [...resolvedSequences], goalBadge: cues.some((cue) => cue.getData('badgeKind') === 'goal'),
+      goalNet: cues.some((cue) => cue.getData('cueKind') === 'goal-net'), sprites });
+  });
   (window as any).__pitchReady = true;
-});
+}, (sequence) => resolvedSequences.push(sequence));
 const game = new Phaser.Game({
   type: Phaser.AUTO, width: 320, height: 440, parent: 'controlled-pitch', transparent: true,
   scene: [scene], fps: { target: 60, smoothStep: true },
   scale: { mode: Phaser.Scale.RESIZE, autoCenter: Phaser.Scale.CENTER_BOTH, width: 320, height: 440 },
   render: { antialias: true, roundPixels: false },
 });
+// Observe each actual Phaser draw, including frames between Playwright polls.
+let routeTrace: { progress: number; time: number; ball: { x: number; y: number } }[] | null = null;
+const drawRoute = (scene as any).drawRecordedTrail.bind(scene);
+(scene as any).drawRecordedTrail = (points: unknown, color: number, progress: number) => {
+  if (routeTrace) routeTrace.push({ progress, time: performance.now(), ball: { ...(scene as any).ballGround } });
+  return drawRoute(points, color, progress);
+};
 (window as any).__pitchFixture = {
+  startRouteTrace() { routeTrace = []; },
+  endRouteTrace() { const result = routeTrace; routeTrace = null; return result; },
+  // Attach before emitting the route. Sampling at Phaser's actual post-update
+  // boundary avoids missing an intermediate frame between Playwright RAF polls.
+  // Do not manufacture one: if rendering jumps straight to the end, return the
+  // observed frames and let the test fail its genuine in-flight requirement.
+  waitForRouteFrame(timeoutMs = 3500) {
+    const fixtureSnapshot = () => (window as any).__pitchFixture.snapshot();
+    return new Promise<{ snapshot: ReturnType<typeof fixtureSnapshot>; frames: number[] }>((resolve) => {
+      const frames: number[] = [];
+      let timer: number;
+      const finish = () => {
+        scene.events.off(Phaser.Scenes.Events.POST_UPDATE, observe);
+        clearTimeout(timer);
+        resolve({ snapshot: fixtureSnapshot(), frames });
+      };
+      const observe = () => {
+        const current = fixtureSnapshot();
+        frames.push(current.trailProgress);
+        if ((current.cinematic && current.trailProgress > 0 && current.trailProgress < 1)
+          || (!current.cinematic && current.trailProgress === 1)) finish();
+      };
+      scene.events.on(Phaser.Scenes.Events.POST_UPDATE, observe);
+      timer = window.setTimeout(finish, timeoutMs);
+    });
+  },
+  startMotionTrace() { motionTrace = []; },
+  endMotionTrace() { const result = motionTrace; motionTrace = null; return result; },
+  // Observe genuine Phaser frames, and optionally pause in the same frame so a
+  // short 4× transition cannot finish between two Playwright round trips.
+  waitForPossessionFrame(index: number, phase: 'align' | 'flight', minimum: number, pause = false, timeoutMs = 5000) {
+    const fixture = () => (window as any).__pitchFixture;
+    return new Promise<{ found: boolean; snapshot: ReturnType<ReturnType<typeof fixture>['snapshot']> }>((resolve) => {
+      let timer: number;
+      const finish = (found: boolean) => {
+        scene.events.off(Phaser.Scenes.Events.POST_UPDATE, observe);
+        clearTimeout(timer);
+        if (found && pause) fixture().update({ paused: true });
+        resolve({ found, snapshot: fixture().snapshot() });
+      };
+      const observe = () => {
+        const current = fixture().snapshot();
+        if (current.possession?.index === index && current.possession.phase === phase
+            && !current.routeRebasing && current.trailProgress >= minimum) finish(true);
+      };
+      scene.events.on(Phaser.Scenes.Events.POST_UPDATE, observe);
+      timer = window.setTimeout(() => finish(false), timeoutMs);
+    });
+  },
+  resolvedSequences() { return [...resolvedSequences]; },
+  getTeam(side: 'home' | 'away') { return structuredClone(state[side]); },
   update(patch: Partial<PitchPresentationState>) {
     state = { ...state, ...patch, runtime: patch.runtime ? { ...state.runtime!, ...patch.runtime } : state.runtime };
     game.events.emit('pitchstate', state, false);
   },
+  replaceRuntime(runtime: PitchPresentationState['runtime']) {
+    state = { ...state, runtime };
+    game.events.emit('pitchstate', state, false);
+  },
   event(event: unknown) { game.events.emit('posevent', event); },
+  reactEvent(event: unknown) { reactSetEvent(event as PitchEvent | null); },
   reactUpdate(patch: Partial<PitchPresentationState>) { reactSet((current) => ({ ...current, ...patch })); },
   resize(width: number, height: number) {
     const parent = document.getElementById('controlled-pitch')!;
@@ -55,14 +142,24 @@ const game = new Phaser.Game({
   },
   snapshot() {
     const internal = scene as any;
-    const sprites: Record<string, { x: number; y: number; target: { x: number; y: number } }> = {};
-    for (const [id, sprite] of internal.spriteById) sprites[id] = { x: sprite.x, y: sprite.y, target: sprite.getData('target') };
+    const sprites: Record<string, { x: number; y: number; target: { x: number; y: number }; focus: string }> = {};
+    for (const [id, sprite] of internal.spriteById) sprites[id] = { x: sprite.x, y: sprite.y, target: sprite.getData('target'), focus: sprite.getData('focusMode') };
+    const playerMotions: Record<string, { duration: number; timeScale: number }> = {};
+    for (const [id, motion] of internal.playerMotions) playerMotions[id] = { duration: motion.duration, timeScale: motion.tween.getTimeScale() };
     return {
-      sprites, count: Object.keys(sprites).length, ball: { ...internal.ballGround }, ballY: internal.ball.y,
+      sprites, playerMotions, count: Object.keys(sprites).length, ball: { ...internal.ballGround }, ballY: internal.ball.y,
+      ballAlpha: internal.ballOpacity, carrierKey: internal.ballCarrierKey, ballLift: internal.ballLift, routeRebasing: internal.routeRebasing,
       ballDetail: { x: internal.ballDetail.x, y: internal.ballDetail.y, rotation: internal.ballDetail.rotation },
       goalNets: [...internal.cueObjects].filter((cue: any) => cue.getData('cueKind') === 'goal-net').map((cue: any) => ({ side: cue.getData('goalSide'), y: cue.getData('goalY') })),
       targetKey: internal.ballTargetKey, cinematic: internal.cinematic, paused: scene.sys.isPaused(),
+      possession: internal.possessionFocus ? { side: internal.possessionFocus.side, index: internal.possessionFocus.index,
+        phase: internal.possessionFocus.phase, ...internal.possessionFocus.action } : null,
+      possessionActions: internal.getPresentedPossessionActionCount(),
+      ballTweenDuration: internal.activeBallTween?.data?.[0]?.duration ?? null,
+      ballTweenTimeScale: internal.activeBallTween?.getTimeScale() ?? null,
       reduced: internal.reduceMotion, cueCount: internal.cueObjects.size, trailAlpha: internal.trail.alpha,
+      trailProgress: internal.trailProgress, routeSegmentMs: internal.routeSegmentMs,
+      cues: [...internal.cueObjects].map((cue: any) => ({ kind: cue.getData('cueKind'), badge: cue.getData('badgeKind'), origin: cue.getData('origin'), x: cue.x, y: cue.y, alpha: cue.alpha, scale: cue.scaleX })),
       cameraZoom: scene.cameras.main.zoom, width: scene.scale.width, height: scene.scale.height,
       runtime: structuredClone(state.runtime),
     };

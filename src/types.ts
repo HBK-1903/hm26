@@ -53,9 +53,9 @@ export interface CareerSeasonRow {
   season: number;          // seasonNo (1 tabanlı)
   clubId: string;
   apps: number; goals: number; assists: number;
-  conceded?: number;       // sadece kaleciler
-  cleanSheets?: number;    // sadece kaleciler
-  saves?: number;          // Dalga 1: sadece kaleciler
+  conceded?: number;       // kaleci veya kaleye geçen saha oyuncusu
+  cleanSheets?: number;    // sadece kaleci pozisyonunda maç oynayanlar
+  saves?: number;          // kaleci veya kaleye geçen saha oyuncusu
   avgRating: number;
   retired?: boolean;       // "Jübile Yaptı" mührü
 }
@@ -254,6 +254,29 @@ export interface CareerSettings {
   suggestions: boolean;
 }
 
+/** A project belongs to the club where it was started, not to the manager. */
+export interface FacilityProject {
+  kind: keyof Facilities | 'stadium';
+  daysLeft: number;
+  fromTo: string;
+}
+
+/** Optional, backwards-compatible records for clubs managed during this career. */
+export interface ClubDevelopment {
+  /** Completed stadium upgrades beyond the club's original capacity. */
+  stadiumUpgrades?: number;
+  /** Only home-match receipts recorded since this feature existed. */
+  gateReceipts?: { seasonNo: number; matches: number; amountM: number };
+  /** Values saved when the manager leaves; current-club values stay in Career/budget. */
+  facilities?: Facilities;
+  budget?: { tb: number; wbExtra?: number };
+  activeProject?: FacilityProject | null;
+  culture?: OffPitchCulture;
+  pendingCultureIssue?: CultureIssue;
+  cultureHistory?: CultureDecision[];
+  academyIntake?: AcademyIntake;
+}
+
 export interface Career {
   slot: number;                  // 1-3
   manager: ManagerDraft & { background: NonNullable<ManagerDraft['background']> };
@@ -266,8 +289,10 @@ export interface Career {
     marketShortlist: string[];
     /** Saved player snapshots keep generated free agents/targets in the shortlist across refreshes and reloads. */
     marketShortlistPlayers?: Player[];
-    activeProject: { kind: keyof Facilities | 'stadium'; daysLeft: number; fromTo: string } | null;
+    activeProject: FacilityProject | null;
   };
+  /** Club-owned stadiums and saved club assets; absent in older careers. */
+  clubDevelopments?: Record<string, ClubDevelopment>;
   // v0.3 genişlemeleri (SPEC Böl.III)
   clubFacilities?: { training: number; health: number; academy: number; analysis: number };
   boardConfidence?: number;      // 0-100, başlangıç 70
@@ -281,12 +306,16 @@ export interface Career {
   ultimatum?: { left: number; need: number; got: number; startDay: number };
   /** Dalga 1 (v0.5): kovulma sonrası iş arama; doluyken kulüp maçları AI'ya geçer, kullanıcı teklif seçene kadar işsiz */
   jobSearch?: { sinceDay: number; offers: string[]; firedFrom: string; firedFromLeague: LeagueId; reason: string };
+  /** Days remaining before another voluntary move; survives the season-day reset. */
+  jobCooldownDays?: number;
   /** Dalga 1 (v0.5): akademi günü adayları (sezon içi tek gün) */
   academyIntake?: AcademyIntake;
   culture?: OffPitchCulture;
   pendingCultureIssue?: CultureIssue;
-  cultureHistory?: { id: string; kind: CultureIssueKind; day: number; choice: string }[];
+  cultureHistory?: CultureDecision[];
 }
+
+export interface CultureDecision { id: string; kind: CultureIssueKind; day: number; choice: string }
 
 export interface AcademyIntake {
   day: number;

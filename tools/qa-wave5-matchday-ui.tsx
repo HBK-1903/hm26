@@ -58,8 +58,8 @@ if (hasFixture) {
   ok('Arşiv yokken FORMDA/FORMSUZ notu üretilmez (sahte veri yok)', !tags.includes('FORMDA') && !tags.includes('FORMSUZ'));
 
   // Plan seçici çalışıyor ve brifing yeniden hesaplanıyor (kontrol listesi bozulmadı)
-  const planButtons = Array.from(dom.window.document.querySelectorAll('button')).filter((b) => /\(4-|3-|5-/.test(b.textContent ?? ''));
-  ok('En az bir taktik plan butonu var', planButtons.length >= 1, `${planButtons.length} plan`);
+  const planButtons = Array.from(dom.window.document.querySelectorAll('[aria-label="Maç planı seçimi"] button')) as HTMLButtonElement[];
+  ok('Beş taktik plan butonu var', planButtons.length === 5, `${planButtons.length} plan`);
   if (planButtons[1]) {
     const before = card?.textContent;
     await act(async () => { planButtons[1].click(); });

@@ -21,7 +21,8 @@ export function shotVisualCue(seed: number, minute: number, playerId: string, zo
 
 export interface NarrationEvent {
   minute: number;
-  side?: 'home' | 'away';
+  // Historical informational manager notes may explicitly use 'neutral'.
+  side?: 'home' | 'away' | 'neutral';
   text: string;
   kind: 'info' | 'goal' | 'save' | 'card' | 'sub' | 'injury' | 'var' | 'half' | 'danger' | 'corner';
   path?: ZoneId[];
