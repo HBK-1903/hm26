@@ -26,7 +26,9 @@ function ReactHarness() {
   return <PhaserPitch event={event} homeDots={state.home} awayDots={state.away} runtime={state.runtime} paused={state.paused}
     completed={state.completed} reduceMotion={state.reduceMotion} stepMs={state.stepMs} />;
 }
-createRoot(document.getElementById('react-pitch')!).render(<ReactHarness />);
+const reactRoot = createRoot(document.getElementById('react-pitch')!);
+const mountReact = () => reactRoot.render(<ReactHarness />);
+mountReact();
 
 type MotionFrame = { time: number; ball: { x: number; y: number }; alpha: number; carrier: string | null;
   lift: number; rotation: number; cinematic: boolean; rebasing: boolean; progress: number;
@@ -129,6 +131,11 @@ const drawRoute = (scene as any).drawRecordedTrail.bind(scene);
     game.events.emit('pitchstate', state, false);
   },
   event(event: unknown) { game.events.emit('posevent', event); },
+  // The application displays one pitch at a time. Unmount the independent
+  // React wrapper while the controlled scene's timing is measured, then
+  // remount it for wrapper-specific event and resize checks.
+  unmountReact() { reactRoot.render(null); },
+  mountReact,
   reactEvent(event: unknown) { reactSetEvent(event as PitchEvent | null); },
   reactUpdate(patch: Partial<PitchPresentationState>) { reactSet((current) => ({ ...current, ...patch })); },
   resize(width: number, height: number) {

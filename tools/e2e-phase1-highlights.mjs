@@ -49,16 +49,55 @@ try {
   });
   check('Olay vurgusu yalnız kayıtlı rota üzerindeki hareketli topu izler', ringAndBall && await ring.count() === 1
     && await stageFocus.evaluate((el) => getComputedStyle(el).animationPlayState === 'running'));
+  // Observe React's actual pause commit, not an arbitrary later Playwright
+  // round trip. The route, ball and ring must remain frozen from this point.
+  await page.evaluate(() => {
+    const root = document.querySelector('[data-testid="match-highlights"]');
+    window.__phase1PauseCommit = new Promise((resolve, reject) => {
+      const timer = window.setTimeout(() => { observer.disconnect(); reject(new Error('Pause commit not observed')); }, 5000);
+      const observer = new MutationObserver(() => {
+        if (root.getAttribute('data-playing') !== 'false') return;
+        observer.disconnect();
+        clearTimeout(timer);
+        try {
+          const focus = document.querySelector('[data-testid="highlight-stage-focus"]');
+          const css = getComputedStyle(focus).animationPlayState;
+          const animation = focus.getAnimations()[0];
+          resolve({
+            progress: Number(document.querySelector('[data-testid="highlights-route"]')?.getAttribute('data-progress')),
+            point: document.querySelector('[data-testid="highlight-ball"]')?.getAttribute('transform'),
+            ring: document.querySelector('[data-testid="highlight-focus-ring"]')?.getAttribute('r'),
+            focus: { time: animation?.currentTime, state: animation?.playState, pending: animation?.pending, css },
+          });
+        } catch (error) { reject(error); }
+      });
+      observer.observe(root, { attributes: true, attributeFilter: ['data-playing'] });
+    });
+  });
   await play.click();
-  const paused = await progress();
-  const pausedPoint = await page.getByTestId('highlight-ball').getAttribute('transform');
-  const focusBefore = await stageFocus.evaluate((el) => el.getAnimations()[0]?.currentTime);
-  const ringBefore = await ring.getAttribute('r');
+  const commit = await page.evaluate(() => window.__phase1PauseCommit);
+  const paused = commit.progress;
+  // A CSS animation may report playState=paused while its pause operation is
+  // still pending; its currentTime can advance to the next render boundary.
+  // Wait for the browser to resolve that operation before comparing the clock.
+  await page.waitForFunction(() => {
+    const focus = document.querySelector('[data-testid="highlight-stage-focus"]');
+    const animation = focus?.getAnimations()[0];
+    return document.querySelector('[data-testid="match-highlights"]')?.getAttribute('data-playing') === 'false'
+      && focus && getComputedStyle(focus).animationPlayState === 'paused'
+      && animation?.playState === 'paused' && !animation.pending && Number.isFinite(animation.currentTime);
+  }, null, { timeout: 5000 });
+  const focusBefore = await stageFocus.evaluate((el) => { const animation = el.getAnimations()[0]; return { time: animation?.currentTime, state: animation?.playState, pending: animation?.pending }; });
   await page.waitForTimeout(220);
-  const focusAfter = await stageFocus.evaluate((el) => el.getAnimations()[0]?.currentTime);
-  check('Tek olay duraklatılınca top ve rota aynı karede kalır', await root.getAttribute('data-playing') === 'false' && await progress() === paused && await page.getByTestId('highlight-ball').getAttribute('transform') === pausedPoint && await play.getAttribute('aria-label') === 'Özete devam et');
-  check('Duraklatma yayın çerçevesini ve top vurgusunu da dondurur', focusBefore === focusAfter && await ring.getAttribute('r') === ringBefore
-    && await stageFocus.evaluate((el) => getComputedStyle(el).animationPlayState === 'paused'));
+  const focusAfter = await stageFocus.evaluate((el) => { const animation = el.getAnimations()[0]; return { time: animation?.currentTime, state: animation?.playState, pending: animation?.pending }; });
+  const pausedPoint = await page.getByTestId('highlight-ball').getAttribute('transform');
+  check('Tek olay duraklatılınca top ve rota aynı karede kalır', await root.getAttribute('data-playing') === 'false' && await progress() === paused && pausedPoint === commit.point && await play.getAttribute('aria-label') === 'Özete devam et');
+  const ringAfter = await ring.getAttribute('r');
+  const focusPlayState = await stageFocus.evaluate((el) => getComputedStyle(el).animationPlayState);
+  check('Duraklatma yayın çerçevesini ve top vurgusunu da dondurur', commit.focus.css === 'paused' && commit.focus.state === 'paused'
+    && commit.ring != null && ringAfter === commit.ring && focusBefore.state === 'paused' && !focusBefore.pending
+    && focusBefore.time === focusAfter.time && focusAfter.state === 'paused' && !focusAfter.pending && focusPlayState === 'paused',
+    `commit=${JSON.stringify(commit)}, çerçeve=${JSON.stringify({ before: focusBefore, after: focusAfter, css: focusPlayState })}, halka=${commit.ring} → ${ringAfter}`);
   await play.click();
   await waitProgress(paused + .06, .98);
   check('Tek olay yeniden başa sarmadan kaldığı yerden devam eder', await progress() > paused);

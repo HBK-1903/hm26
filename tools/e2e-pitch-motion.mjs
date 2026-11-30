@@ -66,6 +66,16 @@ try {
   }, png.toString('base64'));
   check('Asenkron React açılışı duraklatılmışken iki takımı da çizer', colors.red > 200 && colors.blue > 200, JSON.stringify(colors));
 
+  // The React wrapper and the separately controlled scene are independent
+  // games. Keep only one running for motion measurements, like the real app;
+  // two simultaneous render loops can starve each other on CI. Phaser destroys
+  // a game on its next frame, so allow that teardown before measuring motion.
+  await page.evaluate(() => window.__pitchFixture.unmountReact());
+  await page.waitForFunction(() => !document.querySelector('#react-pitch canvas'), null, { timeout: 5000 });
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  check('React sahası temizlenince kontrollü saha açık kalır',
+    await page.locator('#react-pitch canvas').count() === 0 && await page.locator('#controlled-pitch canvas').count() === 1);
+
   // A single recorded zone can coincide with the current carrier's ball. In
   // that case finishing the route must not start a needless fade on top of it.
   // The fractional runtime point deliberately aligns the carrier at C-M;
@@ -213,18 +223,34 @@ try {
     && awayFrames[firstAway].alpha === 0 && awayFrames.slice(firstAway).every((frame) => carrying(frame, 'away-6', 'away'))
     && awayFrames.every((frame) => !frame.cinematic && frame.progress === 0), `kare=${awayFrames.length}, ilk taşıyıcı=${firstAway}`);
 
-  const beforeUnowned = await snapshot();
-  await page.evaluate(() => window.__pitchFixture.startMotionTrace());
-  await update({ runtime: { x: 30, y: 60, z: 0, owner: 'away', ownerId: null, activeIds: [] } });
+  // Snapshot, attach the frame observer, and apply the unowned state within
+  // one browser task. Otherwise a genuine frame belonging to the previous
+  // carrier can arrive between Playwright calls and be misclassified as part
+  // of the unowned transition (especially on a loaded CI runner).
+  const beforeUnowned = await page.evaluate(() => {
+    const fixture = window.__pitchFixture;
+    const before = fixture.snapshot();
+    fixture.startMotionTrace();
+    fixture.update({ runtime: { x: 30, y: 60, z: 0, owner: 'away', ownerId: null, activeIds: [] } });
+    return before;
+  });
   await page.waitForFunction(() => { const s = window.__pitchFixture.snapshot(); return !s.carrierKey && s.ballAlpha === 1 && s.ballTweenDuration === null; }, null, { timeout: 5000 });
   const unowned = await snapshot();
   const unownedFrames = await page.evaluate(() => window.__pitchFixture.endMotionTrace());
   const firstUnownedMove = unownedFrames.findIndex((frame) => !samePoint(frame.ball, beforeUnowned.ball, .1));
+  const unownedChecks = {
+    knownSource: beforeUnowned.carrierKey === 'away:away-6',
+    noFinalCarrier: !unowned.carrierKey,
+    finalX: closeTo(unowned.ball.x, 17.6 + .7 * (320 - 35.2), .1),
+    finalY: closeTo(unowned.ball.y, 17.6 + .4 * (440 - 35.2), .1),
+    moved: firstUnownedMove >= 0,
+    invisibleMove: firstUnownedMove >= 0 && unownedFrames[firstUnownedMove].alpha === 0,
+    noIntermediateBall: unownedFrames.every((frame) => samePoint(frame.ball, beforeUnowned.ball, .1) || samePoint(frame.ball, unowned.ball, .1)),
+    noCarrierFrames: unownedFrames.every((frame) => !frame.carrier),
+  };
   check('Sahibi bilinmeyen top gerçek takımın bölgesinde kalır; geçiş oyuncu veya pas uydurmaz',
-    !unowned.carrierKey && closeTo(unowned.ball.x, 17.6 + .7 * (320 - 35.2), .1)
-    && closeTo(unowned.ball.y, 17.6 + .4 * (440 - 35.2), .1)
-    && firstUnownedMove >= 0 && unownedFrames[firstUnownedMove].alpha === 0 && unownedFrames.every((frame) => !frame.carrier),
-    `kare=${unownedFrames.length}, ilk değişim=${firstUnownedMove}`);
+    Object.values(unownedChecks).every(Boolean),
+    `kare=${unownedFrames.length}, ilk değişim=${firstUnownedMove}, kontroller=${JSON.stringify(unownedChecks)}, önce=${JSON.stringify(beforeUnowned.ball)}, kareler=${JSON.stringify(unownedFrames.map(({ ball, alpha, carrier }) => ({ ball, alpha, carrier })))}`);
 
   const originalHome = await page.evaluate(() => window.__pitchFixture.getTeam('home'));
   await update({ reduceMotion: true, runtime: { x: 40, y: 50, z: 0, owner: 'home', ownerId: 'home-6', activeIds: ['home-6'] } });
@@ -348,8 +374,9 @@ try {
         };
         requestAnimationFrame(sample);
       });
-      const frames = fixture.endRouteTrace().filter((frame) => frame.progress > 0 && frame.progress < 1);
-      return { start, end, frames };
+      const trace = fixture.endRouteTrace();
+      const frames = trace.filter((frame) => frame.progress > 0 && frame.progress < 1);
+      return { start, end, frames, trace };
     });
     const arrival = observed.end.cues.find((cue) => cue.kind === 'arrival-backpass');
     const expectedEnd = { x: 160, y: 17.6 + .84 * (440 - 35.2) };
@@ -357,7 +384,7 @@ try {
       observed.start.cues.some((cue) => cue.kind === 'badge' && cue.badge === 'backpass')
       && closeTo(observed.start.routeSegmentMs, expectedSegment, .01) && observed.frames.length > 0
       && observed.end.trailProgress === 1 && arrival && samePoint(arrival.origin, expectedEnd, 1),
-      `bölüm=${observed.start.routeSegmentMs}ms, ara kare=${observed.frames.length}`);
+      `bölüm=${observed.start.routeSegmentMs}ms, ara kare=${observed.frames.length}${observed.frames.length ? '' : `, çizimler=${JSON.stringify(observed.trace)}`}`);
   }
 
   // Changing speed mid-route must preserve the current point and rescale the
@@ -520,6 +547,12 @@ try {
   await fire({ kind: 'info', signal: 'backpass', side: 'home', path: ['C-M', 'UNKNOWN'], actors: ['home-6', 'home-sub'] });
   const unknown = await snapshot();
   check('Bilinmeyen bölgeden özel pas bandı veya kısmi rota üretilmez', unknown.cueCount === 0 && unknown.trailProgress === 0);
+  // Recreate the real wrapper for its malformed-event and paused-resize tests;
+  // await Phaser's onReady marker rather than merely the first canvas node.
+  await page.evaluate(() => window.__pitchFixture.mountReact());
+  await page.locator('#react-pitch canvas[role="img"]').waitFor({ timeout: 15000 });
+  check('React sahası yeniden açıldığında yalnız bir erişilebilir kanvas oluşur',
+    await page.locator('#react-pitch canvas').count() === 1 && await page.locator('#controlled-pitch canvas').count() === 1);
   const errorCount = errors.length;
   await fire({ kind: 'info', signal: 'backpass', side: 'home', path: 'C-M', actors: 'home-6' });
   await fire({ kind: 'info', signal: 'press', side: 'home', path: [null, 'C-M'], actors: ['home-6'] });
