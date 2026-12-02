@@ -6,12 +6,13 @@ import { playerValue } from '../../data/gen';
 import { calculateSellOnSettlement, formatTransferMoney, normalizeSellOnClauses } from '../../data/transferNegotiation';
 import { saleToneHints } from '../../data/saleNegotiation';
 import { transferRevealForGen, type TransferTone } from '../../data/transferPresentation';
-import { buyerTransferLine, managerSaleLine, signedTransferLine, transferAnnouncement } from '../../data/transferVoices';
+import { buyerTransferLine, managerSaleLine, signedTransferLine, transferAnnouncement, playerFanMessage } from '../../data/transferVoices';
 import { useGame, type IncomingOfferResponse } from '../../store/game';
 import { audio } from '../../audio/engine';
 import { PlayerPortrait } from '../assets/Portrait';
 import { Btn } from '../ui/kit';
 import { TransferSubtitle, TransferTheatre } from './TransferTheatre';
+import { TransferRevealMoments } from './TransferRevealMoments';
 import { CinematicLayout, CinematicActionGuard, resetCinematicScroll, type CameraCue } from '../cinematic/Cinematic';
 import { transferVoiceVolume, useTransferSpeech } from './useTransferSpeech';
 
@@ -29,6 +30,7 @@ export const SaleFlow: React.FC<{ offer: IncomingOffer; player: Player; buyer: C
   const [stage, setStage] = useState<SaleStage>('offer');
   const [fee, setFee] = useState(() => Math.max(offer.fee, Math.round(offer.fee * 1.25 * 100) / 100));
   const [tone, setTone] = useState<TransferTone | null>(null);
+  const [replyVariant, setReplyVariant] = useState<0 | 1>(0);
   const [agreement, setAgreement] = useState<Agreement | null>(null);
   const [signed, setSigned] = useState<IncomingOfferResponse | null>(null);
   const [showReveal, setShowReveal] = useState(false);
@@ -50,6 +52,7 @@ export const SaleFlow: React.FC<{ offer: IncomingOffer; player: Player; buyer: C
   const theatreMode = stage === 'signed' ? (showReveal ? 'reveal' : 'player') : 'buyer';
   const sceneClub = stage === 'signed' && showReveal ? buyer : g.myClub;
   const subtitle = <TransferSubtitle line={voice.lastLine} muted={voice.muted} systemMuted={transferVoiceVolume() <= 0}
+    emptyText={stage === 'signed' && showReveal ? 'Tanıtım anonsunu veya oyuncunun ilk mesajını seçebilirsin.' : undefined}
     onReplay={() => { if (voice.lastLine) voice.play(voice.lastLine); }} onSkip={voice.stop}
     onToggle={() => { if (!voice.muted) { if (crowdTimer.current) clearTimeout(crowdTimer.current); audio.stopCrowd(); } voice.toggle(); }} />;
   const chooseOffer = (counter: boolean) => {
@@ -93,12 +96,12 @@ export const SaleFlow: React.FC<{ offer: IncomingOffer; player: Player; buyer: C
     setSigned(result);
     setShowReveal(false);
     setStage('signed');
-    voice.play(signedTransferLine(key));
-    if (!voice.muted) { audio.unlock(); audio.play('click'); }
+    voice.play(signedTransferLine(key, 'sale'));
+    if (!voice.muted) { audio.unlock(); audio.prepareAtmosphere(); audio.play('click'); }
   };
   const openReveal = () => {
     if (showReveal) return;
-    voice.stop();
+    voice.clear();
     setShowReveal(true);
     if (!voice.muted) {
       audio.unlock(); audio.play('celebrate');
@@ -141,16 +144,16 @@ export const SaleFlow: React.FC<{ offer: IncomingOffer; player: Player; buyer: C
       </div>
       <div><h3 className="text-primary text-[14px] font-bold mb-2">Alıcıya ne söyleyeceksin?</h3>
         <div className="transfer-replies" role="group" aria-label="Satış görüşmesi cevapları">
-          {TONES.map(({ value, label }) => {
-            const line = managerSaleLine(value, key);
-            return <button type="button" key={value} className="transfer-reply" aria-pressed={tone === value} data-testid={`sale-reply-${value}`}
-              onClick={() => { setTone(value); setError(null); voice.play(line); }}>
-              <span className="transfer-reply__tone block">{label}</span><span className="transfer-reply__label">“{line.text}”</span>
+          {TONES.flatMap(({ value, label }) => ([0, 1] as const).map((variant) => {
+            const line = managerSaleLine(value, key, variant);
+            return <button type="button" key={`${value}-${variant}`} className="transfer-reply" aria-pressed={tone === value && replyVariant === variant} data-testid={`sale-reply-${value}${variant ? '-alt' : ''}`}
+              onClick={() => { setTone(value); setReplyVariant(variant); setError(null); voice.play(line); }}>
+              <span className="transfer-reply__tone block">{label} · {variant + 1}. ifade · {line.src ? 'Ses kaydı var' : 'Yalnız yazı'}</span><span className="transfer-reply__label">“{line.text}”</span>
               <span className="transfer-reply__hint">{saleToneHints(value).join(' · ')}</span>
             </button>;
-          })}
+          }))}
         </div>
-        <p className="text-muted text-[11px] mt-2">Üslup yalnız karşı teklifin sınırdaki yanıtını küçük ölçüde etkiler; gelen teklifin kabulünü değiştirmez.</p>
+        <p className="text-muted text-[11px] mt-2">Aynı üslubun iki ifadesi pazarlığı aynı etkiler. Üslup yalnız karşı teklifin sınırdaki yanıtını küçük ölçüde etkiler; gelen teklifin kabulünü değiştirmez.</p>
       </div>
       <Btn variant="amber" testId="sale-original" className="w-full" disabled={!tone} onClick={() => chooseOffer(false)}>Gelen Teklifle Devam Et</Btn>
       <Btn variant="secondary" testId="sale-counter" className="w-full" disabled={!tone} onClick={() => chooseOffer(true)}>Karşı Teklifi Gönder</Btn>
@@ -191,6 +194,8 @@ export const SaleFlow: React.FC<{ offer: IncomingOffer; player: Player; buyer: C
       <CinematicActionGuard><Btn variant="amber" testId="sale-open-reveal" className="w-full" onClick={openReveal}>Tanıtıma Geç →</Btn></CinematicActionGuard>
     </div>}
     {stage === 'signed' && showReveal && signed?.settlement && signed.fee !== undefined && signed.budgetAfter !== undefined && <div className="space-y-3" data-testid="sale-complete" data-reveal-tier={reveal}>
+      <TransferRevealMoments player={player} club={buyer} message={playerFanMessage(key)} muted={voice.muted}
+        onPlayMessage={() => voice.play(playerFanMessage(key))} />
       <div className="rounded-xl border border-ok/40 bg-ok/10 p-3 space-y-3">
         <div className="text-ok font-display text-[18px] font-bold">{player.name} · satış tamamlandı</div>
         <p className="text-secondary text-[12px]">{g.myClub.name} → {buyer.name} · tanıtım {buyer.name} tarafından yapılıyor.</p>

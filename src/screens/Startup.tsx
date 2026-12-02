@@ -225,7 +225,7 @@ export const CareerSlots: React.FC<{
               <div className="mt-2.5 flex gap-2">
                 <Btn variant="amber" className="flex-1 !min-h-[40px]" onClick={() => void continueSlot(slot)}>Devam Et</Btn>
                 <button aria-label={`Yuva ${slot} kariyerini sil`} title="Kariyeri sil" onClick={(e) => { e.stopPropagation(); setConfirmDelete(m); }}
-                  className="shrink-0 min-w-touch min-h-touch rounded-xl border border-danger/50 text-danger text-[15px] font-bold flex items-center justify-center bg-danger/5 active:scale-[0.96] transition-transform">🗑</button>
+                  className="shrink-0 min-w-touch min-h-touch rounded-xl border border-danger/50 text-danger text-[15px] font-bold flex items-center justify-center bg-danger/5">🗑</button>
               </div>
             </Card>
           );

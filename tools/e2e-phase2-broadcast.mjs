@@ -128,6 +128,23 @@ try {
   const waitPitches = (page, step, count) => page.waitForFunction(({ step, count }) => window.__phase2Observed.pitches.filter((entry) => entry.step === step).length >= count, { step, count }, { timeout: 15000 });
   const startPlayback = (page) => page.getByRole('button', { name: 'Maça devam et', exact: true }).click();
   const pausePlayback = (page) => page.getByRole('button', { name: 'Maçı duraklat', exact: true }).click();
+  // Diagnostic only: report why a real, deliberately slowed cue resolves.
+  // Every scenario uses a separate browser context, so the patch is isolated.
+  const traceCueLifecycle = (page) => page.evaluate(async () => {
+    const { PitchScene } = await import('/src/components/assets/PhaserPitch.tsx');
+    const proto = PitchScene.prototype, clear = proto.clearAnimatedCues, resolve = proto.resolveCue;
+    window.__cueLifecycle = [];
+    proto.clearAnimatedCues = function (...args) {
+      if (this.pendingCueSequence !== undefined) window.__cueLifecycle.push({ action: 'clear', sequence: this.pendingCueSequence,
+        time: performance.now(), progress: this.trailProgress, size: [this.scale.width, this.scale.height], stack: new Error().stack });
+      return clear.apply(this, args);
+    };
+    proto.resolveCue = function (...args) {
+      if (this.pendingCueSequence !== undefined) window.__cueLifecycle.push({ action: 'resolve', sequence: this.pendingCueSequence,
+        time: performance.now(), progress: this.trailProgress, size: [this.scale.width, this.scale.height] });
+      return resolve.apply(this, args);
+    };
+  });
   const matchStages = (entries, expected, step) => equal(entries.filter((entry) => entry.step === step).map(({ kind, text }) => ({ kind, text })), expected.map(({ kind, text }) => ({ kind, text })));
   // Pause as soon as the real first cue reaches both the stage and Phaser.
   // Waiting for two Playwright round trips before clicking can let the next
@@ -170,11 +187,12 @@ try {
       const text = stage?.querySelector('p')?.textContent ?? '';
       if (kind === 'goal' && sequence > 0) window.__goalTrace.target = sequence;
       const target = window.__goalTrace.target;
-      const frame = { score, sequence, resolved, kind, text, pending: live.getAttribute('data-broadcast-pending') };
+      const reaction = document.querySelector('[data-testid="live-touchline-line"]')?.textContent ?? '';
+      const frame = { score, sequence, resolved, kind, text, reaction, pending: live.getAttribute('data-broadcast-pending') };
       const key = JSON.stringify(frame);
       if (key !== last) { window.__goalTrace.seen.push(frame); last = key; }
       if ((score !== before && score !== after) || (score === after && (!target || resolved < target))) window.__goalTrace.violations.push(frame);
-      if (target && resolved < target && stage?.getAttribute('data-broadcast-kind') === 'goal') window.__goalTrace.violations.push(frame);
+      if (target && resolved < target && (stage?.getAttribute('data-broadcast-kind') === 'goal' || reaction)) window.__goalTrace.violations.push(frame);
       const shouldPause = pauseWhen === 'start' ? target > 0 && resolved < target
         : pauseWhen === 'reveal' ? target > 0 && resolved >= target && score === after : false;
       if (shouldPause && !window.__goalTrace.paused) {
@@ -349,7 +367,11 @@ try {
       const cardText = sample.display[cardIndex].text;
       await waitStages(page, sample.afterStep, cardIndex + 1); await waitPitches(page, sample.afterStep, cardIndex + 1);
       const saved = await acknowledged(page);
-      check('Adımın ortasındaki gerçek kart kendi sırasında karar penceresi açar', (await dialog.innerText()).includes(cardText) && matchStages((await recorded(page)).stages, sample.display.slice(0, cardIndex + 1), sample.afterStep) && saved.view.decision?.text === cardText && saved.stateHash === sample.afterHash, `seed=${sample.seed}`);
+      check('Adımın ortasındaki gerçek kart kendi sırasında karar penceresi açar', (await dialog.innerText()).includes(cardText)
+        && matchStages((await recorded(page)).stages, sample.display.slice(0, cardIndex + 1), sample.afterStep)
+        && saved.view.decision?.text === sample.raw[cardIndex].text && saved.view.decision?.text !== cardText
+        && saved.view.lastDecisionShown === `${sample.raw[cardIndex].minute}:card:${sample.raw[cardIndex].text}`
+        && saved.stateHash === sample.afterHash, `seed=${sample.seed}`);
       check('Kartın sesi ve izinli titreşimi tam bir kez verilir', (await sounds(page)).filter((entry) => entry.kind === 'card').length === 1 && (await page.evaluate(() => window.__phase2Vibrations)).filter((pattern) => pattern === 45).length === 1);
       const clock = await page.getByRole('timer').innerText(), before = await page.getByLabel('Son maç gelişmesi').getAttribute('data-broadcast-sequence');
       await page.waitForTimeout(650);
@@ -377,14 +399,20 @@ try {
       const index = sample.display.findIndex((event) => event.kind === 'card');
       const firstSequence = Number(await page.getByLabel('Son maç gelişmesi').getAttribute('data-broadcast-sequence'));
       const firstText = await dialog.innerText();
+      const firstSaved = await acknowledged(page);
       await dialog.getByRole('button', { name: 'Devam Et', exact: true }).click();
       await page.waitForFunction((sequence) => Number(document.querySelector('[aria-label="Son maç gelişmesi"]')?.getAttribute('data-broadcast-sequence')) === sequence + 1 && !!document.querySelector('[role="dialog"] h2')?.textContent?.includes('Karar Anı'), firstSequence, { timeout: 12000 });
       const secondText = await dialog.innerText();
       await waitPitches(page, sample.afterStep, index + 2);
       const observed = await recorded(page);
       const cards = observed.stages.filter((entry) => entry.step === sample.afterStep && entry.kind === 'card');
-      check('Enjekte edilen birebir aynı iki kart ayrı sırayla iki karar penceresi açar', cards.length === 2 && cards[0].text === cards[1].text && equal(cards.map((entry) => entry.sequence), [firstSequence, firstSequence + 1]) && firstText === secondText);
-      check('Aynı kart iki ayrı saha ve ses işareti üretir; motor hash değeri değişmez', observed.pitches.filter((entry) => entry.step === sample.afterStep && entry.kind === 'card').length === 2 && equal((await sounds(page)).filter((entry) => entry.kind === 'card').map((entry) => Number(entry.sequence)), [firstSequence, firstSequence + 1]) && (await acknowledged(page)).stateHash === sample.afterHash);
+      const secondSaved = await acknowledged(page);
+      check('Enjekte edilen birebir aynı ham kartlar iki ayrı kararda kendi gösterim cümlesini açar', cards.length === 2
+        && equal(cards.map((entry) => entry.sequence), [firstSequence, firstSequence + 1])
+        && firstText.includes(cards[0].text) && secondText.includes(cards[1].text)
+        && firstSaved.view.decision?.text === sample.raw[index].text && secondSaved.view.decision?.text === sample.raw[index].text
+        && secondSaved.view.events.slice(sample.priorCount).filter((event) => event.text === sample.raw[index].text).length === 2);
+      check('Aynı kart iki ayrı saha ve ses işareti üretir; motor hash değeri değişmez', observed.pitches.filter((entry) => entry.step === sample.afterStep && entry.kind === 'card').length === 2 && equal((await sounds(page)).filter((entry) => entry.kind === 'card').map((entry) => Number(entry.sequence)), [firstSequence, firstSequence + 1]) && secondSaved.stateHash === sample.afterHash);
       await dialog.getByRole('button', { name: 'Devam Et', exact: true }).click();
       await waitStages(page, sample.afterStep, sample.raw.length + 1);
       check('İkinci aynı kararın ardından gerçek sonraki satır gösterilir', (await recorded(page)).stages.filter((entry) => entry.step === sample.afterStep).at(-1).text === sample.display.at(-1).text);
@@ -430,7 +458,17 @@ try {
       const sample = await seed(second.page, 'injury');
       await observeAudio(second.page); await resume(second.page); await watch(second.page); await startPlayback(second.page);
       const injury = second.page.getByRole('dialog', { name: 'Sakatlık Kararı' }); await injury.waitFor();
-      check('Gerçek çok olaylı adımda kullanıcı sakatlığı sırayla karar ister', (await injury.innerText()).includes(sample.display.find((event) => event.kind === 'injury').text) && matchStages((await recorded(second.page)).stages, sample.display, sample.afterStep) && (await acknowledged(second.page)).stateHash === sample.afterHash, `seed=${sample.seed}`);
+      const injuryIndex = sample.display.findIndex((event) => event.kind === 'injury');
+      const injurySaved = await acknowledged(second.page);
+      check('Gerçek çok olaylı adımda sakatlık görünür metni ve ham karar kimliği birlikte korunur',
+        injuryIndex >= 0 && (await injury.innerText()).includes(sample.display[injuryIndex].text)
+        && injurySaved.view.decision?.text === sample.raw[injuryIndex].text
+        && injurySaved.view.lastDecisionShown === `${sample.raw[injuryIndex].minute}:injury:${sample.raw[injuryIndex].text}`
+        && matchStages((await recorded(second.page)).stages, sample.display, sample.afterStep) && injurySaved.stateHash === sample.afterHash, `seed=${sample.seed}`);
+      await reloadResume(second.page);
+      check('Sakatlık kararı yenilendikten sonra görünür metin ve ham oyuncu kimliğini korur',
+        await injury.isVisible() && (await injury.innerText()).includes(sample.display[injuryIndex].text)
+        && (await acknowledged(second.page)).view.decision?.playerId === sample.raw[injuryIndex].playerId);
       await injury.getByRole('button', { name: /Dönüşünü bekle/ }).click();
       const saved = await acknowledged(second.page);
       check('Sakatlık tercihi motor komutuna bir kez yazılır; aynı pencere tekrar açılmaz', saved.commands.filter((command) => command.type === 'WAIT_INJURED').length === 1 && !(await injury.count()));
@@ -516,6 +554,68 @@ try {
         && (await sounds(page)).filter((entry) => entry.kind === 'goal').length === 1
         && final.view.events.slice(sample.priorCount).filter((event) => event.kind === 'goal').length === 1
         && final.stateHash === sample.afterHash, JSON.stringify(complete.seen));
+      const reaction = page.getByTestId('live-touchline-line');
+      const reactionText = await reaction.innerText();
+      const stageMetrics = await page.getByLabel('Son maç gelişmesi').evaluate((stage) => {
+        const copy = stage.querySelector('.live-stage__copy'), line = stage.querySelector('[data-testid="live-touchline-line"]');
+        const p = copy.querySelector('p'), stageRect = stage.getBoundingClientRect(), lineRect = line.getBoundingClientRect();
+        const copyRect = copy.getBoundingClientRect(), consoleRect = document.querySelector('.live-console').getBoundingClientRect();
+        return { overflow: document.documentElement.scrollWidth > innerWidth, lineClamped: getComputedStyle(p).webkitLineClamp !== 'none',
+          contentFits: copy.scrollHeight <= copy.clientHeight + 1, lineVisible: lineRect.bottom <= copyRect.bottom + 1,
+          bottom: stageRect.bottom, consoleTop: consoleRect.top, focusable: copy.tabIndex === 0, width: innerWidth,
+          rects: { stage: stageRect.toJSON(), copy: copyRect.toJSON(), text: p.getBoundingClientRect().toJSON(), reaction: lineRect.toJSON() },
+          scroll: { top: copy.scrollTop, height: copy.scrollHeight, client: copy.clientHeight },
+          shrink: { text: getComputedStyle(p).flexShrink, reaction: getComputedStyle(line).flexShrink } };
+      });
+      check('320 px gol sonrası isimlendirilmemiş oyuncu canlandırması anlatımla birlikte kırpılmadan görünür',
+        /Oyuncu · canlandırma:/.test(reactionText) && (await reaction.getAttribute('aria-label')).startsWith('Oyuncu tepkisi, canlandırma:')
+        && !stageMetrics.overflow && !stageMetrics.lineClamped && stageMetrics.contentFits && stageMetrics.lineVisible
+        && stageMetrics.bottom <= stageMetrics.consoleTop + 1 && stageMetrics.focusable, JSON.stringify(stageMetrics));
+      await page.getByRole('button', { name: 'Maç günlüğünü aç' }).click();
+      const feedText = await page.getByRole('log', { name: 'Maç olay akışı' }).innerText();
+      const phrase = reactionText.replace(/^Oyuncu · canlandırma:\s*/, '');
+      check('Görünmüş golün aynı oyuncu canlandırması maç günlüğünde açıkça etiketlenir',
+        feedText.includes(sample.display[0].text) && feedText.includes('Oyuncu tepkisi · canlandırma:') && feedText.includes(phrase));
+      await page.getByRole('dialog', { name: 'Spiker ve Maç Günlüğü' }).getByRole('button', { name: 'Kapat' }).click();
+      for (const size of [{ width: 568, height: 320 }, { width: 844, height: 390 }, { width: 915, height: 412 }]) {
+        await page.setViewportSize(size);
+        const copy = page.getByRole('region', { name: 'Canlı anlatım ve oyuncu tepkisi' });
+        await copy.focus();
+        await page.keyboard.press('End');
+        // End can animate a scroll; inspect the committed end position rather
+        // than racing the browser's scroll animation on the next round trip.
+        await page.waitForFunction(() => {
+          const copy = document.querySelector('.live-stage__copy');
+          return copy && copy.scrollTop + copy.clientHeight >= copy.scrollHeight - 1;
+        }, null, { timeout: 5000 });
+        const landscape = await page.getByLabel('Son maç gelişmesi').evaluate((stage) => {
+          const copy = stage.querySelector('.live-stage__copy'), line = stage.querySelector('[data-testid="live-touchline-line"]');
+          const text = copy.querySelector('p'), box = stage.getBoundingClientRect(), visible = copy.getBoundingClientRect(), lineBox = line.getBoundingClientRect();
+          const consoleBox = document.querySelector('.live-console').getBoundingClientRect(), pitch = document.querySelector('.live-pitch-frame').getBoundingClientRect();
+          const button = stage.querySelector('button'), buttonBox = button.getBoundingClientRect();
+          const hit = document.elementFromPoint(buttonBox.left + buttonBox.width / 2, buttonBox.top + buttonBox.height / 2);
+          return { width: innerWidth, height: innerHeight, overflow: document.documentElement.scrollWidth > innerWidth,
+            focus: document.activeElement === copy, lineClamped: getComputedStyle(text).webkitLineClamp !== 'none',
+            atEnd: copy.scrollTop + copy.clientHeight >= copy.scrollHeight - 1,
+            reactionVisible: lineBox.top >= visible.top - 1 && lineBox.bottom <= visible.bottom + 1,
+            text: text.textContent, bottom: box.bottom, consoleTop: consoleBox.top, pitchWidth: pitch.width, pitchHeight: pitch.height,
+            buttonWidth: buttonBox.width, buttonHeight: buttonBox.height, buttonInBand: buttonBox.top >= box.top && buttonBox.bottom <= box.bottom,
+            buttonClickable: !!hit && (hit === button || button.contains(hit)), scroll: { top: copy.scrollTop, height: copy.scrollHeight, client: copy.clientHeight } };
+        });
+        check(`${size.width}×${size.height} yatay ekranda saha ve kontroller korunur; uzun yazı klavyeyle kaydırılabilir`,
+          !landscape.overflow && landscape.focus && !landscape.lineClamped && landscape.atEnd && landscape.reactionVisible
+          && landscape.text === sample.display[0].text && landscape.bottom <= landscape.consoleTop + 1
+          && landscape.pitchWidth > 30 && landscape.pitchHeight > 30 && landscape.buttonWidth >= 44 && landscape.buttonHeight >= 44
+          && landscape.buttonInBand && landscape.buttonClickable, JSON.stringify(landscape));
+        if (size.width === 568) {
+          await page.getByRole('button', { name: 'Maç günlüğünü aç' }).click();
+          const landscapeFeed = await page.getByRole('log', { name: 'Maç olay akışı' }).innerText();
+          check('Kısa yatay ekranda maç günlüğü düğmesi gerçekten açılır ve tam replikleri gösterir',
+            landscapeFeed.includes(sample.display[0].text) && landscapeFeed.includes(phrase));
+          await page.getByRole('dialog', { name: 'Spiker ve Maç Günlüğü' }).getByRole('button', { name: 'Kapat' }).click();
+        }
+      }
+      await page.setViewportSize({ width: 320, height: 720 });
       await page.getByRole('tab', { name: 'Canlı Puan Durumu' }).click();
       check('Gol yayımlandıktan sonra aynı canlı tablo yeni skorla güncellenir', await projectedTableMatches(page, sample, sample.score));
       check('320 px animasyonlu görünüm yatay taşmıyor', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
@@ -586,6 +686,7 @@ try {
           return result;
         };
       });
+      await traceCueLifecycle(page);
       await page.evaluate((expectedStep) => {
         window.__slowSaveTrace = { target: 0, violations: [] };
         const sampleNow = () => {
@@ -619,12 +720,12 @@ try {
         pending: Number(document.querySelector('[data-testid="matchday-live"]')?.getAttribute('data-broadcast-pending')),
         sequence: Number(document.querySelector('[data-testid="live-phaser"]')?.getAttribute('data-presented-sequence')),
         resolved: Number(document.querySelector('[data-testid="live-phaser"]')?.getAttribute('data-resolved-sequence') ?? 0),
-        slowed: window.__liveStore.slowBroadcastPitchApplied(),
+        slowed: window.__liveStore.slowBroadcastPitchApplied(), lifecycle: window.__cueLifecycle,
       }));
       check('Yavaş gerçek kurtarış tamamlanmadan aynı adımdaki sonraki olay ve gol gösterilmez',
         sample.raw[0].kind === 'save' && (sample.raw[0].path?.length ?? 0) > 1 && sample.raw.slice(1).some((event) => event.kind === 'goal')
         && held.slowed && held.step === sample.afterStep && held.pending === sample.raw.length - 1
-        && held.sequence === sequence && held.resolved < sequence
+        && held.sequence === sequence && held.resolved < sequence && held.lifecycle.every((event) => event.sequence !== sequence)
         && await page.getByLabel(`Skor ${sample.beforeScore[0]} - ${sample.beforeScore[1]}`).isVisible()
         && !(await sounds(page)).some((entry) => entry.kind === 'goal'),
         `seed=${sample.seed}, rota=${sample.raw[0].path?.join('/')}, ${JSON.stringify(held)}`);
@@ -642,8 +743,10 @@ try {
       }
       await page.evaluate(() => window.__liveStore.releaseBroadcastFailure());
       await waitStages(page, sample.afterStep, sample.display.length);
-      const trace = await page.evaluate(() => { window.__slowSaveObserver?.disconnect(); return window.__slowSaveTrace; });
+      const trace = await page.evaluate(() => { window.__slowSaveObserver?.disconnect(); return { ...window.__slowSaveTrace, lifecycle: window.__cueLifecycle }; });
+      const lifecycle = trace.lifecycle.filter((event) => event.sequence === sequence);
       check('Kurtarış rotasından sonra gerçek kuyruk kayıt sırasıyla devam eder', trace.target === sequence && trace.violations.length === 0
+        && lifecycle.length === 1 && lifecycle[0].action === 'resolve' && lifecycle[0].progress === 1
         && matchStages((await recorded(page)).stages, sample.display, sample.afterStep)
         && !(await page.getByText('Saha animasyonu yüklenemedi').count()), JSON.stringify(trace));
     } finally { await page.evaluate(() => { window.__slowSaveObserver?.disconnect(); window.__liveStore?.releaseBroadcastFailure?.(); }).catch(() => {}); await context.close(); }
@@ -657,6 +760,7 @@ try {
       await page.getByRole('button', { name: '4 kat hız' }).click();
       await acknowledged(page);
       await page.evaluate(() => window.__liveStore.armSlowBroadcastPitch('backpass'));
+      await traceCueLifecycle(page);
       await page.evaluate((expectedStep) => {
         window.__slowRouteTrace = { target: 0, violations: [] };
         const sampleNow = () => {
@@ -688,16 +792,19 @@ try {
         step: Number(document.querySelector('[data-testid="matchday-live"]')?.getAttribute('data-engine-step')),
         sequence: Number(document.querySelector('[data-testid="live-phaser"]')?.getAttribute('data-presented-sequence')),
         resolved: Number(document.querySelector('[data-testid="live-phaser"]')?.getAttribute('data-resolved-sequence') ?? 0),
-        slowed: window.__liveStore.slowBroadcastPitchApplied(),
+        slowed: window.__liveStore.slowBroadcastPitchApplied(), lifecycle: window.__cueLifecycle,
       }));
       check('4× gerçek geri pas yavaş sahada bitmeden sonraki motor adımı başlamaz', held.slowed
-        && sample.fact?.type === 'BACKPASS_COMPLETED' && held.step === sample.step && held.sequence === sequence && held.resolved < sequence,
+        && sample.fact?.type === 'BACKPASS_COMPLETED' && held.step === sample.step && held.sequence === sequence && held.resolved < sequence
+        && held.lifecycle.every((event) => event.sequence !== sequence),
         `seed=${sample.seed}, hedef adım=${sample.step}, ${JSON.stringify(held)}`);
       await page.waitForFunction((seq) => Number(document.querySelector('[data-testid="live-phaser"]')?.getAttribute('data-resolved-sequence') ?? 0) >= seq, sequence, { timeout: 8000 });
       await page.evaluate(() => window.__liveStore.releaseBroadcastFailure());
       await page.waitForFunction((step) => Number(document.querySelector('[data-testid="matchday-live"]')?.getAttribute('data-engine-step')) > step, sample.step, { timeout: 8000 });
-      const trace = await page.evaluate(() => { window.__slowRouteObserver?.disconnect(); return window.__slowRouteTrace; });
+      const trace = await page.evaluate(() => { window.__slowRouteObserver?.disconnect(); return { ...window.__slowRouteTrace, lifecycle: window.__cueLifecycle }; });
+      const lifecycle = trace.lifecycle.filter((event) => event.sequence === sequence);
       check('Gerçek rota tamamlanınca yayın beklemeden devam eder; saha yedeğe düşmez', trace.target === sequence && trace.violations.length === 0
+        && lifecycle.length === 1 && lifecycle[0].action === 'resolve' && lifecycle[0].progress === 1
         && await page.getByTestId('live-phaser').count() === 1 && !(await page.getByText('Saha animasyonu yüklenemedi').count()), JSON.stringify(trace));
     } finally { await page.evaluate(() => { window.__slowRouteObserver?.disconnect(); window.__liveStore?.releaseBroadcastFailure?.(); }).catch(() => {}); await context.close(); }
   });

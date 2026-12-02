@@ -45,7 +45,9 @@ const editSave = async (mode) => page.evaluate(async (mode) => {
     b.seasonFinale = { season: '2026–27', clubId: b.career.clubId, leagueId: b.leagueOf[b.career.clubId], rank: 1, pts: 68, cup: 'Yarı final', championId: b.career.clubId, cupWinnerId: 'sakarya_vadi', promoted: false, relegated: false, champion: true, cupWon: false, awards: null };
   } else {
     const list = b.fixtures.filter((f) => f.comp === 'lig' && f.league === b.leagueOf[b.career.clubId] && (f.homeId === b.career.clubId || f.awayId === b.career.clubId));
-    fixture = list.find((f) => f.awayId === b.career.clubId) ?? list[0];
+    // Prefer an away fixture where the real live pitch uses the alternate kit.
+    const clashingHomes = new Set(['balikesir_kazdag', 'eskisehir_porsuk', 'mersin_liman', 'trabzon_karayel', 'diyarbakir_surlar']);
+    fixture = list.find((f) => f.awayId === b.career.clubId && clashingHomes.has(f.homeId)) ?? list.find((f) => f.awayId === b.career.clubId) ?? list[0];
     for (const f of list) f.played = true;
     fixture.played = false; fixture.day = b.career.day;
     b.cup.fixtures = []; b.cup.rounds = []; b.friendlies = [];
@@ -133,6 +135,41 @@ try {
   await timeline.scrollIntoViewIfNeeded(); await screenshot('04-career-story-390');
   await theme(true); check('Kariyer hikâyesi koyu temada okunur ve taşmaz', await timeline.isVisible() && fits(await box(timeline))); await screenshot('04b-career-dark'); await theme(false);
 
+  // The history above is deliberately injected sample data, not a claim that
+  // a real career won these awards. Load that existing v5 field through the
+  // actual production shell and service worker with the network disconnected.
+  await toStart();
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  if (!(await page.evaluate(() => !!navigator.serviceWorker.controller))) await page.reload({ waitUntil: 'load' });
+  await context.setOffline(true);
+  await page.reload({ waitUntil: 'load' });
+  const trophiesBefore = (await readSave()).career.trophyCabinet;
+  await page.getByRole('button', { name: /Devam Et/ }).first().click();
+  await page.getByRole('button', { name: 'Anladım' }).first().click({ timeout: 2500 }).catch(() => {});
+  await nav('Daha').click();
+  await page.getByRole('dialog', { name: 'Kulüp ve kariyer' }).getByRole('button', { name: 'Kulüp', exact: true }).click();
+  await page.getByRole('button', { name: 'Arşiv', exact: true }).click();
+  const room = page.getByTestId('trophy-room');
+  const displayedTrophies = await room.getByTestId('career-trophy').evaluateAll((nodes) => nodes.map((node) => ({
+    season: node.getAttribute('data-season'), type: node.getAttribute('data-type'), title: node.getAttribute('data-title'),
+  })));
+  check('Üretim kupa müzesi çevrimdışı örnek kariyerin iki kayıtlı başarısını aynı sıra ve bilgilerle açar',
+    await page.evaluate(() => !navigator.onLine && !!navigator.serviceWorker.controller)
+    && JSON.stringify(displayedTrophies) === JSON.stringify(trophiesBefore)
+    && (await room.getByTestId('trophy-room-count').innerText()).includes('2'));
+  check('Çevrimdışı müze kulüp aidiyetini uydurmaz ve yalnız dekor renklerini açıklar',
+    /hangi kulüpte kazanıldığı saklanmadığından/i.test(await room.innerText()));
+  await page.setViewportSize({ width: 320, height: 720 });
+  await room.scrollIntoViewIfNeeded();
+  check('320 px çevrimdışı üretim müzesi yatay taşmaz', fits(await box(room)), JSON.stringify(await box(room)));
+  await screenshot('04c-museum-offline-320');
+  await theme(true);
+  check('Çevrimdışı müze koyu temada görünür ve kayıtları değiştirmez', await room.isVisible() && fits(await box(room))
+    && JSON.stringify((await readSave()).career.trophyCabinet) === JSON.stringify(trophiesBefore));
+  await screenshot('04d-museum-offline-dark');
+  await theme(false);
+  await context.setOffline(false);
+
   // Away fixture: stadium is the actual home ground; animation never starts a match itself.
   await toStart(); const { fixture } = await editSave('match'); await continueCareer();
   await page.getByRole('button', { name: /Maç Merkezine Git/ }).first().click();
@@ -181,6 +218,43 @@ try {
   await page.keyboard.press('End');
   check('Üretim paketi ve kayıtla geliş sahnesi çevrimdışı açılır ve son kareye gidilebilir', await offlineArrival.isVisible() && await offlineArrival.getByTestId('arrival-passenger').count() === 6 && Number(await offlineArrival.getByTestId('arrival-stadium-gate').getAttribute('data-open')) === 1);
   await page.getByRole('dialog', { name: 'Stadyuma Geliş' }).getByRole('button', { name: 'Hazırlığa Dön' }).click();
+  await page.getByTestId('open-match-broadcast').click();
+  const offlineBroadcast = page.getByTestId('match-broadcast-intro');
+  check('Üretim yayını çevrimdışı gerçek ev sahibi stadıyla ve maç başlamadan açılır',
+    await page.evaluate(() => !navigator.onLine && !!navigator.serviceWorker.controller) && await offlineBroadcast.isVisible()
+    && (await offlineBroadcast.innerText()).includes(homeStadium) && (await offlineBroadcast.innerText()).includes('Denizli Yeşilova') && await page.getByRole('timer').count() === 0);
+  await page.getByTestId('broadcast-lineup-open').click();
+  check('Çevrimdışı yayında seçili 11 ve atlanabilir manuel başlangıç görünür', await page.getByTestId('broadcast-player').count() === 11 && await page.getByTestId('broadcast-start').isVisible());
+  const chosen = await page.getByTestId('broadcast-player').evaluateAll((nodes) => nodes.map((node) => ({ id: node.dataset.playerId, group: node.dataset.slotGroup })));
+  const marker = (blob) => JSON.stringify({ day: blob.career.day, fixtures: blob.fixtures, reports: blob.matchReports, checkpoint: blob.liveMatchCheckpoint });
+  const beforeWalkout = marker(await readSave());
+  await page.getByTestId('broadcast-open-walkout').click();
+  const offlineWalkout = page.getByTestId('match-walkout');
+  const walkingPlayers = await page.getByTestId('walkout-player').evaluateAll((nodes) => nodes.map((node) => ({ id: node.getAttribute('data-player-id'), group: node.getAttribute('data-slot-group') })));
+  check('Çevrimdışı üretim seremonisi yayındaki gerçek 11 ile açılır ve ev sahibi stadını kullanır', await offlineWalkout.isVisible()
+    && JSON.stringify(chosen) === JSON.stringify(walkingPlayers) && (await page.getByTestId('walkout-camera').getAttribute('aria-label')).includes(homeStadium)
+    && await page.getByRole('timer').count() === 0);
+  check('Forma çakışmasında çevrimdışı deplasman seremonisi canlı sahanın alternatif renklerini gösterir', await offlineWalkout.getAttribute('data-kit') === 'alternate'
+    && (await offlineWalkout.innerText()).includes('Alternatif forma') && await page.getByTestId('walkout-player').evaluateAll((nodes) => nodes.length === 11
+      && nodes.every((node) => node.getAttribute('data-kit-color') === '#FFF3D9' && node.getAttribute('data-kit-trim') === '#08764F')), fixture.homeId);
+  await page.getByTestId('walkout-time').focus(); await page.keyboard.press('End');
+  check('Çevrimdışı seremoninin son karesi gerçek 11 ile kalır; maçı ve kaydı ilerletmez', await offlineWalkout.getAttribute('data-phase') === 'Takım sahada dizildi'
+    && await page.getByTestId('walkout-player').evaluateAll((nodes) => nodes.length === 11 && nodes.every((node) => node.getAttribute('data-progress') === '1.000'))
+    && await page.getByRole('timer').count() === 0 && marker(await readSave()) === beforeWalkout);
+  const offlineBed = await page.evaluate(async () => {
+    const response = await fetch('/assets/match/atmosphere/stadium-bed.wav');
+    const bytes = await response.arrayBuffer();
+    const ctx = new AudioContext();
+    const decoded = await ctx.decodeAudioData(bytes.slice(0));
+    const samples = decoded.getChannelData(0); let sum = 0;
+    for (let i = 0; i < samples.length; i++) sum += samples[i] * samples[i];
+    await ctx.close();
+    return { status: response.status, duration: decoded.duration, rms: Math.sqrt(sum / samples.length) };
+  });
+  check('Seremoninin yerel tribün kaydı çevrimdışı önbellekten çözülür ve sessiz değildir', offlineBed.status === 200 && offlineBed.duration > 1 && offlineBed.rms > .001, JSON.stringify(offlineBed));
+  await screenshot('06c-walkout-offline-390');
+  await page.getByTestId('walkout-back').press('Enter');
+  await page.getByRole('dialog', { name: 'Maç Önü Yayını' }).getByRole('button', { name: 'Kapat', exact: true }).click();
   await context.setOffline(false);
   await page.getByRole('button', { name: 'Simüle Et (hızlı sonuç)' }).click();
   const quick = page.getByRole('dialog', { name: 'Hızlı Simülasyon Sonucu' });
@@ -242,6 +316,15 @@ try {
   const finaleText = await finale.innerText();
   check('Kayıtlı sezon finali gerçek oyunda çevrimdışı açılır ve kulübün sonuçlarını gösterir', finaleText.includes('2026–27') && finaleText.includes('68 puan') && finaleText.includes('Denizli Yeşilova SK'));
   check('Gerçek oyunda sistemin azaltılmış hareketi konfeti olmadan tüm sonucu gösterir', await finale.getAttribute('data-motion') === 'reduced' && await finale.locator('canvas').count() === 0 && finaleText.includes('ŞAMPİYON'));
+  const trophyScene = finale.getByTestId('season-trophy-scene');
+  const finaleBeforeVisual = JSON.stringify((await readSave())?.seasonFinale);
+  check('Çevrimdışı tören yalnız kaydedilmiş lig şampiyonluğu için açılır', await trophyScene.count() === 1
+    && await trophyScene.getAttribute('data-trophy-count') === '1' && (await trophyScene.innerText()).includes('Lig Şampiyonluğu')
+    && !(await trophyScene.innerText()).includes('Miras Kupası'));
+  await trophyScene.scrollIntoViewIfNeeded(); await screenshot('12-trophy-offline-reduced');
+  await finale.getByRole('button', { name: 'Töreni gizle' }).click();
+  await finale.getByRole('button', { name: 'Töreni göster' }).click();
+  check('Çevrimdışı tören tercihi sezon kaydını değiştirmez', await trophyScene.count() === 1 && JSON.stringify((await readSave())?.seasonFinale) === finaleBeforeVisual);
   check('Sezon finali kendiliğinden kapanmaz ve kayıtlı bekleyen durum korunur', await finale.isVisible() && !!(await readSave())?.seasonFinale);
   await finale.getByRole('button', { name: 'Kariyere Dön' }).click();
   const finaleSaved = await waitSave((b) => b?.seasonFinale === null);

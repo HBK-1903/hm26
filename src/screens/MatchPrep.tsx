@@ -6,7 +6,7 @@ import { restoreLiveCheckpoint, validLiveCheckpoint, type LiveMatchCheckpoint } 
 import { useGame, dayToDate } from '../store/game';
 import { Card, Btn, Badge, Sheet, useFocusTrap } from '../components/ui/kit';
 import { MatchDayHeader, MatchDrawer } from '../components/match/MatchDayUI';
-import type { ActionOrigin } from '../components/cinematic/Cinematic';
+import { actionOrigin, CinematicOverlay, type ActionOrigin } from '../components/cinematic/Cinematic';
 import { TacticsScreen } from './Tactics';
 import { Crest } from '../components/assets/Crest';
 import { GameIcon } from '../components/icons';
@@ -16,6 +16,7 @@ import { DemoMatchResult } from '../store/game';
 import { LiveMatch } from './LiveMatch';
 import { MatchHighlights } from '../components/match/MatchHighlights';
 import { ArrivalScene } from '../components/match/ArrivalScene';
+import { MatchBroadcastIntro } from '../components/match/MatchBroadcastIntro';
 import { MatchAwardCeremony } from '../components/match/MatchAwardCeremony';
 import { selectMatchAward } from '../data/matchAward';
 import { buildMatchBrief, type NoteTone } from '../engine/matchDay';
@@ -28,6 +29,8 @@ import { opponentScout } from '../engine/scout';
 import { rotationAdvice } from '../engine/squadInsights';
 import { autoLineup } from '../engine/profiles';
 import { boardToEngine } from '../engine/lineupOrder';
+import { activeRiskPlayIds } from '../engine/medical';
+import { audio } from '../audio/engine';
 
 
 export const MatchPrep: React.FC<{ go: (s: Screen) => void; onEndDay?: () => void; onMatchSessionChange?: (active: boolean) => void; onResultSaved?: (origin: ActionOrigin | null) => void }> = ({ go, onEndDay, onMatchSessionChange, onResultSaved }) => {
@@ -45,6 +48,8 @@ export const MatchPrep: React.FC<{ go: (s: Screen) => void; onEndDay?: () => voi
   const [quickHighlights, setQuickHighlights] = useState(false);
   const [quickAwardOpen, setQuickAwardOpen] = useState(false);
   const [arrivalOpen, setArrivalOpen] = useState(false);
+  const [broadcastOpen, setBroadcastOpen] = useState(false);
+  const [broadcastAction, setBroadcastAction] = useState<ActionOrigin | null>(null);
   const [tacticsDesk, setTacticsDesk] = useState<'lineup' | 'setpieces' | null>(null);
   const closeQuick = () => { setQuick(null); setQuickHighlights(false); setQuickAwardOpen(false); go('hub'); };
   const quickRef = useFocusTrap<HTMLDivElement>(!!quick, { lockBody: true, onEscape: closeQuick });
@@ -175,6 +180,12 @@ export const MatchPrep: React.FC<{ go: (s: Screen) => void; onEndDay?: () => voi
     setActiveFixture({ ...next }); setRestoredSession(undefined); setResumeCheckpoint(undefined);
     onMatchSessionChange?.(true); setStarted(true);
   };
+  const openBroadcast = (event: React.MouseEvent<HTMLButtonElement>) => {
+    if (!isMatchday) return;
+    setBroadcastAction(actionOrigin(event));
+    audio.unlock(); // the explicit open gesture allows the optional crowd on mobile
+    setBroadcastOpen(true);
+  };
 
   // Dalga 1 (v0.5): işsiz menajer maç merkezine giremez
   if (g.career.jobSearch) {
@@ -200,7 +211,7 @@ export const MatchPrep: React.FC<{ go: (s: Screen) => void; onEndDay?: () => voi
   const selectedPlan = g.tactics[activeTacticIdx] ?? g.tactics[0];
   // Use the very same lineup selection as the match engine, including manual XI and approved injury risks.
   const selectedIds = selectedPlan.customLineup && boardToEngine(selectedPlan.formation, selectedPlan.customLineup);
-  const xi = autoLineup(g.mySquad, selectedPlan.formation, selectedIds, new Set(g.riskPlayIds ?? []), selectedPlan.customBench);
+  const xi = autoLineup(g.mySquad, selectedPlan.formation, selectedIds, new Set(activeRiskPlayIds(g.riskPlayIds, g.mySquad)), selectedPlan.customBench);
   const xiList = xi.slots.map((slot) => slot.player);
   const avgFitness = Math.round(xiList.reduce((x, p) => x + p.fitness, 0) / Math.max(1, xiList.length));
   const riskCount = xiList.filter((p) => p.fitness < 60 || p.injuredDays > 0).length;
@@ -235,6 +246,10 @@ export const MatchPrep: React.FC<{ go: (s: Screen) => void; onEndDay?: () => voi
                 <div className="matchday-fixture__club"><Crest club={away} size={70} variant="full" /><strong>{away.name}</strong><small>DEPLASMAN</small></div>
               </div>
               <div className="matchday-fixture__bottom"><div><span>STADYUM</span><strong data-testid="match-stadium">{home.stadium}</strong></div><div><span>MAÇ TARİHİ</span><strong>{dayToDate(next.day)}</strong></div></div>
+              <div className="matchday-fixture__broadcast">
+                <div><strong>Maç önü yayını</strong><span>Takımlar, stat ve seçili ilk 11</span></div>
+                <button type="button" data-testid="open-match-broadcast" disabled={!isMatchday} onClick={openBroadcast}>▶ Yayını Aç</button>
+              </div>
             </section>
             <section className="matchday-plan" aria-label="Maç planı">
               <div className="matchday-plan__heading"><div><span className="matchday-section-label">TEKNİK ALAN / 01</span><h2>Maç planın</h2></div><span className="matchday-plan__number num">0{activeTacticIdx + 1}</span></div>
@@ -527,8 +542,14 @@ export const MatchPrep: React.FC<{ go: (s: Screen) => void; onEndDay?: () => voi
       <Sheet open={arrivalOpen} onClose={() => setArrivalOpen(false)} title="Stadyuma Geliş" tall>
         <ArrivalScene home={home} away={away} team={mine} day={next.day} players={xiList} reducedMotion={g.career.settings.reduceMotion} />
         <Btn variant="amber" className="w-full mt-3" disabled={!isMatchday} onClick={() => { if (isMatchday) { setArrivalOpen(false); startFresh(); } }}>Maça Başla</Btn>
+        <Btn variant="secondary" testId="arrival-open-broadcast" className="w-full mt-2" disabled={!isMatchday} onClick={(event) => { setArrivalOpen(false); openBroadcast(event); }}>Yayın Açılışını İzle</Btn>
         <Btn variant="secondary" className="w-full mt-2" onClick={() => setArrivalOpen(false)}>Hazırlığa Dön</Btn>
       </Sheet>
+      <CinematicOverlay open={broadcastOpen} title="Maç Önü Yayını" reducedMotion={g.career.settings.reduceMotion} onClose={() => setBroadcastOpen(false)}>
+        <MatchBroadcastIntro home={home} away={away} team={mine} fixture={next} date={dayToDate(next.day)} competition={COMP_LABEL[next.comp]}
+          formation={selectedPlan.formation} planName={selectedPlan.name} lineup={xi.slots} initialAction={broadcastAction}
+          onStart={() => { setBroadcastOpen(false); startFresh(); }} />
+      </CinematicOverlay>
     </div>
   );
 };

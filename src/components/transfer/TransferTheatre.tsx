@@ -85,15 +85,15 @@ const SigningAction: React.FC = () => {
   </svg>;
 };
 
-const Shirt: React.FC<{ club: Club; player: Player }> = ({ club, player }) => (
-  <div className="transfer-theatre__shirt" aria-label={`${club.name} renklerinde forma`}>
+// Transfers do not assign a shirt number at the new club. The number in the
+// incoming Player record may belong to the previous club, so do not reuse it.
+const Shirt: React.FC<{ club: Club; decorative?: boolean }> = ({ club, decorative = false }) => (
+  <div className="transfer-theatre__shirt" data-testid={decorative ? undefined : 'reveal-shirt'} role={decorative ? undefined : 'img'} aria-hidden={decorative || undefined} aria-label={decorative ? undefined : `${club.name} renklerinde numarasız forma`}>
     <svg viewBox="0 0 100 115" aria-hidden="true" focusable="false">
       <path d="M27 8 39 3 Q50 14 61 3 L73 8 92 27 82 44 73 38 76 109 H24 L27 38 18 44 8 27Z" fill={club.color1} stroke="rgba(255,255,255,.62)" strokeWidth="2" />
       <path d="M39 4 Q50 19 61 4 L57 3 Q50 11 43 3Z" fill={club.color2} />
       <path d="M27 35 20 39 14 29 M73 35 80 39 86 29 M28 99H72" fill="none" stroke={club.color2} strokeWidth="4" opacity=".85" />
-      {Number.isInteger(player.kitNumber) && (player.kitNumber ?? 0) >= 1 && (player.kitNumber ?? 0) <= 99 && (
-        <text x="50" y="77" textAnchor="middle" fill={club.color2} stroke="rgba(0,0,0,.6)" strokeWidth="1" paintOrder="stroke" fontSize="29" fontWeight="900">{player.kitNumber}</text>
-      )}
+      <path d="M42 49l8-4 8 4v8q0 6-8 10-8-4-8-10Z" fill={club.color2} stroke="#fff" strokeOpacity=".65" strokeWidth="1" />
     </svg>
   </div>
 );
@@ -125,7 +125,11 @@ export const TransferTheatre: React.FC<{
     : mode === 'seller' ? 'club' : mode === 'buyer' ? 'sale' : mode;
   const playerClub = mode === 'reveal' ? club : seller;
   const palette: KitPalettes = playerClub ? { ...BASE_PALETTES, suit: [playerClub.color1], accent: [playerClub.color2] } : BASE_PALETTES;
-  const managerFace = manager.face ?? presetFace(manager.portrait);
+  // A sale presentation belongs to the buying club, not to the user's former
+  // manager. Its generic representative is decorative, not a saved identity.
+  const salePresenter = mode === 'reveal' && signingContext === 'sale';
+  const managerFace = salePresenter ? presetFace(transferDialogueHash(club.id) % 6) : manager.face ?? presetFace(manager.portrait);
+  const presenterLabel = salePresenter ? `${club.name} kulüp temsilcisi` : manager.name || 'Menajer';
   const isRepresentative = mode === 'seller' || mode === 'buyer';
   const opponentFace = isRepresentative
     ? presetFace(transferDialogueHash(seller?.id ?? 'representative') % 6)
@@ -141,16 +145,17 @@ export const TransferTheatre: React.FC<{
         <SceneBackdrop atmosphere={atmosphere} primary={club.color1} trim={club.color2} />
         <div className="transfer-theatre__veil" aria-hidden="true" />
         {(scene === 'stadium' || scene === 'star') && <><div className="transfer-theatre__stadium-lights" aria-hidden="true" /><div className="transfer-theatre__flags" aria-hidden="true"><i /><i /><i /><i /></div></>}
-        {scene === 'press' && <><div className="transfer-theatre__press-light" aria-hidden="true" /><BroadcastCrew className="transfer-theatre__crew" /></>}
+        {scene === 'press' && <div className="transfer-theatre__press-light" aria-hidden="true" />}
+        {mode === 'reveal' && <BroadcastCrew className="transfer-theatre__crew" />}
         {scene === 'negotiation' && <div className="transfer-theatre__desk" aria-hidden="true"><i /><b /><em /><strong />{signing && <SigningAction />}</div>}
         {scene === 'star' && <div className="transfer-theatre__confetti" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ '--i': i } as React.CSSProperties} />)}</div>}
         <div className="transfer-theatre__actors">
           <div className={`transfer-theatre__actor${speaking === 'manager' ? ' is-speaking' : ''}`}>
-            <CinematicPuppet face={managerFace} talking={speaking === 'manager'} label={manager.name || 'Menajer'} side="manager" />
+            <CinematicPuppet face={managerFace} talking={speaking === 'manager'} label={presenterLabel} side="manager" />
             {speaking === 'manager' && <div className="transfer-theatre__voice-meter" aria-hidden="true"><i /><i /><i /></div>}
-            <span>MENAJER</span>
+            <span>{salePresenter ? 'KULÜP TEMSİLCİSİ' : 'MENAJER'}</span>
           </div>
-          {mode === 'reveal' && <Shirt club={club} player={player} />}
+          {mode === 'reveal' && <Shirt club={club} />}
           <div className={`transfer-theatre__actor${speaking === opponentSpeaker ? ' is-speaking' : ''}`}>
             <CinematicPuppet face={opponentFace} palette={opponentPalette} talking={speaking === opponentSpeaker} label={isRepresentative ? 'Kulüp temsilcisi' : player.name} side="opponent" />
             {speaking === opponentSpeaker && <div className="transfer-theatre__voice-meter" aria-hidden="true"><i /><i /><i /></div>}
@@ -171,6 +176,25 @@ export const TransferTheatre: React.FC<{
       </div>
     </div>
   );
+};
+
+/** An in-scene, ephemeral keepsake. No screenshot or career record is created. */
+export const TransferPhoto: React.FC<{ player: Player; club: Club }> = ({ player, club }) => {
+  const palette: KitPalettes = { ...BASE_PALETTES, suit: [club.color1], accent: [club.color2] };
+  const style = { '--transfer-club': club.color1, '--transfer-trim': club.color2 } as React.CSSProperties;
+  return <figure className="transfer-photo" data-testid="transfer-photo" style={style}>
+    <div className="transfer-photo__picture" role="img" aria-label={`${club.name} tanıtımında ${player.name} ve kulübün forması`}>
+      <SceneBackdrop atmosphere={transferRevealForGen(player.ratings.gen)} primary={club.color1} trim={club.color2} />
+      <div className="transfer-photo__stage" aria-hidden="true">
+        <CinematicPuppet face={playerFaceFromSeed(playerFaceSeed(player.id))} palette={palette} talking={false} label="" side="opponent" decorative />
+        <Shirt club={club} decorative />
+      </div>
+      <span className="transfer-photo__corner transfer-photo__corner--left" aria-hidden="true" />
+      <span className="transfer-photo__corner transfer-photo__corner--right" aria-hidden="true" />
+      <span className="transfer-photo__stamp" aria-hidden="true">HM26 · TANITIM</span>
+    </div>
+    <figcaption><strong>{player.name}</strong><span>{club.name} · Hatıra karesi</span></figcaption>
+  </figure>;
 };
 
 const SPEAKER_LABEL: Record<TransferSpeaker, string> = { manager: 'Menajer', representative: 'Kulüp temsilcisi', player: 'Oyuncu', announcer: 'Sunucu' };
@@ -196,16 +220,17 @@ export const TransferSpeechCue: React.FC<{
   </div>;
 };
 
-export const TransferSubtitle: React.FC<{ line: TransferVoiceLine | null; muted: boolean; systemMuted: boolean; onReplay: () => void; onSkip: () => void; onToggle: () => void }> = ({ line, muted, systemMuted, onReplay, onSkip, onToggle }) => (
+export const TransferSubtitle: React.FC<{ line: TransferVoiceLine | null; muted: boolean; systemMuted: boolean; onReplay: () => void; onSkip: () => void; onToggle: () => void; emptyText?: string }> = ({ line, muted, systemMuted, onReplay, onSkip, onToggle, emptyText = 'Bir cevap seçtiğinde replik burada görünür.' }) => (
   <div className="transfer-dialogue" data-testid="transfer-subtitle">
     <div className="transfer-dialogue__top">
       <span>{line ? SPEAKER_LABEL[line.speaker] : 'SES VE ALTYAZI'}</span>
       <div>
-        {line && <><button type="button" onClick={onReplay} aria-label="Son repliği tekrar dinle">↻ Dinle</button><button type="button" onClick={onSkip} aria-label="Repliği atla">Atla</button></>}
+        {line?.src && <><button type="button" onClick={onReplay} aria-label="Son repliği tekrar dinle">↻ Dinle</button><button type="button" onClick={onSkip} aria-label="Repliği atla">Atla</button></>}
         <button type="button" onClick={onToggle} aria-pressed={muted} aria-label={muted ? 'Transfer sesini aç' : 'Transfer sesini kapat'}>{muted ? '🔇 Ses kapalı' : '🔊 Ses açık'}</button>
       </div>
     </div>
-    <p aria-live="polite">{line ? `“${line.text}”` : 'Bir cevap seçtiğinde menajerin konuşur; replikler yazıyla da görünür.'}</p>
+    <p aria-live="polite">{line ? `“${line.text}”` : emptyText}</p>
+    {line && !line.src && <small className="text-muted text-[10px]">Bu replik yazılıdır.</small>}
     {systemMuted && <small className="text-muted text-[10px]">Ana ses veya efektler ayarlardan kapalı; altyazılar açık.</small>}
   </div>
 );

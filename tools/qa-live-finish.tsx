@@ -28,16 +28,30 @@ import { createRoot } from 'react-dom/client';
 import { GameProvider, useGame } from '../src/store/game';
 import { MatchSession } from '../src/engine/session';
 import { matchEventsToDemo } from '../src/engine/adapter';
+import { projectNarratedMatchEvents } from '../src/engine/matchCommentary';
 import { compactMatchEvents, EV_GOAL } from '../src/engine/matchEvents';
 import type { MatchResult } from '../src/engine/engine';
 
 let finalEngineResult: MatchResult | null = null;
+let finalSession: MatchSession | null = null;
 const originalToResult = MatchSession.prototype.toResult;
 MatchSession.prototype.toResult = function observedResult() {
   const result = originalToResult.call(this);
   finalEngineResult = result;
+  finalSession = this;
   return result;
 };
+// The match report deliberately uses deterministic, evidence-backed written
+// commentary. Compare each report row with that exact projection, not with a
+// single hard-coded wording of the underlying engine's full-time event.
+function expectedNarration() {
+  if (!finalEngineResult || !finalSession) return [];
+  const input = finalSession.getSimulationInput();
+  const names = new Map([...input.homeSquad, ...input.awaySquad].map((player) => [player.id, player.name]));
+  return projectNarratedMatchEvents(matchEventsToDemo(finalEngineResult.events), {
+    coreEvents: finalSession.getCoreEvents(), playerName: (id) => names.get(id), seed: input.seed,
+  });
+}
 
 // Arıza enjeksiyonu: HM26_FAULT=retry|finish → 8. step çağrısında tek seferlik istisna fırlat.
 // HM26_HALFTIME_BATCH=trailing|decision: devre düdüğünden sonra aynı adımda başka olay üret.
@@ -343,8 +357,9 @@ function Harness({ done }: { done: (report: string[]) => void }) {
         if (faultMode === 'finish') {
           await clickByText([/^Spiker ve Maç Günlüğü$/]);
           const recoveredFeed = dom.window.document.querySelector('[role="log"][aria-label="Maç olay akışı"]')?.textContent ?? '';
-          log.push(recoveredFeed.includes('Maç sona erdi.')
-            ? '✅ Güvenli bitiriş sonrası canlı günlük de son düdüğe kadar tamamlandı'
+          const whistle = expectedNarration().find((event) => event.kind === 'half' && event.minute >= 90);
+          log.push(!!whistle && recoveredFeed.includes(whistle.text)
+            ? '✅ Güvenli bitiriş sonrası canlı günlük anlatımlı gerçek son düdüğe kadar tamamlandı'
             : '❌ Güvenli bitirişten sonra canlı günlük eksik kaldı');
         }
 
@@ -387,9 +402,15 @@ function Harness({ done }: { done: (report: string[]) => void }) {
           ? '✅ Gerçek olay akışındaki goller motor skoruyla tutarlı' : '❌ Olay golleri ve skor uyuşmuyor');
         await clickByText([/^Olaylar$/]);
         const eventRows = dom.window.document.querySelectorAll('[data-testid="match-report-event"]');
-        const eventText = dom.window.document.querySelector('[data-testid="match-report-events"]')?.textContent ?? '';
-        log.push(expectedEvents.length > 0 && eventRows.length === expectedEvents.length && eventText.includes('Maç sona erdi.')
-          ? `✅ Rapor son düdük dahil tüm gerçek olayları gösteriyor (${eventRows.length})` : `❌ Rapor olayları eksik: gösterilen=${eventRows.length}, motor=${expectedEvents.length}`);
+        const narrated = expectedNarration();
+        const whistleIndex = expectedEvents.findIndex((event) => event.kind === 'half' && event.minute >= 90 && event.text === 'Maç sona erdi.');
+        const exactRows = narrated.length === expectedEvents.length && narrated.every((event, index) =>
+          !!eventRows[index]?.textContent?.includes(`${event.minute}'`) && !!eventRows[index]?.textContent?.includes(event.text));
+        const correctWhistle = whistleIndex >= 0 && !!finalSession?.getCoreEvents().some((event) => event.type === 'FULL_TIME' && event.minute === expectedEvents[whistleIndex].minute)
+          && !!narrated[whistleIndex]?.text.includes(`${engineResult?.stats.hg}-${engineResult?.stats.ag}`);
+        log.push(expectedEvents.length > 0 && eventRows.length === expectedEvents.length && exactRows && correctWhistle
+          ? `✅ Rapor gerçek olayları sırayla, motor skoruna dayalı anlatımlı son düdük dahil gösteriyor (${eventRows.length})`
+          : `❌ Rapor olayı/anlatımı tutarsız: gösterilen=${eventRows.length}, motor=${expectedEvents.length}, sıra=${exactRows}, düdük=${correctWhistle}`);
         await clickByText([/^Önemli anlar$/]);
         const importantCount = expectedEvents.filter((event) => ['goal', 'card', 'save', 'var', 'sub', 'injury', 'half'].includes(event.kind)).length;
         log.push(dom.window.document.querySelectorAll('[data-testid="match-report-event"]').length === importantCount

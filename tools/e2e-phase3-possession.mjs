@@ -83,9 +83,10 @@ try {
       const current = page.getByLabel('Son maç gelişmesi');
       const canvas = page.locator('[data-testid="live-phaser"] canvas');
       const fact = state.facts.find((event) => event.id === sample.fact.id);
-      check(`${width}px ${kind}: gerçek v8 olgusu ve oyuncu anlatımı canlı ekranda aynı`,
+      check(`${width}px ${kind}: gerçek v8 olgusu ve iki gerçek oyuncunun anlatımı canlı ekranda aynı`,
         saved.input.ruleset === 'match-flow-v8' && saved.stateHash === sample.stateHash && equal(fact, sample.fact)
-        && (await current.innerText()).includes(sample.event.text) && saved.view.events.at(-1).text === sample.event.text,
+        && (await current.innerText()).includes(sample.display.text) && saved.view.events.at(-1).text === sample.event.text
+        && sample.participants.length === 2 && sample.participants.every((name) => name && sample.display.text.includes(name)),
         `seed=${sample.seed}, ${sample.event.minute}′`);
       check(`${width}px ${kind}: gerçek rota ve aktörler dışında saha ayrıntısı uydurulmaz`,
         !!fact && equal(saved.view.events.at(-1).path, sample.event.path) && equal(saved.view.events.at(-1).anim?.actors, sample.event.anim?.actors)
@@ -102,14 +103,15 @@ try {
           && equal(sample.event.path, [fact.fromZone, fact.toZone]));
       }
       await page.getByRole('button', { name: 'Maç günlüğünü aç' }).click();
-      check(`${kind}: maç günlüğü aynı gerçek olayı gösterir`, (await page.getByRole('log', { name: 'Maç olay akışı' }).innerText()).includes(sample.event.text));
+      check(`${kind}: maç günlüğü aynı gerçek olayın gösterilen anlatımını içerir`, (await page.getByRole('log', { name: 'Maç olay akışı' }).innerText()).includes(sample.display.text));
       await page.getByRole('dialog', { name: 'Spiker ve Maç Günlüğü' }).getByRole('button', { name: 'Kapat' }).click();
       await acknowledged(page);
       await reloadResume(page);
       const restored = await acknowledged(page), after = await inspect(page);
       check(`${kind}: IndexedDB yenilemesi hash, oyuncu, olay ve duraklamayı korur; eski sesi tekrar etmez`,
         restored.stateHash === sample.stateHash && after.stateHash === sample.stateHash && equal(after.facts.find((event) => event.id === sample.fact.id), sample.fact)
-        && (await current.innerText()).includes(sample.event.text) && await page.getByRole('button', { name: 'Maça devam et', exact: true }).isVisible()
+        && (await current.innerText()).includes(sample.display.text) && restored.view.events.at(-1).text === sample.event.text
+        && await page.getByRole('button', { name: 'Maça devam et', exact: true }).isVisible()
         && (await page.evaluate(() => window.__liveStore.broadcastSounds())).length === 0);
       if (kind === 'press') {
         await page.getByRole('button', { name: 'Maça devam et', exact: true }).click();
@@ -140,7 +142,7 @@ try {
         return Number(live?.getAttribute('data-engine-step')) === step && stage?.querySelector('p')?.textContent === text
           && Number(stage.getAttribute('data-broadcast-sequence')) > 0
           && pitch?.getAttribute('data-presented-sequence') === stage.getAttribute('data-broadcast-sequence');
-      }, { step: sample.step, text: sample.event.text }, { timeout: 20000 });
+      }, { step: sample.step, text: sample.display.text }, { timeout: 20000 });
       await page.getByRole('button', { name: 'Maçı duraklat', exact: true }).click();
       const saved = await acknowledged(page), state = await inspect(page);
       const sequence = await page.getByLabel('Son maç gelişmesi').getAttribute('data-broadcast-sequence');

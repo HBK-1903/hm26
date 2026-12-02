@@ -34,7 +34,9 @@ export function useTransferSpeech() {
   const play = useCallback((line: TransferVoiceLine) => {
     stop();
     setLastLine(line);
-    if (muted || transferVoiceVolume() <= 0 || typeof window === 'undefined') return;
+    // Her repliğin kaydı yoktur: yazılı olanda medya isteği açılmaz ve
+    // önceki sesin yüz animasyonu kapanır. Kayıtlı cümlenin metni birebirdir.
+    if (!line.src || muted || transferVoiceVolume() <= 0 || typeof window === 'undefined') return;
     try {
       const player = new window.Audio(line.src);
       audioRef.current = player;

@@ -32,7 +32,7 @@ import { readSave, SAVE_VERSION, type SaveBlob } from '../src/store/persist';
 import { mulberry32 } from '../src/data/gen';
 import { balanceM } from '../src/data/clubDevelopment';
 import { evaluateIncomingCounter } from '../src/data/saleNegotiation';
-import { ALL_TRANSFER_VOICES } from '../src/data/transferVoices';
+import { ALL_TRANSFER_VOICES, managerSaleLine, playerFanMessage } from '../src/data/transferVoices';
 import { clubById } from '../src/data/clubs';
 import type { Career, IncomingOffer, Player } from '../src/types';
 
@@ -76,13 +76,22 @@ const initial = (await readSave(career.slot))?.blob as SaveBlob & Record<string,
 if (!initial) throw new Error('Başlangıç kaydı yok');
 const originalPlayer = g.mySquad[0];
 offer.playerId = originalPlayer.id;
+// Exercise both real recording and text-only selection without relying on a
+// specific hash after the dialogue inventory grows.
+const mediaOfferId = Array.from({ length: 2000 }, (_, i) => `qa-sale-${i}`).find((id) => {
+  const key = `${career.seed}|${id}|${originalPlayer.id}`;
+  const choices = (['calm', 'witty', 'firm'] as const).flatMap((tone) => [0, 1].map((variant) => managerSaleLine(tone, key, variant)));
+  return choices.some((line) => !!line.src) && choices.some((line) => !line.src);
+});
+if (!mediaOfferId) throw new Error('İki medya yolunu kapsayan satış fikstürü bulunamadı');
+offer.id = mediaOfferId;
 const buyer = clubById(offer.fromClubId);
 const snapshot = (gen = 79, paid = true): SaveBlob & Record<string, any> => {
   const s = structuredClone(initial) as SaveBlob & Record<string, any>;
   // Signing bonuses can leave a thousandth of a million in the balance.
   s.budget.tb = balanceM(s.budget.tb + 0.003);
   s.incomingOffers = [{ ...offer }, { ...offer, id: 'qa-second', fromClubId: 'mugla_gokova', fee: 1.8 }];
-  s.playerPatch[originalPlayer.id] = { ...(s.playerPatch[originalPlayer.id] ?? {}), ratings: { ...originalPlayer.ratings, gen } };
+  s.playerPatch[originalPlayer.id] = { ...(s.playerPatch[originalPlayer.id] ?? {}), ratings: { ...originalPlayer.ratings, gen }, kitNumber: 77 };
   s.sellOnClauses = paid ? { [originalPlayer.id]: [{ beneficiaryClubId: 'aydin_efe', pct: 20, signedFee: 1, signedDay: 0 }] } : {};
   return s;
 };
@@ -92,7 +101,7 @@ const openIncoming = async () => {
   const incoming = Array.from(dom.window.document.querySelectorAll('button')).find((item) => (item.textContent ?? '').includes('Gelen Teklifler')) ?? null;
   await click(incoming, 'Gelen Teklifler');
 };
-const openSale = async () => { await openIncoming(); await clickId('sale-open-qa-sale'); };
+const openSale = async () => { await openIncoming(); await clickId(`sale-open-${offer.id}`); };
 const selectTone = async (name: 'calm' | 'witty' | 'firm') => clickId(`sale-reply-${name}`);
 const toReview = async () => { await selectTone('calm'); await clickId('sale-original'); await clickId('sale-review'); };
 
@@ -120,13 +129,23 @@ check('Pazarlığa kapalı alıcı yakın üstü bedeli reddediyor', !evaluateIn
 await mount(snapshot());
 const startingBudget = g.budget.tb, startingLog = g.transferLog.length;
 await openIncoming();
-const incomingCard = button('sale-open-qa-sale')?.parentElement?.parentElement;
+const incomingCard = button(`sale-open-${offer.id}`)?.parentElement?.parentElement;
 check('Gelen teklif kartında oyuncunun potansiyeli de görünür', (incomingCard?.textContent ?? '').includes(`POT ${originalPlayer.potential}`));
-await clickId('sale-open-qa-sale');
+await clickId(`sale-open-${offer.id}`);
 check('Gelen teklif sesli hareketli satış masasında açılıyor; hemen satış yok', stage() === 'offer' && q('[data-testid="transfer-theatre"]')?.getAttribute('data-scene') === 'negotiation' && g.mySquad.some((p) => p.id === originalPlayer.id));
 check('Menajer cevap seçmeden teklif ilerlemiyor', !!button('sale-original')?.disabled && !!button('sale-counter')?.disabled);
-await selectTone('witty');
-const chosenLine = q('[data-testid="sale-reply-witty"] .transfer-reply__label')?.textContent?.replace(/[“”]/g, '');
+const calm = button('sale-reply-calm'), calmAlt = button('sale-reply-calm-alt');
+check('Satışta üç üslubun her biri iki farklı fakat aynı etkili ifade sunar',
+  dom.window.document.querySelectorAll('[data-testid^="sale-reply-"]').length === 6 && !!calm && !!calmAlt
+  && calm.querySelector('.transfer-reply__label')?.textContent !== calmAlt.querySelector('.transfer-reply__label')?.textContent
+  && calm.querySelector('.transfer-reply__hint')?.textContent === calmAlt.querySelector('.transfer-reply__hint')?.textContent);
+await clickId('sale-reply-calm-alt');
+check('Satışta alternatif ifade seçimi tekildir ve oyuncuyu satmaz', calmAlt?.getAttribute('aria-pressed') === 'true'
+  && calm?.getAttribute('aria-pressed') === 'false' && stage() === 'offer' && g.budget.tb === startingBudget && g.mySquad.some((p) => p.id === originalPlayer.id));
+const recordedReply = Array.from(dom.window.document.querySelectorAll<HTMLButtonElement>('[data-testid^="sale-reply-"]'))
+  .find((item) => item.querySelector('.transfer-reply__tone')?.textContent?.includes('Ses kaydı var')) ?? null;
+await click(recordedReply, 'kayıtlı satış cevabı');
+const chosenLine = recordedReply?.querySelector('.transfer-reply__label')?.textContent?.replace(/[“”]/g, '');
 const spoken = ALL_TRANSFER_VOICES.find((line) => line.src === plays.at(-1));
 check('Satışta seçilen cümle, ses dosyası ve altyazı aynı', !!spoken && spoken.text === chosenLine && (q('[data-testid="transfer-subtitle"]')?.textContent ?? '').includes(spoken.text));
 check('Risk/fayda ipuçları görünür ve menajer konuşuyor', /küçük kabul şansı/i.test(body()) && /ters tepki/i.test(body()) && q('[data-testid="transfer-theatre"]')?.getAttribute('data-speaking') === 'manager');
@@ -137,7 +156,7 @@ check('Son kontrolde brüt, önceki kulüp payı, net ve bütçe açıkça gör�
 check('Satış önizlemesi küsuratlı bakiyeyi kaybetmeden gösterir', body().includes(`₺${balanceM(startingBudget + 1.6).toFixed(3)}M`));
 await clickText('Vazgeç · Teklif Açık Kalsın');
 check('Son kontrolden vazgeçmek satış veya ret yapmaz', !q('[data-testid="sale-flow"]') && g.mySquad.some((p) => p.id === originalPlayer.id) && g.budget.tb === startingBudget && g.incomingOffers[0].state === 'open');
-await clickId('sale-open-qa-sale');
+await clickId(`sale-open-${offer.id}`);
 await toReview();
 const confirm = button('sale-confirm');
 if (!confirm) throw new Error('Son onay yok');
@@ -149,6 +168,16 @@ check('Önceki satış payı yalnız bir kez ödenir ve transfer geçmişine yaz
 check('Satış imza masasında kalır ve tanıtımı kullanıcı açar', stage() === 'signed' && !!button('sale-open-reveal') && q('[data-testid="transfer-theatre"]')?.getAttribute('data-beat') === 'signed' && !q('[data-testid="sale-complete"]'));
 await clickId('sale-open-reveal');
 check('79 GEN satış alıcı kulübün basın odasında tanıtılır', stage() === 'signed' && q('[data-testid="sale-complete"]')?.getAttribute('data-reveal-tier') === 'press' && body().includes(buyer.name));
+const saleFan = playerFanMessage(`${career.seed}|${offer.id}|${originalPlayer.id}`);
+check('Satış tanıtımı alıcı temsilcisini ve numarasız alıcı formasını gösterir', (q('[data-testid="transfer-theatre"]')?.textContent ?? '').includes('KULÜP TEMSİLCİSİ')
+  && q('[data-testid="reveal-shirt"]')?.getAttribute('aria-label')?.includes(buyer.name) === true && !q('[data-testid="reveal-shirt"] text'));
+check('Taraftara ilk mesaj görünür; eski kulübe veda altyazısı taşınmaz', body().includes(saleFan.text)
+  && !(q('[data-testid="transfer-subtitle"]')?.textContent ?? '').includes('kulüpteki herkese iyi şanslar'));
+await clickId('transfer-take-photo');
+check('Satış fotoğrafı oyuncu ve gerçek alıcı kulübe ait; eski numara yok', q('[data-testid="transfer-photo"]')?.textContent?.includes(originalPlayer.name) === true
+  && q('[data-testid="transfer-photo"]')?.textContent?.includes(buyer.name) === true && !q('[data-testid="transfer-photo"] text'));
+await clickId('transfer-play-fan-message');
+check('Satışta oyuncu mesajı doğru ses ve altyazıyla dinlenir', plays.at(-1) === saleFan.src && (q('[data-testid="transfer-subtitle"]')?.textContent ?? '').includes(saleFan.text));
 await clickId('sale-announcement');
 check('Satış tanıtım anonsu ses ve altyazıyla oynar', plays.at(-1)?.includes('/announcer-') && /Sunucu/.test(q('[data-testid="transfer-subtitle"]')?.textContent ?? ''));
 await act(async () => { await g.saveNow(); });
@@ -194,7 +223,7 @@ const beforeReject = g.budget.tb;
 await openSale(); await setCounter(3.8); await selectTone('calm'); await clickId('sale-counter');
 check('Yüksek karşı teklif reddinde teklif kapanır, oyuncu ve bütçe korunur', stage() === 'declined' && g.incomingOffers[0].state === 'rejected' && g.mySquad.some((p) => p.id === originalPlayer.id) && g.budget.tb === beforeReject && /masadan kalktı/i.test(body()));
 await clickText('Piyasaya Dön');
-check('Reddedilen teklif yeniden satış masasına açılamaz', !button('sale-open-qa-sale'));
+check('Reddedilen teklif yeniden satış masasına açılamaz', !button(`sale-open-${offer.id}`));
 
 // Star threshold and failed audio still permit a confirmed sale.
 await mount(snapshot(85, false)); await openSale(); await toReview(); await clickId('sale-confirm'); await clickId('sale-open-reveal');
@@ -256,7 +285,7 @@ await mount(legacySelfOffer);
 const legacyBudget = g.budget.tb, legacyLogLength = g.transferLog.length;
 await openIncoming();
 check('Eski kendine teklif için açıklama görünür ve satış görüşmesi açılmaz',
-  body().includes('Geçersiz eski teklif') && !!button('sale-open-qa-sale')?.disabled
+  body().includes('Geçersiz eski teklif') && !!button(`sale-open-${offer.id}`)?.disabled
   && g.incomingOffers[0].fromClubId === career.clubId);
 await clickText('Reddet');
 check('Eski geçersiz teklif yalnız kullanıcının reddiyle kapanır; kasa ve kadro korunur',

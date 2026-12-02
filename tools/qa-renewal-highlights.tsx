@@ -89,7 +89,15 @@ await mount('none');
 await g.saveNow();
 const baseline = (await readSave(career.slot))?.blob as SaveBlob & Record<string, any>;
 if (!baseline) throw new Error('Başlangıç kaydı yok');
-const player = [...g.mySquad].sort((a, b) => b.ratings.gen - a.ratings.gen)[0];
+// Choose a real high-rated squad member whose calm line is recorded so the
+// original audio identity test remains meaningful with the mixed inventory.
+const player = [...g.mySquad].sort((a, b) => b.ratings.gen - a.ratings.gen)
+  .find((candidate) => {
+    const key = `${career.seed}|${career.day}|${candidate.id}`;
+    return !!managerRenewalLine('calm', key).src && (['calm', 'witty', 'firm'] as const)
+      .some((tone) => [0, 1].some((variant) => !managerRenewalLine(tone, key, 1, variant).src));
+  });
+if (!player) throw new Error('Kayıtlı sakin yenileme repliği olan oyuncu bulunamadı');
 const withContract = () => {
   const s = structuredClone(baseline) as SaveBlob & Record<string, any>;
   s.playerPatch[player.id] = { ...(s.playerPatch[player.id] ?? {}), contractYears: 1, wage: 150 };
@@ -184,14 +192,35 @@ await click(openTarget(), 'Oyuncu yenile');
 check('Yenileme kulübe uygun hareketli, konuşmacılı masada başlar', stage() === 'offer' && q('[data-testid="transfer-theatre"]')?.getAttribute('aria-label')?.includes('SÖZLEŞME YENİLEME') && !!byId('renewal-send')?.disabled);
 check('Süre seçimi 3/4/5 yıl ve mevcut/önerilen maaş açıklanır', ['3 yıl', '4 yıl', '5 yıl'].every((x) => body().includes(x)) && body().includes('₺150B/ay') && body().includes('₺173B/ay'));
 await change(q<HTMLInputElement>('[data-testid="renewal-wage"]')!, '112');
+const calmChoice = byId('renewal-reply-calm'), calmAltChoice = byId('renewal-reply-calm-alt');
+check('Yenilemede her üslupta aynı etkiye sahip iki farklı cevap görünür', all('[data-testid^="renewal-reply-"]').length === 6
+  && !!calmChoice && !!calmAltChoice && calmChoice.querySelector('.transfer-reply__label')?.textContent !== calmAltChoice.querySelector('.transfer-reply__label')?.textContent
+  && calmChoice.querySelector('.transfer-reply__hint')?.textContent === calmAltChoice.querySelector('.transfer-reply__hint')?.textContent);
+await clickId('renewal-reply-calm-alt');
+check('Yenileme alternatifi tek seçilir ve sözleşmeyi kendiliğinden değiştirmez', calmAltChoice?.getAttribute('aria-pressed') === 'true'
+  && calmChoice?.getAttribute('aria-pressed') === 'false' && stage() === 'offer' && g.playerOf(player.id)?.contractYears === 1);
 await clickId('renewal-reply-calm');
 const line = ALL_TRANSFER_VOICES.find((item) => item.src === played.at(-1));
 check('Seçilen menajer cümlesi, altyazı ve yerel ses aynı', !!line && (q('[data-testid="transfer-subtitle"]')?.textContent ?? '').includes(line.text) && q('[data-testid="transfer-theatre"]')?.getAttribute('data-speaking') === 'manager');
+const writtenReply = all<HTMLButtonElement>('[data-testid^="renewal-reply-"]')
+  .find((item) => item.querySelector('.transfer-reply__tone')?.textContent?.includes('Yalnız yazı')) ?? null;
+if (!writtenReply) throw new Error('Yazılı yenileme seçeneği bulunamadı');
+const beforeWritten = played.length;
+await click(writtenReply, 'yazılı yenileme');
+const shownWritten = writtenReply.querySelector('.transfer-reply__label')?.textContent?.replace(/[“”]/g, '') ?? '';
+check('Yenilemede yazılı seçenek ses açmadan aynı seçimi ve altyazıyı gösterir', !!shownWritten && played.length === beforeWritten
+  && q('[data-testid="transfer-theatre"]')?.getAttribute('data-speaking') === 'none'
+  && (q('[data-testid="transfer-subtitle"]')?.textContent ?? '').includes(shownWritten)
+  && (q('[data-testid="transfer-subtitle"]')?.textContent ?? '').includes('Bu replik yazılıdır.'));
+await clickId('renewal-reply-calm');
 await clickId('renewal-send');
 check('Düşük ücret ret ve gerçek karşı beklenti gösterir; sözleşme değişmez', stage() === 'response' && body().includes('en az ₺173B/ay') && g.budget.tb === 10 && g.playerOf(player.id)?.contractYears === 1);
 await clickId('renewal-match-demand');
 check('Karşı beklenti düzenleme ekranına aktarılır', stage() === 'offer' && q<HTMLInputElement>('[data-testid="renewal-wage"]')?.value === '173');
+check('Yeni turda değişen cümle seçilmeden teklif gönderilemez', !!byId('renewal-send')?.disabled
+  && byId('renewal-reply-calm')?.getAttribute('aria-pressed') === 'false');
 await click(buttonText('4 yıl'), '4 yıl');
+await clickId('renewal-reply-calm');
 await clickId('renewal-send');
 check('Kabul ayrı yanıt aşaması; henüz imza veya ödeme yok', stage() === 'response' && body().includes('Henüz imza atılmadı') && g.budget.tb === 10 && g.playerOf(player.id)?.contractYears === 1);
 await clickId('renewal-review');

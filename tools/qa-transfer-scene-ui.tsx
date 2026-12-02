@@ -45,7 +45,8 @@ import { balanceM } from '../src/data/clubDevelopment';
 import { clubByIdSafe } from '../src/data/clubs';
 import { FOREIGN_QUOTA } from '../src/data/market';
 import { inWindow } from '../src/data/calendar';
-import { ALL_TRANSFER_VOICES } from '../src/data/transferVoices';
+import { ALL_TRANSFER_VOICES, managerTransferLine, playerTransferLine, playerFanMessage } from '../src/data/transferVoices';
+import { transferOfferLeaks, transferLeakRisk, transferWageDemand } from '../src/data/transferNegotiation';
 import { audio } from '../src/audio/engine';
 import type { Career, Player } from '../src/types';
 
@@ -117,13 +118,33 @@ const valueOf = (p: Player) => playerValue(p, clubByIdSafe(p.clubId)?.league ?? 
 // Bedelsiz 85 GEN: pencere dışında da yıldız stadyumu; sesli ve sessiz çalışma.
 await fresh(100);
 check('Kurulum: gün 100 kulüplü transfer penceresi dışında', !inWindow(gRef.career.day));
-const star = free('yildiz', 85);
+// Choose an isolated fixture with both manager media paths and a recorded
+// rejection; selection is checked, not assumed from a hard-coded hash.
+const starId = Array.from({ length: 2000 }, (_, i) => `star${i}`).find((id) => {
+  const playerId = `fa_${id}`, key = `${career.seed}|100|${playerId}`;
+  const risk = transferLeakRisk({ playerGen: 85, price: 0, offerValue: 0, round: 1 });
+  const leaked = transferOfferLeaks({ seed: career.seed, day: 100, playerId, round: 1, risk });
+  return !leaked && !!managerTransferLine('calm', 'player', key).src && !managerTransferLine('witty', 'player', key).src
+    && !!playerTransferLine(false, key, { round: 1, offeredWage: 100, demand: transferWageDemand(100, 'yildiz', 3), status: 'yildiz' }).src;
+});
+if (!starId) throw new Error('İki medya yolunu kapsayan yıldız fikstürü bulunamadı');
+// A number from the old club must not be presented as a newly assigned one.
+const star = { ...free(starId, 85), kitNumber: 77 };
 const beforeStarLog = gRef.transferLog.length, beforeStarBudget = gRef.budget.tb;
 await mount({ p: star, price: 0, flowKey: 'star' }, 100);
 check('Serbest oyuncu için kulüp aşaması atlanabilir, henüz transfer yok', stage() === 'offer' && body().includes('Serbest oyuncu') && gRef.transferLog.length === beforeStarLog);
 await clickId('transfer-send-seller');
 check('Serbest oyuncu doğrudan sözleşme masasına geçti', stage() === 'player' && scene() === 'negotiation');
 await setInput('Aylık maaş teklifi', 100);
+const firstChoice = byId('transfer-reply-player-calm'), altChoice = byId('transfer-reply-player-calm-alt');
+check('Her üç oyuncu görüşmesi üslubunda iki ayrı cevap sunulur',
+  dom.window.document.querySelectorAll('[data-testid^="transfer-reply-player-"]').length === 6
+  && !!firstChoice && !!altChoice && firstChoice.querySelector('.transfer-reply__label')?.textContent !== altChoice.querySelector('.transfer-reply__label')?.textContent
+  && firstChoice.querySelector('.transfer-reply__hint')?.textContent === altChoice.querySelector('.transfer-reply__hint')?.textContent);
+await clickId('transfer-reply-player-calm-alt');
+check('İkinci ifade seçilir; pazarlık ve imza kendiliğinden başlamaz', altChoice?.getAttribute('aria-pressed') === 'true'
+  && firstChoice?.getAttribute('aria-pressed') === 'false' && (q('[data-testid="transfer-subtitle"]')?.textContent ?? '').includes(altChoice?.querySelector('.transfer-reply__label')?.textContent?.replace(/[“”]/g, '') ?? '!!!')
+  && stage() === 'player' && gRef.transferLog.length === beforeStarLog);
 deferAudio = true;
 await clickId('transfer-reply-player-calm');
 const selectedText = q('[data-testid="transfer-reply-player-calm"] .transfer-reply__label')?.textContent?.replace(/[“”]/g, '') ?? '';
@@ -145,6 +166,18 @@ await act(async () => { latePlaying?.(); lateEnd?.(); });
 check('Önceki repliğin geç gelen olayları yeni repliği başlatmaz veya bitirmez', theatreSpeaker() === 'none' && replacementVoice !== firstVoice);
 await act(async () => replacementVoice.onplaying?.());
 check('Yeni replik yalnız kendi oynatma olayıyla başlar', theatreSpeaker() === 'manager' && activePuppets() === 1);
+const replacedPlaying = replacementVoice.onplaying, replacedEnd = replacementVoice.onended;
+const countBeforeWritten = audioInstances.length;
+await clickId('transfer-reply-player-witty');
+const writtenText = q('[data-testid="transfer-reply-player-witty"] .transfer-reply__label')?.textContent?.replace(/[“”]/g, '') ?? '';
+await act(async () => { replacedPlaying?.(); replacedEnd?.(); });
+check('Yazılı seçim eski sesi durdurur; geç olaylar, sahte dudak hareketi veya yeni ses isteği yok',
+  writtenText.length > 0 && audioInstances.length === countBeforeWritten && theatreSpeaker() === 'none' && activePuppets() === 0
+  && (q('[data-testid="transfer-subtitle"]')?.textContent ?? '').includes(writtenText)
+  && (q('[data-testid="transfer-subtitle"]')?.textContent ?? '').includes('Bu replik yazılıdır.')
+  && !q('[aria-label="Son repliği tekrar dinle"]') && !q('[aria-label="Repliği atla"]')
+  && byId('transfer-reply-player-witty')?.getAttribute('aria-pressed') === 'true');
+await clickId('transfer-reply-player-calm');
 await clickId('transfer-send-player');
 check('Düşük maaş teklifi oyuncudan ret alıyor, imza yok', stage() === 'player' && /en az ₺/.test(body()) && !byId('transfer-review') && gRef.transferLog.length === beforeStarLog);
 const playerVoice = audioInstances.at(-1)!;
@@ -176,6 +209,19 @@ check('Çift tıklama bir kez imzalar', buyCalls === 1 && gRef.transferLog.lengt
 check('İmza masası tanıtıma kendiliğinden geçmez', stage() === 'signed' && scene() === 'negotiation' && !!byId('transfer-signing') && !byId('transfer-complete'));
 await clickId('transfer-open-reveal');
 check('85 GEN bedelsiz oyuncu yıldız stadyumu ve gerçek kulüp/stadyum bilgisiyle tanıtılır', stage() === 'signed' && scene() === 'star' && q('[data-testid="transfer-complete"]')?.getAttribute('data-reveal-tier') === 'star' && body().includes(gRef.myClub.stadium) && body().includes(gRef.myClub.name));
+check('Yeni kulüp forması eski 77 numarasını taşımaz; imzalı masadan kalan söz temizlenir', !!q('[data-testid="reveal-shirt"]') && !q('[data-testid="reveal-shirt"] text')
+  && !/sahada konuşuruz|kulüpteki herkese iyi şanslar/i.test(q('[data-testid="transfer-subtitle"]')?.textContent ?? ''));
+check('Fotoğraf çekilene kadar kare yok; mesaj oyuncunun gerçek repliğiyle yazılı', !q('[data-testid="transfer-photo"]')
+  && body().includes(playerFanMessage(`${career.seed}|100|${star.id}`).text));
+await clickId('transfer-take-photo');
+check('Forma fotoğrafı doğru oyuncu ve kulüple yalnız sahnede görünür', !!q('[data-testid="transfer-photo"]') && q('[data-testid="transfer-photo"]')?.textContent?.includes(star.name) === true
+  && q('[data-testid="transfer-photo"]')?.textContent?.includes(gRef.myClub.name) === true && !q('[data-testid="transfer-photo"] text'));
+await clickId('transfer-play-fan-message');
+const fanLine = playerFanMessage(`${career.seed}|100|${star.id}`);
+check('Taraftar mesajında ses ve altyazı aynı seçili oyuncu kaydıdır', audioPlays.at(-1)?.src === fanLine.src
+  && (q('[data-testid="transfer-subtitle"]')?.textContent ?? '').includes(fanLine.text));
+await clickId('transfer-take-photo');
+check('Kare kapatılabilir; mesaj ve imza etkilenmez', !q('[data-testid="transfer-photo"]') && body().includes(fanLine.text) && gRef.transferLog.length === beforeStarLog + 1);
 check('İmzalanan bedelsiz oyuncu gerçek kadro, maaş, söz ve geçmişe işlendi', gRef.mySquad.some((x) => x.id === star.id && x.wage === 200) && gRef.transferLog[0]?.fee === 0 && !!gRef.promises?.[star.id] && gRef.budget.tb === beforeStarBudget);
 await gRef.saveNow();
 const storedStar = await readSave(career.slot);
@@ -202,7 +248,8 @@ check('Eksik opsiyonel alanlı eski kayıt güvenle açılır; oyuncu korunur', 
 await fresh(100);
 localStorage.setItem('m26_audio', JSON.stringify({ master: 0, fx: 0.9, crowd: 0, music: 0 }));
 audio.setPrefs({ master: 0, fx: 0.9, crowd: 0, music: 0 });
-const silent = free('sessiz', 79);
+// Recorded acceptance is needed to exercise replay/skip even while muted.
+const silent = free('silent7', 79);
 await mount({ p: silent, price: 0, flowKey: 'silent' }, 100);
 await clickId('transfer-send-seller');
 const audioCount = audioPlays.length;
@@ -222,14 +269,16 @@ const afterReplayPauses = audioPauses;
 await click(q<HTMLButtonElement>('[aria-label="Repliği atla"]'), 'repliği atla');
 check('Tekrar dinle/atla, ana ses × efekt düzeyi ve altyazıyla çalışır', audioPlays.length === pausedCount + 1 && Math.abs(audioPlays.at(-1)!.volume - 0.72) < 0.001 && audioPauses > afterReplayPauses && /Oyuncu/.test(q('[data-testid="transfer-subtitle"]')?.textContent ?? ''));
 await fresh(100);
-const blocked = free('blocked', 80);
+const blocked = free('blocked4', 80);
 await mount({ p: blocked, price: 0, flowKey: 'blocked' }, 100);
 await clickId('transfer-send-seller');
 rejectAudio = true;
+const beforeRejectedAudio = audioPlays.length;
 await clickId('transfer-reply-player-calm');
 await clickId('transfer-send-player');
 rejectAudio = false;
-check('Tarayıcı ses oynatımını reddetse de metin ve oyuncu kararı çalışır', !!byId('transfer-review') && /Oyuncu/.test(q('[data-testid="transfer-subtitle"]')?.textContent ?? ''));
+check('Tarayıcı kayıtlı sesi reddetse de metin ve oyuncu kararı çalışır', audioPlays.length > beforeRejectedAudio
+  && theatreSpeaker() === 'none' && !!byId('transfer-review') && /Oyuncu/.test(q('[data-testid="transfer-subtitle"]')?.textContent ?? ''));
 await clickId('transfer-review');
 await clickId('transfer-sign');
 await clickId('transfer-open-reveal');

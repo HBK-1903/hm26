@@ -2,6 +2,11 @@
 // A dedicated IndexedDB fixture creates one incoming offer; no production save is touched.
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
+import { tsImport } from 'tsx/esm/api';
+
+// The isolated offer is selected to exercise both existing audio and new
+// written-only dialogue without changing the negotiation outcome.
+const { managerSaleLine, signedTransferLine } = await tsImport('../src/data/transferVoices.ts', import.meta.url);
 
 const base = process.env.HM26_BASE_URL ?? 'http://127.0.0.1:4173';
 const executablePath = process.env.HM26_CHROMIUM;
@@ -100,10 +105,19 @@ try {
   await page.goto(base, { waitUntil: 'networkidle' });
   await page.getByRole('button', { name: /Devam Et/ }).first().waitFor();
   await page.waitForTimeout(400);
-  const fixture = await page.evaluate(async () => {
+  const original = await readSave(), playerId = `${original.career.clubId}_GK_0`;
+  const tones = ['calm', 'witty', 'firm'];
+  let offerId = '';
+  for (let i = 0; i < 5000 && !offerId; i++) {
+    const candidate = `e2e-sale-85-${i}`, key = `${original.career.seed}|${candidate}|${playerId}`;
+    const lines = tones.map((tone) => managerSaleLine(tone, key));
+    if (lines.some((line) => line.src) && lines.some((line) => !line.src)) offerId = candidate;
+  }
+  if (!offerId) throw new Error('Sesli ve yazılı satış seçeneği içeren izole teklif oluşturulamadı');
+  const fixture = await page.evaluate(async (offerId) => {
     const db = await new Promise((resolve, reject) => { const r = indexedDB.open('manager26', 1); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
     const entry = await new Promise((resolve, reject) => { const r = db.transaction('saves').objectStore('saves').get(1); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
-    const b = entry.blob, playerId = `${b.career.clubId}_GK_0`, offerId = 'e2e-sale-85', legacyId = 'e2e-legacy-self';
+    const b = entry.blob, playerId = `${b.career.clubId}_GK_0`, legacyId = 'e2e-legacy-self';
     b.playerPatch[playerId] = { ...(b.playerPatch[playerId] ?? {}), ratings: { gen: 85, tek: 72, att: 10, def: 70, fiz: 80, men: 78, kal: 88 }, potential: 88 };
     b.incomingOffers = [
       { id: offerId, playerId, fromClubId: 'sakarya_vadi', fee: 2, day: b.career.day, expiresDay: b.career.day + 5, negotiable: true, state: 'open' },
@@ -112,8 +126,8 @@ try {
     ];
     b.sellOnClauses = { ...(b.sellOnClauses ?? {}), [playerId]: [{ beneficiaryClubId: 'aydin_efe', pct: 20, signedFee: 1, signedDay: 0 }] };
     await new Promise((resolve, reject) => { const tx = db.transaction('saves', 'readwrite'); tx.objectStore('saves').put(entry); tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error); });
-    db.close(); return { offerId, legacyId, playerId, clubId: b.career.clubId, budget: b.budget.tb };
-  });
+    db.close(); return { offerId, legacyId, playerId, clubId: b.career.clubId, budget: b.budget.tb, seed: b.career.seed };
+  }, offerId);
   await page.reload({ waitUntil: 'networkidle' });
   await page.getByRole('button', { name: /Devam Et/ }).first().click();
   await page.getByRole('button', { name: 'Anladım' }).first().click({ timeout: 2000 }).catch(() => {});
@@ -163,10 +177,26 @@ try {
   check('320 px satış sahnesi diyalog içine sığar', sceneLayout.scrollWidth <= sceneLayout.width && sceneLayout.sceneLeft >= sceneLayout.dialogLeft && sceneLayout.sceneRight <= sceneLayout.dialogRight && sceneLayout.sceneWidth >= 240, JSON.stringify(sceneLayout));
   await screenshot('03-sale-offer-320');
   check('Cevap seçmeden satış ilerlemez', await page.getByTestId('sale-original').isDisabled() && await page.getByTestId('sale-counter').isDisabled());
-  await page.getByTestId('sale-reply-calm').click();
-  check('Menajerin cevabı seçilir ve konuşma altyazıya yansır', await page.getByTestId('sale-reply-calm').getAttribute('aria-pressed') === 'true' && (await page.getByTestId('transfer-subtitle').innerText()).length > 20);
+  const replies = page.locator('[data-testid^="sale-reply-"]');
+  const written = replies.filter({ has: page.locator('.transfer-reply__tone', { hasText: 'Yalnız yazı' }) }).first();
+  const recorded = replies.filter({ has: page.locator('.transfer-reply__tone', { hasText: 'Ses kaydı var' }) }).first();
+  if (!await written.count() || !await recorded.count()) throw new Error('Satış fikstüründe beklenen iki medya seçeneği görünmüyor');
+  const requestsBeforeWritten = voices.length;
+  await written.click();
+  const writtenText = (await written.locator('.transfer-reply__label').textContent()).replace(/[“”]/g, '');
+  const writtenSubtitle = await page.getByTestId('transfer-subtitle').textContent();
+  check('Satışta yazılı seçenek seçili kalır; aynı altyazı sessiz ve ağ isteksiz gösterilir',
+    await written.getAttribute('aria-pressed') === 'true' && writtenSubtitle.includes(writtenText)
+    && writtenSubtitle.includes('Bu replik yazılıdır.') && await page.getByTestId('transfer-theatre').getAttribute('data-speaking') === 'none'
+    && await page.getByRole('button', { name: 'Son repliği tekrar dinle' }).count() === 0 && voices.length === requestsBeforeWritten);
+  await recorded.click();
+  const recordedText = (await recorded.locator('.transfer-reply__label').textContent()).replace(/[“”]/g, '');
   await page.waitForFunction(() => performance.getEntriesByType('resource').some((entry) => entry.name.includes('/assets/transfer/voice/')), null, { timeout: 5000 });
-  check('Satış görüşmesindeki Türkçe ses yerel kaynaktan istenir', voices.some((url) => url.startsWith(base)), voices.at(-1) ?? '');
+  check('Kayıtlı satış repliği aynı altyazıyla yerel Türkçe sesi ister',
+    await recorded.getAttribute('aria-pressed') === 'true' && (await page.getByTestId('transfer-subtitle').textContent()).includes(recordedText)
+    && voices.some((url) => url.startsWith(base)), voices.at(-1) ?? '');
+  await page.getByTestId('sale-reply-calm').click();
+  check('Menajerin son cevabı seçilir ve altyazıya yansır', await page.getByTestId('sale-reply-calm').getAttribute('aria-pressed') === 'true' && (await page.getByTestId('transfer-subtitle').innerText()).length > 20);
   await page.getByTestId('sale-original').click();
   check('Alıcı yanıtında oyuncunun henüz satılmadığı açıkça belirtilir', await flow.getAttribute('data-stage') === 'response' && /henüz satılmadı/i.test(await flow.innerText()));
   await page.getByTestId('sale-review').click();
@@ -184,9 +214,16 @@ try {
   await page.getByTestId('sale-review').click();
   await page.getByTestId('sale-confirm').dispatchEvent('click', { detail: 2 });
   check('Önceki çift tıklama satışın son onayı yerine geçmez', await flow.getAttribute('data-stage') === 'review' && await page.getByTestId('sale-signing').count() === 0);
+  const requestsBeforeSigned = voices.length;
   await page.getByTestId('sale-confirm').dblclick();
   await page.waitForFunction(() => { const flow = document.querySelector('[data-testid="sale-flow"]'); return !flow || flow.getAttribute('data-stage') === 'signed'; });
   check('Satış tamamlandıktan sonra kendine özgü imza sahnesi kullanıcıyı bekler', await page.getByTestId('sale-signing').isVisible() && await page.getByTestId('transfer-theatre').getAttribute('data-beat') === 'signed' && await page.getByTestId('scene-backdrop').getAttribute('data-atmosphere') === 'sign-sale' && await page.getByTestId('sale-complete').count() === 0);
+  const signedLine = signedTransferLine(`${fixture.seed}|${fixture.offerId}|${fixture.playerId}`, 'sale');
+  const signedSubtitle = await page.getByTestId('transfer-subtitle').textContent();
+  check('Satış imzası ayrılışa uygun repliği doğru ses veya yazı biçimiyle gösterir',
+    signedSubtitle.includes(signedLine.text) && (signedLine.src
+      ? signedLine.id === 'male-player-sale-signed' && voices.slice(requestsBeforeSigned).some((url) => url.endsWith(signedLine.src))
+      : signedSubtitle.includes('Bu replik yazılıdır.') && await page.getByTestId('transfer-theatre').getAttribute('data-speaking') === 'none' && voices.length === requestsBeforeSigned));
   check('Satış imzasında el olmadan kalem kâğıdı imzalar, oyuncunun omuzları görünür', await page.getByTestId('signing-illustration').count() === 1 && await page.getByTestId('signing-pen').count() === 1 && await page.getByTestId('signing-ink').count() === 1 && await page.getByTestId('signing-hand').count() === 0 && await page.locator('.transfer-puppet--opponent .transfer-puppet__torso').count() === 1);
   await page.waitForFunction(() => document.querySelector('[data-testid="transfer-theatre"]')?.getAttribute('data-shot') === 'table', null, { timeout: 5000 });
   check('Satış imzasında kısa masa çekimi kararı engellemez', await page.getByTestId('sale-open-reveal').isEnabled() && await page.getByTestId('sale-complete').count() === 0);
@@ -258,8 +295,11 @@ try {
   await page.getByRole('button', { name: 'Maça devam et' }).click();
   await page.getByRole('button', { name: '4 kat hız' }).click();
   const endButton = page.getByRole('button', { name: /Maç Sonu Röportajına Geç/ });
-  const start = Date.now();
-  while (!(await endButton.isVisible()) && Date.now() - start < 80_000) {
+  // A full real match can exceed the former 80s limit even at 4×: recorded
+  // possession routes must finish before the next step. Use the same bounded
+  // 120s budget as the atmosphere regression; do not skip or fast-finish it.
+  const start = Date.now(), startClock = await page.getByRole('timer').innerText();
+  while (!(await endButton.isVisible()) && Date.now() - start < 120_000) {
     const choices = ['Sessiz kal', 'Dönüşünü bekle', 'Devam Et'];
     for (const label of choices) {
       const button = page.getByRole('dialog').getByRole('button', { name: new RegExp(label) }).first();
@@ -267,7 +307,19 @@ try {
     }
     await page.waitForTimeout(250);
   }
-  check('Maç bittiğinde ekran otomatik geçmez, kullanıcıyı bekler', await endButton.isVisible());
+  const reachedWhistle = await endButton.isVisible();
+  const finishDiagnostic = reachedWhistle ? `başlangıç=${startClock.replace(/\s+/g, ' ')}; süre=${Date.now() - start} ms`
+    : JSON.stringify(await page.evaluate(() => {
+      const visible = (el) => { const r = el.getBoundingClientRect(); const style = getComputedStyle(el); return r.width > 0 && r.height > 0 && style.visibility !== 'hidden' && style.display !== 'none'; };
+      return {
+        clock: document.querySelector('[role="timer"]')?.textContent?.trim(),
+        dialogs: [...document.querySelectorAll('[role="dialog"]')].filter(visible).map((el) => el.textContent?.trim().slice(-500)),
+        controls: [...document.querySelectorAll('button')].filter(visible).map((el) => el.getAttribute('aria-label') || el.textContent?.trim()).filter((text) => /devam|duraklat|hata|tekrar|röportaj/i.test(text)).slice(0, 20),
+      };
+    }));
+  if (reachedWhistle) await page.waitForTimeout(800);
+  check('Maç bittiğinde ekran otomatik geçmez, kullanıcıyı bekler', reachedWhistle && await endButton.isVisible() && await page.getByTestId('post-match-interview').count() === 0, finishDiagnostic);
+  if (!reachedWhistle) throw new Error('Gerçek maç 120 saniyelik sınırda son düdüğe ulaşmadı');
   await page.getByRole('tab', { name: 'Spiker ve Maç Günlüğü' }).click();
   check('Son düdükten sonra canlı günlük incelenebilir', await feed.isVisible() && await page.locator('#match-tab-feed').getAttribute('aria-selected') === 'true');
   await feedDesk.getByRole('button', { name: 'Kapat', exact: true }).click();

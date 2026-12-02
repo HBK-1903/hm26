@@ -58,6 +58,12 @@
 .matchday-fixture__bottom div:last-child { text-align:right; }
 .matchday-fixture__bottom span, .matchday-plan__current span { color:#c3cbbd; font:800 .5625rem/1 system-ui,sans-serif; letter-spacing:.12em; }
 .matchday-fixture__bottom strong { color:#fff7e9; font:700 .75rem/1.2 system-ui,sans-serif; }
+.matchday-fixture__broadcast { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:12px; padding:9px 10px; border:1px solid #e0bf8055; border-radius:10px; background:#10271fe0; }
+.matchday-fixture__broadcast > div { min-width:0; display:flex; flex-direction:column; gap:3px; }
+.matchday-fixture__broadcast strong { color:#fff7e9; font:700 .75rem/1.2 system-ui,sans-serif; }
+.matchday-fixture__broadcast span { color:#cad8ca; font:500 .625rem/1.25 system-ui,sans-serif; }
+.matchday-fixture__broadcast button { flex:none; min-height:44px; padding:0 11px; border:1px solid #e8c78299; border-radius:8px; background:#e5c57d; color:#1e3026; font:800 .6875rem/1.2 system-ui,sans-serif; }
+.matchday-fixture__broadcast button:disabled { opacity:.5; cursor:not-allowed; }
 .matchday-plan { display:flex; flex-direction:column; gap:12px; padding:20px; background:var(--c-surface); border:1px solid var(--c-line); border-radius:16px; }
 .matchday-plan__heading { display:flex; align-items:start; justify-content:space-between; }
 .matchday-plan__heading h2 { margin:5px 0 0; font:700 1.5rem/1 Georgia,serif; color:var(--c-primary); }
@@ -174,15 +180,15 @@
 .live-side__action--quiet { margin-top:7px; background:transparent; color:#f2e3ba; }
 .live-side__action:disabled { opacity:.5; }
 .live-side .live-side__note { margin-top:22px; color:#aebfaf; font-size:.625rem; }
-.live-stage { display:flex; flex-direction:column; min-height:0; padding:0 max(12px, var(--m26-safe-right)) 8px max(12px, var(--m26-safe-left)); }
+.live-stage { position:relative; display:flex; flex-direction:column; min-height:0; padding:0 max(12px, var(--m26-safe-right)) 8px max(12px, var(--m26-safe-left)); }
 .live-stage__bar { flex:none; min-height:48px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
-.live-momentum { width:min(48%, 260px); }
+.live-momentum { width:min(48%, 260px); min-width:0; flex:1 1 auto; }
 .live-momentum > div:first-child { display:flex; justify-content:space-between; gap:5px; margin-bottom:5px; color:#d6e2d5; font:800 .5625rem/1 system-ui,sans-serif; }
 .live-momentum b, .live-momentum strong i { color:#d0b679; font-style:normal; }
 .live-momentum strong { white-space:nowrap; font-size:.5625rem; }
 .live-momentum__track { display:flex; height:4px; overflow:hidden; border-radius:5px; background:#425449; }
 .live-momentum__track i { display:block; height:100%; }
-.live-stage__tools { display:flex; gap:5px; }
+.live-stage__tools { display:flex; flex:none; gap:5px; }
 .live-stage__tools button { min-height:44px; min-width:48px; display:flex; align-items:center; justify-content:center; gap:4px; padding:0 9px; border:1px solid #566b59; border-radius:8px; background:#183329; color:#e8ecdb; font:800 .6875rem/1 system-ui,sans-serif; }
 .live-stage__tools button.is-active { border-color:#e6c87d; background:#5e4b2b; color:#fff1cc; }
 .live-stage__tools button > i { color:#f3cf7d; font-size:.5rem; font-style:normal; }
@@ -190,11 +196,15 @@
 .live-pitch-frame { position:relative; flex:none; height:min(100%, calc(137.5vw - 33px)); width:auto; max-width:100%; aspect-ratio:8 / 11; overflow:hidden; border:1px solid #78947a; border-radius:15px; box-shadow:0 14px 38px rgba(0,0,0,.34); background:#245438; }
 .live-pitch-paused { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(3,15,8,.3); pointer-events:none; }
 .live-pitch-paused span { padding:8px 13px; border:1px solid #e3c584; border-radius:8px; background:#152a1f; color:#fff2cd; font:900 .625rem/1 system-ui,sans-serif; letter-spacing:.1em; }
-.live-stage__event { flex:none; display:flex; align-items:center; gap:10px; min-height:57px; max-width:600px; width:100%; margin:8px auto 0; padding:7px 9px 7px 12px; border:1px solid #52675a; border-radius:10px; background:#10251c; color:#f3f1e4; }
+/* A stable band height prevents longer text or a new reaction from resizing
+   the Phaser pitch and cancelling an in-flight recorded route. */
+.live-stage__event { flex:none; display:flex; align-items:center; gap:10px; height:clamp(80px, 15vh, 120px); min-height:57px; max-width:600px; width:100%; margin:8px auto 0; padding:7px 9px 7px 12px; border:1px solid #52675a; border-radius:10px; background:#10251c; color:#f3f1e4; }
 .live-stage__event > div { display:flex; flex-direction:column; gap:3px; flex:none; }
 .live-stage__event > div span { color:#b7c7b5; font:800 .5rem/1 system-ui,sans-serif; letter-spacing:.1em; }
 .live-stage__event > div b { color:#e7c985; font-size:.75rem; }
-.live-stage__event p { flex:1; display:-webkit-box; overflow:hidden; -webkit-line-clamp:2; -webkit-box-orient:vertical; color:#f3f2e8; font:600 .6875rem/1.3 system-ui,sans-serif; }
+.live-stage__event .live-stage__copy { flex:1 1 auto; align-self:stretch; min-width:0; gap:3px; max-height:100%; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+.live-stage__event p { flex:none; overflow-wrap:anywhere; color:#f3f2e8; font:600 .6875rem/1.3 system-ui,sans-serif; }
+.live-stage__event .live-stage__reaction { color:#f0dca8; font-size:.625rem; font-weight:700; }
 .live-stage__event button { flex:none; min-width:44px; min-height:44px; border:1px solid #52675a; border-radius:8px; color:#e8d19c; font-size:1rem; }
 .live-console { flex:none; display:grid; grid-template-columns:minmax(0, 1fr) minmax(54px, 82px); align-items:stretch; gap:4px; padding:5px max(8px, var(--m26-safe-right)) calc(5px + var(--m26-safe-bottom)) max(8px, var(--m26-safe-left)); background:#0e1e18; border-top:1px solid #425448; }
 .live-console__tabs { display:grid; grid-template-columns:repeat(6, minmax(44px, 1fr)); max-width:760px; width:100%; justify-self:end; }
@@ -316,6 +326,16 @@
   .matchday-report__intro p { display:none; }
   .live-stage__event { min-height:50px; }
 }
+@media (max-width: 480px) {
+  .live-stage__tools button { min-width:44px; padding:0 6px; }
+  .live-stage__tools button span { display:none; }
+  .live-momentum strong { overflow:hidden; text-overflow:ellipsis; }
+}
+@media (max-height: 560px) and (min-width: 560px) and (max-width: 760px) {
+  .live-stage__tools button { min-width:44px; padding:0 6px; }
+  .live-stage__tools button span { display:none; }
+  .live-momentum strong { overflow:hidden; text-overflow:ellipsis; }
+}
 @media (max-width: 360px) {
   .live-score__exit { width:44px; justify-content:center; }
   .live-score__exit span:nth-child(2) { display:none; }
@@ -326,10 +346,17 @@
   .matchday-checkpoint:not(.matchday-checkpoint--error) { min-height:16px; padding:1px max(10px, var(--m26-safe-right)) 1px max(10px, var(--m26-safe-left)); }
   .live-match__metrics > div { min-height:27px; }
   .live-stage { display:grid; grid-template-columns:minmax(0,1fr) minmax(180px,250px); grid-template-rows:auto minmax(0,1fr); gap:8px; }
-  .live-stage__bar { grid-column:2; grid-row:1; flex-wrap:wrap; padding-top:8px; }
-  .live-momentum { width:100%; }
+  /* Keep the toolbar in one row so the event band cannot cover the controls
+     on short landscape screens. The full commentary remains scrollable. */
+  .live-stage__bar { grid-column:2; grid-row:1; flex-wrap:nowrap; gap:4px; padding-top:0; }
+  .live-momentum { width:auto; min-width:0; flex:1 1 auto; }
+  .live-momentum > div:first-child { flex-direction:column; gap:2px; }
+  .live-stage__tools { flex:none; }
   .live-pitch-space { grid-column:1; grid-row:1 / 3; }
-  .live-stage__event { grid-column:2; grid-row:2; align-self:start; margin:0; }
+  .live-stage__event { grid-column:2; grid-row:2; align-self:start; height:min(100%, 140px); min-height:0; max-height:100%; gap:6px; margin:0; padding:3px 6px; }
+  .live-stage__event > div:first-child { width:48px; }
+  .live-stage__event > div:first-child span { font-size:.4375rem; letter-spacing:0; }
+  .live-stage__event .live-stage__copy { align-self:stretch; max-height:100%; }
   .live-console__tabs button, .live-console__touchline { min-height:45px; }
 }
 @media (max-height: 560px) and (min-width: 560px) and (max-width: 760px) {

@@ -5,7 +5,7 @@ import { MatchInput, MatchResult, MatchStateEvent, EngineShot } from './engine';
 import { ZONE_XY } from './zones';
 import { DemoMatchEvent, DemoMatchResult, ShotDot } from '../store/game';
 import { isConfirmedGoal } from './matchPresentation';
-import { projectShotPresentations, type ShotPresentationEvidence } from './shotPresentation';
+import { projectNarratedMatchEvents, type MatchCommentaryEvidence } from './matchCommentary';
 import { activeRiskPlayIds } from './medical';
 
 const KIND_MAP: Record<string, DemoMatchEvent['kind']> = {
@@ -47,8 +47,8 @@ export function shotLogToDemo(shots: readonly EngineShot[]): ShotDot[] {
   });
 }
 
-export function matchEngineToDemo(res: MatchResult, evidence?: ShotPresentationEvidence): DemoMatchResult & { engine: MatchResult } {
-  const events = projectShotPresentations(matchEventsToDemo(res.events), evidence);
+export function matchEngineToDemo(res: MatchResult, evidence?: MatchCommentaryEvidence): DemoMatchResult & { engine: MatchResult } {
+  const events = projectNarratedMatchEvents(matchEventsToDemo(res.events), evidence);
   const shotsLog = shotLogToDemo(res.shotsLog ?? []);
   const s = res.stats;
   return {

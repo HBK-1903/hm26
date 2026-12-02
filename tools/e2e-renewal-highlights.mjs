@@ -104,19 +104,34 @@ try {
   check('Hızlı odaklanan maaş kontrolü panel açılışında odağını korur', await page.evaluate(() => window.__fastRenewalFocus) && await slider.evaluate((input) => document.activeElement === input));
   await slider.focus(); await slider.press('Home');
   check('Maaş teklifi klavyeyle değiştirilebilir', await slider.inputValue() === '112');
-  await page.getByTestId('renewal-reply-calm').click();
-  const replyText = (await page.getByTestId('renewal-reply-calm').locator('.transfer-reply__label').textContent()).replace(/[“”]/g, '');
-  const subtitle = await page.getByTestId('transfer-subtitle').textContent();
-  check('Menajer cevabı seçilir; gerçek replik altyazıda gösterilir', await page.getByTestId('renewal-reply-calm').getAttribute('aria-pressed') === 'true' && subtitle.includes('Menajer') && subtitle.includes(replyText));
+  const replyButtons = page.locator('[data-testid^="renewal-reply-"]');
+  const recorded = replyButtons.filter({ has: page.locator('.transfer-reply__tone', { hasText: 'Ses kaydı var' }) }).first();
+  if (!await recorded.count()) throw new Error('Test oyuncusu için kayıtlı yenileme seçeneği yok');
+  await recorded.click();
+  const recordedText = (await recorded.locator('.transfer-reply__label').textContent()).replace(/[“”]/g, '');
   await page.waitForFunction(() => performance.getEntriesByType('resource').some((entry) => entry.name.includes('/assets/transfer/voice/')), null, { timeout: 8000 });
-  check('Görüşme yerel Türkçe ses dosyasını ister', voiceResponses.some((response) => response.url.startsWith(base) && response.status === 200), JSON.stringify(voiceResponses.at(-1)));
+  check('Kayıtlı yenileme seçimi aynı altyazıyı ve yerel Türkçe ses dosyasını kullanır',
+    (await page.getByTestId('transfer-subtitle').textContent()).includes(recordedText)
+    && voiceResponses.some((response) => response.url.startsWith(base) && response.status === 200), JSON.stringify(voiceResponses.at(-1)));
+  const written = replyButtons.filter({ has: page.locator('.transfer-reply__tone', { hasText: 'Yalnız yazı' }) }).first();
+  if (!await written.count()) throw new Error('Test oyuncusu için yazılı yenileme seçeneği yok');
+  await written.click();
+  const replyText = (await written.locator('.transfer-reply__label').textContent()).replace(/[“”]/g, '');
+  const subtitle = await page.getByTestId('transfer-subtitle').textContent();
+  check('Menajer cevabı seçilir; gerçek replik altyazıda gösterilir', await written.getAttribute('aria-pressed') === 'true' && subtitle.includes('Menajer') && subtitle.includes(replyText));
+  check('Yazılı yenileme seçimi ses animasyonu veya tekrar düğmesi açmaz',
+    await scene.getAttribute('data-speaking') === 'none' && subtitle.includes('Bu replik yazılıdır.')
+    && await page.getByRole('button', { name: 'Son repliği tekrar dinle' }).count() === 0);
+  await page.getByTestId('renewal-reply-calm').click(); // preserve the unchanged calm negotiation result
   await page.getByTestId('renewal-send').click();
   check('Düşük teklif reddedilir; karşı beklenti gösterilir', await flow.getAttribute('data-stage') === 'response' && /en az ₺173B\/ay/.test(await flow.innerText()));
   let saved = await readSave();
   check('Ret bütçeyi ve sözleşmeyi değiştirmez', saved.budget.tb === 10 && saved.playerPatch[playerId].contractYears === 1 && saved.playerPatch[playerId].wage === 150);
   await page.getByTestId('renewal-match-demand').click();
   check('Karşı beklenti maaş teklifine taşınır', await slider.inputValue() === '173');
+  check('Değişen teklif yeni turdaki cümle seçilmeden gönderilemez', await page.getByTestId('renewal-send').isDisabled());
   await page.getByRole('group', { name: 'Yeni sözleşme süresi' }).getByRole('button', { name: '4 yıl' }).click();
+  await page.getByTestId('renewal-reply-calm').click();
   await page.getByTestId('renewal-send').click();
   check('Kabul ayrı aşamadadır; imza henüz atılmamıştır', await flow.getAttribute('data-stage') === 'response' && /Henüz imza atılmadı/.test(await flow.innerText()));
   await page.getByTestId('renewal-review').click();
@@ -158,6 +173,22 @@ try {
   await screenshot('04-highlights-320');
   const eventCount = await page.getByTestId('highlight-timeline-item').count();
   check('Özette birden fazla gerçek olay arasında seçim var', eventCount > 1, `${eventCount} olay`);
+  const quickSave = await waitForSave((b) => b?.matchReports?.some((report) => report.homeId === fixture.homeId && report.awayId === fixture.awayId));
+  const quickReport = quickSave.matchReports.find((report) => report.homeId === fixture.homeId && report.awayId === fixture.awayId);
+  const matchStory = highlights.getByTestId('match-story');
+  check('Hızlı sonuç hikâyesi gerçek kayıtlı skorla ve özetteki olay sayısıyla açılır',
+    await matchStory.getByTestId('story-event').count() === eventCount
+    && (await matchStory.getByTestId('story-closing').innerText()).includes(`${quickReport.hg} – ${quickReport.ag}`)
+    && await highlights.getAttribute('data-playing') === 'false');
+  const lastStory = matchStory.getByTestId('story-event').last();
+  await lastStory.focus(); await lastStory.press('Enter');
+  check('Hızlı sonuç hikâyesinde klavye seçimi ilgili olaya gider, oynatma başlamaz ve kayıt değişmez',
+    await lastStory.getAttribute('aria-pressed') === 'true'
+    && await page.getByTestId('highlight-timeline-item').last().getAttribute('aria-pressed') === 'true'
+    && await highlights.getAttribute('data-playing') === 'false'
+    && JSON.stringify((await readSave()).matchReports) === JSON.stringify(quickSave.matchReports));
+  await matchStory.scrollIntoViewIfNeeded(); await screenshot('04b-quick-story-320');
+  await matchStory.getByTestId('story-event').first().click();
   const first = await event.innerText();
   await page.getByTestId('highlight-next').focus(); await page.getByTestId('highlight-next').press('Enter');
   const next = await event.innerText();

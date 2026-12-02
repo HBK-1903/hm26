@@ -11,6 +11,10 @@
   --m26-safe-right: env(safe-area-inset-right, 0px);
   --m26-safe-bottom: env(safe-area-inset-bottom, 0px);
   --m26-safe-left: env(safe-area-inset-left, 0px);
+  --m26-control-press-scale: .985;
+  --m26-control-press-duration: 120ms;
+  --m26-control-state-duration: 160ms;
+  --m26-control-ease: cubic-bezier(.2,.7,.25,1);
   /* Spor Gazetesi: one set of channels drives both solid and translucent colors. */
   --c-base-rgb: 250 245 234;
   --c-surface-rgb: 244 234 211;
@@ -162,6 +166,12 @@ html.m26-rm *, html.m26-rm *::before, html.m26-rm *::after {
      needless transitions on inherited values throughout the page. */
   transition: none !important;
 }
+html.m26-rm :where(
+  button:not(:disabled):not([aria-disabled="true"]):active,
+  [role="button"]:not(:disabled):not([aria-disabled="true"]):active,
+  [role="switch"]:not(:disabled):not([aria-disabled="true"]):active,
+  [role="tab"]:not(:disabled):not([aria-disabled="true"]):active
+) { scale: 1 !important; }
 /* Switching palettes must not interpolate foreground and background through
    low-contrast intermediate colors. Individual controls can still animate. */
 html.m26-theme-switching *, html.m26-theme-switching *::before, html.m26-theme-switching *::after {
@@ -184,6 +194,38 @@ html.m26-dark .gi-on-light .gi-ivory { display: none; }
   box-shadow: 0 0 0 2px var(--c-base);
 }
 button { -webkit-tap-highlight-color: transparent; }
+
+/* One restrained response language for native controls and custom button roles.
+   Individual `scale` composes with positioned controls' existing transforms. */
+button:not(:disabled):not([aria-disabled="true"]),
+[role="button"]:not(:disabled):not([aria-disabled="true"]),
+[role="switch"]:not(:disabled):not([aria-disabled="true"]),
+[role="tab"]:not(:disabled):not([aria-disabled="true"]) {
+  cursor: pointer;
+  /* Text/fill changes stay atomic so their foreground/background contrast never fades through a low-contrast frame. */
+  transition:
+    scale var(--m26-control-press-duration) var(--m26-control-ease),
+    filter var(--m26-control-press-duration) ease-out,
+    border-color var(--m26-control-state-duration) ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  :where(
+    button:not(:disabled):not([aria-disabled="true"]):hover,
+    [role="button"]:not(:disabled):not([aria-disabled="true"]):hover,
+    [role="switch"]:not(:disabled):not([aria-disabled="true"]):hover,
+    [role="tab"]:not(:disabled):not([aria-disabled="true"]):hover
+  ) { filter: brightness(1.025); }
+}
+:where(
+  button:not(:disabled):not([aria-disabled="true"]):active,
+  [role="button"]:not(:disabled):not([aria-disabled="true"]):active,
+  [role="switch"]:not(:disabled):not([aria-disabled="true"]):active,
+  [role="tab"]:not(:disabled):not([aria-disabled="true"]):active
+) {
+  scale: var(--m26-control-press-scale);
+  filter: brightness(1.04);
+}
+
 .m26-overline {
   color: var(--c-muted);
   font-size: .75rem;
@@ -211,6 +253,12 @@ html.m26-light { scrollbar-color: #b9ab8c #f4ead3; }
     animation-iteration-count: 1 !important;
     transition: none !important;
   }
+  :where(
+    button:not(:disabled):not([aria-disabled="true"]):active,
+    [role="button"]:not(:disabled):not([aria-disabled="true"]):active,
+    [role="switch"]:not(:disabled):not([aria-disabled="true"]):active,
+    [role="tab"]:not(:disabled):not([aria-disabled="true"]):active
+  ) { scale: 1 !important; }
 }
 @media (max-height: 700px) {
   .m26-compact-short { gap: .5rem !important; }
