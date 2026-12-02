@@ -38,8 +38,10 @@ export function recordedPath(event: DemoMatchEvent): { x: number; y: number }[] 
 export function makeHighlightReel(events: readonly DemoMatchEvent[], finalHome: number, finalAway: number, clubs?: { homeId: string; awayId: string }): HighlightReel {
   const ordered = events
     .map((event, index) => ({ event, index }))
-    .filter(({ event }) => important.has(event.kind) && Number.isFinite(event.minute) && event.minute >= 0)
-    .sort((a, b) => a.event.minute - b.event.minute || a.index - b.index);
+    // The saved presentation stream already has an order. A legacy row can
+    // have a future-dated minute; sorting by that label would invent a new
+    // sequence and a potentially wrong score progression.
+    .filter(({ event }) => important.has(event.kind) && Number.isFinite(event.minute) && event.minute >= 0);
   let home = 0; let away = 0; let unknownGoal = false;
   for (const { event } of ordered) {
     if (!isConfirmedGoal(event)) continue;

@@ -1,0 +1,22 @@
+/* Decorative club colours are not used as evidence of historical ownership. */
+.trophy-room { position:relative; overflow:hidden; isolation:isolate; border:1px solid #d8bd7e; border-radius:18px; background:linear-gradient(150deg,#193b35,#102721 70%); color:#fff7e7; box-shadow:0 10px 28px #10251a2b; }
+.trophy-room::before { content:""; position:absolute; z-index:-1; top:0; right:0; width:45%; height:100%; background:linear-gradient(140deg,var(--room-club-primary),transparent 75%); opacity:.25; }
+.trophy-room::after { content:""; position:absolute; top:0; left:0; right:0; height:4px; background:linear-gradient(90deg,var(--room-club-primary) 0 48%,var(--room-club-secondary) 48% 72%,#e7cc8f 72%); }
+.trophy-room__header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:18px 16px 12px; }
+.trophy-room__header span { color:#e8ce90; font-size:10px; font-weight:900; letter-spacing:.12em; }
+.trophy-room__header h2 { margin:3px 0 0; color:#fff8ea; font-size:20px; font-weight:900; line-height:1.15; }
+.trophy-room__header p { margin:4px 0 0; color:#d3e1d3; font-size:11px; }
+.trophy-room__header strong { flex:none; min-width:56px; padding:7px; border:1px solid #ddc48675; border-radius:10px; background:#112820b5; color:#ffe0a0; text-align:center; font-size:17px; line-height:1; }
+.trophy-room__header strong small { display:block; margin-top:4px; color:#d4e0d1; font-size:10px; font-weight:700; }
+.trophy-room__shelf { display:grid; grid-template-columns:repeat(auto-fit,minmax(126px,1fr)); gap:9px; margin:0; padding:3px 12px 10px; list-style:none; }
+.trophy-room__record { min-width:0; overflow:hidden; border:1px solid #e3cf9a67; border-radius:12px; background:linear-gradient(180deg,#48695a8c,#122b24 80%); box-shadow:inset 0 1px #fff3; }
+.trophy-room__art { display:flex; justify-content:center; align-items:center; height:83px; border-bottom:3px solid #bda16c; background:radial-gradient(ellipse at 50% 28%,#f4e2a52b,transparent 65%); }
+.trophy-room__art svg { display:block; width:100px; height:83px; }
+.trophy-room__label { display:flex; flex-direction:column; gap:3px; min-height:78px; padding:9px; }
+.trophy-room__label span { color:#e9cb85; font-size:9px; font-weight:900; letter-spacing:.08em; }
+.trophy-room__label b { color:#fff8ea; font-size:12px; line-height:1.25; overflow-wrap:anywhere; }
+.trophy-room__label small { color:#c8dace; font-size:11px; font-weight:700; overflow-wrap:anywhere; }
+.trophy-room__empty { display:flex; align-items:center; gap:12px; margin:3px 12px 12px; padding:15px; border:1px dashed #d8c18b8c; border-radius:12px; background:#0a221d80; }
+.trophy-room__empty > span { color:#dfc386; font-size:31px; }.trophy-room__empty b { font-size:12px; }.trophy-room__empty p { margin:4px 0 0; color:#cfddcf; font-size:11px; line-height:1.4; }
+.trophy-room__note { margin:0; padding:4px 16px 15px; color:#cfddcf; font-size:11px; line-height:1.4; }
+@media(max-width:330px) { .trophy-room__shelf { grid-template-columns:repeat(2,minmax(0,1fr)); } }

@@ -10,7 +10,7 @@ export function buildQuickMatchResult(input: MatchInput | SimulationInput, homeI
   const session = new MatchSession(input);
   const match = session.finishNow();
   const names = new Map([...input.homeSquad, ...input.awaySquad].map((player) => [player.id, player.name]));
-  const result = matchEngineToDemo(match, { coreEvents: session.getCoreEvents(), playerName: (id) => names.get(id) });
+  const result = matchEngineToDemo(match, { coreEvents: session.getCoreEvents(), playerName: (id) => names.get(id), seed: input.seed });
   result.homeId = homeId;
   result.awayId = awayId;
   return result;

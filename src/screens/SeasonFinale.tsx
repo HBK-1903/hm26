@@ -10,6 +10,8 @@ import { audio } from '../audio/engine';
 import { clubById, clubByIdSafe } from '../data/clubs';
 import { useGame } from '../store/game';
 import { useReducedMotion } from '../components/useReducedMotion';
+import { SeasonTrophyScene } from '../components/match/SeasonTrophyScene';
+import { wonSeasonTrophies } from '../engine/liveMoments';
 import './seasonFinale.css';
 
 interface ConfettiSpec { x: number; y: number; vy: number; vx: number; rot: number; vr: number; color: string; shape: number }
@@ -28,7 +30,11 @@ export const SeasonFinale: React.FC<{
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const [moreResults, setMoreResults] = useState(false);
-  const big = champion || cupWon || promoted;
+  const [showTrophyScene, setShowTrophyScene] = useState(true);
+  const trophies = wonSeasonTrophies({ clubId: myClub.id, recordClubId: record.clubId, champion, championId, cupWon, cupWinnerId });
+  const leagueTrophy = trophies.includes('Lig Şampiyonluğu');
+  const cupTrophy = trophies.includes('Miras Kupası');
+  const big = leagueTrophy || cupTrophy || promoted;
   const maxPhase = awards ? 4 : 3;
   const reduce = useReducedMotion(g.career.settings.reduceMotion);
   const [phase, setPhase] = useState(() => reduce ? maxPhase : 0); // intro → table → champions → awards → summary
@@ -107,17 +113,15 @@ export const SeasonFinale: React.FC<{
 
   const champ = clubById(championId);
   const cup = cupWinnerId ? clubById(cupWinnerId) : null;
-  const trophy = cupWon
-    ? "Miras Kupası"
-    : promoted
-      ? "Yükselme"
-      : relegated
-        ? "Düşüş"
-        : `Lig ${record.rank}.`;
+  const trophy = leagueTrophy && cupTrophy ? 'Lig Şampiyonluğu & Miras Kupası'
+    : leagueTrophy ? 'Lig Şampiyonluğu'
+      : cupTrophy ? 'Miras Kupası'
+        : promoted ? 'Yükselme'
+          : relegated ? 'Düşüş' : `Lig ${record.rank}.`;
 
-  const finaleText = champion
+  const finaleText = leagueTrophy
     ? "Şampiyonluk başarısı kariyer CV'ne yazıldı. Detaylar kulüp arşivinde."
-    : cupWon
+    : cupTrophy
       ? "Kupa zaferi — kupa odası yeni satırla güncellendi."
       : promoted
         ? "Yükselme! Yeni ligde yeni hedefler — yönetim brifingi geldi."
@@ -132,7 +136,7 @@ export const SeasonFinale: React.FC<{
         <div ref={contentRef} className="season-finale__content min-h-full flex flex-col justify-center px-5 py-4 text-center">
         <div className={`season-finale__emblem${big ? ' is-celebration' : ''}`} aria-hidden="true">
           <span className="season-finale__emblem-ring" /><span className="season-finale__emblem-crest"><Crest club={myClub} size={46} /></span>
-          {big && <span className="season-finale__emblem-mark">{champion || cupWon ? '★' : '↑'}</span>}
+          {big && <span className="season-finale__emblem-mark">{leagueTrophy || cupTrophy ? '★' : '↑'}</span>}
         </div>
         <div className="m26-in">
           <div className="text-[12px] uppercase tracking-[0.08em] tracking-widest text-muted">SEZON KAPANDI</div>
@@ -167,6 +171,13 @@ export const SeasonFinale: React.FC<{
             )}
           </div>
         )}
+
+        {phase >= 2 && trophies.length > 0 && <section className="season-finale__trophy mt-5 m26-in" aria-label="Kazanılan kupaların töreni">
+          {showTrophyScene && <SeasonTrophyScene club={myClub} trophies={trophies} reducedMotion={reduce} />}
+          <button type="button" className="season-finale__trophy-toggle" aria-pressed={showTrophyScene} onClick={() => setShowTrophyScene((visible) => !visible)}>
+            {showTrophyScene ? 'Töreni gizle' : 'Töreni göster'}
+          </button>
+        </section>}
 
         {phase >= 3 && awards && (
           <div className="mt-5 m26-in rounded-2xl border border-line bg-surface px-4 py-3 text-left">
@@ -203,7 +214,7 @@ export const SeasonFinale: React.FC<{
         {phase >= (awards ? 4 : 3) && (
           <div className="mt-5 m26-in">
             <div className={`inline-block rounded-xl px-5 py-3 border text-[15px] font-bold ${
-              champion || cupWon
+              leagueTrophy || cupTrophy
                 ? 'bg-amber/15 border-amber text-amber'
                 : promoted
                   ? 'bg-ok/15 border-ok text-ok'
@@ -221,6 +232,7 @@ export const SeasonFinale: React.FC<{
 
       <div className="shrink-0 px-5 pb-5">
         {moreResults && <div className="season-finale__scroll-hint" aria-hidden="true">↓ Tüm sonuçlar için kaydır</div>}
+        {phase < maxPhase && <button type="button" className="season-finale__skip" onClick={() => setPhase(maxPhase)}>Sonuçları hemen göster</button>}
         <Btn variant="amber" className="w-full !min-h-[48px]" onClick={onDone}>Kariyere Dön</Btn>
       </div>
     </div>

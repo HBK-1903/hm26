@@ -208,6 +208,14 @@ check('Cezalı menajer tribünde, duraklatılmış sahne donmuş olarak etiketle
 atmosphereProps = { ...atmosphereProps, reducedMotion: true, paused: false };
 await mount('atmosphere', baseline);
 check('Azaltılmış hareket ve metinli gerçek olay sahnede gösterilir', q('[data-testid="live-atmosphere"]')?.getAttribute('data-motion') === 'reduced' && body().includes('Gerçek maç olayı'));
+atmosphereProps = { ...atmosphereProps, done: true, reaction: liveReactionForEvent(card, 'home', career.clubId, opponentId),
+  finalResult: { kind: 'fulltime', side: 'home', outcome: 'win', score: { home: 2, away: 1 } } };
+await mount('atmosphere', baseline);
+check('Sonuç pozu son kartı gizlemez; kupasız sonuç ve gerçek son olay birlikte görünür', q('[data-testid="live-atmosphere"]')?.getAttribute('data-reaction') === 'card'
+  && q('[data-testid="live-atmosphere"]')?.getAttribute('data-outcome') === 'win' && q('[data-testid="live-atmosphere"]')?.getAttribute('data-mood') === 'celebrate'
+  && !!q('[data-testid="live-atmosphere"]')?.textContent?.includes(card.text) && !!q('[data-testid="live-atmosphere"]')?.textContent?.includes('GALİBİYET')
+  && !q('[data-testid="live-goal-celebration"]'));
+atmosphereProps = { ...atmosphereProps, done: false, finalResult: null };
 const subSession = new MatchSession(buildEngineInput({ homeClub: clubById(career.clubId), awayClub: clubById(opponentId), homeSquad: g.squads[career.clubId], awaySquad: g.squads[opponentId], homeTactic: g.tactics[0], seed: 1406, settings: career.settings, userSide: 'home' }));
 const incoming = subSession.getBench('home')[0], outgoing = subSession.getSlots('home')[0];
 const queued = !!incoming && !!outgoing && subSession.queueSub('home', outgoing.player.id, incoming.id);

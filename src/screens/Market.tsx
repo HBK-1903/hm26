@@ -18,8 +18,9 @@ import { availableIncomingWage, FOREIGN_QUOTA, isFreeClub, LOAN_RETURN_TERMS, lo
 import { inWindow } from '../data/calendar';
 import { counterCashAsk, defaultTransferStatus, formatTransferMoney, sellOnCredit, transferLeakRisk, transferOfferLeaks, transferWageDemand, transferWageRange, type TransferContractYears, type TransferPlayerStatus } from '../data/transferNegotiation';
 import { playerToneHints, respondToPlayerWithTone, respondToSellerWithTone, sellerToneHints, transferRevealForGen, type PlayerToneResult, type TransferTone } from '../data/transferPresentation';
-import { managerTransferLine, playerTransferLine, sellerTransferLine, signedTransferLine, signingReadyLine, transferAnnouncement, transferLeakLine } from '../data/transferVoices';
+import { managerTransferLine, playerTransferLine, sellerTransferLine, signedTransferLine, signingReadyLine, transferAnnouncement, transferLeakLine, playerFanMessage } from '../data/transferVoices';
 import { TransferSubtitle, TransferTheatre } from '../components/transfer/TransferTheatre';
+import { TransferRevealMoments } from '../components/transfer/TransferRevealMoments';
 import { CinematicLayout, CinematicOverlay, CinematicActionGuard, resetCinematicScroll, type CameraCue } from '../components/cinematic/Cinematic';
 import { SaleFlow } from '../components/transfer/SaleFlow';
 import { ContractRenewal } from '../components/transfer/ContractRenewal';
@@ -517,6 +518,8 @@ export const OfferFlow: React.FC<{
   const [sellerExtraPatience, setSellerExtraPatience] = useState(false);
   const [sellerTone, setSellerTone] = useState<TransferTone | null>(null);
   const [playerTone, setPlayerTone] = useState<TransferTone | null>(null);
+  const [sellerVariant, setSellerVariant] = useState<0 | 1>(0);
+  const [playerVariant, setPlayerVariant] = useState<0 | 1>(0);
   const [triedPlayerTones, setTriedPlayerTones] = useState<TransferTone[]>([]);
   const [playerDiscount, setPlayerDiscount] = useState(0);
   const [playerRound, setPlayerRound] = useState(0);
@@ -563,6 +566,7 @@ export const OfferFlow: React.FC<{
   const sellerInput = { price, currentAsk: sellerAsk, floor, patience, offerValue, usedDiscount: sellerDiscount,
     usedExtraPatience: sellerExtraPatience, seed: g.career.seed, day: g.career.day, playerId: p.id, round: round + 1 };
   const subtitle = <TransferSubtitle line={voice.lastLine} muted={voice.muted} systemMuted={transferVoiceVolume() <= 0}
+    emptyText={stage === 'signed' && showReveal ? 'Tanıtım anonsunu veya oyuncunun ilk mesajını seçebilirsin.' : undefined}
     onReplay={() => { if (voice.lastLine) voice.play(voice.lastLine); }} onSkip={voice.stop}
     onToggle={() => { if (!voice.muted) { if (crowdTimer.current) clearTimeout(crowdTimer.current); audio.stopCrowd(); } voice.toggle(); }} />;
   const theatreMode = stage === 'signed' && showReveal ? 'reveal' : stage === 'seller' || (stage === 'offer' && !!seller) ? 'seller' : 'player';
@@ -596,7 +600,7 @@ export const OfferFlow: React.FC<{
       setSellerWalked(response.outcome === 'walk');
       setSellerDiscount(response.usedDiscount);
       setSellerExtraPatience(response.usedExtraPatience);
-      voice.play(sellerTransferLine(response.outcome, `${voiceKey}|seller|${nextRound}`));
+      voice.play(sellerTransferLine(response.outcome, voiceKey, { round: nextRound, offerValue, ask: sellerInput.currentAsk }));
       setStage('seller');
     } else {
       setAgreedFee(0);
@@ -625,7 +629,9 @@ export const OfferFlow: React.FC<{
     setPlayerRound((prior) => prior + 1);
     setPlayerResponse(response);
     setPlayerTone(null);
-    voice.play(playerTransferLine(response.accepted, `${voiceKey}|player|${playerRound + 1}`));
+    voice.play(playerTransferLine(response.accepted, voiceKey, {
+      round: playerRound + 1, offeredWage: wage, demand: response.demand, status,
+    }));
   };
   const signDeal = () => {
     if (signedOnce.current || !validReferenceWage || agreedFee === null || !playerResponse?.accepted || wageBreach || quotaBreach || squadFull || !inWindow || agreedFee > tb) return;
@@ -639,11 +645,11 @@ export const OfferFlow: React.FC<{
     setShowReveal(false);
     setStage('signed');
     voice.play(signedTransferLine(voiceKey));
-    if (!voice.muted) { audio.unlock(); audio.play('click'); }
+    if (!voice.muted) { audio.unlock(); audio.prepareAtmosphere(); audio.play('click'); }
   };
   const openReveal = () => {
     if (showReveal) return;
-    voice.stop();
+    voice.clear();
     setShowReveal(true);
     if (!voice.muted) {
       audio.unlock(); audio.play('celebrate');
@@ -660,16 +666,17 @@ export const OfferFlow: React.FC<{
   const leakNotice = leaked && <div role="status" className="rounded-lg bg-warn/10 border border-warn/40 p-3 text-warn text-[12px]">Görüşme basına sızdı; oyuncunun temel maaş beklentisi %5 arttı. <button type="button" className="font-bold underline" onClick={() => voice.play(transferLeakLine)}>Sızıntı haberini dinle</button></div>;
   const replyChoices = (phase: 'seller' | 'player') => {
     const selected = phase === 'seller' ? sellerTone : playerTone;
+    const selectedVariant = phase === 'seller' ? sellerVariant : playerVariant;
     return <div className="transfer-replies" role="group" aria-label={phase === 'seller' ? 'Kulüp görüşmesi cevapları' : 'Oyuncu görüşmesi cevapları'}>
-      {TONES.map(({ value, label }) => {
-        const line = managerTransferLine(value, phase, `${voiceKey}|${phase}|${phase === 'seller' ? round + 1 : playerRound + 1}`);
+      {TONES.flatMap(({ value, label }) => ([0, 1] as const).map((variant) => {
+        const line = managerTransferLine(value, phase, voiceKey, phase === 'seller' ? round + 1 : playerRound + 1, variant);
         const hints = phase === 'seller' ? sellerToneHints(sellerInput, value) : playerToneHints(demandBase, cappedPlayerDiscount, value, triedPlayerTones.includes(value));
-        return <button type="button" key={value} className="transfer-reply" aria-pressed={selected === value} data-testid={`transfer-reply-${phase}-${value}`} onClick={() => {
-          if (phase === 'seller') setSellerTone(value);
-          else { setPlayerTone(value); playerSubmitted.current = false; }
+        return <button type="button" key={`${value}-${variant}`} className="transfer-reply" aria-pressed={selected === value && selectedVariant === variant} data-testid={`transfer-reply-${phase}-${value}${variant ? '-alt' : ''}`} onClick={() => {
+          if (phase === 'seller') { setSellerTone(value); setSellerVariant(variant); }
+          else { setPlayerTone(value); setPlayerVariant(variant); playerSubmitted.current = false; }
           voice.play(line);
-        }}><span className="transfer-reply__tone block">{label}</span><span className="transfer-reply__label">“{line.text}”</span><span className="transfer-reply__hint">{hints.join(' · ')}</span></button>;
-      })}
+        }}><span className="transfer-reply__tone block">{label} · {variant + 1}. ifade · {line.src ? 'Ses kaydı var' : 'Yalnız yazı'}</span><span className="transfer-reply__label">“{line.text}”</span><span className="transfer-reply__hint">{hints.join(' · ')}</span></button>;
+      }))}
     </div>;
   };
   const termsFacts = (finalFee: number) => <div className="transfer-facts">
@@ -711,7 +718,7 @@ export const OfferFlow: React.FC<{
             <p className="text-secondary text-[12px] mt-1.5 leading-relaxed">{sellOnPct ? `İlerideki satış bedelinin %${sellOnPct}’i satıcıya gider; bugün yaklaşık ₺${sellOnValue.toFixed(2)}M pazarlık kredisi sayılır.` : 'Satış payı yok. Bu madde yalnızca kulüplü oyuncu transferinde sunulur.'}</p>
           </div>
         </div>
-        <div><h3 className="text-primary text-[14px] font-bold mb-2">Masada ne söyleyeceksin?</h3>{replyChoices('seller')}<p className="text-muted text-[11px] mt-2">İndirimler görüşme boyunca oyuncu değerinin toplam %3’üyle sınırlı; en fazla bir ek sabır kaybı olabilir.</p></div>
+        <div><h3 className="text-primary text-[14px] font-bold mb-2">Masada ne söyleyeceksin?</h3>{replyChoices('seller')}<p className="text-muted text-[11px] mt-2">Aynı üslubun iki ifadesi pazarlığı aynı etkiler. İndirimler görüşme boyunca oyuncu değerinin toplam %3’üyle sınırlı; en fazla bir ek sabır kaybı olabilir.</p></div>
       </> : <div className="rounded-xl bg-ok/10 border border-ok/40 p-3 text-ok text-[13px] font-semibold">Serbest oyuncu: kulüp bonservisi veya takas yok. Doğrudan sözleşme görüşmesine geç.</div>}
       <div className="flex items-center justify-between rounded-lg bg-surface px-3 py-2 text-[12px] text-secondary"><span>Basına sızma riski</span><b className={leakRisk >= 30 ? 'text-warn' : 'text-ok'}>%{leakRisk}</b></div>
       <Btn variant="amber" testId="transfer-send-seller" className="w-full" disabled={fee > tb || !inWindow || (!!seller && !sellerTone)} onClick={sendOffer}>{seller ? 'Teklifi Masaya Koy' : 'Oyuncuyla Görüşmeye Başla'}</Btn>
@@ -748,7 +755,7 @@ export const OfferFlow: React.FC<{
       {wageBreach && <p role="alert" className="text-danger text-[12px]">Maaş bütçesi aşılıyor — Kulüp → Finans bölümünden tavanı yükselt.</p>}
       {playerResponse && <div role="status" className={`rounded-xl p-3 text-[12.5px] border ${playerResponse.accepted ? 'bg-ok/10 border-ok/40 text-ok' : 'bg-warn/10 border-warn/40 text-warn'}`}>{playerResponse.accepted ? `Oyuncu ₺${wage} bin/ay teklifini kabul etti. İmzadan önce sözleşmeyi inceleyebilirsin.` : `Oyuncu şu anda en az ₺${playerResponse.demand} bin/ay bekliyor; teklifini veya rolü gözden geçir.`}</div>}
       {playerResponse?.accepted ? <Btn variant="amber" testId="transfer-review" className="w-full" onClick={() => { voice.play(signingReadyLine); setStage('review'); }}>Sözleşmeyi Gözden Geçir</Btn> : <>
-        <div><h3 className="text-primary text-[14px] font-bold mb-2">Oyuncuya ne söyleyeceksin?</h3>{replyChoices('player')}<p className="text-muted text-[11px] mt-2">Her üslup bir kez etkili olabilir; toplam ücret indirimi beklentinin en fazla %3’üdür.</p></div>
+        <div><h3 className="text-primary text-[14px] font-bold mb-2">Oyuncuya ne söyleyeceksin?</h3>{replyChoices('player')}<p className="text-muted text-[11px] mt-2">Aynı üslubun iki ifadesi pazarlığı aynı etkiler. Her üslup bir kez etkili olabilir; toplam ücret indirimi beklentinin en fazla %3’üdür.</p></div>
         <Btn variant="amber" testId="transfer-send-player" className="w-full" disabled={!validReferenceWage || !playerTone || wageBreach} onClick={sendPlayerOffer}>Sözleşme Teklifini Sun</Btn>
       </>}
       {seller && <Btn variant="secondary" className="w-full" onClick={goOffer}>Kulüp Şartlarına Dön</Btn>}
@@ -779,6 +786,8 @@ export const OfferFlow: React.FC<{
       <CinematicActionGuard><Btn variant="amber" testId="transfer-open-reveal" className="w-full" onClick={openReveal}>Tanıtıma Geç →</Btn></CinematicActionGuard>
     </div>}
     {stage === 'signed' && showReveal && <div className="space-y-4" data-testid="transfer-complete" data-reveal-tier={reveal}>
+      <TransferRevealMoments player={p} club={g.myClub} message={playerFanMessage(voiceKey)} muted={voice.muted}
+        onPlayMessage={() => voice.play(playerFanMessage(voiceKey))} />
       <div className="rounded-2xl border border-ok/40 bg-ok/10 p-4 space-y-3">
         <div className="flex items-center gap-3"><PlayerPortrait player={{ ...p, clubId: g.myClub.id }} size={52} /><div><div className="text-ok font-display text-[18px] font-bold">{p.name} · imza atıldı</div><div className="text-secondary text-[12px]">{seller?.name ?? 'Serbest statü'} → {g.myClub.name}</div></div></div>
         {termsFacts(signedFee)}

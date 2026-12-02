@@ -9,6 +9,11 @@ export type CameraCue = { key: string; target: CameraTarget } | null;
 type CameraContextValue = { enabled: boolean; reduced: boolean };
 const CameraContext = createContext<CameraContextValue>({ enabled: true, reduced: false });
 
+/** Scenes with their own timeline can honor the shared camera and motion controls. */
+export function useCinematicCamera(): CameraContextValue {
+  return useContext(CameraContext);
+}
+
 /** The scene is wide by default. A meaningful line briefly gets a gentle close-up;
  * neither the camera nor its timers advance or block a game decision. */
 export function useCinematicShot(cue: CameraCue): 'wide' | CameraTarget {
@@ -50,7 +55,10 @@ export const CinematicOverlay: React.FC<{
             <button type="button" data-testid="cinematic-camera-toggle" className="cinematic-overlay__camera"
               aria-label={reduced ? 'Azaltılmış hareket açık; kamera sabit' : cameraEnabled ? 'Kamerayı sabitle' : 'Kamera hareketini aç'}
               aria-pressed={cameraEnabled && !reduced} disabled={reduced} onClick={() => setCameraEnabled((value) => !value)}>
-              <span className="cinematic-overlay__camera-icon" aria-hidden="true">◉</span> <span className="cinematic-overlay__camera-label">{reduced || !cameraEnabled ? 'Sabit' : 'Kamera'}</span>
+              <svg className="cinematic-overlay__camera-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
+                <path d="M4 7h4l1.5-2h5L16 7h4v12H4z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+                <circle cx="12" cy="13" r="3.4" stroke="currentColor" strokeWidth="2" />
+              </svg> <span className="cinematic-overlay__camera-label">{reduced || !cameraEnabled ? 'Sabit' : 'Kamera'}</span>
             </button>
             {onClose && <button type="button" className="cinematic-overlay__close" aria-label="Kapat" onClick={onClose}>×</button>}
           </div>

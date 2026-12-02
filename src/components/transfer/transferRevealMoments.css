@@ -1,0 +1,35 @@
+/* Transfer keepsake: simple illustrated shapes, never a generated career fact. */
+.transfer-moments { display:grid; gap:10px; }
+.transfer-moments__header { display:flex; flex-direction:column; gap:5px; padding:3px 1px 2px; }
+.transfer-moments__header > span { color:var(--c-muted); font:800 .625rem/1.2 system-ui,sans-serif; letter-spacing:.13em; }
+.transfer-moments__header i { display:inline-block; width:4px; height:4px; margin:0 4px 2px; border-radius:50%; background:var(--c-accent); }
+.transfer-moments__header > strong { color:var(--c-primary); font:700 1.375rem/1 Georgia,serif; }
+.transfer-moments__header > strong span { color:var(--c-accent); }
+.transfer-moments__card { display:grid; gap:9px; min-width:0; padding:14px; border:1px solid var(--c-line); border-radius:15px; background:var(--c-surface); }
+.transfer-moments__number { color:var(--c-accent); font:900 .75rem/1 system-ui,sans-serif; letter-spacing:.05em; }
+.transfer-moments__number span { color:var(--c-muted); font-size:.625rem; letter-spacing:.12em; }
+.transfer-moments__card h3 { margin:0; color:var(--c-primary); font:700 1rem/1.2 Georgia,serif; overflow-wrap:anywhere; }
+.transfer-moments__card p, .transfer-moments__card small { margin:0; color:var(--c-secondary); font:500 .75rem/1.45 system-ui,sans-serif; }
+.transfer-moments__card small { color:var(--c-muted); font-size:.6875rem; }
+.transfer-moments__card button { min-height:44px; }
+.transfer-moments__message blockquote { margin:0; padding:12px 13px; border-left:3px solid var(--c-accent); border-radius:0 8px 8px 0; background:var(--c-base); color:var(--c-primary); font:600 .8125rem/1.5 system-ui,sans-serif; }
+.transfer-photo { margin:0; padding:7px; border:1px solid var(--c-line); border-radius:10px; background:#f1ead9; box-shadow:0 3px 12px #1c30241c; color:#263f35; }
+.transfer-photo__picture { position:relative; isolation:isolate; height:clamp(126px, 36vw, 190px); overflow:hidden; background:#9fbdb0; }
+.transfer-photo__picture::after { content:''; position:absolute; inset:0; pointer-events:none; background:linear-gradient(180deg,#243d3520,transparent 45%,#1c332c42); }
+.transfer-photo__picture::before { content:''; position:absolute; inset:0; z-index:3; pointer-events:none; background:#fff; opacity:0; animation:transfer-photo-flash .45s ease-out both; }
+@keyframes transfer-photo-flash { from { opacity:.75; } to { opacity:0; } }
+.cinematic-overlay[data-motion="fixed"] .transfer-photo__picture::before,
+.cinematic-overlay[data-motion="reduced"] .transfer-photo__picture::before { animation:none; }
+@media (prefers-reduced-motion:reduce) { .transfer-photo__picture::before { animation:none; } }
+.transfer-photo__stage { position:absolute; inset:12% 17% 0; display:flex; justify-content:center; align-items:flex-end; gap:7%; }
+.transfer-photo__stage .transfer-puppet { width:auto; max-width:48%; height:100%; animation:none; }
+.transfer-photo__stage .transfer-puppet svg { width:auto; height:100%; max-height:none; }
+.transfer-photo__stage .transfer-theatre__shirt { width:22%; max-width:72px; margin-bottom:12%; animation:none; }
+.transfer-photo__stage * { animation:none !important; transition:none !important; }
+.transfer-photo__corner { position:absolute; z-index:1; top:10px; bottom:10px; width:17px; opacity:.8; }
+.transfer-photo__corner--left { left:10px; border-left:1px solid #fff; border-top:1px solid #fff; border-bottom:1px solid #fff; }
+.transfer-photo__corner--right { right:10px; border-right:1px solid #fff; border-top:1px solid #fff; border-bottom:1px solid #fff; }
+.transfer-photo__stamp { position:absolute; z-index:2; top:10px; left:50%; transform:translateX(-50%); padding:4px 7px; border-radius:4px; background:#163027d9; color:#fff4dc; font:800 .5rem/1 system-ui,sans-serif; letter-spacing:.13em; white-space:nowrap; }
+.transfer-photo figcaption { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 8px; padding:8px 3px 3px; }
+.transfer-photo figcaption strong { font:700 .8125rem/1.2 Georgia,serif; overflow-wrap:anywhere; }
+.transfer-photo figcaption span { color:#586d60; font:700 .625rem/1.2 system-ui,sans-serif; }

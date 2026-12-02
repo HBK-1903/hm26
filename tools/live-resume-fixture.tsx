@@ -16,7 +16,8 @@ import { liveSessionHash, makeLiveCheckpoint, restoreLiveCheckpoint, type LiveMa
 import { toSimulationInput } from '../src/engine/adapters/simulationInput';
 import { deterministicReplayHash } from '../src/engine/core/commandLog';
 import { audio } from '../src/audio/engine';
-import { halftimeScoreFromFacts, possessionTraceForEvent } from '../src/engine/liveBroadcast';
+import { broadcastScore, halftimeScoreFromFacts, possessionTraceForEvent } from '../src/engine/liveBroadcast';
+import { momentForRevealedEvent } from '../src/engine/liveMoments';
 
 const broadcastSounds: { kind: string; sequence: string | null }[] = [];
 let audioObserved = false;
@@ -26,10 +27,11 @@ function observeBroadcastAudio() {
   broadcastSounds.length = 0;
   if (audioObserved) return;
   audioObserved = true;
-  const play = audio.play.bind(audio), pulse = audio.pulseCrowd.bind(audio);
+  const play = audio.play.bind(audio), pulse = audio.pulseCrowd.bind(audio), reaction = audio.playCrowdReaction.bind(audio);
   const sequence = () => document.querySelector('[aria-label="Son maç gelişmesi"]')?.getAttribute('data-broadcast-sequence') ?? null;
   audio.play = (kind) => { broadcastSounds.push({ kind, sequence: sequence() }); play(kind); };
   audio.pulseCrowd = (amount) => { broadcastSounds.push({ kind: `pulse:${amount}`, sequence: sequence() }); pulse(amount); };
+  audio.playCrowdReaction = (kind) => { broadcastSounds.push({ kind: `crowd:${kind}`, sequence: sequence() }); reaction(kind); };
 }
 
 const career: any = {
@@ -45,6 +47,27 @@ function Shell() {
     snapshot: () => g.snapshotForBackup(),
     observeBroadcastAudio,
     broadcastSounds: () => [...broadcastSounds],
+    // Independent engine oracle for the optional pre-match presentation.
+    introFacts: (index = 0) => {
+      const fixture = g.nextFixture;
+      if (!fixture || fixture.day !== g.career.day) throw new Error('No match today');
+      const home = clubById(fixture.homeId), away = clubById(fixture.awayId);
+      const side = fixture.homeId === g.career.clubId ? 'home' : 'away';
+      const tactic = g.tactics[index] ?? g.tactics[0];
+      const session = new MatchSession(buildEngineInput({ homeClub: home, awayClub: away,
+        homeSquad: g.squads[home.id] ?? [], awaySquad: g.squads[away.id] ?? [],
+        homeTactic: side === 'home' ? tactic : aiDefaultTactic(home, away), awayTactic: side === 'away' ? tactic : undefined,
+        seed: 20260803 + fixture.day * 101 + home.id.length * 13, settings: g.career.settings, derby: home.derby === away.id,
+        userSide: side, challengeClubId: g.career.clubId, challengePoints: g.career.manager.challengePoints, riskIds: g.riskPlayIds ?? [] }));
+      return { home: { name: home.name, stadium: home.stadium }, away: { name: away.name }, side,
+        formation: tactic.formation, planName: tactic.name,
+        slots: session.getSlots(side).map((slot) => ({ id: slot.player.id, group: slot.slotGroup, name: slot.player.name })) };
+    },
+    setIntroPlan: () => g.updateTactic(1, { ...g.tactics[1], name: 'Yayın QA Planı', formation: '3-5-2',
+      customLineup: g.mySquad.slice(0, 11).map((player) => player.id).reverse(), customBench: g.mySquad.slice(11, 15).map((player) => player.id) }),
+    introAudio: () => ({ active: !!(audio as any).crowdSource, bed: !!(audio as any).bedSource, prefs: audio.getPrefs(),
+      crowdGain: (audio as any).crowdGain?.gain.value ?? null, masterGain: (audio as any).masterGain?.gain.value ?? null, reactions: (audio as any).audienceSources.size, buffers: (audio as any).audienceBuffers.size }),
+    setIntroAudio: (prefs: { master?: number; crowd?: number; fx?: number }) => audio.setPrefs(prefs),
     armBroadcastWriteFailure: () => {
       const originalStep = MatchSession.prototype.step;
       const originalTransaction = IDBDatabase.prototype.transaction;
@@ -203,6 +226,7 @@ function Shell() {
       const home = clubById(fixture.homeId), away = clubById(fixture.awayId);
       const side = fixture.homeId === g.career.clubId ? 'home' : 'away';
       const { projectShotPresentations } = await import('../src/engine/shotPresentation');
+      const { projectNarratedMatchEvents } = await import('../src/engine/matchCommentary');
       const { buildQuickMatchResult } = await import('../src/engine/quickMatchResult');
       let selected: { session: MatchSession; input: ReturnType<typeof buildEngineInput>; raw?: ReturnType<typeof matchEventsToDemo>[number]; display?: ReturnType<typeof matchEventsToDemo>[number]; batch?: ReturnType<typeof matchEventsToDemo> } | undefined;
       // A bounded seed set finds both old narration contradictions on actual
@@ -221,18 +245,21 @@ function Shell() {
           if (stage === 'batch') {
             const earlierImportant = fresh.slice(0, -1).some((event) => ['goal', 'var', 'save', 'card'].includes(event.kind));
             if (fresh.length > 1 && earlierImportant) {
-              const batch = projectShotPresentations(events, { coreEvents: session.getCoreEvents(), playerName: (id) => names.get(id) }).slice(-fresh.length);
+              const batch = projectNarratedMatchEvents(events, { coreEvents: session.getCoreEvents(), playerName: (id) => names.get(id), seed }).slice(-fresh.length);
               selected = { session, input, batch }; break;
             }
             continue;
           }
           const raw = events.at(-1);
           if (raw?.kind !== 'chance' || raw.anim?.outcome !== 'miss') continue;
-          const display = projectShotPresentations(events, { coreEvents: session.getCoreEvents(), playerName: (id) => names.get(id) }).at(-1);
+          const safe = projectShotPresentations(events, { coreEvents: session.getCoreEvents(), playerName: (id) => names.get(id) }).at(-1);
           const mismatch = stage === 'off-target'
-            ? display?.text.includes('kaleyi bulmadı') && (raw.anim.eventType === 'woodwork' || /kornere|vole/i.test(raw.text))
-            : display?.anim?.eventType === 'woodwork' && raw.anim.eventType !== 'woodwork';
-          if (mismatch) { selected = { session, input, raw, display }; break; }
+            ? safe?.text.includes('kaleyi bulmadı') && (raw.anim.eventType === 'woodwork' || /kornere|vole/i.test(raw.text))
+            : safe?.anim?.eventType === 'woodwork' && raw.anim.eventType !== 'woodwork';
+          if (mismatch) {
+            const display = projectNarratedMatchEvents(events, { coreEvents: session.getCoreEvents(), playerName: (id) => names.get(id), seed }).at(-1);
+            selected = { session, input, raw, display }; break;
+          }
         }
         if (stage === 'finished') selected = { session, input };
       }
@@ -301,7 +328,15 @@ function Shell() {
           phase: 'live', interviewChoice: null, managerSuspendedAtStart: false, managerCards: 0 };
         const checkpoint = makeLiveCheckpoint(savedSession, fixture, g.seasonNo, 0, view);
         if (!await g.saveLiveCheckpoint(checkpoint)) throw new Error('Could not save current possession checkpoint');
-        return { seed, side, fact: selected.fact, event: selected.event, step: session.getStepCount(), savedStep: savedSession.getStepCount(),
+        const input = session.getSimulationInput();
+        const names = new Map([...input.homeSquad, ...input.awaySquad].map((player) => [player.id, player.name]));
+        const { projectNarratedMatchEvents } = await import('../src/engine/matchCommentary');
+        const display = projectNarratedMatchEvents(matchEventsToDemo(session.getEvents()), {
+          coreEvents: session.getCoreEvents(), playerName: (id) => names.get(id), seed,
+        }).at(-1);
+        const participants = selected.fact?.type === 'PRESS_RECOVERY' ? [names.get(selected.fact.playerId), names.get(selected.fact.dispossessedId)]
+          : selected.fact?.type === 'BACKPASS_COMPLETED' ? [names.get(selected.fact.passerId), names.get(selected.fact.receiverId)] : [];
+        return { seed, side, fact: selected.fact, event: selected.event, display, participants, step: session.getStepCount(), savedStep: savedSession.getStepCount(),
           stateHash: checkpoint.stateHash, afterHash: liveSessionHash(session), ball: session.getBallState(), stats: session.getStats() };
       }
       throw new Error(`No real current ${kind} scenario found`);
@@ -428,11 +463,11 @@ function Shell() {
         settings: g.career.settings, derby: home.derby === away.id || away.derby === home.id,
         challengeClubId: g.career.clubId, challengePoints: g.career.manager.challengePoints, riskIds: g.riskPlayIds ?? [] });
       const session = new MatchSession(input), result = session.finishNow(), facts = session.getCoreEvents();
-      const { projectShotPresentations } = await import('../src/engine/shotPresentation');
+      const { projectNarratedMatchEvents } = await import('../src/engine/matchCommentary');
       const { compactMatchEvents } = await import('../src/engine/matchEvents');
       const { makeHighlightReel } = await import('../src/engine/highlights');
       const names = new Map([...input.homeSquad, ...input.awaySquad].map((player) => [player.id, player.name]));
-      const events = projectShotPresentations(matchEventsToDemo(result.events), { coreEvents: facts, playerName: (id) => names.get(id) });
+      const events = projectNarratedMatchEvents(matchEventsToDemo(result.events), { coreEvents: facts, playerName: (id) => names.get(id), seed: input.seed });
       return { ruleset: session.getSimulationInput().ruleset, stats: result.stats,
         pressFacts: facts.filter((event) => event.type === 'PRESS_RECOVERY').length,
         backpassFacts: facts.filter((event) => event.type === 'BACKPASS_COMPLETED').length,
@@ -516,12 +551,12 @@ function Shell() {
     // Place the real application immediately BEFORE a real multi-event step.
     // The test can observe actual dispatch, sound, decisions and checkpointing;
     // no events or simulation results are injected here.
-    seedBroadcast: async (kind: 'save' | 'reactions' | 'card' | 'var' | 'var-v4' | 'injury' | 'half-goal' | 'terminal' | 'goal' | 'goal-queued' | 'goal-no-route' | 'late-goal', includeCoach = false, ambiguous = false, historical = false) => {
+    seedBroadcast: async (kind: 'save' | 'reactions' | 'sub' | 'multi-sub' | 'card' | 'var' | 'var-v4' | 'injury' | 'half-goal' | 'terminal' | 'goal' | 'goal-queued' | 'goal-no-route' | 'late-goal' | 'scene-penalty' | 'scene-corner' | 'scene-free' | 'scene-var-confirm', includeCoach = false, ambiguous = false, historical = false) => {
       const fixture = g.nextFixture;
       if (!fixture || fixture.day !== g.career.day) throw new Error('No match today');
       const home = clubById(fixture.homeId), away = clubById(fixture.awayId);
       const side = fixture.homeId === g.career.clubId ? 'home' : 'away';
-      const { projectShotPresentations } = await import('../src/engine/shotPresentation');
+      const { projectNarratedMatchEvents } = await import('../src/engine/matchCommentary');
       let selected: { seed: number; before: MatchSession; after: MatchSession; fresh: ReturnType<MatchSession['step']> } | undefined;
       const limit = kind === 'var' ? 6000 : kind === 'card' || kind === 'half-goal' ? 4000 : 1400;
       for (let seed = 1000; seed < limit && !selected; seed++) {
@@ -549,7 +584,7 @@ function Shell() {
           }
           const priorStep = session.getStepCount();
           const fresh = session.step();
-          const singleAllowed = kind === 'var-v4' || kind === 'goal' || kind === 'late-goal' || kind === 'goal-no-route';
+          const singleAllowed = kind === 'var-v4' || kind === 'goal' || kind === 'late-goal' || kind === 'goal-no-route' || kind === 'sub' || kind === 'scene-var-confirm';
           if (kind === 'terminal' || session.done || (fresh.length < 2 && !singleAllowed)) continue;
           const varIndex = fresh.findIndex((event) => event.kind === 'var');
           const singleRouteGoal = fresh.length === 1 && fresh[0].kind === 'goal' && (fresh[0].path?.length ?? 0) >= 3;
@@ -558,8 +593,25 @@ function Shell() {
             const trial = MatchSession.restore(session.getSimulationInput(), session.getCommandLog(), session.getStepCount());
             trial.step(); endsNextStep = trial.done;
           }
-          const isSelected = kind === 'save' ? fresh[0].kind === 'save'
+          const sceneSearch = kind.startsWith('scene-');
+          let sceneSelected = false;
+          if (sceneSearch && fresh.every((event) => !['card', 'var', 'injury', 'half'].includes(event.kind))) {
+            const rows = matchEventsToDemo(fresh), allRows = matchEventsToDemo(session.getEvents()), stats = session.getStats(), input = session.getSimulationInput();
+            const projections = rows.map((row, index) => momentForRevealedEvent(row, {
+              homeId: home.id, awayId: away.id, players: { home: input.homeSquad, away: input.awaySquad },
+              events: allRows, coreEvents: session.getCoreEvents(), visibleScore: broadcastScore({ home: stats.hg, away: stats.ag }, rows.slice(index + 1)),
+            }));
+            sceneSelected = kind === 'scene-var-confirm' ? projections.some((scene) => scene?.kind === 'var' && scene.decision === 'confirmed')
+              : projections.some((scene) => (scene?.kind === 'penalty' || scene?.kind === 'setpiece') && scene.phase === 'awarded'
+                && scene.restart === (kind === 'scene-penalty' ? 'penalty' : kind === 'scene-corner' ? 'corner' : 'free_kick'))
+                && projections.some((scene) => (scene?.kind === 'penalty' || scene?.kind === 'setpiece') && scene.phase === 'resolved'
+                  && scene.restart === (kind === 'scene-penalty' ? 'penalty' : kind === 'scene-corner' ? 'corner' : 'free_kick')
+                  && (kind !== 'scene-penalty' || scene.outcome === 'goal'));
+          }
+          const isSelected = sceneSearch ? sceneSelected : kind === 'save' ? fresh[0].kind === 'save'
             : kind === 'reactions' ? fresh.filter((event) => event.kind === 'save').length >= 2
+            : kind === 'sub' ? fresh.some((event) => event.kind === 'sub')
+            : kind === 'multi-sub' ? fresh[0]?.kind === 'sub' && fresh[1]?.kind === 'sub'
             : kind === 'var-v4' ? varIndex >= 0 && fresh.slice(0, varIndex).every((event) => !['card', 'injury', 'half'].includes(event.kind))
             : kind === 'card' || kind === 'var' ? fresh.slice(0, -1).some((event) => event.kind === kind)
             : kind === 'half-goal' ? fresh[0].kind === 'half' && fresh[0].minute === 45 && fresh.slice(1).some((event) => event.kind === 'goal')
@@ -596,7 +648,7 @@ function Shell() {
       const input = after.getSimulationInput();
       const names = new Map([...input.homeSquad, ...input.awaySquad].map((player) => [player.id, player.name]));
       const raw = matchEventsToDemo(fresh);
-      const display = projectShotPresentations(matchEventsToDemo(after.getEvents()), { coreEvents: after.getCoreEvents(), playerName: (id) => names.get(id) }).slice(-raw.length);
+      const display = projectNarratedMatchEvents(matchEventsToDemo(after.getEvents()), { coreEvents: after.getCoreEvents(), playerName: (id) => names.get(id), seed }).slice(-raw.length);
       const trace = after.getLastPossessionTrace();
       const matchingTraces = raw.map((event) => possessionTraceForEvent(event, trace, after.getCoreEvents(), after.getElapsedSeconds()));
       const stats = after.getStats(), priorStats = before.getStats();
@@ -604,6 +656,8 @@ function Shell() {
       return { seed, side, beforeStep: before.getStepCount(), afterStep: after.getStepCount(), beforeHash: liveSessionHash(before),
         afterHash: liveSessionHash(after), raw, display, matchingTraces, score: [stats.hg, stats.ag], beforeScore: [priorStats.hg, priorStats.ag],
         fixture, baseTable: table.filter((row) => row.clubId === fixture.homeId || row.clubId === fixture.awayId),
+        weather: after.getWeather(), core: after.getCoreEvents(),
+        players: { home: input.homeSquad.map((player) => ({ id: player.id, name: player.name })), away: input.awaySquad.map((player) => ({ id: player.id, name: player.name })) },
         halfScore: halftimeScoreFromFacts(after.getCoreEvents()), done: after.done, priorCount: beforeEvents.length };
     },
     // Use real substitutions and a real replayable session to place the UI at

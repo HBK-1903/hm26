@@ -146,6 +146,22 @@ export const MatchHighlights: React.FC<{
       {selected && <div className="highlights__stage-label"><span>{LABELS[selected.kind]}</span><b>{team?.short ?? 'TAKIM BİLGİSİ YOK'}</b></div>}
     </div>
 
+    <section className="highlights__story" data-testid="match-story" aria-label="Maçın hikâyesi">
+      <div className="highlights__story-heading"><div><span>HM26 · YAYIN DOSYASI</span><h3>Maçın hikâyesi</h3></div><b>{reel.moments.length} kayıtlı an</b></div>
+      {reel.moments.length > 0 ? <ol className="highlights__story-tape" aria-label="Kaydedilen olay sırası">
+        {reel.moments.map((moment, i) => {
+          const club = moment.side === 'home' ? home : moment.side === 'away' ? away : null;
+          return <li key={i}><button type="button" data-testid="story-event" data-reel-index={i} data-kind={moment.kind} aria-pressed={i === index} onClick={() => goTo(i)}>
+            <span className="highlights__story-meta"><b>{moment.minute}′ · {LABELS[moment.kind]}</b><span>{club?.short ?? 'TAKIM BİLİNMİYOR'}</span></span>
+            <span className="highlights__story-text">{moment.text}</span>
+            {moment.score && <span className="highlights__story-score">OLAY ANI · {moment.score.home}–{moment.score.away}</span>}
+          </button></li>;
+        })}
+      </ol> : <p className="highlights__story-empty">Bu maç için kayıtlı bir an bulunmuyor.</p>}
+      <div className="highlights__story-close" data-testid="story-closing"><span>SON DÜDÜK · KAYITLI SONUÇ</span><strong>{home.short} {homeGoals} – {awayGoals} {away.short}</strong></div>
+      <p className="highlights__story-note">{archived ? 'Arşiv yalnız saklanan olayları içerir; eksik anlatım veya oyuncu bilgisi tamamlanmaz.' : 'Yalnız kaydedilen gelişmeler, kayıt sırasıyla gösterilir. Bir ana dokunarak özette açabilirsin.'}</p>
+    </section>
+
     {archived && <p className="highlights__note">Arşivde olay türü ve dakika saklanır; özgün anlatım ve konum kaydı saklanmaz.</p>}
     {!reel.scoreIsComplete && <p className="highlights__note" data-testid="highlights-score-note">Gol olayları sonuçla tam eşleşmediği için yalnız maç sonu skoru gösteriliyor.</p>}
     {!selected ? <div className="highlights__empty" data-testid="highlights-empty">Bu maç için gösterilebilecek olay kaydı yok.</div> : <>

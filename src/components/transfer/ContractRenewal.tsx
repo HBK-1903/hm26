@@ -26,6 +26,9 @@ export const ContractRenewal: React.FC<{ player: Player; onClose: () => void }> 
   const [years, setYears] = useState<number>(3);
   const [wage, setWage] = useState(() => renewalDemand(player.wage));
   const [tone, setTone] = useState<TransferTone | null>(null);
+  const [replyVariant, setReplyVariant] = useState<0 | 1>(0);
+  // This is only the open conversation's display turn, never career/save data.
+  const [dialogueRound, setDialogueRound] = useState(1);
   const [agreement, setAgreement] = useState<Agreement | null>(null);
   const [signed, setSigned] = useState<RenewalQuote | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -48,6 +51,8 @@ export const ContractRenewal: React.FC<{ player: Player; onClose: () => void }> 
     if (useDemand && agreement?.quote.demand !== undefined) setWage(agreement.quote.demand);
     sent.current = false;
     setAgreement(null);
+    // The next round has new visible wording, so it must be chosen explicitly.
+    setTone(null);
     setError(null);
     voice.clear();
     setStage('offer');
@@ -59,7 +64,8 @@ export const ContractRenewal: React.FC<{ player: Player; onClose: () => void }> 
     const quote = g.quoteRenewal(player.id, years, { wage, tone });
     if (!quote.ok) { sent.current = false; setError(quote.reason ?? 'Teklif değerlendirilemedi.'); return; }
     setAgreement({ years, wage, tone, quote });
-    voice.play(playerRenewalLine(!!quote.accepted, key));
+    voice.play(playerRenewalLine(!!quote.accepted, key, { round: dialogueRound, offeredWage: wage, demand: quote.demand }));
+    setDialogueRound((round) => round + 1);
     setStage('response');
   };
   const sign = () => {
@@ -133,15 +139,16 @@ export const ContractRenewal: React.FC<{ player: Player; onClose: () => void }> 
       {wageBreach && <p role="status" className="text-danger text-[12px]">Maaş bütçesi aşılıyor; teklifi düşür veya Kulüp → Finans bölümünden tavanı yükselt.</p>}
       <div><h3 className="text-primary text-[14px] font-bold mb-2">Oyuncuya ne söyleyeceksin?</h3>
         <div className="transfer-replies" role="group" aria-label="Sözleşme görüşmesi cevapları">
-          {TONES.map(({ value, label }) => {
-            const line = managerRenewalLine(value, key);
-            return <button type="button" key={value} className="transfer-reply" aria-pressed={tone === value} data-testid={`renewal-reply-${value}`}
-              onClick={() => { setTone(value); setError(null); voice.play(line); }}>
-              <span className="transfer-reply__tone block">{label}</span><span className="transfer-reply__label">“{line.text}”</span>
+          {TONES.flatMap(({ value, label }) => ([0, 1] as const).map((variant) => {
+            const line = managerRenewalLine(value, key, dialogueRound, variant);
+            return <button type="button" key={`${value}-${variant}`} className="transfer-reply" aria-pressed={tone === value && replyVariant === variant} data-testid={`renewal-reply-${value}${variant ? '-alt' : ''}`}
+              onClick={() => { setTone(value); setReplyVariant(variant); setError(null); voice.play(line); }}>
+              <span className="transfer-reply__tone block">{label} · {variant + 1}. ifade · {line.src ? 'Ses kaydı var' : 'Yalnız yazı'}</span><span className="transfer-reply__label">“{line.text}”</span>
               <span className="transfer-reply__hint">{renewalToneHints(player.wage, value).join(' · ')}</span>
             </button>;
-          })}
+          }))}
         </div>
+        <p className="text-muted text-[11px] mt-2">Aynı üslubun iki ifadesi pazarlığı aynı etkiler.</p>
       </div>
       <Btn variant="amber" testId="renewal-send" className="w-full" disabled={!tone || !canAfford || wageBreach} onClick={sendOffer}>Teklifi Oyuncuya Sun</Btn>
       <Btn variant="secondary" className="w-full" onClick={onClose}>Vazgeç · Değişiklik Yapma</Btn>

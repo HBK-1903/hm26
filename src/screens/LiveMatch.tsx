@@ -15,7 +15,7 @@ import { makeLiveCheckpoint, type LiveMatchCheckpoint } from '../engine/liveChec
 import { hasMatchFlowV8, substitutionEntryFitness, type MatchRuleset } from '../engine/core/simulationInput';
 import { registerManagerYellow } from '../engine/discipline';
 import { buildEngineInput, matchEventsToDemo, shotLogToDemo } from '../engine/adapter';
-import { projectShotPresentations } from '../engine/shotPresentation';
+import { projectNarratedMatchEvents } from '../engine/matchCommentary';
 import { aiDefaultTactic } from '../engine/tactics';
 import { PresentationSpeed, presentationDelayMs, projectLiveMatch } from '../engine/adapters/liveProjection';
 import { buildXgTimeline } from '../engine/analytics';
@@ -36,11 +36,14 @@ import { Suspense } from 'react';
 import { lazyWithRecovery } from '../utils/lazyWithRecovery';
 import { PitchFallback } from '../components/assets/PitchFallback';
 import { audio } from '../audio/engine';
-import { liveReactionForEvent, recentLiveReactions, type LiveReaction } from '../engine/liveReaction';
+import { liveReactionForEvent, recentLiveReactions, writtenTouchlineReaction, type LiveReaction } from '../engine/liveReaction';
 import { broadcastScore, halftimeScoreFromFacts, liveBroadcastDwellMs, pitchCueForEvent, possessionTraceForEvent, recoverPendingBroadcast, recoverRevealedInjury, type BroadcastRecovery } from '../engine/liveBroadcast';
 import { buildLiveObservations } from '../engine/liveAnalysis';
 import { isConfirmedGoal } from '../engine/matchPresentation';
+import { finalWhistleMoment, momentForRevealedEvent, stadiumIdentity, type MatchMoment } from '../engine/liveMoments';
 import { LiveAtmosphere } from '../components/match/LiveAtmosphere';
+import { LiveStadium, LiveWeather } from '../components/match/LiveStadium';
+import { LiveMoment } from '../components/match/LiveMoment';
 import { MatchDrawer } from '../components/match/MatchDayUI';
 import { COMP_LABEL } from '../data/newsroom';
 // Phaser 1MB+ — yalnızca maçta yüklenir (§1.3 Hafif prensibi: ana pakette tutmaz)
@@ -85,6 +88,15 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   const [reaction, setReaction] = useState<{ cue: LiveReaction; sequence: number } | null>(null);
   const reactionSequence = useRef(0);
   const reactionCueSeen = useRef(0);
+  // A visual-only preference, not a career or checkpoint field. Disabling it
+  // also skips the current scene; match time and audio are independent of it.
+  const [momentsEnabled, setMomentsEnabled] = useState(() => { try { return localStorage.getItem('m26_match_moments') !== 'off'; } catch { return true; } });
+  const [activeMoment, setActiveMoment] = useState<{ key: string; value: MatchMoment } | null>(null);
+  const [momentFocused, setMomentFocused] = useState(false);
+  const momentRemaining = useRef({ key: '', ms: 0 });
+  const momentCueSeen = useRef(0);
+  const momentToggleRef = useRef<HTMLButtonElement>(null);
+  const decisionTextRef = useRef<HTMLDivElement>(null);
   const [heatEnabled, setHeatEnabled] = useState(savedView?.heatEnabled ?? false);
   const [heatTeam, setHeatTeam] = useState<'all' | 'home' | 'away'>(savedView?.heatTeam ?? 'all');
   const [heatSamples, setHeatSamples] = useState<HeatPoint[]>(() => savedView?.heatSamples ?? []);
@@ -183,6 +195,8 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
     return last ? { raw: last, sequence: 0 } : null; // restored lines are not replayed
   });
   const [terminalPending, setTerminalPending] = useState(session.done && initialBroadcast.pending.length > 0);
+  // A completed restored checkpoint must not replay a historical whistle.
+  const finalMomentSeen = useRef(!!checkpoint && session.done && initialBroadcast.pending.length === 0);
   const dwellProgress = useRef(0);
   const pitchDeliveredSequence = useRef(0);
   const [pitchStatus, setPitchStatus] = useState<'loading' | 'ready' | 'fallback'>('loading');
@@ -297,17 +311,24 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   const halfScore = showTeamTalk ? halftimeScoreFromFacts(session.getCoreEvents()) : null;
   // Son 5 dakikanın topa sahip olma, pres kazanımı, şut ve xG bileşimi.
   const momentum = projection.momentum;
+  const home = clubById(fixture.homeId);
+  const away = clubById(fixture.awayId);
+  const stadium = stadiumIdentity(home, away, g.career.clubDevelopments?.[home.id], !!session.getSimulationInput().derby, session.getWeather());
+  const momentPlayers = useMemo(() => {
+    const input = session.getSimulationInput();
+    return { home: input.homeSquad, away: input.awaySquad };
+  }, [session]);
   const playerNames = useMemo(() => {
     const input = session.getSimulationInput();
     return new Map([...input.homeSquad, ...input.awaySquad].map((player) => [player.id, player.name]));
   }, [session]);
-  // Keep the original event stream in the checkpoint. The view derives its
-  // shot cues from core facts without mutating that stream or its replay hash.
-  const projectedEvents = useMemo(() => projectShotPresentations([
+  // The checkpoint keeps the original stream. Shot correction and written
+  // commentary are display-only projections of the already recorded facts.
+  const projectedEvents = useMemo(() => projectNarratedMatchEvents([
     ...eventsShown, ...(goalInFlight && activeCue ? [activeCue.raw] : []), ...pendingBroadcast.current,
-  ], { coreEvents: session.getCoreEvents(), playerName: (id) => playerNames.get(id) }),
+  ], { coreEvents: session.getCoreEvents(), playerName: (id) => playerNames.get(id), seed: session.getSimulationInput().seed }),
   [eventsShown, pendingCount, tick, session, playerNames, goalInFlight, activeCue]);
-  const displayedEvents = projectedEvents.slice(0, eventsShown.length);
+  const displayedEvents = useMemo(() => projectedEvents.slice(0, eventsShown.length), [projectedEvents, eventsShown.length]);
   const cueIndex = activeCue ? eventsShown.indexOf(activeCue.raw) : -1;
   // The pitch receives the real recorded goal while the accessible narration,
   // feed, celebration and scoreboard wait for that route to finish.
@@ -316,6 +337,34 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   const currentEvent: DemoMatchEvent | undefined = goalInFlight && activeCue
     ? { minute: activeCue.raw.minute, side: activeCue.raw.side, kind: 'info', text: 'Atak sonuçlanıyor…' }
     : pitchCurrentEvent;
+  // Decision identity stays tied to the original checkpoint row, not a
+  // rephrased display string. This also honors lastDecisionShown in old saves.
+  const rawCurrentEvent = goalInFlight ? undefined
+    : cueIndex >= 0 ? eventsShown[cueIndex] : eventsShown[eventsShown.length - 1];
+  const matchesDecision = (row: DemoMatchEvent) => !!decision && row.minute === decision.minute
+    && row.kind === decision.kind && row.side === decision.side && row.playerId === decision.playerId && row.text === decision.text;
+  const decisionIndices = decision ? eventsShown.flatMap((row, index) => matchesDecision(row) ? [index] : []) : [];
+  const decisionIndex = cueIndex >= 0 && matchesDecision(eventsShown[cueIndex]) ? cueIndex
+    : decisionIndices.length === 1 ? decisionIndices[0] : -1;
+  const displayDecision = decisionIndex >= 0 ? displayedEvents[decisionIndex] : decision;
+  const touchlineLines = useMemo(() => {
+    const displayedGoalScore = { home: 0, away: 0 };
+    let scoreFromShownIsKnown = true;
+    for (const event of displayedEvents) {
+      if (!isConfirmedGoal(event)) continue;
+      if (event.side !== 'home' && event.side !== 'away') { scoreFromShownIsKnown = false; break; }
+      displayedGoalScore[event.side]++;
+    }
+    const complete = scoreFromShownIsKnown && displayedGoalScore.home === gh && displayedGoalScore.away === ga;
+    const reactionScore = { home: 0, away: 0 };
+    const seed = session.getSimulationInput().seed;
+    return displayedEvents.map((event) => {
+      if (isConfirmedGoal(event) && (event.side === 'home' || event.side === 'away')) reactionScore[event.side]++;
+      return writtenTouchlineReaction(event, mySide, fixture.homeId, fixture.awayId, seed, complete ? reactionScore : undefined);
+    });
+  }, [displayedEvents, gh, ga, mySide, fixture.homeId, fixture.awayId, session]);
+  // A goal in flight gets neither its score nor a touchline celebration yet.
+  const touchlineLine = goalInFlight ? null : touchlineLines[cueIndex >= 0 ? cueIndex : displayedEvents.length - 1] ?? null;
   const lastGoal = [...displayedEvents].reverse().find(isConfirmedGoal);
   const recentReactions = useMemo(() => recentLiveReactions(displayedEvents, mySide, fixture.homeId, fixture.awayId),
     [displayedEvents, mySide, fixture.homeId, fixture.awayId]);
@@ -332,6 +381,49 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
     const timeout = window.setTimeout(() => setReaction(null), 4000);
     return () => window.clearTimeout(timeout);
   }, [reaction, paused, done]);
+
+  const showMoment = useCallback((key: string, value: MatchMoment, duration: number) => {
+    momentRemaining.current = { key, ms: duration };
+    setActiveMoment({ key, value });
+  }, []);
+  // Only a fresh cue in the revealed prefix may create a close-up. The rest of
+  // the batch is consulted solely to detect ambiguous matching identities.
+  useEffect(() => {
+    if (!activeCue || activeCue.sequence <= momentCueSeen.current || goalInFlight || cueIndex < 0 || phase !== 'live') return;
+    momentCueSeen.current = activeCue.sequence;
+    if (!momentsEnabled) return;
+    const next = momentForRevealedEvent(activeCue.raw, {
+      homeId: fixture.homeId, awayId: fixture.awayId, players: momentPlayers,
+      events: [...eventsShown, ...pendingBroadcast.current], coreEvents: session.getCoreEvents(), visibleScore: { home: gh, away: ga },
+    });
+    if (next) showMoment(`cue-${activeCue.sequence}`, next, ['sub', 'penalty', 'setpiece'].includes(next.kind) ? 3200 : 2800);
+  }, [activeCue, cueIndex, goalInFlight, phase, momentsEnabled, fixture.homeId, fixture.awayId, momentPlayers, eventsShown, pendingCount, session, gh, ga, showMoment]);
+
+  const finalCandidate = done && !terminalPending && !goalInFlight && finResult && gh === finResult.hg && ga === finResult.ag
+    ? finalWhistleMoment({ home: finResult.hg, away: finResult.ag }, mySide) : null;
+  const finalMoment = finalCandidate?.kind === 'fulltime' ? finalCandidate : null;
+  useEffect(() => {
+    if (!finalMoment || finalMomentSeen.current || phase !== 'live') return;
+    finalMomentSeen.current = true;
+    if (momentsEnabled) showMoment('fulltime', finalMoment, 3600);
+  }, [finalMoment, momentsEnabled, phase, showMoment]);
+
+  // The scene does not delay simulation. Its own short timer freezes while the
+  // match is paused, a decision/write blocks play, or its skip button is focused.
+  useEffect(() => {
+    if (!activeMoment || paused || momentFocused || document.hidden || !checkpointReady || checkpointError || loopError !== null
+        || !!decision || showTeamTalk || showSubPicker || showTacticPicker || activeTab === 'subs' || phase !== 'live') return;
+    const { key } = activeMoment;
+    const start = Date.now();
+    const timer = window.setTimeout(() => {
+      if (momentRemaining.current.key === key) setActiveMoment(null);
+    }, Math.max(0, momentRemaining.current.ms));
+    return () => {
+      window.clearTimeout(timer);
+      if (momentRemaining.current.key === key) momentRemaining.current.ms = Math.max(0, momentRemaining.current.ms - (Date.now() - start));
+    };
+  }, [activeMoment, paused, momentFocused, checkpointReady, checkpointError, loopError, decision, showTeamTalk, showSubPicker, showTacticPicker, activeTab, phase]);
+
   const pitchRuntime: PitchRuntime = projection.ball;
   const playerRating = (slot: any) => {
     const row = liveStats.playerRows?.[slot.player.id];
@@ -370,8 +462,8 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   // Maç sonucu rapor formatına çevirir — normal bitiş ve kurtarma yolu aynı eşlemi kullanır
   const buildFinResult = (rr: ReturnType<typeof session.toResult>): DemoMatchResult => ({
     homeId: fixture.homeId, awayId: fixture.awayId, hg: rr.stats.hg, ag: rr.stats.ag,
-    events: projectShotPresentations(matchEventsToDemo(rr.events), {
-      coreEvents: session.getCoreEvents(), playerName: (id) => playerNames.get(id),
+    events: projectNarratedMatchEvents(matchEventsToDemo(rr.events), {
+      coreEvents: session.getCoreEvents(), playerName: (id) => playerNames.get(id), seed: session.getSimulationInput().seed,
     }), // son düdük ve kurtarma dahil oturumun gerçek olayları
     xgHome: rr.stats.xgH, xgAway: rr.stats.xgA, posHome: rr.stats.posH,
     shotsH: rr.stats.shotsH, shotsA: rr.stats.shotsA, shotsOnH: rr.stats.onH, shotsOnA: rr.stats.onA,
@@ -558,9 +650,18 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
     if (e.kind === 'card') { audio.play('card'); vibrate(45); }
     if (e.kind === 'var') { audio.play('var'); vibrate([30, 80, 30]); }
     if (e.kind === 'injury') vibrate([35, 75, 35]);
-    if (e.kind === 'save') { audio.pulseCrowd(0.6); vibrate(25); }
+    if (e.kind === 'save') { audio.pulseCrowd(0.6); audio.playCrowdReaction('chance'); vibrate(25); }
     if (action === 'woodwork') { audio.play('woodwork'); vibrate(60); }
-    if (action === 'shot' && e.kind !== 'goal' && e.kind !== 'save') { audio.play('nudge'); vibrate(25); }
+    // A real, already-revealed chance (including a corner award) raises the
+    // same independently controlled crowd channel as goals and saves. Do not
+    // cue it from a future shot already resolved inside the current batch.
+    if (e.kind === 'chance') { audio.pulseCrowd(0.45); audio.playCrowdReaction('chance'); }
+    else if (action === 'woodwork') audio.playCrowdReaction('chance');
+    if (action === 'shot' && e.kind !== 'goal' && e.kind !== 'save') {
+      audio.play('nudge');
+      if (e.kind !== 'chance' && e.anim?.outcome === 'miss') audio.playCrowdReaction('chance');
+      vibrate(25);
+    }
     if (e.kind === 'half' && e.minute === 45) audio.play('whistle-half');
     if (e.kind === 'half' && e.minute >= 90) { audio.play('whistle-end'); audio.stopCrowd(); }
   }, [activeCue, cueIndex, currentEvent, hapticsEnabled, reducedMotion]);
@@ -581,10 +682,11 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
         ? session.getSlots(mySide).find((slot) => slot.player.id === currentEvent.playerId)
         : undefined;
       const needsDecision = currentEvent.kind === 'card' || currentEvent.kind === 'var' || !!injuredSlot?.injured;
-      const key = `${currentEvent.minute}:${currentEvent.kind}:${currentEvent.text}`;
+      const source = rawCurrentEvent ?? currentEvent;
+      const key = `${source.minute}:${source.kind}:${source.text}`;
       if (needsDecision && (sequence > 0 || lastDecisionShown.current !== key)) {
         lastDecisionShown.current = key;
-        setInjuryError(null); setPaused(true); setDecision(currentEvent); return;
+        setInjuryError(null); setPaused(true); setDecision(source); return;
       }
       if (!done && currentEvent.kind === 'half' && currentEvent.minute === 45 && !teamTalkPromptShown.current) {
         teamTalkPromptShown.current = true; legacyHalfPending.current = false;
@@ -597,7 +699,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
       legacyHalfPending.current = false; teamTalkPromptShown.current = true;
       setPaused(true); setShowTeamTalk(true);
     }
-  }, [activeCue, currentEvent, paused, done, terminalPending, decision, showTeamTalk, showSubPicker, showTacticPicker,
+  }, [activeCue, currentEvent, rawCurrentEvent, paused, done, terminalPending, decision, showTeamTalk, showSubPicker, showTacticPicker,
     activeTab, checkpointReady, checkpointError, loopError, clockMinute, mySide, session]);
 
   const checkpointNotice = <div data-testid="live-checkpoint-status" role={checkpointError ? 'alert' : 'status'} className={`matchday-checkpoint ${checkpointError ? 'matchday-checkpoint--error' : ''}`}>
@@ -642,8 +744,6 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
     /></div></div>;
   }
 
-  const home = clubById(fixture.homeId);
-  const away = clubById(fixture.awayId);
   const pitchColors = pitchTeamColors(homeDots, awayDots);
   const scorerName = lastGoal?.scorerId ? g.playerOf(lastGoal.scorerId)?.name : null;
   const assisterName = lastGoal?.assisterId ? g.playerOf(lastGoal.assisterId)?.name : null;
@@ -652,10 +752,13 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
     ? pitchCueForEvent(pitchCurrentEvent, activeCue.sequence, reducedMotion, session.getCoreEvents(), session.getElapsedSeconds()) : null;
   const pitchEvent: PitchEvent | null = silentPitchCue ?? (narratedPitchEvent && activeCue?.possession
     ? { ...narratedPitchEvent, possession: activeCue.possession } : narratedPitchEvent);
-  const pitchPaused = paused || (done && !terminalPending) || !checkpointReady || checkpointError || loopError !== null
+  const visualPaused = paused || !checkpointReady || checkpointError || loopError !== null
     || !!decision || showTeamTalk || showSubPicker || showTacticPicker || activeTab === 'subs';
+  const pitchPaused = visualPaused || (done && !terminalPending);
   const Pitch = (
-    <div className="live-pitch-frame" data-testid="matchday-pitch-frame">
+    <div className="live-stadium-shell">
+      <LiveStadium home={home} away={away} identity={stadium} paused={visualPaused} reducedMotion={reducedMotion} />
+      <div className="live-pitch-frame" data-testid="matchday-pitch-frame">
         {pitchStalled ? <PitchFallback onReady={onPitchReady} /> :
           <Suspense fallback={<div className={`w-full h-full rounded-2xl bg-[#234d32] ${reducedMotion ? '' : 'animate-pulse'}`} />}>
             <PhaserPitch event={pitchEvent} homeDots={homeDots} awayDots={awayDots} runtime={pitchRuntime} momentum={momentum} heatPoints={heatSamples} heatEnabled={heatEnabled} heatTeam={heatTeam}
@@ -666,7 +769,9 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
           {([[home.short, pitchColors.home], [away.short, pitchColors.away]] as const).map(([name, color], index) => <span key={`${name}-${index}`} className="flex items-center gap-1"><i className="w-2.5 h-2.5 rounded-full border" style={{ background: color.fill, borderColor: color.outline }} />{name}</span>)}
         </div>
         <div className="absolute bottom-1 right-2 rounded bg-[#102219]/85 px-1.5 py-1 text-[8px] font-bold text-[#fff8e5] pointer-events-none">ŞEMATİK · KONUMLAR TEMSİLİ</div>
+        <LiveWeather weather={stadium.weather} paused={visualPaused} reducedMotion={reducedMotion} />
         {paused && (!done || terminalPending) && <div className="live-pitch-paused"><span>Ⅱ &nbsp; DURAKLATILDI</span></div>}
+      </div>
     </div>
   );
 
@@ -687,7 +792,12 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
           ) : (
           <div key={`${e.minute}-${i}`} className={`flex gap-2 text-[12px] leading-snug m26-in ${isConfirmedGoal(e) ? 'bg-amber/15 border border-amber/50 rounded-lg px-2 py-1.5' : e.kind === 'half' ? 'text-muted' : ''}`}>
             <span className={`num shrink-0 w-8 ${isConfirmedGoal(e) ? 'text-amber font-bold' : 'text-muted'}`}>{e.minute}'</span>
-            <span className={isConfirmedGoal(e) ? 'text-amber font-bold flex-1' : e.kind === 'save' ? 'text-info' : e.kind === 'card' ? 'text-warn' : e.kind === 'var' ? 'text-special' : 'text-primary/90'}>{e.text}</span>
+            <span className={`flex-1 ${isConfirmedGoal(e) ? 'text-amber font-bold' : e.kind === 'save' ? 'text-info' : e.kind === 'card' ? 'text-warn' : e.kind === 'var' ? 'text-special' : 'text-primary/90'}`}>
+              {e.text}
+              {touchlineLines[Math.max(0, displayedEvents.length - 40) + i] && <span className="block mt-1 text-secondary font-normal text-[11px]">
+                Oyuncu tepkisi · canlandırma: “{touchlineLines[Math.max(0, displayedEvents.length - 40) + i]}”
+              </span>}
+            </span>
           </div>
           )
         ))}
@@ -740,6 +850,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   );
   const closeDecision = () => {
     const next = nextRevealedInjury(decision);
+    setActiveMoment(null); setMomentFocused(false);
     setInjuryError(null); setDecision(next); setPaused(pauseAfterDecision(showTeamTalk || !!next));
   };
   const togglePlayback = () => {
@@ -764,6 +875,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
       return;
     }
     const next = nextRevealedInjury();
+    setActiveMoment(null); setMomentFocused(false);
     setEventsShown((ev) => [...ev, { minute: session.getMinute(), side: decision.side, kind: 'info', playerId: decision.playerId, text: 'Tedavi kararı: iki maç dakikası 10 kişi beklenecek.' }]);
     setInjuryError(null); setDecision(next); setPaused(pauseAfterDecision(showTeamTalk || !!next)); setTick((v) => v + 1);
   };
@@ -831,6 +943,8 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
     return { ...count, leftPct: Math.round(count.left / total * 100), centerPct: Math.round(count.center / total * 100), rightPct: Math.round(count.right / total * 100), total: own.length };
   };
   const blockingMatch = !!decision || showTeamTalk || showSubPicker || showTacticPicker;
+  const decisionMoment = decision && activeCue && matchesDecision(activeCue.raw) && activeMoment?.key === `cue-${activeCue.sequence}`
+    && (activeMoment.value.kind === 'var' || activeMoment.value.kind === 'card' || activeMoment.value.kind === 'injury') ? activeMoment : null;
   const closeConsole = () => {
     if (activeTab === 'subs' && !blockingMatch) setPaused(pausedBeforePanel.current || mustExplicitlyResume.current);
     setActiveTab('pitch');
@@ -861,6 +975,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
         // Only replacing this injured player resolves this particular decision.
         // Older saves can contain another already-revealed, untreated injury.
         const next = nextRevealedInjury();
+        setActiveMoment(null); setMomentFocused(false);
         setInjuryError(null); setDecision(next);
         setPaused(!!next || activeTab === 'subs' || showTeamTalk || pausedBeforePicker.current || mustExplicitlyResume.current);
       } else {
@@ -942,12 +1057,27 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
             <div className="live-stage__tools">
               <button type="button" onClick={() => setHeatEnabled((value) => !value)} aria-label={heatEnabled ? 'Isı Haritası Açık' : 'Isı Haritası'} aria-pressed={heatEnabled} className={heatEnabled ? 'is-active' : ''}>◉ <span>Isı</span></button>
               <button type="button" onClick={() => setPitchView('atmosphere')} aria-label="Kulübe & Tribün" aria-pressed={pitchView === 'atmosphere'}>♧ <span>Tribün</span>{reaction && <i aria-label="Yeni tepki">●</i>}</button>
+              <button ref={momentToggleRef} type="button" data-testid="moment-toggle" aria-label={momentsEnabled ? 'Maç sahnelerini kapat' : 'Maç sahnelerini aç'} aria-pressed={momentsEnabled}
+                title={momentsEnabled ? 'Maç sahnelerini kapat' : 'Maç sahnelerini aç'} className={momentsEnabled ? 'is-active' : ''}
+                onClick={() => {
+                  const next = !momentsEnabled;
+                  setMomentsEnabled(next);
+                  try { localStorage.setItem('m26_match_moments', next ? 'on' : 'off'); } catch { /* optional preference */ }
+                  if (!next) { setActiveMoment(null); setMomentFocused(false); }
+                }}>✦ <span>Sahne</span></button>
             </div>
           </div>
           <div className="live-pitch-space">{Pitch}</div>
+          {activeMoment && momentsEnabled && !blockingMatch && <div className="live-moment-layer">
+            <LiveMoment moment={activeMoment.value} sceneKey={activeMoment.key} home={home} away={away} paused={visualPaused} reducedMotion={reducedMotion}
+              onFocusChange={setMomentFocused} onSkip={(keyboard) => { setActiveMoment(null); setMomentFocused(false); if (keyboard) momentToggleRef.current?.focus(); }} />
+          </div>}
           <div className="live-stage__event" aria-label="Son maç gelişmesi" data-broadcast-sequence={activeCue?.sequence ?? 0} data-broadcast-kind={currentEvent?.kind ?? ''}>
             <div><span>CANLI ANLATIM</span><b className="num">{currentEvent ? `${currentEvent.minute}′` : '—'}</b></div>
-            <p aria-live="polite" aria-atomic="true">{currentEvent?.text ?? 'İlk maç gelişmesi bekleniyor.'}</p>
+            <div className="live-stage__copy" role="region" aria-label="Canlı anlatım ve oyuncu tepkisi" aria-live="polite" aria-atomic="true" tabIndex={0}>
+              <p>{currentEvent?.text ?? 'İlk maç gelişmesi bekleniyor.'}</p>
+              {touchlineLine && <p className="live-stage__reaction" data-testid="live-touchline-line" aria-label={`Oyuncu tepkisi, canlandırma: ${touchlineLine}`}>Oyuncu · canlandırma: “{touchlineLine}”</p>}
+            </div>
             <button type="button" onClick={() => openConsole('feed')} aria-label="Maç günlüğünü aç">↗</button>
           </div>
         </section>
@@ -1064,7 +1194,8 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
         <div className="live-atmosphere-desk">
           <p>Kulübe ve tribünün tepkileri maçtaki gerçek gelişmelere dayanır.</p>
           <LiveAtmosphere club={g.myClub} manager={g.career.manager} bench={session.getBench(mySide)} managerSuspended={managerSuspendedAtStart}
-            reaction={reaction?.cue ?? null} recentReactions={recentReactions} reactionSequence={reaction?.sequence ?? reactionSequence.current} paused={paused} done={done} reducedMotion={reducedMotion} />
+            reaction={reaction?.cue ?? null} recentReactions={recentReactions} reactionSequence={reaction?.sequence ?? reactionSequence.current} paused={paused} done={done} reducedMotion={reducedMotion}
+            stadium={stadium} finalResult={finalMoment} />
           {!done && <Btn variant="secondary" className="w-full mt-3" onClick={togglePlayback}>{paused ? 'Atmosfer açıkken maça devam et' : 'Atmosfer açıkken maçı duraklat'}</Btn>}
           <Btn variant="secondary" className="w-full mt-2" onClick={() => setPitchView('pitch')}>Sahaya Dön</Btn>
         </div>
@@ -1108,8 +1239,11 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
         onClose={closeDecision}
         title={decision?.kind === 'injury' ? 'Sakatlık Kararı' : decision?.kind === 'var' ? 'VAR İncelemesi' : 'Karar Anı'}>
         {decision && <div className={reducedMotion ? '' : 'm26-in'}>
-          <div className={`rounded-xl p-3.5 border ${decision.kind === 'card' ? 'bg-warn/10 border-warn/40' : decision.kind === 'injury' ? 'bg-danger/10 border-danger/40' : 'bg-info/10 border-info/40'}`}>
-            <div className="text-amber font-bold text-[14px]">{decision.minute}' — {decision.text}</div>
+          {momentsEnabled && decisionMoment && <LiveMoment moment={decisionMoment.value} sceneKey={decisionMoment.key} home={home} away={away}
+            paused reducedMotion={reducedMotion} embedded onFocusChange={setMomentFocused}
+            onSkip={(keyboard) => { setActiveMoment(null); setMomentFocused(false); if (keyboard) decisionTextRef.current?.focus(); }} />}
+          <div ref={decisionTextRef} tabIndex={-1} className={`rounded-xl p-3.5 border ${decision.kind === 'card' ? 'bg-warn/10 border-warn/40' : decision.kind === 'injury' ? 'bg-danger/10 border-danger/40' : 'bg-info/10 border-info/40'}`}>
+            <div className="text-amber font-bold text-[14px]">{decision.minute}' — {displayDecision?.text ?? decision.text}</div>
             <p className="text-primary/95 text-[12px] leading-snug mt-1.5">{done ? 'Maç motoru tamamlandı; bu kayıtlı gelişmeyi inceleyip yayına devam edebilirsin.' : decision.kind === 'injury' ? 'Maç saati durdu. Devam etmek için tedaviyi beklemeyi veya sakat oyuncuyu değiştirmeyi seç. Beklersen takım iki maç dakikası 10 kişi kalır; oyuncu daha düşük kondisyonla döner.' : decision.kind === 'card' ? 'Kart ve dizilişini gözden geçir. Değişiklik hakkı IFAB sınırları içinde korunur.' : decision.kind === 'var' ? 'Motor kararı önceden vermiştir; bu inceleme sunum katmanıdır ve skoru tekrar hesaplamaz.' : 'Kritik pozisyon: oyuncu/saha düzenini gözden geçir.'}</p>
           </div>
           {decision.kind === 'injury' && !done ? <div className="grid grid-cols-1 gap-2 mt-3">
@@ -1119,7 +1253,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
             {(injuryError || !decision.playerId) && <p role="alert" className="rounded-lg border border-danger/40 bg-danger/10 p-2 text-[11px] text-primary">{injuryError?.message ?? 'Bu eski bildirimde oyuncu bilgisi yok; tedavi komutu verilemiyor. Bildirimi kapatıp kadroyu kontrol edebilirsin.'}</p>}
             {(injuryError?.canDismiss || !decision.playerId) && <Btn variant="secondary" onClick={closeDecision}>Bildirimi kapat · komut verme</Btn>}
           </div> : <div className={`grid ${done ? 'grid-cols-1' : 'grid-cols-2'} gap-2 mt-4`}>
-            {!done && <Btn variant="secondary" onClick={() => { setDecision(nextRevealedInjury(decision)); pausedBeforePicker.current = mustExplicitlyResume.current; setShowSubPicker(true); }}>Oyuncu Değişikliği ({availableSubs}/5)</Btn>}
+            {!done && <Btn variant="secondary" onClick={() => { setActiveMoment(null); setMomentFocused(false); setDecision(nextRevealedInjury(decision)); pausedBeforePicker.current = mustExplicitlyResume.current; setShowSubPicker(true); }}>Oyuncu Değişikliği ({availableSubs}/5)</Btn>}
             <Btn variant="amber" onClick={closeDecision}>Devam Et</Btn>
           </div>}
         </div>}

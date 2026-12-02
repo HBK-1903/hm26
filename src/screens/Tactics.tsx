@@ -379,7 +379,7 @@ export const TacticsScreen: React.FC<{ pendingXI?: Player | null; onClearXI?: ()
               aria-pressed={benchPick === p.id}
               aria-label={slotPick === null && !pendingXI ? `${p.name} — sahaya almak için seç, sonra yuvaya dokun` : `${p.name} — seçili yuvaya sahaya al${dimmed ? ' (mevki dışı, ceza uygulanır)' : ''}`}
               onClick={() => onBenchTap(p)}
-              className={`relative shrink-0 min-w-[64px] min-h-[48px] bg-surface border rounded-lg px-2 py-2 text-center transition-transform active:scale-95 ${benchPick === p.id ? 'border-amber ring-2 ring-amber/50' : pickedGroup !== null ? (benchCompat ? 'border-[#4ade80] ring-2 ring-[#4ade80]/40' : 'border-line opacity-45') : 'border-line'}`}>
+              className={`relative shrink-0 min-w-[64px] min-h-[48px] bg-surface border rounded-lg px-2 py-2 text-center ${benchPick === p.id ? 'border-amber ring-2 ring-amber/50' : pickedGroup !== null ? (benchCompat ? 'border-[#4ade80] ring-2 ring-[#4ade80]/40' : 'border-line opacity-45') : 'border-line'}`}>
               <span className="absolute top-1 right-1 w-2 h-2 rounded-full" data-bench-dot={benchFit.tone} style={{ background: benchFit.tone === 'red' ? '#ef4444' : benchFit.tone === 'amber' ? '#f3c64e' : '#4ade80' }} title={`Kondisyon %${p.fitness} · ${benchFit.label}`} />
               {arm === `bench:${p.id}` && <span className="block text-[9px] text-warn font-bold">⚠ tekrar dokun = onay</span>}
               <span className="block text-[10px] text-primary font-semibold truncate max-w-[64px]">{p.name.split(' ').slice(-1)[0]}</span>

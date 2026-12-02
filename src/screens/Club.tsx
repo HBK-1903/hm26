@@ -4,6 +4,7 @@ import React, { useRef, useState } from 'react';
 import { useGame } from '../store/game';
 import { Card, Badge, Btn, Sheet, useToast } from '../components/ui/kit';
 import { StadiumArt } from '../components/assets/Stadium';
+import { TrophyRoom } from '../components/club/TrophyRoom';
 import { balanceM, facilityProjectQuote, matchdayGate, stadiumStatus, type FacilityKind } from '../data/clubDevelopment';
 import { archiveSummary } from '../data/history';
 import { clubById } from '../data/clubs';
@@ -357,24 +358,7 @@ export const ClubScreen: React.FC = () => {
 
         {tab === 'arsiv' && (
           <div className="space-y-2.5 m26-in">
-            {/* Sistem F: Kupa Müzesi */}
-            <Card>
-              <div className="text-[12px] text-muted uppercase tracking-[0.08em]">Kupa Müzesi (bu kariyer)</div>
-              {(() => { const trophies = g.career.trophyCabinet ?? [];
-                if (!trophies.length) return <p className="text-secondary text-[12.5px] mt-2">Henüz gümüş yok — ilk kupa hedefin kartında yanıp sönüyor.</p>;
-                return (
-                  <div className="flex gap-2 flex-wrap mt-2.5">
-                    {trophies.map((t, i) => (
-                      <div key={i} className={`px-3 py-2 rounded-xl border text-center min-w-[110px] ${t.type === 'lig' ? 'border-ok/60 bg-ok/10' : t.type === 'kupa' ? 'border-accent/60 bg-accent/10' : 'border-info/60 bg-info/10'}`}>
-                        <div className="w-6 h-6 mx-auto mb-1 text-accent"><GameIcon id={('comps') as string} className="w-full h-full" /></div>
-                        <div className="text-primary text-[11px] font-bold">{t.season}</div>
-                        <div className="text-secondary text-[10px]">{t.title}</div>
-                      </div>
-                    ))}
-                  </div>
-                );
-              })()}
-            </Card>
+            <TrophyRoom club={c} trophies={g.career.trophyCabinet} />
             {/* Sistem F: Teknik Direktör istatistikleri */}
             <Card>
               <div className="text-[12px] text-muted uppercase tracking-[0.08em]">Teknik Direktör Karnesi</div>

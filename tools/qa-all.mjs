@@ -97,10 +97,15 @@ try {
     ['Shared UI notification timing', ['tsx', 'tools/qa-ui-smoothness.tsx']],
     ['New career advanced world settings', ['tsx', 'tools/qa-career-world.tsx']],
     ['Stadium arrival choreography and timeline', ['tsx', 'tools/qa-arrival-timeline.ts']],
+    ['Match walkout choreography and timeline', ['tsx', 'tools/qa-match-walkout.ts']],
+    ['Live match scenes, evidence and stadium identity', ['tsx', 'tools/qa-live-moments.ts']],
     ['Recorded highlight route interpolation', ['tsx', 'tools/qa-highlight-motion.ts']],
     ['Match presentation phase 1: recorded shot and replay facts', ['tsx', 'tools/qa-match-presentation-phase1.ts']],
+    ['Written match commentary, score context and replay', ['tsx', 'tools/qa-match-commentary.ts']],
     ['Match presentation phase 2: ordered broadcast and recovery', ['tsx', 'tools/qa-match-presentation-phase2.ts']],
     ['Transfer presentation rules, voices and local artwork', ['tsx', 'tools/qa-transfer-scene.ts']],
+    ['Written transfer dialogue, context and recordings', ['tsx', 'tools/qa-transfer-written.ts']],
+    ['Offline crowd audio graph, controls and lifecycle', ['tsx', 'tools/qa-atmosphere-audio.ts']],
     ['Newsroom saved-evidence regression', ['tsx', 'tools/qa-newsroom-wave13.ts']],
     ['Market refresh, shortlist and press-room links', ['tsx', 'tools/qa-market-improvements.ts']],
   ];
@@ -159,6 +164,7 @@ try {
   run('Contract renewal and recorded match highlights (jsdom)', 'npm', ['run', 'qa:renewal-highlights:ui'], 180_000);
   run('Live reactions, player comparison and weekly paper (jsdom)', 'npm', ['run', 'qa:atmosphere-paper:ui'], 180_000);
   run('Match arrival, award, training and career story (jsdom)', 'npm', ['run', 'qa:career-scenes:ui'], 180_000);
+  run('Optional match broadcast, selected lineup and walkout (jsdom)', 'npm', ['run', 'qa:match-broadcast'], 180_000);
   run('Newsroom and fan atmosphere regression (jsdom)', 'npm', ['run', 'qa:wave7:ui'], 180_000);
   run('Tactics editor regression (jsdom)', 'npm', ['run', 'qa:wave2:ui'], 180_000);
   run('Squad rotation and health regression (jsdom)', 'npm', ['run', 'qa:wave3:ui'], 180_000);
@@ -242,6 +248,9 @@ try {
       ['Live reactions, player comparison and weekly paper E2E', 'tools/e2e-atmosphere-comparison-paper.mjs'],
       ['Match arrival, award, training and career story E2E', 'tools/e2e-career-scenes.mjs'],
       ['Stadium arrival timeline, replay and motion controls E2E (320px and 390px)', 'tools/e2e-arrival-scene.mjs'],
+      ['Optional match broadcast, audio and direct paths E2E (dev fixture)', 'tools/e2e-match-broadcast.mjs'],
+      ['Match walkout timeline, audio and motion controls E2E (dev fixture)', 'tools/e2e-match-walkout.mjs'],
+      ['Live stadium, event scenes and trophy ceremony E2E (dev fixture)', 'tools/e2e-live-moments.mjs'],
       ['Themed animations and motion accessibility E2E (320px and 390px)', 'tools/e2e-animation-scenes.mjs'],
       ['Market filters and live tactic flow E2E (390px)', 'tools/e2e-v099.mjs'],
       ['Market filters and live tactic flow E2E (320px)', 'tools/e2e-v099.mjs', { HM26_VIEWPORT_WIDTH: '320' }],

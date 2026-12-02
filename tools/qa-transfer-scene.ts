@@ -3,7 +3,7 @@ import { existsSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { respondToSellerOffer } from '../src/data/transferNegotiation';
 import { playerToneHints, respondToPlayerWithTone, respondToSellerWithTone, sellerToneHints, transferRevealForGen, type TransferTone } from '../src/data/transferPresentation';
-import { ALL_TRANSFER_VOICES, managerTransferLine, sellerTransferLine, transferAnnouncement, transferLeakLine } from '../src/data/transferVoices';
+import { ALL_TRANSFER_VOICES, ORIGINAL_TRANSFER_VOICES, NEW_TRANSFER_VOICES, managerTransferLine, sellerTransferLine, transferAnnouncement, transferLeakLine } from '../src/data/transferVoices';
 
 const failures: string[] = [];
 let total = 0;
@@ -73,7 +73,8 @@ check('Oyuncu aynı koşul ve üslupta yalnız teklif edilen maaş değişti diy
 
 const ids = new Set(ALL_TRANSFER_VOICES.map((line) => line.id));
 const filesExist = ALL_TRANSFER_VOICES.every((line) => existsSync(resolve('public', `.${line.src}`)) && statSync(resolve('public', `.${line.src}`)).size > 1000 && line.text.length > 10);
-check('40 özgün repliğin altyazı ve çevrimdışı ses dosyası var', ids.size === 40 && ALL_TRANSFER_VOICES.length === 40 && filesExist, `${ids.size} ayrı klip`);
+check('40 özgün kayıt korunur, 13 yeni kayıt eklenir; tüm altyazı ve yerel dosyalar mevcut',
+  ORIGINAL_TRANSFER_VOICES.length === 40 && NEW_TRANSFER_VOICES.length === 13 && ids.size === 53 && ALL_TRANSFER_VOICES.length === 53 && filesExist, `${ids.size} ayrı klip`);
 const images = ['negotiation-room.webp', 'press-room.webp', 'stadium.webp'];
 check('Önceki sürüm istemcileri için eski yerel görseller korunuyor', images.every((image) => existsSync(resolve('public/assets/transfer', image)) && statSync(resolve('public/assets/transfer', image)).size > 1000));
 let contexts = true;

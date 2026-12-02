@@ -1,0 +1,32 @@
+/* The stand is a permanent, fixed-height part of the pitch frame: event changes
+   must not resize Phaser while a recorded route is in flight. */
+.live-stadium-shell { display:flex; flex-direction:column; flex:none; width:auto; height:min(100%, calc(150vw - 36px)); max-width:100%; min-height:0; aspect-ratio:2 / 3; filter:drop-shadow(0 12px 17px #0006); }
+.live-stadium { position:relative; flex:0 0 8.333%; min-height:22px; max-height:46px; width:100%; overflow:hidden; border:1px solid #95ac95; border-bottom:0; border-radius:12px 12px 0 0; background:#294c40; }
+.live-stadium > svg { display:block; width:100%; height:100%; }
+.live-stadium__ribbon { position:absolute; inset:auto 0 0; display:flex; align-items:center; justify-content:center; gap:5px; min-width:0; padding:1px 4px; background:#0b211cdd; color:#fff5df; font:800 clamp(5px,1.1vw,8px)/1.05 system-ui,sans-serif; white-space:nowrap; }
+.live-stadium__ribbon b { overflow:hidden; text-overflow:ellipsis; }
+.live-stadium__ribbon span { flex:none; color:#d8e3d1; }
+.live-stadium__ribbon strong { flex:none; color:#f2d18d; }
+.live-stadium__fan path { transform-box:fill-box; transform-origin:center bottom; animation:stadium-fan 3.2s ease-in-out infinite alternate; animation-delay:calc(var(--fan-index) * -.09s); }
+.live-stadium__flag { transform-box:fill-box; transform-origin:left center; animation:stadium-flag 2.8s ease-in-out infinite alternate; animation-delay:calc(var(--flag-index) * -.55s); }
+.live-stadium__choreo { animation:stadium-choreo 2.6s ease-in-out infinite alternate; }
+@keyframes stadium-fan { from { transform:rotate(-2deg); } to { transform:rotate(3deg) translateY(-1px); } }
+@keyframes stadium-flag { from { transform:skewY(-4deg); } to { transform:skewY(6deg); } }
+@keyframes stadium-choreo { from { opacity:.82; } to { opacity:1; } }
+.live-stadium-shell .live-pitch-frame { flex:1 1 auto; min-height:0; width:100%; height:auto; aspect-ratio:auto; border-radius:0 0 13px 13px; box-shadow:none; }
+.live-weather { position:absolute; inset:0; z-index:2; overflow:hidden; pointer-events:none; }
+.live-weather--yagmur { background:linear-gradient(140deg,#8cb6cc16,#0b26340c); }
+.live-weather--yagmur::before,.live-weather--yagmur::after { content:''; position:absolute; inset:-35%; background:repeating-linear-gradient(105deg,transparent 0 20px,#d7ecf077 21px 22px,transparent 23px 39px); opacity:.26; animation:weather-rain 1.15s linear infinite; }
+.live-weather--yagmur::after { opacity:.12; animation-duration:1.7s; animation-delay:-.7s; }
+.live-weather--wind i { position:absolute; left:-20%; width:38%; height:1px; border-radius:50%; background:linear-gradient(90deg,transparent,#e8f1d5aa,transparent); opacity:.5; animation:weather-wind 4s ease-in-out infinite; }
+.live-weather--wind i:nth-child(1) { top:24%; }.live-weather--wind i:nth-child(2) { top:47%; animation-delay:-1.7s; }.live-weather--wind i:nth-child(3) { top:72%; animation-delay:-2.7s; }
+.live-weather--sicak { background:linear-gradient(180deg,#e8c57420,transparent 35%,#e9bb6c0c); }
+.live-weather--sicak::before { content:''; position:absolute; inset:4% 0 70%; background:repeating-linear-gradient(94deg,transparent 0 20px,#fff0bf20 28px,transparent 38px); filter:blur(4px); animation:weather-heat 4s ease-in-out infinite alternate; }
+.live-weather--kotuZemin { background:radial-gradient(circle at 30% 34%,#6b593c22,transparent 24%),radial-gradient(circle at 71% 66%,#6b593c25,transparent 28%); }
+@keyframes weather-rain { from { transform:translate(0,-8%); } to { transform:translate(-6%,8%); } }
+@keyframes weather-wind { 0% { transform:translateX(0); opacity:0; } 20% { opacity:.5; } 80% { opacity:.5; } 100% { transform:translateX(360%); opacity:0; } }
+@keyframes weather-heat { from { transform:translateX(-2%); opacity:.4; } to { transform:translateX(2%); opacity:.9; } }
+.live-stadium.is-paused *,.live-weather.is-paused::before,.live-weather.is-paused::after,.live-weather.is-paused * { animation-play-state:paused!important; }
+.live-stadium.is-reduced *,.live-weather.is-reduced::before,.live-weather.is-reduced::after,.live-weather.is-reduced *,html.m26-rm .live-stadium *,html.m26-rm .live-weather::before,html.m26-rm .live-weather::after,html.m26-rm .live-weather * { animation:none!important; }
+@media(prefers-reduced-motion:reduce) { .live-stadium *, .live-weather::before, .live-weather::after, .live-weather * { animation:none!important; } }
+@media(max-width:360px) { .live-stadium__ribbon { gap:3px; }.live-stadium__ribbon span { letter-spacing:-.02em; } }
