@@ -4,6 +4,9 @@ const CACHE_PREFIX = 'hm26-';
 const BUILD_VERSION = '__BUILD_VERSION__';
 const CACHE = `${CACHE_PREFIX}v015-${BUILD_VERSION}`;
 const PRECACHE = __PRECACHE__;
+// Yanıtlar aynı origin'den, URL'si içerik karmalı olarak saklanır. Sunucunun `Vary: Origin` başlığı
+// (ve modül isteğindeki Origin) yüzünden önbellek eşleşmesi kaçmasın; aksi halde çevrimdışı modül yüklemesi düşer.
+const MATCH = { ignoreVary: true };
 
 self.addEventListener('install', (event) => {
   // Güncelleme, kullanıcı onaylayana kadar eski worker'dan ayrı bir cache'te bekler.
@@ -43,11 +46,11 @@ self.addEventListener('fetch', (event) => {
     const cache = await caches.open(CACHE);
     // A navigation must keep its own release's shell, online or offline, until update approval.
     if (event.request.mode === 'navigate') {
-      const shell = await cache.match('/');
+      const shell = await cache.match('/', MATCH);
       if (shell) return shell;
       return fetch(event.request);
     }
-    const cached = await cache.match(event.request);
+    const cached = await cache.match(event.request, MATCH);
     if (cached) return cached;
 
     // After another tab activates an update, an old page can still request its lazy JS/CSS.
@@ -55,7 +58,7 @@ self.addEventListener('fetch', (event) => {
     if (url.pathname.startsWith('/assets/') && /-[A-Za-z0-9_-]{8,}\.(?:js|css)$/.test(url.pathname)) {
       const names = (await caches.keys()).filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE).reverse();
       for (const name of names) {
-        const old = await (await caches.open(name)).match(event.request);
+        const old = await (await caches.open(name)).match(event.request, MATCH);
         if (old) return old;
       }
     }

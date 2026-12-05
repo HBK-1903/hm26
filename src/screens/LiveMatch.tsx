@@ -4,6 +4,7 @@ import { DemoFixture, TacticPlan, TableRow } from '../types';
 import type { Player } from '../types';
 import type { EngineShot, MatchStats } from '../engine/engine';
 import { isActiveOnPitch, lineupWithKeeperRole, resolveKeeper, type LineupSlot } from '../engine/profiles';
+import { applyMatchSuggestion, sameFixtureKey } from '../engine/matchSuggestion';
 import type { SubstitutionDecision } from '../engine/substitutionAi';
 import type { HeatPoint, PitchEvent, PitchRuntime, TeamDots } from '../components/assets/PhaserPitch';
 import type { PossessionTrace } from '../engine/possessionTrace';
@@ -46,6 +47,11 @@ import { LiveStadium, LiveWeather } from '../components/match/LiveStadium';
 import { LiveMoment } from '../components/match/LiveMoment';
 import { MatchDrawer } from '../components/match/MatchDayUI';
 import { COMP_LABEL } from '../data/newsroom';
+import { positionLabel } from '../data/positionLabels';
+import { gamePlanLabel, TRI_STATE_LABELS } from '../data/tacticLabels';
+import { SubPickerFlow } from '../components/match/LiveSubPicker';
+import { XgTimeline, LiveShotMap } from '../components/match/LiveMatchCharts';
+import { matchPositionDetails } from '../components/match/matchPositionDetails';
 // Phaser 1MB+ — yalnızca maçta yüklenir (§1.3 Hafif prensibi: ana pakette tutmaz)
 const PhaserPitch = lazyWithRecovery(
   () => import('../components/assets/PhaserPitch').then((m) => ({ default: m.PhaserPitch })),
@@ -156,7 +162,9 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
     const homeId = fixture.homeId, awayId = fixture.awayId;
     const seed = 20260803 + fixture.day * 101 + homeId.length * 13;
     const homeClub = clubByIdLive(homeId), awayClub = clubByIdLive(awayId);
-    const myTactic = g.tactics[tacticIdx] ?? g.tactics[0] ?? aiDefaultTactic(mySide === 'home' ? homeClub : awayClub, mySide === 'home' ? awayClub : homeClub);
+    // P2.2: kabul edilmiş rakip önerisi yalnız bu maçın taktik kopyasına uygulanır (hızlı sonuçla aynı kural).
+    const myBase = g.tactics[tacticIdx] ?? g.tactics[0];
+    const myTactic = myBase ? applyMatchSuggestion(myBase, g.career.matchSuggestion, fixture) : aiDefaultTactic(mySide === 'home' ? homeClub : awayClub, mySide === 'home' ? awayClub : homeClub);
     sessionRef.current = new MatchSession(buildEngineInput({
       homeClub, awayClub,
       homeSquad: g.squads[homeId] ?? [], awaySquad: g.squads[awayId] ?? [],
@@ -292,7 +300,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
     const halfIndex = facts.findIndex((event) => event.type === 'HALF_TIME');
     const halfFacts = halfIndex >= 0 ? facts.slice(0, halfIndex) : null;
     const reds = halfFacts ? halfFacts.filter((event) => event.type === 'RED_CARD' && event.side === mySide).length : slots.filter((s) => s.sentOff).length;
-    const plan = g.tactics[tacticIdx] ?? g.tactics[0];
+    const plan = applyMatchSuggestion(g.tactics[tacticIdx] ?? g.tactics[0], g.career.matchSuggestion, fixture);
     const fam = tacticalFamiliarity(plan);
     const noteScore = (halfFacts && halftimeScoreFromFacts(facts)) || visibleScore;
     const myGoals = mySide === 'home' ? noteScore.home : noteScore.away;
@@ -736,6 +744,8 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
     return <div className="h-full min-h-0 flex flex-col">{checkpointNotice}{commitBusy && <div role="status" className="px-3 text-[11px] text-amber">Sonuç kaydediliyor…</div>}<div className="flex-1 min-h-0"><MatchReport
       result={finResult}
       fixture={fixture}
+      plan={(() => { const base = g.tactics[tacticIdx] ?? g.tactics[0]; return base ? applyMatchSuggestion(base, g.career.matchSuggestion, fixture) : null; })()}
+      suggestion={g.career.matchSuggestion && sameFixtureKey(g.career.matchSuggestion, fixture) ? g.career.matchSuggestion : null}
       saveDisabled={commitBusy || (!resultCommitted.current && (!checkpointReady || checkpointError))}
       previousAction={reportActionOriginRef.current}
       onBackToMatch={commitBusy || resultCommitted.current ? undefined : () => setPhase('live')}
@@ -765,8 +775,8 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
               paused={pitchPaused} completed={done && !terminalPending} reduceMotion={reducedMotion} stepMs={presentationDelayMs(speed)}
               onReady={onPitchReady} onEventPresented={onPitchPresented} onEventResolved={onPitchResolved} playOnReady={activePitchSequence > pitchDeliveredSequence.current} />
           </Suspense>}
-        <div className="absolute top-1.5 left-2 flex gap-2 rounded-md bg-[#102219]/85 px-1.5 py-1 text-[8px] font-black text-[#fff8e5] pointer-events-none" aria-label={`Sahadaki takım renkleri: ${home.short} ve ${away.short}${pitchColors.alternateAway ? ', deplasman ikinci forması' : ''}`}>
-          {([[home.short, pitchColors.home], [away.short, pitchColors.away]] as const).map(([name, color], index) => <span key={`${name}-${index}`} className="flex items-center gap-1"><i className="w-2.5 h-2.5 rounded-full border" style={{ background: color.fill, borderColor: color.outline }} />{name}</span>)}
+        <div className="live-pitch__team-legend absolute top-1.5 left-2 flex gap-2 rounded-md bg-[#102219]/85 px-1.5 py-1 text-[8px] font-black text-[#fff8e5] pointer-events-none" aria-label={`Sahadaki takım renkleri: ${home.name} ve ${away.name}${pitchColors.alternateAway ? ', deplasman ikinci forması' : ''}`}>
+          {([[home.name, pitchColors.home], [away.name, pitchColors.away]] as const).map(([name, color], index) => <span key={`${name}-${index}`} className="flex min-w-0 items-center gap-1"><i className="w-2.5 h-2.5 rounded-full border" style={{ background: color.fill, borderColor: color.outline }} /><b title={name} className="live-pitch__team-name">{name}</b></span>)}
         </div>
         <div className="absolute bottom-1 right-2 rounded bg-[#102219]/85 px-1.5 py-1 text-[8px] font-bold text-[#fff8e5] pointer-events-none">ŞEMATİK · KONUMLAR TEMSİLİ</div>
         <LiveWeather weather={stadium.weather} paused={visualPaused} reducedMotion={reducedMotion} />
@@ -808,7 +818,8 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   );
 
   const quickMentality = (kind: 'protect' | 'balanced' | 'attack' | 'allin') => {
-    const base = g.tactics[tacticIdx] ?? g.tactics[0] ?? aiDefaultTactic(clubByIdLive(g.myClub.id), clubByIdLive(mySide === 'home' ? fixture.awayId : fixture.homeId));
+    const base0 = g.tactics[tacticIdx] ?? g.tactics[0];
+    const base = base0 ? applyMatchSuggestion(base0, g.career.matchSuggestion, fixture) : aiDefaultTactic(clubByIdLive(g.myClub.id), clubByIdLive(mySide === 'home' ? fixture.awayId : fixture.homeId));
     const patch: Partial<TacticPlan> = kind === 'protect'
       ? { name: 'Skoru Koru', plan: 'dusukBlok', press: 'low', tempo: 'low', defLine: 'deep', passRisk: 'safe', fbAdvanced: false }
       : kind === 'balanced' ? { name: 'Dengeli', plan: 'dengeli', press: 'mid', tempo: 'mid', defLine: 'normal', passRisk: 'mid' }
@@ -1001,10 +1012,10 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
           <div className="live-score__brand"><strong>HM<span>26</span></strong><small>MAÇ GÜNÜ <i>/</i> CANLI</small></div>
         </div>
         <div className="live-score__fixture">
-          <div className="live-score__club live-score__club--home"><Crest club={home} size={32} /><span data-score-club="home"><b>{home.short}</b><small>{home.name}</small></span></div>
+          <div className="live-score__club live-score__club--home"><Crest club={home} size={32} /><span data-score-club="home"><b title={home.name}>{home.name}</b><small>{home.short}</small></span></div>
           <div className="live-score__numbers num" aria-label={`Skor ${gh} - ${ga}`} aria-describedby="live-score-explanation">{gh}<span>:</span>{ga}</div>
           <span id="live-score-explanation" className="sr-only">Skor, kayıtlı gol sahada sunulduğunda güncellenir. Saat ve diğer istatistikler motorun tamamladığı son adımı gösterir.</span>
-          <div className="live-score__club live-score__club--away"><span data-score-club="away"><b>{away.short}</b><small>{away.name}</small></span><Crest club={away} size={32} /></div>
+          <div className="live-score__club live-score__club--away"><span data-score-club="away"><b title={away.name}>{away.name}</b><small>{away.short}</small></span><Crest club={away} size={32} /></div>
           <div className="live-score__clock" role="timer" aria-label={`Maç dakikası ${clockMinute}, saniye ${clockSecond}`} aria-describedby="live-score-explanation">
             <strong className="num">{done ? 'MS' : `${clockMinute}:${String(clockSecond).padStart(2, '0')}`}</strong>
             <small>{done ? 'MAÇ SONU' : clockMinute < 45 ? '1. YARI' : clockMinute === 45 ? 'DEVRE' : clockMinute < 90 ? '2. YARI' : 'UZATMA'}</small>
@@ -1021,7 +1032,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
       {checkpointNotice}
       {initialBroadcast.status === 'ambiguous' && <div role="status" className="px-3 py-1 text-[10px] text-secondary">Yeniden açılan son adımın yayın sırası kesinleştirilemedi; motorun tüm olayları maç sonu raporunda korunur.</div>}
       <div className="live-match__metrics" aria-label="Canlı maç istatistikleri">
-        {([['xG', liveStats.xgH.toFixed(2), liveStats.xgA.toFixed(2)], ['ŞUT', liveStats.shotsH, liveStats.shotsA], ['İSABET', liveStats.onH, liveStats.onA], ['KORNER', liveStats.cornersH, liveStats.cornersA]] as const).map(([label, hVal, aVal]) => <div key={label}><span>{label}</span><strong className="num">{hVal} <i>—</i> {aVal}</strong></div>)}
+        {([['BEKLENEN GOL (xG)', liveStats.xgH.toFixed(2), liveStats.xgA.toFixed(2)], ['ŞUT', liveStats.shotsH, liveStats.shotsA], ['İSABETLİ ŞUT', liveStats.onH, liveStats.onA], ['KORNER', liveStats.cornersH, liveStats.cornersA]] as const).map(([label, hVal, aVal]) => <div key={label} title={label === 'BEKLENEN GOL (xG)' ? 'Beklenen gol (xG)' : undefined}><span>{label}</span><strong className="num">{hVal} <i>—</i> {aVal}</strong></div>)}
       </div>
       {loopError !== null && (
         <div role="alert" className="px-3 py-2.5 bg-[#3a1d1d] border-b border-[#ef6b6b]/60 shrink-0">
@@ -1051,7 +1062,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
         <section id="match-panel-pitch" role="tabpanel" aria-label="Canlı Saha" className="live-stage">
           <div className="live-stage__bar">
             <div className="live-momentum" aria-label="Son beş dakika momentum">
-              <div><span>SON 5 DK <b> / </b> BASKI</span><strong className="num">{home.short} %{momentum} <i>·</i> {away.short} %{100 - momentum}</strong></div>
+              <div><span>SON 5 DK <b> / </b> BASKI</span><strong className="num" aria-label={`Son beş dakika baskı oranı: ev sahibi ${home.name} yüzde ${momentum}, deplasman ${away.name} yüzde ${100 - momentum}`}>Ev sahibi %{momentum} <i>·</i> Deplasman %{100 - momentum}</strong></div>
               <div className="live-momentum__track"><i style={{ width: `${momentum}%`, background: pitchColors.home.fill }} /><i style={{ width: `${100 - momentum}%`, background: pitchColors.away.fill }} /></div>
             </div>
             <div className="live-stage__tools">
@@ -1100,22 +1111,27 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
           <section id={`match-panel-${activeTab}`} role="tabpanel" aria-label={LIVE_CONSOLE_TABS.find((tab) => tab.id === activeTab)?.label} className="live-drawer-panel no-scrollbar">
 
           {activeTab === 'ratings' && <div className="p-3 space-y-3">
-            <div className="flex items-end justify-between gap-2"><div><h2 className="text-primary font-black text-sm">Canlı Reytingler & Karne</h2><p className="text-muted text-[10px]">Sahadaki 22 oyuncu · O maç notu · kondisyon canlıdır</p></div><span className="text-[9px] text-muted">Şut · gol · asist · kart</span></div>
+            <div className="flex items-end justify-between gap-2"><div><h2 className="text-primary font-black text-sm">Canlı Reytingler & Karne</h2><p className="text-muted text-[10px]">Sahadaki 22 oyuncu · Maç notu (0–10) · kondisyon (%) canlıdır</p></div><span className="text-[9px] text-muted">Şut · gol · asist · kart</span></div>
             {(['home', 'away'] as const).map((side) => {
               const club = side === 'home' ? home : away;
               const slots = session.getSlots(side);
               const keeper = resolveKeeper(slots, session.getSimulationInput().ruleset);
               const temporaryKeeper = keeper && keeper.slotGroup !== 'GK' && isActiveOnPitch(keeper) ? keeper.player.id : null;
               return <section key={side} data-live-side={side} aria-label={`${club.name} oyuncu karnesi`} className="rounded-xl border border-line bg-surface overflow-hidden">
-                <h3 className="px-2.5 py-2 text-[11px] text-primary font-black border-b border-line flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full border border-line shrink-0" style={{ background: club.color1 }} aria-hidden="true" />{club.short} · {club.name}</h3>
+                <h3 className="px-2.5 py-2 text-[11px] text-primary font-black border-b border-line flex items-center gap-2"><Crest club={club} size={18} />{club.name}</h3>
                 <div className="divide-y divide-line/60">
-                  {slots.map((slot: any) => {
+                  {slots.map((slot: LineupSlot, index) => {
                     const row = liveStats.playerRows?.[slot.player.id];
                     const rating = playerRating(slot);
+                    const positionDetails = matchPositionDetails(slot.player, slot.slotGroup);
                     return <div key={slot.player.id} data-live-player-id={slot.player.id} className={`grid grid-cols-[minmax(0,1fr)_42px_72px] gap-2 items-center px-2.5 py-2 min-h-[48px] ${slot.sentOff ? 'opacity-50' : ''}`}>
-                      <div className="min-w-0"><div className="text-[11px] font-bold text-primary truncate">{slot.player.name} <span className="text-muted font-normal">{slot.slotGroup}{slot.player.id === temporaryKeeper ? ' · Geçici kaleci' : ''}{slot.sentOff ? ' · Kırmızı kart' : slot.injured ? ' · Tedavi kenarında' : ''}</span></div><div className="text-[9px] text-muted">Şut {row?.shots ?? 0} · Gol {row?.g ?? 0} · Asist {row?.a ?? 0}{slot.yellows ? ' · 🟨' : ''}{row?.red ? ' · 🟥' : ''}</div></div>
-                      <b className={`num text-center text-[13px] ${rating >= 7 ? 'text-amber' : rating < 5.8 ? 'text-danger' : 'text-primary'}`} aria-label={`Reyting ${rating.toFixed(1)}`}>{rating.toFixed(1)}</b>
-                      <div><div className="flex justify-between text-[8px] text-muted"><span>Kond.</span><b className="num text-primary">{Math.round(slot.liveFitness)}%</b></div><div className="h-1.5 rounded-full bg-[#26342b] overflow-hidden"><div className={`h-full ${slot.liveFitness < 50 ? 'bg-[#d87b58]' : 'bg-[#6eab75]'}`} style={{ width: `${Math.max(0, Math.min(100, slot.liveFitness))}%` }} /></div></div>
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-bold text-primary break-words"><span className="num text-amber">#{slot.player.kitNumber ?? index + 1}</span> {slot.player.name} <span className="text-muted font-normal">{slot.player.id === temporaryKeeper ? '· Geçici kaleci' : ''}{slot.sentOff ? ' · Kırmızı kart' : slot.injured ? ' · Tedavi kenarında' : ''}</span></div>
+                        <div className="text-[9px] text-muted" title={positionDetails}>{positionDetails}</div>
+                        <div className="text-[9px] text-muted">Şut {row?.shots ?? 0} · Gol {row?.g ?? 0} · Asist {row?.a ?? 0}{slot.yellows ? ' · 🟨' : ''}{row?.red ? ' · 🟥' : ''}</div>
+                      </div>
+                      <b className={`num text-center text-[13px] ${rating >= 7 ? 'text-amber' : rating < 5.8 ? 'text-danger' : 'text-primary'}`} aria-label={`Maç notu ${rating.toFixed(1)} / 10`} title="Maç notu · 0–10">{rating.toFixed(1)}</b>
+                      <div><div className="flex justify-between text-[8px] text-muted"><span>Kondisyon</span><b className="num text-primary">{Math.round(slot.liveFitness)}%</b></div><div className="h-1.5 rounded-full bg-[#26342b] overflow-hidden"><div className={`h-full ${slot.liveFitness < 50 ? 'bg-[#d87b58]' : 'bg-[#6eab75]'}`} style={{ width: `${Math.max(0, Math.min(100, slot.liveFitness))}%` }} /></div></div>
                     </div>;
                   })}
                 </div>
@@ -1135,8 +1151,8 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
               <ul className="space-y-1 text-[11px] text-secondary">{observations.map((item) => <li key={item.key}>{item.text}</li>)}</ul>
               <p className="mt-2 text-[9px] text-muted">Tamamlanan son motor adımına dayanır; yayın akışından kısa süre önce görünebilir. Kısa dönem verisi neden-sonuç kanıtı değildir.</p>
             </section>
-            <div className="live-heat-filter"><div><strong>Isı haritası</strong><small>Top konumunun kayıtlı örnekleri</small></div><button type="button" aria-pressed={heatEnabled} onClick={() => setHeatEnabled((value) => !value)}>{heatEnabled ? 'Açık' : 'Kapalı'}</button><label>Takım<select value={heatTeam} onChange={(event) => setHeatTeam(event.target.value as 'all' | 'home' | 'away')} aria-label="Isı haritası takım filtresi"><option value="all">İkisi</option><option value="home">{home.short}</option><option value="away">{away.short}</option></select></label></div>
-            <XgTimeline shots={shotLog} homeColor={home.color1} awayColor={away.color1} homeShort={home.short} awayShort={away.short} />
+            <div className="live-heat-filter"><div><strong>Isı haritası</strong><small>Top konumunun kayıtlı örnekleri</small></div><button type="button" aria-pressed={heatEnabled} onClick={() => setHeatEnabled((value) => !value)}>{heatEnabled ? 'Açık' : 'Kapalı'}</button><label>Takım<select value={heatTeam} onChange={(event) => setHeatTeam(event.target.value as 'all' | 'home' | 'away')} aria-label="Isı haritası takım filtresi"><option value="all">İkisi</option><option value="home">Ev sahibi — {home.name}</option><option value="away">Deplasman — {away.name}</option></select></label></div>
+            <XgTimeline shots={shotLog} homeColor={home.color1} awayColor={away.color1} homeName={home.name} awayName={away.name} />
             <LiveShotMap shots={shotLog} />
             <div className="rounded-xl border border-line bg-surface p-3">
               <h3 className="text-[11px] text-primary font-bold mb-2">Şut kanalı · sol / merkez / sağ</h3>
@@ -1144,7 +1160,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
                 const club = side === 'home' ? home : away;
                 const c = shotChannels(side);
                 return <div key={side} className="mb-2 last:mb-0">
-                  <div className="flex justify-between text-[9px] text-secondary"><span>{club.short}</span><span>Sol {c.leftPct}% · Merkez {c.centerPct}% · Sağ {c.rightPct}% <span className="text-muted">({c.total} şut)</span></span></div>
+                  <div className="flex justify-between gap-2 text-[9px] text-secondary"><span title={club.name} className="max-w-[40%] truncate">{club.name}</span><span>Sol {c.leftPct}% · Merkez {c.centerPct}% · Sağ {c.rightPct}% <span className="text-muted">({c.total} şut)</span></span></div>
                   <div className="h-2 rounded-full overflow-hidden bg-[#26342b] flex mt-1"><div className="bg-[#6c9f72]" style={{ width: `${c.leftPct}%` }} /><div className="bg-[#d6b463]" style={{ width: `${c.centerPct}%` }} /><div className="bg-[#789fc1]" style={{ width: `${c.rightPct}%` }} /></div>
                 </div>;
               })}
@@ -1158,7 +1174,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
                 const total = wide + center;
                 const wingPct = total ? Math.round(wide / total * 100) : 0;
                 return <div key={side} className="mb-2 last:mb-0">
-                  <div className="flex justify-between text-[9px] text-secondary"><span>{club.short}</span><span>Kanat {wingPct}% · Merkez {100 - wingPct}% <span className="text-muted">({total} hücum)</span></span></div>
+                  <div className="flex justify-between gap-2 text-[9px] text-secondary"><span title={club.name} className="max-w-[40%] truncate">{club.name}</span><span>Kanat {wingPct}% · Merkez {100 - wingPct}% <span className="text-muted">({total} hücum)</span></span></div>
                   <div className="h-2 rounded-full overflow-hidden bg-[#26342b] flex mt-1"><div style={{ width: `${wingPct}%`, background: club.color1 }} /><div style={{ width: `${100 - wingPct}%`, background: club.color2 }} /></div>
                 </div>;
               })}
@@ -1171,18 +1187,28 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
 
           {activeTab === 'table' && <div className="p-3">
             <div className="flex flex-wrap justify-between items-start gap-2 mb-2"><div className="flex-1 min-w-[180px]"><h2 className="text-primary font-black text-sm">Canlı Puan Durumu</h2><p className="text-muted text-[10px]">{fixture.comp === 'lig' ? 'Mevcut skor tabloya geçici olarak uygulanır.' : 'Bu karşılaşma lig puanlarını değiştirmez; güncel lig tablosu gösterilir.'}</p></div><Badge kind="info" className="shrink-0">KAYDEDİLMEDİ</Badge></div>
-            <div className="rounded-xl border border-line overflow-hidden bg-surface">
+            <div role="table" aria-label="Canlı lig tablosu" className="rounded-xl border border-line overflow-hidden bg-surface">
+              <div role="row" className="live-table__row live-table__head">
+                <span role="columnheader" aria-label="Lig sırası">Sıra</span><span role="columnheader">Takım</span>
+                <span role="columnheader" aria-label="Oynanan maç" title="Oynanan maç">Oyn.</span><span role="columnheader" aria-label="Atılan ve yenilen gol" title="Atılan : yenilen gol">A:Y</span>
+                <span role="columnheader" aria-label="Galibiyet, beraberlik, mağlubiyet" title="Galibiyet-beraberlik-mağlubiyet">G-B-M</span><span role="columnheader">Puan</span>
+                <span role="columnheader" aria-label="Sıra değişimi" title="Eski sıraya göre değişim">Δ</span>
+              </div>
               {projectedTable.map((row, index) => {
                 const old = oldPosition.get(row.clubId) ?? index + 1;
                 const movement = old - (index + 1);
                 const club = clubById(row.clubId);
                 const isMatchClub = row.clubId === fixture.homeId || row.clubId === fixture.awayId;
-                return <div key={row.clubId} data-club-id={row.clubId} data-match-club={isMatchClub ? 'true' : undefined} className={`grid grid-cols-[28px_minmax(0,1fr)_30px_30px_30px_32px_38px] gap-1 items-center px-2 py-2 border-b border-line/50 text-[10px] ${isMatchClub ? 'bg-amber/10 font-bold' : ''}`}>
-                  <b className="num text-muted">{index + 1}</b><span className="truncate text-primary">{club.short} <span className="text-muted font-normal">{club.name}</span></span><span className="num text-center text-muted">{row.p}</span><span className="num text-center text-muted">{row.gf}:{row.ga}</span><span className="num text-center text-muted">{row.w}-{row.d}-{row.l}</span><b className="num text-center text-primary">{row.pts}</b><span className={`text-right text-[9px] ${movement > 0 ? 'text-ok' : movement < 0 ? 'text-danger' : 'text-muted'}`}>{movement > 0 ? `▲${movement}` : movement < 0 ? `▼${Math.abs(movement)}` : '—'}</span>
+                return <div key={row.clubId} role="row" aria-label={`${index + 1}. sırada ${club.name}, ${row.p} maç, ${row.gf} atılan ve ${row.ga} yenilen gol, ${row.w} galibiyet ${row.d} beraberlik ${row.l} mağlubiyet, ${row.pts} puan`} data-club-id={row.clubId} data-match-club={isMatchClub ? 'true' : undefined} className={`live-table__row border-b border-line/50 ${isMatchClub ? 'bg-amber/10 font-bold' : ''}`}>
+                  <b role="cell" className="num text-muted">{index + 1}</b>
+                  <span role="cell" title={club.name} className="min-w-0 flex items-center gap-1 text-primary"><Crest club={club} size={16} /><span className="truncate">{club.name}</span></span>
+                  <span role="cell" className="num text-center text-muted">{row.p}</span><span role="cell" className="num text-center text-muted">{row.gf}:{row.ga}</span>
+                  <span role="cell" className="num text-center text-muted">{row.w}-{row.d}-{row.l}</span><b role="cell" className="num text-center text-primary">{row.pts}</b>
+                  <span role="cell" aria-label={movement > 0 ? `${movement} sıra yükseldi` : movement < 0 ? `${Math.abs(movement)} sıra geriledi` : 'Sırası değişmedi'} className={`text-right text-[9px] ${movement > 0 ? 'text-ok' : movement < 0 ? 'text-danger' : 'text-muted'}`}>{movement > 0 ? `▲${movement}` : movement < 0 ? `▼${Math.abs(movement)}` : '—'}</span>
                 </div>;
               })}
             </div>
-            <p className="mt-2 text-[9px] text-muted">Sıra değişimi yalnızca bu ekranda hesaplanır. Maç tamamlanıp sonuç onaylanmadan kariyer tablosuna yazılmaz.</p>
+            <p className="mt-2 text-[9px] text-muted">Oyn.: oynanan maç · A:Y: atılan:yenen gol · G-B-M: galibiyet-beraberlik-mağlubiyet · Δ: eski sıraya göre değişim. Sıra yalnız bu ekranda hesaplanır; maç onaylanmadan kariyer tablosuna yazılmaz.</p>
           </div>}
 
           {activeTab === 'feed' && <div className="h-full min-h-0 p-3"><div className="h-full rounded-xl border border-line bg-surface p-2">{Feed}</div></div>}
@@ -1228,7 +1254,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
       {/* Maç sonu: mevcut rapor ve sonuç akışı */}
       <MatchDrawer open={showTacticPicker} onClose={() => { setShowTacticPicker(false); restorePickerPause(); }} title="Plan Geçişi">
         <div className="m26-in space-y-2">
-          {g.tactics.map((t) => <button key={t.id} onClick={() => { session.queueTactic(mySide, t); setShowTacticPicker(false); setShowTouchline(false); restorePickerPause(); setTick((v) => v + 1); }} className="w-full text-left rounded-xl bg-surface border border-line p-3 min-h-[48px] hover:border-amber/50 transition-colors"><div className="text-primary font-bold text-[13px]">{t.name}</div><div className="text-muted text-[11px] mt-0.5">{t.formation} · {t.plan} · Pres {t.press}</div></button>)}
+          {g.tactics.map((t) => <button key={t.id} onClick={() => { session.queueTactic(mySide, t); setShowTacticPicker(false); setShowTouchline(false); restorePickerPause(); setTick((v) => v + 1); }} className="w-full text-left rounded-xl bg-surface border border-line p-3 min-h-[48px] hover:border-amber/50 transition-colors"><div className="text-primary font-bold text-[13px]">{t.name}</div><div className="text-muted text-[11px] mt-0.5">{t.formation} · {gamePlanLabel(t.plan)} · Pres {TRI_STATE_LABELS[t.press]}</div></button>)}
           <Btn variant="secondary" className="w-full" onClick={() => { setShowTacticPicker(false); restorePickerPause(); }}>Devam Et</Btn>
         </div>
       </MatchDrawer>
@@ -1261,146 +1287,3 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
     </div>
   );
 };
-
-
-const SubPickerFlow: React.FC<{
-  slots: LineupSlot[]; bench: Player[]; subsLeft: number; windowsLeft: number;
-  pending: readonly { outId: string; inId: string }[]; riskIds: ReadonlySet<string>; ruleset?: MatchRuleset;
-  canSubstitute: boolean; unavailableNotice?: string; suggestionsEnabled: boolean; suggestion: SubstitutionDecision | null; playerRows: MatchStats['playerRows'];
-  onConfirm: (outId: string, inId: string) => string | null; onCancel: () => void;
-}> = ({ slots, bench, subsLeft, windowsLeft, pending, riskIds, ruleset, canSubstitute, unavailableNotice, suggestionsEnabled, suggestion, playerRows, onConfirm, onCancel }) => {
-  const [outId, setOutId] = useState<string | null>(null);
-  const [inId, setInId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const reservedOut = new Set(pending.map((request) => request.outId));
-  const reservedIn = new Set(pending.map((request) => request.inId));
-  const rating = (s: LineupSlot) => Math.max(5, Math.min(10, (playerRows[s.player.id]?.rating ?? 6.2) - (s.liveFitness < 40 ? .45 : s.liveFitness < 55 ? .2 : 0) - (s.yellows ? .15 : 0)));
-  const recOut = suggestion && slots.find((slot) => slot.player.id === suggestion.outId && !reservedOut.has(slot.player.id));
-  const recIn = suggestion && bench.find((player) => player.id === suggestion.inId && !reservedIn.has(player.id));
-  const reasons: Record<SubstitutionDecision['reason'], string> = { injury: 'Sakatlık', fitness: 'Kondisyon', card: 'Sarı kart', attack: 'Skor için hücum profili', defence: 'Skoru korumak için savunma profili', quality: 'Takım profili' };
-  const delta = (value: number) => `${value >= 0 ? '+' : ''}${value.toFixed(1)}`;
-  const applySuggestion = () => { if (recOut && recIn) { setOutId(recOut.player.id); setInId(recIn.id); setError(null); } };
-  const validSelection = !!outId && !!inId && !reservedOut.has(outId) && !reservedIn.has(inId);
-  return (
-    <div className="m26-in">
-      <div className="text-[11px] text-muted" data-testid="sub-availability">Kullanılabilir değişiklik hakkı: <b className="text-primary">{subsLeft}</b> · Uygulanmayı bekleyen: <b className="text-primary">{pending.length}</b> · Kalan durak: <b className="text-primary">{windowsLeft}</b>{windowsLeft === 0 && canSubstitute ? ' · Bu anda değişiklik yapılabilir.' : ''}</div>
-      {unavailableNotice && <p role="status" className="mt-2 rounded-lg border border-warn/40 bg-warn/10 p-2 text-[11px] text-primary">{unavailableNotice}</p>}
-      {pending.length > 0 && <div role="status" className="mt-2 rounded-lg border border-info/40 bg-info/10 p-2 text-[11px] text-primary">
-        <b>Sıradaki değişiklikler</b> · Henüz sahaya uygulanmadı; aynı durakta işlenecek.
-        <ul className="mt-1">{pending.map(({ outId: outgoing, inId: incoming }) => <li key={`${outgoing}-${incoming}`}>{slots.find((slot) => slot.player.id === outgoing)?.player.name ?? outgoing} → {bench.find((player) => player.id === incoming)?.name ?? incoming}</li>)}</ul>
-      </div>}
-      {suggestionsEnabled && (suggestion && recOut && recIn ? <button type="button" data-testid="sub-ai-suggestion" data-out-player-id={recOut.player.id} data-in-player-id={recIn.id} onClick={applySuggestion} className="w-full min-h-[48px] mt-2 rounded-xl border border-[#6b7748] bg-[#27331e] text-left px-3 py-2 text-[11px] text-[#f4efcf]">
-        <b>Akıllı öneriyi seç:</b> {recOut.player.name} → {recIn.name}
-        <span className="block mt-1 font-normal">{reasons[suggestion.reason]} · %{Math.round(recOut.liveFitness)} → %{Math.round(substitutionEntryFitness(recIn, riskIds, ruleset))} · {recIn.group === recOut.slotGroup ? 'Doğal mevki' : 'Yan mevki'}. Tahmini takım profili: hücum {delta(suggestion.attackChange)}, savunma {delta(suggestion.defenceChange)}.</span>
-        <span className="block mt-1 font-normal">Bu bir karar desteğidir; değişiklik yalnızca onayla uygulanır.</span>
-      </button> : canSubstitute && <p className="mt-2 text-[11px] text-muted">Şu an belirgin bir uygun öneri yok; oyuncuları kendin seçebilirsin.</p>)}
-      <div className="mt-3">
-        <div className="text-[10px] font-bold text-muted uppercase tracking-wider mb-1.5">Sahada</div>
-        <div className="grid grid-cols-2 gap-1">
-          {slots.filter((s) => !s.sentOff).map((s) => {
-            const reserved = reservedOut.has(s.player.id);
-            return <button type="button" key={s.player.id} data-sub-out-id={s.player.id} aria-pressed={outId === s.player.id} disabled={reserved}
-              aria-label={`${s.player.name}, ${s.slotGroup}, maç notu ${rating(s).toFixed(1)}, kondisyon yüzde ${Math.round(s.liveFitness)}${s.injured ? ', sakat' : ''}${s.yellows ? ', sarı kartlı' : ''}${reserved ? ', değişikliği sırada' : ''}`} onClick={() => { setOutId(s.player.id); setError(null); }}
-              className={`text-left rounded-lg px-2.5 py-2 min-h-[48px] text-[11px] border disabled:opacity-50 ${outId === s.player.id ? 'bg-amber/15 border-amber text-primary font-bold' : 'bg-surface border-line text-primary'}`}>
-              {s.player.name.split(' ').slice(-1)[0]} <span className="text-muted text-[9.5px]">{s.slotGroup} · O{rating(s).toFixed(1)} · %{Math.round(s.liveFitness)} {s.injured ? '· Sakat' : ''} {s.yellows ? '· Sarı kart' : ''} {reserved ? '· Sırada' : ''}</span>
-            </button>;
-          })}
-        </div>
-      </div>
-      <div className="mt-3">
-        <div className="text-[10px] font-bold text-muted uppercase tracking-wider mb-1.5">Yedek</div>
-        <div className="grid grid-cols-2 gap-1">
-          {bench.map((p) => {
-            const reserved = reservedIn.has(p.id);
-            const entryFitness = substitutionEntryFitness(p, riskIds, ruleset);
-            const approvedInjury = p.injuredDays > 0 && riskIds.has(p.id);
-            const riskLimit = approvedInjury && hasMatchFlowV8(ruleset);
-            return <button type="button" key={p.id} data-sub-in-id={p.id} aria-pressed={inId === p.id} disabled={reserved}
-              aria-label={`${p.name}, ${p.group}, genel puan ${p.ratings.gen}, oyuna giriş kondisyonu yüzde ${Math.round(entryFitness)}${approvedInjury ? ', sakatlık riski, iğne onaylı' : ''}${riskLimit ? ', giriş kondisyonu en fazla yüzde 50' : ''}${reserved ? ', değişikliği sırada' : ''}`} onClick={() => { setInId(p.id); setError(null); }}
-              className={`text-left rounded-lg px-2.5 py-2 min-h-[48px] text-[11px] border disabled:opacity-50 ${inId === p.id ? 'bg-info/15 border-info text-primary font-bold' : 'bg-surface border-line text-primary'}`}>
-              {p.name.split(' ').slice(-1)[0]} <span className="text-muted text-[9.5px]">{p.group} · O{p.ratings.gen} · %{Math.round(entryFitness)} {approvedInjury ? '· İğne onaylı' : ''} {reserved ? '· Sırada' : ''}</span>
-            </button>;
-          })}
-        </div>
-        {hasMatchFlowV8(ruleset) && bench.some((player) => player.injuredDays > 0 && riskIds.has(player.id)) && <p className="mt-1 text-[10px] text-warn">İğne onaylı sakat yedek, oyuna en fazla %50 kondisyonla girer.</p>}
-      </div>
-      {error && <p role="alert" className="mt-3 rounded-lg border border-danger/40 bg-danger/10 p-2 text-[11px] text-danger">{error}</p>}
-      <div className="sub-picker__actions">
-        <Btn variant="secondary" onClick={onCancel}>İptal</Btn>
-        <Btn variant="amber" disabled={!validSelection || !canSubstitute} onClick={() => { if (outId && inId) setError(onConfirm(outId, inId)); }}>Onayla</Btn>
-      </div>
-    </div>
-  );
-};
-
-// Dalga 1: kümülatif xG zaman çizelgesi — saf motor şut günlüğünden, SVG/CSS (ek kütüphane yok)
-const XgTimeline: React.FC<{ shots: EngineShot[]; homeColor: string; awayColor: string; homeShort: string; awayShort: string }> = ({ shots, homeColor, awayColor, homeShort, awayShort }) => {
-  const points = buildXgTimeline(shots);
-  const last = points[points.length - 1];
-  const W = 300;
-  const H = 104;
-  const PAD_X = 10;
-  const PAD_TOP = 12;
-  const PAD_BOTTOM = 18;
-  const maxMinute = Math.max(90, last.minute);
-  const maxXg = Math.max(0.5, last.home, last.away);
-  const x = (minute: number) => PAD_X + (minute / maxMinute) * (W - PAD_X * 2);
-  const y = (v: number) => H - PAD_BOTTOM - (v / maxXg) * (H - PAD_TOP - PAD_BOTTOM);
-  const line = (key: 'home' | 'away') => points.map((p) => `${x(p.minute).toFixed(1)},${y(p[key]).toFixed(1)}`).join(' ');
-  const gridVals = [0, 0.5, 1].filter((v) => v <= maxXg + 0.01);
-  return (
-    <div className="rounded-xl border border-line bg-surface p-3">
-      <div className="flex items-center justify-between mb-1.5">
-        <h3 className="text-[11px] text-primary font-bold">Kümülatif xG akışı</h3>
-        <div className="flex items-center gap-2.5 text-[10px] font-bold">
-          <span className="inline-flex items-center gap-1 text-secondary"><i className="w-2.5 h-2.5 rounded-full border border-line" style={{ background: homeColor }} aria-hidden="true" />{homeShort} {last.home.toFixed(2)}</span>
-          <span className="inline-flex items-center gap-1 text-secondary"><i className="w-2.5 h-2.5 rounded-full border border-line" style={{ background: awayColor }} aria-hidden="true" />{awayShort} {last.away.toFixed(2)}</span>
-        </div>
-      </div>
-      {points.length < 2
-        ? <div className="h-[104px] flex items-center justify-center text-muted text-[10.5px]">İlk şuttan sonra çizgi belirir</div>
-        : (
-          <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`Kümülatif xG: ${homeShort} ${last.home.toFixed(2)}, ${awayShort} ${last.away.toFixed(2)}`}>
-            {gridVals.map((v) => (
-              <g key={v}>
-                <line x1={PAD_X} x2={W - PAD_X} y1={y(v)} y2={y(v)} stroke="var(--c-line, #33403a)" strokeWidth="0.6" strokeDasharray="3 3" />
-                <text x={W - PAD_X} y={y(v) - 2} textAnchor="end" fontSize="7" fill="var(--c-muted, #8a968d)">{v}</text>
-              </g>
-            ))}
-            <polyline points={line('home')} fill="none" stroke={homeColor} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-            <polyline points={line('away')} fill="none" stroke={awayColor} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-            {points.slice(1).map((p, i) => (
-              <g key={i}>
-                <circle cx={x(p.minute)} cy={y(p.home)} r="2.2" fill={homeColor} />
-                <circle cx={x(p.minute)} cy={y(p.away)} r="2.2" fill={awayColor} />
-              </g>
-            ))}
-            <text x={PAD_X} y={H - 4} fontSize="7.5" fill="var(--c-muted, #8a968d)">0'</text>
-            <text x={W - PAD_X} y={H - 4} textAnchor="end" fontSize="7.5" fill="var(--c-muted, #8a968d)">{maxMinute}'</text>
-          </svg>
-        )}
-    </div>
-  );
-};
-
-const LiveShotMap: React.FC<{ shots: EngineShot[] }> = ({ shots }) => {
-  const colorFor = (outcome: EngineShot['outcome']) => outcome === 'goal' ? '#f5cf72' : outcome === 'save' ? '#74c8f5' : outcome === 'clearance' ? '#f0e7d0' : outcome === 'woodwork' ? '#fb7185' : '#c3cbc2';
-  const points = shotLogToDemo(shots);
-  return <div className="rounded-xl border border-line bg-surface p-2.5">
-    <div className="flex justify-between text-[9px] text-muted mb-1"><span>ŞUT KONUMU</span><span>{shots.length} şut</span></div>
-    <svg viewBox="0 0 100 100" role="img" aria-label={`Canlı şut haritası, ${shots.length} şut; home üst yarıya, away alt yarıya çizilir.`} className="block w-full max-w-[360px] h-[300px] mx-auto rounded-lg bg-[#245438]">
-      <rect x="4" y="3" width="92" height="94" rx="2" fill="#2a6842" stroke="#e4eadc" strokeWidth=".7" />
-      <line x1="4" y1="50" x2="96" y2="50" stroke="#dce8d9" strokeWidth=".55" />
-      <circle cx="50" cy="50" r="8" fill="none" stroke="#dce8d9" strokeWidth=".55" /><circle cx="50" cy="50" r=".7" fill="#e4eadc" />
-      <rect x="27" y="3" width="46" height="15" fill="none" stroke="#e4eadc" strokeWidth=".55" /><rect x="37" y="3" width="26" height="6" fill="none" stroke="#e4eadc" strokeWidth=".45" />
-      <rect x="27" y="82" width="46" height="15" fill="none" stroke="#e4eadc" strokeWidth=".55" /><rect x="37" y="91" width="26" height="6" fill="none" stroke="#e4eadc" strokeWidth=".45" />
-      {points.map((shot, index) => (
-        <g key={`${shot.minute}-${shot.side}-${index}`}><circle cx={shot.x} cy={shot.y} r={1.65 + Math.min(1.2, shot.xg)} fill={colorFor(shot.outcome)} stroke="#15241a" strokeWidth=".55"><title>{`${shot.minute}′ · ${shot.side === 'home' ? 'Ev sahibi' : 'Deplasman'} · ${shot.outcome} · xG ${shot.xg.toFixed(2)}`}</title></circle></g>
-      ))}
-    </svg>
-    <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 mt-2 text-[9px] text-secondary" aria-label="Şut haritası açıklaması">
-      {([['#f5cf72', 'Gol'], ['#74c8f5', 'Kurtarış'], ['#f0e7d0', 'Çizgiden çıkarılan'], ['#fb7185', 'Direk'], ['#c3cbc2', 'Dışarı / iptal']] as const).map(([color, label]) => <span key={label} className="inline-flex items-center gap-1"><i className="w-2 h-2 rounded-full" style={{ background: color }} />{label}</span>)}
-    </div>
-  </div>;
-};
-

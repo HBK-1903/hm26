@@ -21,6 +21,12 @@ Amacın, kulübünü hem sahada hem de saha dışında geliştirerek hedeflerine
 
 Desteklenen tarayıcılarda, gerekli dosyalar ilk açılışta kaydedildikten sonra çevrimdışı da oynayabilirsin.
 
+## Geliştirici ortamı
+
+- Node.js **22.22.3** (`.nvmrc` ile sabitlenir; `package.json` sınırı `>=22.22.2 <23`).
+- npm **10.9.8** (`packageManager` alanıyla belirtilir).
+- Kurulum ve üretim derlemesi: `npm ci` ardından `npm run build`.
+
 ## Oyundan görüntüler
 
 <table>

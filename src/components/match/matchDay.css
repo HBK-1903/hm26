@@ -119,8 +119,8 @@
 .live-score__brand small i { color:#d9b266; font-style:normal; }
 .live-score__fixture { display:flex; align-items:center; justify-content:center; gap:10px; }
 .live-score__club { display:flex; align-items:center; gap:8px; }
-.live-score__club > span { display:flex; flex-direction:column; gap:2px; }
-.live-score__club b { color:#fff9ea; font:800 .9375rem/1 system-ui,sans-serif; }
+.live-score__club > span { min-width:0; display:flex; flex-direction:column; gap:2px; }
+.live-score__club b { display:block; max-width:clamp(64px, 22vw, 180px); overflow:hidden; color:#fff9ea; font:800 .9375rem/1 system-ui,sans-serif; text-overflow:ellipsis; white-space:nowrap; }
 .live-score__club small { max-width:130px; overflow:hidden; color:#bdc9b9; font:600 .5625rem/1.2 system-ui,sans-serif; text-overflow:ellipsis; white-space:nowrap; }
 .live-score__club--away { text-align:right; }
 .live-score__numbers { flex:none; min-width:72px; color:#fff9eb; font-size:2rem; font-weight:900; line-height:1; letter-spacing:-.09em; text-align:center; }
@@ -194,6 +194,7 @@
 .live-stage__tools button > i { color:#f3cf7d; font-size:.5rem; font-style:normal; }
 .live-pitch-space { flex:1; min-height:0; display:flex; align-items:center; justify-content:center; }
 .live-pitch-frame { position:relative; flex:none; height:min(100%, calc(137.5vw - 33px)); width:auto; max-width:100%; aspect-ratio:8 / 11; overflow:hidden; border:1px solid #78947a; border-radius:15px; box-shadow:0 14px 38px rgba(0,0,0,.34); background:#245438; }
+.live-pitch__team-name { display:block; max-width:clamp(56px, 28vw, 122px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .live-pitch-paused { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(3,15,8,.3); pointer-events:none; }
 .live-pitch-paused span { padding:8px 13px; border:1px solid #e3c584; border-radius:8px; background:#152a1f; color:#fff2cd; font:900 .625rem/1 system-ui,sans-serif; letter-spacing:.1em; }
 /* A stable band height prevents longer text or a new reaction from resizing
@@ -210,6 +211,10 @@
 .live-console__tabs { display:grid; grid-template-columns:repeat(6, minmax(44px, 1fr)); max-width:760px; width:100%; justify-self:end; }
 .live-console__tabs button, .live-console__touchline { min-height:53px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; border:1px solid transparent; border-radius:9px; color:#c7d3c6; font:700 .625rem/1 system-ui,sans-serif; }
 .live-console__tabs button.is-active { background:#2d4434; border-color:#839b70; color:#fff0c2; }
+.live-table__row { display:grid; grid-template-columns:28px minmax(0,1fr) 32px 38px 38px 36px 38px; align-items:center; gap:3px; min-height:36px; padding:6px 8px; font:600 .5625rem/1.25 system-ui,sans-serif; }
+.live-table__row [role="cell"], .live-table__head > span { min-width:0; }
+.live-table__head { min-height:32px; background:#15271f; color:#bdc9b9; font-size:.5rem; font-weight:800; text-align:center; }
+.live-table__head > span:nth-child(2) { text-align:left; }
 .live-console__touchline { width:100%; background:#715a2f; border-color:#d1ae68; color:#fff3cd; }
 .live-console__touchline:disabled { opacity:.5; }
 .live-finish { flex:none; display:flex; align-items:center; justify-content:center; gap:20px; padding:7px max(16px, var(--m26-safe-right)) 7px max(16px, var(--m26-safe-left)); background:#3f341d; border-top:1px solid #947a48; }
@@ -372,3 +377,11 @@
 }
 @media (prefers-reduced-motion: reduce) { .match-drawer__panel { animation:none; } }
 html.m26-rm .match-drawer__panel { animation:none; }
+/* 320 px telefonlarda etiket sütunu metni daraltıyordu; kompakt etiket ve kısa tepki satırı
+   anlatımın ve oyuncu tepkisinin aynı kartta kırpılmadan kalmasını sağlar. */
+@media (max-width:360px) {
+  .live-stage__event { gap:6px; padding:6px 6px 6px 8px; }
+  .live-stage__event > div:first-child { width:44px; }
+  .live-stage__event > div:first-child span { font-size:.4375rem; letter-spacing:0; line-height:1.15; white-space:normal; }
+  .live-stage__event .live-stage__reaction { font-size:.5625rem; line-height:1.25; }
+}

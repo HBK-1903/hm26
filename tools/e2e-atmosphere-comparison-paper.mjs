@@ -76,6 +76,7 @@ try {
   await waitForSave();
   await page.getByTestId('hub-weekly-paper').click();
   const paper = page.getByTestId('weekly-paper');
+  await paper.waitFor();
   check('Ana merkez kısayolu gazeteyi doğrudan açar', await paper.isVisible() && await page.getByRole('button', { name: 'Gazete', exact: true }).getAttribute('aria-pressed') === 'true');
   check('Yeni kariyerde maçsız/transfer olmayan hafta dürüstçe boş', /kayıtlı maç sonucu veya transfer yok/i.test(await paper.innerText()) && /kayıtlı, skoru belli bir maç yok/i.test(await paper.innerText()));
   await screenshot('01-empty-paper-320');
@@ -174,6 +175,7 @@ try {
   await page.getByRole('button', { name: /Devam Et/ }).first().click();
   await page.getByRole('button', { name: 'Anladım' }).first().click({ timeout: 2000 }).catch(() => {});
   await page.getByTestId('hub-weekly-paper').click();
+  await paper.waitFor();
   check('Kayıt yüklenerek gazete internet olmadan açılır', await paper.isVisible() && (await paper.innerText()).includes('Gerçek Transfer'));
   await nav('Kadro').click();
   await page.getByRole('button', { name: 'Karşılaştır', exact: true }).click();

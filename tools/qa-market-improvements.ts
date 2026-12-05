@@ -4,6 +4,7 @@ import { CLUBS } from '../src/data/clubs';
 import { genSquad } from '../src/data/gen';
 import { resolveMarketShortlist, selectClubOpportunities } from '../src/data/marketOpportunities';
 import type { Player } from '../src/types';
+import { MARKET_SOURCES, readSourceBundle } from './qa-source-bundle';
 
 const results: { name: string; pass: boolean; detail: string }[] = [];
 const check = (name: string, pass: boolean, detail: string) => results.push({ name, pass, detail });
@@ -34,7 +35,7 @@ CLUBS.slice(0, 12).forEach((club, index) => { squads[club.id] = genSquad(club, 2
 
 {
   const store = readFileSync(new URL('../src/store/game.tsx', import.meta.url), 'utf8');
-  const market = readFileSync(new URL('../src/screens/Market.tsx', import.meta.url), 'utf8');
+  const market = readSourceBundle(MARKET_SOURCES);
   const types = readFileSync(new URL('../src/types.ts', import.meta.url), 'utf8');
   const hub = readFileSync(new URL('../src/screens/Hub.tsx', import.meta.url), 'utf8');
   const inbox = readFileSync(new URL('../src/screens/Inbox.tsx', import.meta.url), 'utf8');

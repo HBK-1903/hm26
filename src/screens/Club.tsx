@@ -12,6 +12,7 @@ import { academyIntakeExpired, academySigningFeeM, evaluateAcademySigning } from
 import { academyCandidateForOffer } from '../data/wageBalance';
 import { FACILITY_MAINTENANCE_BIN_PER_LEVEL, monthlyClubFinance, startingWageBudgetB } from '../data/clubEconomy';
 import { assessFfp, canAffordCultureCost, clubSeasonTransferTotals, normalizeClubCulture, type CultureChoice } from '../data/culture';
+import { positionLabel } from '../data/positionLabels';
 
 type FacKind = FacilityKind;
 const FAC_META: Record<FacKind, { icon: string; name: string; effect: string }> = {
@@ -314,7 +315,7 @@ export const ClubScreen: React.FC = () => {
                         return (
                           <div key={p.id} data-testid="academy-candidate" data-player-id={p.id} className={`rounded-xl border px-3 py-2.5 ${signed ? 'border-ok/40 bg-ok/5' : passed ? 'border-line opacity-55' : 'border-line bg-surface'}`}>
                             <div className="flex items-center justify-between gap-2 text-[12.5px]">
-                              <span className="text-primary font-semibold truncate">{p.name} <span className="text-muted">({p.age}) · {p.group}</span></span>
+                              <span className="text-primary font-semibold truncate">{p.name} <span className="text-muted">({p.age}) · {positionLabel(p.group)}</span></span>
                               <span className="flex gap-1 shrink-0"><Badge kind="info">GEN {p.ratings.gen}</Badge><Badge kind="ok">POT {p.potential}</Badge></span>
                             </div>
                             <div className="text-secondary text-[12px] mt-1">Potansiyel farkı +{p.potential - p.ratings.gen} · Maaş ₺{p.wage} bin/ay · Kayıt ₺{fee.toFixed(2)}M</div>

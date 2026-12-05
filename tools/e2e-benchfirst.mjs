@@ -1,5 +1,7 @@
 // HM26 E2E — taktik tahtasında 11 yuva ve ilk 11 dışındaki tüm oyuncular tıklanabilir.
 import { chromium } from 'playwright';
+// Playwright'ta isVisible zaman aşımını beklemez; görünürlük için kısa bir bekleme yapılır.
+const visibleWithin = (locator, timeout) => locator.first().waitFor({ state: 'visible', timeout }).then(() => true, () => false);
 const BASE = process.env.HM26_BASE_URL ?? 'http://localhost:4173';
 let failures = 0;
 const ok = (n, c, x = '') => { console.log((c ? '✅ ' : '❌ ') + n + (x ? ` | ${x}` : '')); if (!c) failures++; };
@@ -22,6 +24,8 @@ try {
 
   // G1: 11 saha yuvası — hepsinde click handler (onSlotTap her formaisyonda map bağlı)
   const slots = page.locator('button[aria-label*="değiştir"]:not([aria-label*="Dizilişi"]), button[aria-label^="Yuva"]');
+  // Taktik ekranı tembel yüklenir; yuvalar görünmeden sayım yapılmaz.
+  await slots.first().waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
   const slotCount = await slots.count();
   ok('G1 11/11 saha yuvası tıklanabilir düğme', slotCount === 11, `bulunan=${slotCount}`);
 
@@ -37,7 +41,7 @@ try {
   // G3: yedek önce → kart seçilir, işaret ve ipucu çıkar
   await benchCards.first().click({ force: true });
   const picked = await page.locator('button[data-benchpick="true"]').count();
-  const hintOk = await page.getByText(/için yeşil parlayan bir yuvaya dokun — sahaya girer/).isVisible({ timeout: 3000 }).catch(() => false);
+  const hintOk = await visibleWithin(page.getByText(/için yeşil parlayan bir yuvaya dokun — sahaya girer/), 3000);
   ok('G3 yedeğe dokun → seçim + yuva-parlatma ipucu', picked === 1 && hintOk, `picked=${picked} hint=${hintOk}`);
 
   // G4: bir yuvaya dokun — uyumsuzsa iki-aşamalı onay (tekrar dokun), sonunda Manuel dizilim belirir
@@ -48,7 +52,7 @@ try {
     await slots.nth(6).click({ force: true }); // ikinci dokun = onay
     await page.waitForTimeout(250);
   }
-  const manual = await page.getByText('Manuel dizilim').isVisible({ timeout: 3000 }).catch(() => false);
+  const manual = await visibleWithin(page.getByText('Manuel dizilim'), 3000);
   const pickCleared = (await page.locator('button[data-benchpick="true"]').count()) === 0;
   ok('G4 yuva dokun → yedek sahada (Manuel dizilim), seçim sıfırlandı', manual && pickCleared, `banner=${banner} manuel=${manual} cleared=${pickCleared}`);
 

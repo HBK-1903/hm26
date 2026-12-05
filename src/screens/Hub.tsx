@@ -10,6 +10,7 @@ import { InstallBanner } from '../components/ui/InstallBanner';
 import { opponentScout } from '../engine/scout';
 import { normalizeMyMatches } from '../engine/teamInsights';
 import { TrainingGround } from '../components/TrainingGround';
+import { firstMatchPlan, seasonFocusCards, type FirstMatchStepId } from '../data/careerFocus';
 
 export const Hub: React.FC<{ go: (s: Screen) => void; onOpenWeekly?: () => void }> = ({ go, onOpenWeekly }) => {
   const g = useGame();
@@ -34,6 +35,28 @@ export const Hub: React.FC<{ go: (s: Screen) => void; onOpenWeekly?: () => void 
   const priority = g.inbox.find((m) => m.kind === 'kritik' && !m.read) ?? g.inbox.find((m) => !m.read);
   const tf = g.career.trainingFocus ?? { area: 'Teknik' as const, intensity: 'normal' as const, sinceDay: 1 };
   const tlvl = (g.career.clubFacilities ?? g.myClub.facilities).training;
+  // İlk maç rehberi ve kariyer odak kartları: yalnız mevcut kayıt durumundan türetilir.
+  const firstPlan = firstMatchPlan({ career: g.career, leagueMatchesPlayed: (g.matchReports ?? []).filter((match) => match.comp === 'lig').length });
+  const academy = g.career.academyIntake;
+  const academyOpen = !!academy && academy.candidates.some((c) => !academy.signed.includes(c.id) && !academy.passed.includes(c.id));
+  const academyLeft = academy?.expiresDay !== undefined ? academy.expiresDay - g.career.day : null;
+  const project = g.career.pending?.activeProject ?? null;
+  const focusCards = g.career.jobSearch ? [] : seasonFocusCards({
+    unavailablePlayers: g.mySquad.filter((p) => p.injuredDays > 0 || p.suspendedMatches > 0).length,
+    nextFixtureDaysLeft: next ? daysLeft : null,
+    nextOpponent: opponent?.name ?? null,
+    activeProject: project ? { fromTo: project.fromTo, daysLeft: project.daysLeft } : null,
+    academyDeadlineDaysLeft: academyOpen && academyLeft !== null && academyLeft >= 0 ? academyLeft : null,
+    boardGoal: g.myClub.boardGoal ?? null,
+    rank: g.boardBudgetRequest.rank ?? null,
+    wageRatioPct: wageCapB > 0 ? wageRatioRaw : null,
+  });
+  const openFirstStep = (id: FirstMatchStepId) => {
+    if (id === 'squad') go('squad');
+    else if (id === 'tactics') go('tactics');
+    else setTrainingOpen(true);
+  };
+  const dismissFirstPlan = () => g.setCareer((c) => ({ ...c, onboarding: { ...c.onboarding, dismissed: true } }));
   const recentManaged = normalizeMyMatches(g.matchReports ?? [], g.career.clubId, g.seasonNo).filter((match) => match.comp === 'lig').slice(-5);
 
   const Icon = ({ id, className }: { id: string; className?: string }) => <GameIcon id={id} className={className ?? 'w-4 h-4'} />;
@@ -107,6 +130,45 @@ export const Hub: React.FC<{ go: (s: Screen) => void; onOpenWeekly?: () => void 
             <div className="text-primary text-[14px] mt-1.5 py-1">Zorunlu karar yok — kulüp bugün ritminde. ✓</div>
           )}
         </Card>
+
+        {firstPlan.visible && (
+          <div data-testid="first-match-plan" className="m26-in">
+            <Card accent="var(--c-accent)">
+              <div className="flex items-center justify-between gap-2">
+                <div className="m26-overline">İlk Maç Planı</div>
+                <Badge kind="muted">{firstPlan.doneCount}/{firstPlan.steps.length} tamam</Badge>
+              </div>
+              <p className="text-secondary text-[11.5px] mt-1.5 leading-snug">İlk lig maçından önce üç kısa adım. İstediğin zaman atlayabilirsin.</p>
+              <ol className="mt-2.5 space-y-2">
+                {firstPlan.steps.map((step) => (
+                  <li key={step.id} className="flex items-center gap-2.5">
+                    <span aria-hidden className={`w-5 h-5 shrink-0 rounded-full flex items-center justify-center text-[11px] font-bold ${step.done ? 'bg-ok text-on-accent' : 'border border-line text-muted'}`}>{step.done ? '✓' : ''}</span>
+                    <div className="flex-1 min-w-0">
+                      <div className={`text-[12.5px] font-bold ${step.done ? 'text-muted line-through' : 'text-primary'}`}>{step.label}</div>
+                      <div className="text-muted text-[10.5px] leading-snug">{step.hint}</div>
+                    </div>
+                    {!step.done && <Btn variant="secondary" className="!min-h-[36px] !px-2.5 !text-[11px]" onClick={() => openFirstStep(step.id)}>Aç</Btn>}
+                  </li>
+                ))}
+              </ol>
+              <div className="flex items-center justify-between gap-2 mt-3">
+                <span className="text-muted text-[10.5px] leading-snug">Hazır olunca “Maça kadar” ile olaysız günleri geç.</span>
+                <button type="button" onClick={dismissFirstPlan} className="min-h-[36px] shrink-0 text-[11px] text-muted underline">Rehberi kapat</button>
+              </div>
+            </Card>
+          </div>
+        )}
+
+        {focusCards.length > 0 && (
+          <div data-testid="season-focus" className="grid gap-2 m26-in">
+            {focusCards.map((card) => (
+              <div key={card.id} className={`bg-surface border rounded-card px-3.5 py-2.5 ${card.tone === 'warn' ? 'border-warn/50' : 'border-line'}`}>
+                <div className="text-[10.5px] uppercase tracking-wide font-bold text-muted">{card.title}</div>
+                <p className={`text-[12.5px] leading-snug mt-1 ${card.tone === 'warn' ? 'text-warn' : 'text-primary/95'}`}>{card.body}</p>
+              </div>
+            ))}
+          </div>
+        )}
 
         {/* Dalga 7: PWA kurulum daveti */}
         <InstallBanner />

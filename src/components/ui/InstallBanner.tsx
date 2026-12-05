@@ -44,13 +44,14 @@ export const InstallBanner: React.FC = () => {
 };
 
 // ── Sürüm notu (güncelleme sonrası ilk açılış) ──
-export const VersionNote: React.FC = () => {
+// enabled=false iken (maç, sezon sonu, başka ekran) sürüm notu açılmaz; oyuncu Merkez'e dönünce gösterilir.
+export const VersionNote: React.FC<{ enabled?: boolean }> = ({ enabled = true }) => {
   const [lines, setLines] = useState<string[]>(() => unseenChangelog());
-  if (!lines.length) return null;
+  if (!enabled || !lines.length) return null;
   return (
     <Sheet open onClose={() => { markChangelogSeen(); setLines([]); }} title={`Sürüm ${APP_VERSION} — Yenilikler`}>
       <div className="space-y-2 text-[13px] text-primary/95 leading-snug">
-        {lines.slice(1).map((l, i) => <p key={i}>{l}</p>)}
+        {lines.map((l, i) => <p key={i}>{l}</p>)}
         <p className="text-muted text-[11.5px]">Tam değişiklik günlüğü oyun içi QA-REPORT ekosisteminde korunur.</p>
         <Btn variant="amber" className="w-full" onClick={() => { markChangelogSeen(); setLines([]); }}>Anladım</Btn>
       </div>

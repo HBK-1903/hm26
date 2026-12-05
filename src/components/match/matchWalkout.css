@@ -32,6 +32,7 @@
 .match-walkout__roster ol { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px 10px; margin:0; padding:0 12px 12px; list-style:none; }
 .match-walkout__roster li { min-width:0; color:var(--c-secondary); font:600 .6875rem/1.35 system-ui,sans-serif; overflow-wrap:anywhere; }
 .match-walkout__roster li span { color:var(--c-accent); font-weight:900; }
+.match-walkout__roster li small { display:block; margin-top:2px; color:var(--c-muted); font-size:.5625rem; }
 .match-walkout__roster p, .match-walkout__note { margin:0; color:var(--c-muted); font:500 .6875rem/1.45 system-ui,sans-serif; }
 .match-walkout__roster p { padding:0 12px 12px; }
 .match-broadcast__walkout-card { display:grid; gap:8px; padding:12px; border:1px solid var(--c-line); border-radius:12px; background:var(--c-surface); }

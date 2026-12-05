@@ -1,6 +1,7 @@
 // HM26 Aşama 1 — dünya çekirdeği: 3 lig + kupa + takvim + dünya dönemi/zorluk + otomatik kayıt
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { PlayerInjury, Career, Club, Player, DemoFixture, TableRow, TacticPlan, InboxMsg, LeagueId, IncomingOffer, TransferLogEntry, SellOnClause, MatchArchiveEntry, CultureIssueKind } from '../types';
+import { PlayerInjury, Career, Club, Player, DemoFixture, TableRow, TacticPlan, InboxMsg, LeagueId, IncomingOffer, TransferLogEntry, SellOnClause, MatchArchiveEntry, CultureIssueKind, MatchSuggestionDecision } from '../types';
+import { applyMatchSuggestion, sameFixtureKey } from '../engine/matchSuggestion';
 import { clubById, clubByIdSafe, CLUBS, INTERNATIONAL_CLUBS, LEAGUES } from '../data/clubs';
 import { genSquad, genYouthRegen, genAcademyDay, mulberry32, playerValue } from '../data/gen';
 import { academyCandidateForOffer } from '../data/wageBalance';
@@ -92,7 +93,7 @@ interface SeasonFinaleState {
   awards?: SeasonAwards | null; // Dalga 4: sezon ödül töreni (hesaplanmadan önce sıfırlanan playerStats'ten)
 }
 
-interface PersistedState {
+export interface PersistedState {
   seasonFinale: SeasonFinaleState | null;
   table: Record<LeagueId, TableRow[]>;
   fixtures: DemoFixture[];   // 3 lig
@@ -137,104 +138,9 @@ interface PersistedState {
 }
 
 type CareerTrophy = NonNullable<Career['trophyCabinet']>[number];
-const seasonLabel = (seasonNo: number) => `${2025 + seasonNo}–${String(26 + seasonNo).padStart(2, '0')}`;
-const addCareerTrophy = (trophies: CareerTrophy[], trophy: CareerTrophy): CareerTrophy[] =>
-  trophies.some((row) => row.season === trophy.season && row.type === trophy.type && row.title === trophy.title)
-    ? trophies : [...trophies, trophy];
+import { seasonLabel, addCareerTrophy, hasUnplayedClubFixtureToday, nextCupRoundDay, resolveWorldSquads, incomingWageAllowance, clearPlayerClubContext, resolveNeedleRisk } from './careerRules';
 
-function hasUnplayedClubFixtureToday(s: PersistedState): boolean {
-  const mine = (fixture: { homeId: string; awayId: string }) => fixture.homeId === s.career.clubId || fixture.awayId === s.career.clubId;
-  const fixtures = [...s.fixtures, ...s.friendlies, ...s.cup.fixtures, ...internationalFixtures(s.international.cups)];
-  return fixtures.some((fixture) => !fixture.played && fixture.day === s.career.day && mine(fixture))
-    || (!s.cup.champion && s.cup.rounds.some((round) => round.day <= s.career.day && round.ties.some((tie) => !tie.winner && mine(tie))));
-}
-
-// A draw may be recovered from an older in-progress save after its nominal
-// date. New matches must be in the future: today's AI fixtures were already
-// simulated before the draw. Avoid colliding with the participants' fixtures.
-// Existing rounds and their recorded scores/dates are never rewritten here.
-function nextCupRoundDay(s: PersistedState, nominalDay: number, clubs: string[]): number {
-  let day = Math.max(nominalDay, s.career.day + 1);
-  const participants = new Set(clubs);
-  const fixtures = [...s.fixtures, ...s.friendlies, ...s.cup.fixtures, ...internationalFixtures(s.international.cups)];
-  while (fixtures.some((fixture) => fixture.day === day && (participants.has(fixture.homeId) || participants.has(fixture.awayId)))) day++;
-  return day;
-}
-
-/** Resolve ownership from the current state, including legacy/academy players.
- * One player ID is one world record, even if an older save contains duplicates. */
-function resolveWorldSquads(baseSquads: Record<string, Player[]>, state: PersistedState): Record<string, Player[]> {
-  const merged: Record<string, Player[]> = {};
-  const records = new Map<string, { base: Player; originalClub: string }>();
-  const removed = new Set(state.removedPlayers);
-  const record = (base: Player, originalClub = base.clubId) => {
-    if (base.id && !removed.has(base.id)) records.set(base.id, { base, originalClub });
-  };
-  Object.values(baseSquads).forEach((players) => players.forEach((player) => record(player)));
-  state.extraPlayers.forEach((player) => record(player));
-  // Legacy extraSquads are overrides, not additional copies of seeded players.
-  Object.entries(state.extraSquads).forEach(([clubId, players]) => players.forEach((player) => record(player, clubId)));
-  for (const { base, originalClub } of records.values()) {
-    const patch = state.playerPatch[base.id];
-    let player = patch ? { ...base, ...patch } : base;
-    // JSON omits `injury: undefined`; do not resurrect an old healed diagnosis.
-    if (player.injuredDays <= 0 && player.injury) player = { ...player, injury: undefined };
-    const clubId = state.playerClub[player.id] ?? originalClub;
-    (merged[clubId] ??= []).push({ ...player, clubId });
-  }
-  return merged;
-}
-
-/** The squad must come from the current transaction state, not a rendered
- * closure: multiple actions can happen before React has rendered again. */
-function incomingWageAllowance(state: PersistedState, squad: Player[], releasedWage = 0): number {
-  const club = clubById(state.career.clubId);
-  const baseM = leagueWageBudgetB(club, state.leagueOf[club.id] ?? club.league) / 1000;
-  const cap = Math.round((baseM + (state.budget.wbExtra ?? 0)) * 1000);
-  const payroll = squad.reduce((sum, player) => sum + player.wage, 0);
-  return availableIncomingWage(cap - payroll, releasedWage);
-}
-
-/** These records describe the managed club's relationship with a player,
- * not permanent properties that should follow them to their next club. */
-function clearPlayerClubContext(state: PersistedState, playerIds: Iterable<string>): Partial<PersistedState> {
-  const departed = new Set(playerIds);
-  const promises = state.promises ? { ...state.promises } : undefined;
-  const minuteNoted = state.minuteNoted ? { ...state.minuteNoted } : undefined;
-  for (const id of departed) { if (promises) delete promises[id]; if (minuteNoted) delete minuteNoted[id]; }
-  return {
-    ...(promises ? { promises } : {}),
-    ...(minuteNoted ? { minuteNoted } : {}),
-    ...(state.riskPlayIds ? { riskPlayIds: state.riskPlayIds.filter((id) => !departed.has(id)) } : {}),
-    transferListed: state.transferListed.filter((id) => !departed.has(id)),
-    incomingOffers: state.incomingOffers.map((offer) => departed.has(offer.playerId) && offer.state === 'open' ? { ...offer, state: 'expired' as const } : offer),
-  };
-}
-
-function resolveNeedleRisk(cur: PersistedState, playedIds: string[], worldSeed: number, playerOf: (id: string) => Player | null): { state: PersistedState; aggravated: string[] } {
-  const approved = cur.riskPlayIds ?? [];
-  // A stale approval in an old save is not an injection for a healed player.
-  // playerOf reflects the squad at match start, before the post-match day update.
-  const played = approved.filter((id) => playedIds.includes(id) && (playerOf(id)?.injuredDays ?? 0) > 0);
-  const aggravated: string[] = [];
-  const patch = { ...cur.playerPatch };
-  const newInbox = [...cur.inbox];
-  played.forEach((id, i) => {
-    const result = needleOutcome(worldSeed + cur.career.day * 131 + i * 17);
-    const p = playerOf(id);
-    const prev = patch[id] ?? {};
-    if (result.aggravated) {
-      const nd = (prev.injuredDays ?? p?.injuredDays ?? 0) + result.extraDays;
-      const prevInj = prev.injury ?? p?.injury;
-      patch[id] = { ...prev, injuredDays: nd, injury: prevInj ? { ...prevInj, daysRemaining: nd } : undefined };
-      aggravated.push(id);
-      newInbox.unshift({ id: `risk-${id}-${cur.career.day}`, kind: 'kritik', title: `💉 Nüks: ${prevInj?.name ?? 'Sakatlık'}`, body: `İğneyle oynatma kumarı tutmadı — sakatlık ${result.extraDays} gün uzadı (toplam ~${nd} gün). Sağlık ekibi yoğun bakımda.`, day: cur.career.day, read: false });
-    }
-  });
-  return { state: { ...cur, playerPatch: patch, inbox: newInbox, riskPlayIds: (cur.riskPlayIds ?? []).filter((id) => !approved.includes(id)) }, aggravated };
-}
-
-interface AdvanceResult { blocked: boolean; reason?: string; summary: string[] }
+interface AdvanceResult { blocked: boolean; reason?: string; summary: string[]; /** Bu gün gelen kutusuna eklenen iletilerin kimlikleri (otomatik ilerletmeyi durdurur ve okunmamış bırakılır) */ inboxAddedIds?: string[] }
 
 interface GameState extends PersistedState {
   myClub: Club;
@@ -264,6 +170,8 @@ interface GameActions {
   updateTactic: (idx: number, t: TacticPlan) => void;
   setInbox: (fn: (m: InboxMsg[]) => InboxMsg[]) => void;
   setCareer: (fn: (c: Career) => Career) => void;
+  /** P2.2: bir sonraki maç için rakip önerisi kararı (null = karar yok) */
+  setMatchSuggestion: (decision: MatchSuggestionDecision | null) => void;
   updateMarketShortlist: (playerIds: string[], players: Player[]) => void;
   recordManagerYellow: () => { yellows: number; banned: boolean };
   consumeManagerSuspension: (wasSuspended: boolean) => void;
@@ -1592,15 +1500,19 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
     setSt(next);
     stateRef.current = next;
     setTimeout(() => { void saveNow(); }, 150);
-    return { blocked: false, summary };
+    const priorInboxIds = new Set(s.inbox.map((message) => message.id));
+    const inboxAddedIds = next.inbox.filter((message) => !priorInboxIds.has(message.id)).map((message) => message.id);
+    return { blocked: false, summary, inboxAddedIds };
   }, [allMyFixtures, simulateDayFixtures, buildKnockouts, advanceKnockouts, startNewSeason, saveNow, evolvePlayers, maybeSpawnOffer, squads, baseSquads]);
 
   // ── Hızlı maç sonucu üretici: MatchSession sonucu, post-score müdahalesi olmadan ──
   const buildDemoMatch = useCallback((homeId: string, awayId: string, tacticName: string, tacticIdx?: number): DemoMatchResult => {
     const homeClub0 = clubById(homeId), awayClub0 = clubById(awayId);
     const career = stateRef.current.career;
-    const chosen = (tacticIdx === undefined ? undefined : stateRef.current.tactics[tacticIdx])
+    const basePlan = (tacticIdx === undefined ? undefined : stateRef.current.tactics[tacticIdx])
       ?? stateRef.current.tactics.find((t) => t.name === tacticName) ?? stateRef.current.tactics[0];
+    // P2.2: yalnız kabul edilmiş ve bu maça ait öneri taktiği değiştirir; canlı maçla aynı kural.
+    const chosen = applyMatchSuggestion(basePlan, career.matchSuggestion, { day: career.day, homeId, awayId });
     // The user's plan belongs to their actual side, including on away fixtures.
     const homeTactic = homeId === career.clubId ? chosen : aiDefaultTactic(homeClub0, awayClub0);
     const awayTactic = awayId === career.clubId ? chosen : undefined;
@@ -1671,6 +1583,9 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
         pressH: res.pressWinsH, pressA: res.pressWinsA, wideH: res.wideH, wideA: res.wideA, centralH: res.centralH, centralA: res.centralA,
         // C2: sıkıştırılmış dakikalı olaylar (gol/kart/değişiklik)
         events: compactMatchEvents(res.events ?? []),
+        ...(s.career.matchSuggestion && sameFixtureKey(s.career.matchSuggestion, fx)
+          ? { scoutSuggestion: { accepted: s.career.matchSuggestion.accepted, title: s.career.matchSuggestion.title, changeLabels: s.career.matchSuggestion.changeLabels, cost: s.career.matchSuggestion.cost } }
+          : {}),
       };
       // Fixture IDs repeat in later seasons. Keep older-season reports rather
       // than deleting a real match that happened on the same calendar day.
@@ -1844,6 +1759,9 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
     stateRef.current = next; setSt(next);
     scheduleSave();
   }, [scheduleSave]);
+  const setMatchSuggestion = useCallback((decision: MatchSuggestionDecision | null) => {
+    setCareer((c) => ({ ...c, matchSuggestion: decision ?? undefined }));
+  }, [setCareer]);
 
   const updateMarketShortlist = useCallback((playerIds: string[], players: Player[]) => {
     const s = stateRef.current;
@@ -2507,7 +2425,7 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
     riskPlayIds: st.riskPlayIds ? activeRiskPlayIds(st.riskPlayIds, mySquad) : st.riskPlayIds,
     myClub, myLeague, mySquad, squads, nextFixture, unread,
     effectiveStrength, boardBudgetRequest, careerOpportunities: careerOpportunityOptions, saveNow, saveError, snapshotForBackup, restoreBackup,
-    advanceDay, buildDemoMatch, playLeagueMatch, saveLiveCheckpoint, discardLiveCheckpoint, updateTactic, setInbox, setCareer, updateMarketShortlist, recordManagerYellow, consumeManagerSuspension, setBudget, transferToWageBudget, startFacilityProject, requestBoardBudget, addSquadPlayer, clearSeasonFinale, cancelConflictingDomesticCup,
+    advanceDay, buildDemoMatch, playLeagueMatch, saveLiveCheckpoint, discardLiveCheckpoint, updateTactic, setInbox, setCareer, setMatchSuggestion, updateMarketShortlist, recordManagerYellow, consumeManagerSuspension, setBudget, transferToWageBudget, startFacilityProject, requestBoardBudget, addSquadPlayer, clearSeasonFinale, cancelConflictingDomesticCup,
     setTrainingFocus, signAcademyCandidate, passAcademyCandidate, acceptJob, acceptCareerOpportunity,
     buyPlayer, clinicTreat, setRiskPlay, applyRiskOutcome, setMentor, respondOffer, toggleTransferList, playerOf, clubOfPlayer, quoteRenewal, renewContract,
     loanIn, loanOut, promiseMinutes, minuteState, resolveCultureIssue,

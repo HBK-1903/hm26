@@ -1,5 +1,5 @@
 // HM26 — UI/UX §5.6 Kadro + §5.7 Hızlı/Tam Profil
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Player } from '../types';
 import { useGame } from '../store/game';
 import { Card, Badge, Sheet, Btn, RatingChip, useToast, useFocusTrap } from '../components/ui/kit';
@@ -18,14 +18,19 @@ import { seasonRatings } from '../engine/seasonRatings';
 import { assessContracts, assessSquadNeeds } from '../engine/squadPlanning';
 import { RatingSparkline } from '../components/ui/charts';
 import { COMP_LABEL } from '../data/newsroom';
+import { positionLabel } from '../data/positionLabels';
 
-const G_LABEL: Record<string, string> = { GK: 'Kaleci', CB: 'Stoper', FB: 'Bek', WB: 'Kanat Bek', DM: 'D.O. Saha', CM: 'M. Orta Saha', AM: 'H. Orta Saha', WG: 'Kanat', ST: 'Santrfor' };
 const G_GROUP: Record<string, string> = { GK: 'GK', CB: 'DF', FB: 'DF', WB: 'DF', DM: 'MF', CM: 'MF', AM: 'MF', WG: 'FW', ST: 'FW' };
 
 const FORM_TIER = (f: number) => (f >= 85 ? ['Çok İyi', 'ok'] : f >= 65 ? ['İyi', 'info'] : f >= 50 ? ['Orta', 'warn'] : ['Zayıf', 'danger']) as [string, 'ok' | 'info' | 'warn' | 'danger'];
 
 export const SquadScreen: React.FC<{ goXI: (p: Player) => void; goMarket?: () => void }> = ({ goXI, goMarket }) => { // v0.9.7: zorunlu — 'İlk 11'e Al' her zaman yuva atama akışını başlatır
   const g = useGame();
+  // İlk maç rehberi: kadro ekranı açılınca adım bir kez işaretlenir.
+  useEffect(() => {
+    if (!g.career.onboarding?.squadReviewed) g.setCareer((c) => ({ ...c, onboarding: { ...c.onboarding, squadReviewed: true } }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [filter, setFilter] = useState('all');
   const [sort, setSort] = useState('gen');
   const [search, setSearch] = useState('');
@@ -210,7 +215,7 @@ export const SquadScreen: React.FC<{ goXI: (p: Player) => void; goMarket?: () =>
               <span className="w-[36px] h-[39px] rounded-lg overflow-hidden border border-line/60 bg-elevated shrink-0"><PlayerPortrait player={p} size={36} /></span>
               <span className="flex-1 min-w-0">
                 <span className="text-primary text-[12.5px] font-bold leading-tight truncate block">{p.name}{p.important && <span className="text-amber text-[10px]" title="Önemli oyuncu"> ★</span>}</span>
-                <span className="text-muted text-[10px] leading-tight truncate block mt-0.5">{G_LABEL[p.group]} · {p.age} yaş{p.foreign ? ' · Yabancı' : ''}</span>
+                <span className="text-muted text-[10px] leading-tight truncate block mt-0.5">{positionLabel(p.group)} · {p.age} yaş{p.foreign ? ' · Yabancı' : ''}</span>
                 <span className="block mt-0.5 text-[9.5px] leading-tight">
                   <span className={formCls}>Form: {formTxt}</span>
                   {trend === 'up' && <span className="text-ok font-bold" title="Son maçlarda yükselişte"> ▲</span>}
@@ -246,7 +251,7 @@ export const SquadScreen: React.FC<{ goXI: (p: Player) => void; goMarket?: () =>
               <PlayerPortrait player={quick} size={58} />
               <div className="min-w-0">
                 <div className="text-primary font-display text-lg truncate">{quick.name}</div>
-                <div className="text-secondary text-[12px]">{G_LABEL[quick.group]} · {quick.age} yaş · {clubById(quick.clubId).short}</div>
+                <div className="text-secondary text-[12px]">{positionLabel(quick.group)} · {quick.age} yaş · {clubById(quick.clubId).short}</div>
               </div>
             </div>
             <div className="flex gap-1.5 mt-4">
@@ -323,7 +328,7 @@ export const SquadScreen: React.FC<{ goXI: (p: Player) => void; goMarket?: () =>
             <Btn variant="secondary" className="!px-3" onClick={() => setFull(null)}>←</Btn>
             <div className="flex-1">
               <div className="text-primary font-display text-[17px]">{full.name}</div>
-              <div className="text-muted text-[11px]">{G_LABEL[full.group]} · {full.foreign ? 'Yabancı' : 'Yerli'} · {full.id.split('_')[1]}</div>
+              <div className="text-muted text-[11px]">{positionLabel(full.group)} · {full.foreign ? 'Yabancı' : 'Yerli'} · {full.id.split('_')[1]}</div>
             </div>
             <Crest club={clubById(full.clubId)} size={32} />
           </div>
@@ -362,7 +367,7 @@ export const SquadScreen: React.FC<{ goXI: (p: Player) => void; goMarket?: () =>
               ))}
               <div className="flex gap-2 mt-1">
                 <Badge kind={full.injuredDays ? 'danger' : 'ok'}>{full.injuredDays ? `Sakat: ${full.injury?.name ?? 'Bilinmeyen'} · ${full.injury?.daysRemaining ?? full.injuredDays}g${full.injury?.canPlayWithRisk ? ' · Riskli oynatılabilir' : ''}` : 'Sakatlık yok'}</Badge>
-                <Badge kind="muted">Yakın poz: {full.secondary.map((s) => G_LABEL[s]).join(', ') || '—'}</Badge>
+                <Badge kind="muted">Yakın poz: {full.secondary.map(positionLabel).join(', ') || '—'}</Badge>
               </div>
             </Card>
             {/* v0.9.9 — Sağlık & Rehberlik: Avrupa Kliniği, iğneyle oynatma, ağabeylik */}

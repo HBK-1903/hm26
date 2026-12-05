@@ -14,6 +14,7 @@ import { buildPressProfile } from '../engine/pressProfile';
 import { buildLeagueLuckSnapshot } from '../engine/analytics';
 import { buildWeeklyIssue } from '../data/weeklyPaper';
 import { WeeklyPaper } from '../components/WeeklyPaper';
+import { positionLabel, positionShortLabel } from '../data/positionLabels';
 
 const NEWS_TAG_STYLE: Record<MatchNewsTag, { label: string; cls: string }> = {
   derbi: { label: 'Derbi', cls: 'bg-danger/15 text-danger border-danger/40' },
@@ -41,7 +42,6 @@ const TABS = [
 
 type NewsTab = typeof TABS[number]['v'];
 const STRICTNESS: Record<'lenient' | 'balanced' | 'strict', string> = { lenient: 'Yumuşak', balanced: 'Dengeli', strict: 'Katı' };
-const GROUP_LABEL: Record<string, string> = { GK: 'KL', CB: 'STP', FB: 'BK', WB: 'KB', DM: 'DOS', CM: 'MOS', AM: 'OOS', WG: 'KNT', ST: 'SN' };
 
 export const NewsroomScreen: React.FC<{ initialTab?: 'headlines' | 'weekly' }> = ({ initialTab = 'headlines' }) => {
   const g = useGame();
@@ -221,7 +221,7 @@ export const NewsroomScreen: React.FC<{ initialTab?: 'headlines' | 'weekly' }> =
                 <div className="flex items-center justify-between gap-2"><div><div className="m26-overline">Gün {fromDay}–{g.career.day}</div><div className="font-display text-primary text-[18px] font-bold">Haftanın 11’i</div></div><Badge kind={teamOfWeek.length === 11 ? 'ok' : 'warn'}>{teamOfWeek.length}/11</Badge></div>
                 <div className="mt-3 space-y-1.5">{teamOfWeek.map((player, index) => <div key={player.playerId} className="grid grid-cols-[24px_1fr_auto] gap-2 items-center rounded-lg bg-base px-2.5 py-2">
                   <span className="num text-muted text-[11px]">{String(index + 1).padStart(2, '0')}</span>
-                  <div className="min-w-0"><div className="text-primary text-[12.5px] font-bold truncate">{player.name}</div><div className="text-muted text-[11px]">{GROUP_LABEL[player.group] ?? player.group} · {CLUBS.find((club) => club.id === player.clubId)?.short ?? player.clubId}{player.goals ? ` · ${player.goals} gol` : ''}{player.assists ? ` · ${player.assists} asist` : ''}</div></div>
+                  <div className="min-w-0"><div className="text-primary text-[12.5px] font-bold truncate">{player.name}</div><div className="text-muted text-[11px]"><abbr title={positionLabel(player.group)} aria-label={positionLabel(player.group)}>{positionShortLabel(player.group)}</abbr> · {clubByIdSafe(player.clubId)?.name ?? 'Kulüp'}{player.goals ? ` · ${player.goals} gol` : ''}{player.assists ? ` · ${player.assists} asist` : ''}</div></div>
                   <span className="num text-ok font-black">{player.rating.toFixed(1)}</span>
                 </div>)}</div>
                 <p className="text-muted text-[11px] mt-3 leading-relaxed">Seçim yalnız güncel haftadaki resmî lig maçlarının ayrıntılı motor raporlarına dayanır. AI maçlarında oyuncu puanı üretilmediğinden tahminle doldurulmaz.</p>
@@ -235,7 +235,7 @@ export const NewsroomScreen: React.FC<{ initialTab?: 'headlines' | 'weekly' }> =
             {refereeReports.length === 0 ? <Card className="text-center py-8"><GameIcon id="whistle" className="w-8 h-8 mx-auto text-muted" /><p className="text-primary font-bold mt-3">Hakem raporu bekleniyor</p><p className="text-secondary text-[12px] mt-1">Raporlar yalnızca hakemi ve maç olayları kaydedilmiş ayrıntılı motor maçlarından yayımlanır.</p></Card> : refereeReports.map((report) => (
               <Card key={`${report.seasonNo ?? 'unknown'}-${report.id}`} className="!p-3.5">
                 <div className="flex items-center justify-between gap-2"><div className="flex items-center gap-2"><GameIcon id="whistle" className="w-5 h-5 text-warn" /><div><div className="text-primary font-bold">{report.referee?.label}</div><div className="text-secondary text-[11px]">{STRICTNESS[report.referee!.strictness]} · {report.seasonNo ? `S${report.seasonNo} · ` : ''}Gün {report.day}</div></div></div><Badge kind={report.referee?.strictness === 'strict' ? 'warn' : 'info'}>{report.foulsHome + report.foulsAway} faul</Badge></div>
-                <div className="text-primary text-[13px] mt-3">{CLUBS.find((club) => club.id === report.homeId)?.short ?? report.homeId} {report.hg}–{report.ag} {CLUBS.find((club) => club.id === report.awayId)?.short ?? report.awayId}</div>
+                <div className="text-primary text-[13px] mt-3">{clubByIdSafe(report.homeId)?.name ?? 'Ev sahibi'} {report.hg}–{report.ag} {clubByIdSafe(report.awayId)?.name ?? 'Deplasman'}</div>
                 <div className="text-secondary text-[12px] mt-1">Sarı {report.yellowsHome + report.yellowsAway} · Kırmızı {report.redsHome + report.redsAway} · xG {report.xgHome.toFixed(2)}–{report.xgAway.toFixed(2)}</div>
                 <p className="text-muted text-[11px] mt-2 leading-relaxed">Bu özet, maç kaydındaki hakem profili ve reducer istatistiklerinden derlenmiştir; kart/sonuç yeniden yorumlanmaz.</p>
               </Card>

@@ -6,7 +6,8 @@ import { readFileSync, mkdirSync } from 'node:fs';
 const base = process.env.HM26_BASE_URL || 'http://127.0.0.1:4173';
 const executablePath = process.env.HM26_CHROMIUM;
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/wage-balance-before.json', import.meta.url), 'utf8'));
-const browser = await chromium.launch(executablePath
+// Tek süreçli Chromium, ilk bağlam kapanınca tarayıcıyı da sonlandırabilir; her görünüm kendi tarayıcısını açar.
+const launchBrowser = () => chromium.launch(executablePath
   ? { executablePath, headless: true, args: ['--no-sandbox', '--single-process', '--no-zygote', '--disable-dev-shm-usage'] }
   : { headless: true });
 let passed = 0, failed = 0;
@@ -79,6 +80,7 @@ const openAcademy = async (page) => {
 };
 
 for (const [width, theme] of [[320, 'light'], [390, 'dark']]) {
+  const browser = await launchBrowser();
   const context = await browser.newContext({ viewport: { width, height: 844 }, locale: 'tr', reducedMotion: 'reduce' });
   const page = await context.newPage();
   const errors = [];
@@ -258,8 +260,7 @@ for (const [width, theme] of [[320, 'light'], [390, 'dark']]) {
   } catch (error) {
     failed++; console.error(`❌ ${width}px ${theme} tarayıcı akışı:`, error);
     await screenshot(page, `wage-failure-${width}-${theme}`).catch(() => {});
-  } finally { await context.close(); }
+  } finally { await context.close(); await browser.close(); }
 }
-await browser.close();
 console.log(`\nWAGE-BALANCE-BROWSER: ${passed}/${passed + failed}`);
 if (failed) process.exitCode = 1;

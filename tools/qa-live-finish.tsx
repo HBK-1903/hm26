@@ -211,7 +211,8 @@ function Harness({ done }: { done: (report: string[]) => void }) {
         // Dalga 1: Analiz sekmesi açılınca kümülatif xG grafiği render oluyor mu?
         await clickByText([/Analiz/]);
         await tick(150);
-        log.push(/Kümülatif xG/.test(dom.window.document.body.textContent ?? '')
+        // Grafik başlığı güncel arayüzde "Kümülatif beklenen gol (xG)" (LiveMatchCharts.tsx); eski metin beklentisi güncellendi.
+        log.push(/Kümülatif beklenen gol \(xG\)/.test(dom.window.document.body.textContent ?? '')
           ? '✅ Analiz sekmesinde kümülatif xG grafiği render oldu'
           : '❌ xG grafiği Analiz sekmesinde bulunamadı');
         await clickByText([/Saha/]);

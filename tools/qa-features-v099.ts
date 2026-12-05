@@ -7,6 +7,7 @@ import { autoLineup } from '../src/engine/profiles';
 import { CLINIC_COST_M, clinicRemainingDays, needleOutcome } from '../src/engine/medical';
 import { readFileSync } from 'node:fs';
 import { consumeManagerBan, registerManagerYellow } from '../src/engine/discipline';
+import { MARKET_SOURCES, LIVE_MATCH_SOURCES, readSourceBundle } from './qa-source-bundle';
 
 const out: { name: string; pass: boolean; detail: string }[] = [];
 const ok = (name: string, pass: boolean, detail: string) => out.push({ name, pass, detail });
@@ -111,9 +112,9 @@ const tactic = aiDefaultTactic(home, away, away.strength);
 // Static integration guards: keep store/market UI contracts from silently disappearing.
 {
   const store = readFileSync(new URL('../src/store/game.tsx', import.meta.url), 'utf8');
-  const market = readFileSync(new URL('../src/screens/Market.tsx', import.meta.url), 'utf8');
+  const market = readSourceBundle(MARKET_SOURCES);
   const squadUI = readFileSync(new URL('../src/screens/Squad.tsx', import.meta.url), 'utf8');
-  const live = readFileSync(new URL('../src/screens/LiveMatch.tsx', import.meta.url), 'utf8');
+  const live = readSourceBundle(LIVE_MATCH_SOURCES);
   const pass = /clinicTreat/.test(store) && /CLINIC_COST_M/.test(store) && /setMentor/.test(store) && /playerClub: \{ \.\.\.cur\.playerClub, \[p\.id\]: myId/.test(store) && /aria-label="Takas oyuncusu"/.test(market) && /Sağlık & Rehberlik/.test(squadUI) && /session\.protest\(mySide\)/.test(live) && /recordManagerYellow/.test(store) && /managerSuspendedMatches/.test(store);
   ok('UI/store wiring: clinic, mentor, trade, protest, manager discipline', pass, `clinic=${/clinicTreat/.test(store)} mentor=${/setMentor/.test(store)} swap=${/aria-label="Takas oyuncusu"/.test(market)} protest=${/session\.protest\(mySide\)/.test(live)} managerBan=${/managerSuspendedMatches/.test(store)}`);
 }

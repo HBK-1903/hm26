@@ -48,6 +48,8 @@
 @media (max-height:560px) and (max-width:859px) {
   .cinematic-overlay__header { min-height:48px; }
   .cinematic-layout { grid-template-rows:minmax(100px, 31%) auto minmax(0,1fr); }
+  /* Kısa ekranda altyazı uzun repliklerde kendi içinde kayar; karar listesi için yer kalır. */
+  .cinematic-layout__subtitle { max-height:112px; overflow-y:auto; }
 }
 /* In landscape, stacking scene, subtitle and decisions leaves only a sliver
    for choices. Put the scrollable decisions beside the scene instead. */

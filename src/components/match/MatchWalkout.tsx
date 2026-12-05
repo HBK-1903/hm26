@@ -6,6 +6,7 @@ import { pitchTeamColors } from '../assets/pitchPresentation';
 import { Crest } from '../assets/Crest';
 import { CinematicActionGuard, CinematicLayout, useCinematicCamera, type ActionOrigin } from '../cinematic/Cinematic';
 import { Btn } from '../ui/kit';
+import { positionLabel } from '../../data/positionLabels';
 import { walkoutDuration, walkoutFrame, type WalkoutPlayerFrame } from './walkoutTimeline';
 import './matchWalkout.css';
 
@@ -25,7 +26,7 @@ const WalkoutPlayer: React.FC<{ entry: LineupEntry; kit: WalkoutKit; frame: Walk
   const { x, y, scale, opacity, progress, stride, bounce } = frame;
   return <g data-testid="walkout-player" data-player-id={entry.player.id} data-slot-group={entry.slotGroup} data-kit-color={kit.fill} data-kit-trim={kit.outline}
     data-progress={progress.toFixed(3)} opacity={opacity.toFixed(3)} transform={`translate(${x.toFixed(2)} ${y.toFixed(2)}) scale(${scale.toFixed(3)})`}>
-    <title>{entry.player.name} · {entry.slotGroup}</title>
+    <title>{entry.player.name} · Doğal mevki: {positionLabel(entry.player.group)} · Maç görevi: {positionLabel(entry.slotGroup)}</title>
     <ellipse rx="17" ry="4" fill="#173a2c" opacity=".23" />
     <g transform={`translate(0 ${(-bounce).toFixed(2)})`}>
       <g data-testid="walkout-left-leg" transform={`rotate(${stride.toFixed(2)} -7 -25)`}>
@@ -222,7 +223,7 @@ export const MatchWalkout: React.FC<{
         <button type="button" data-testid="walkout-end" onClick={() => { setPlaying(false); setTime(duration); }}>Son Kare</button>
       </div>
       <details className="match-walkout__roster" data-testid="walkout-roster"><summary>Çıkıştaki oyuncular · {lineup.length}</summary>
-        {lineup.length ? <ol>{lineup.map(({ player, slotGroup }) => <li key={player.id}><span>{slotGroup}</span> {player.name}</li>)}</ol> : <p>Gösterilecek uygun oyuncu bulunmuyor.</p>}
+        {lineup.length ? <ol>{lineup.map(({ player, slotGroup }) => <li key={player.id}><span>Maç görevi: {positionLabel(slotGroup)}</span> · {player.kitNumber ? `#${player.kitNumber} · ` : ''}{player.name}<small>Doğal mevki: {positionLabel(player.group)}</small></li>)}</ol> : <p>Gösterilecek uygun oyuncu bulunmuyor.</p>}
       </details>
       <p className="match-walkout__note">{reduced ? 'Azaltılmış hareket açık; sürgüyle sabit kareleri inceleyebilirsin. ' : ''}Bu sahne yalnızca görseldir; maçı istediğin an sen başlatırsın.</p>
     </div>

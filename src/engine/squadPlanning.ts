@@ -4,17 +4,18 @@ import type { Formation, LeagueId, Player, PositionGroup } from '../types';
 import type { LoanEntry } from '../data/market';
 import { FOREIGN_QUOTA, isFreeClub } from '../data/market';
 import { FORMATION_SLOTS } from './profiles';
+import { positionLabel, tacticalSlotLabel } from '../data/positionLabels';
 
 export type PlanningRole = 'GK' | 'CB' | 'FB' | 'DM' | 'CM' | 'AM' | 'WG' | 'ST';
 const ROLES: { id: PlanningRole; label: string; groups: PositionGroup[] }[] = [
-  { id: 'GK', label: 'Kaleci', groups: ['GK'] },
-  { id: 'CB', label: 'Stoper', groups: ['CB'] },
-  { id: 'FB', label: 'Bek / kanat bek', groups: ['FB', 'WB'] },
-  { id: 'DM', label: 'Defansif orta saha', groups: ['DM'] },
-  { id: 'CM', label: 'Merkez orta saha', groups: ['CM'] },
-  { id: 'AM', label: 'Hücum orta saha', groups: ['AM'] },
-  { id: 'WG', label: 'Kanat', groups: ['WG'] },
-  { id: 'ST', label: 'Santrfor', groups: ['ST'] },
+  { id: 'GK', label: positionLabel('GK'), groups: ['GK'] },
+  { id: 'CB', label: positionLabel('CB'), groups: ['CB'] },
+  { id: 'FB', label: tacticalSlotLabel('FB/WB'), groups: ['FB', 'WB'] },
+  { id: 'DM', label: positionLabel('DM'), groups: ['DM'] },
+  { id: 'CM', label: positionLabel('CM'), groups: ['CM'] },
+  { id: 'AM', label: positionLabel('AM'), groups: ['AM'] },
+  { id: 'WG', label: positionLabel('WG'), groups: ['WG'] },
+  { id: 'ST', label: positionLabel('ST'), groups: ['ST'] },
 ];
 
 export interface SquadNeed {
@@ -81,7 +82,7 @@ export function explainRecommendation(input: {
   const potentialRoom = Number.isFinite(player.potential) && Number.isFinite(player.ratings.gen) ? Math.max(0, player.potential - player.ratings.gen) : 0;
   const reasons: string[] = need
     ? [`${need.label}: ${need.slots} yuva, ${need.available} uygun seçenek (yedek hedefi ${need.target})`]
-    : [`Mevki: ${ROLES.find((row) => row.groups.includes(player.group))?.label ?? player.group} · GEN ${player.ratings.gen}`];
+    : [`Mevki: ${ROLES.find((row) => row.groups.includes(player.group))?.label ?? positionLabel(player.group)} · GEN ${player.ratings.gen}`];
   if (potentialRoom >= 6) reasons.push(`POT−GEN ${potentialRoom}`);
   if (free) reasons.push('Serbest · bonservis yok');
   else if (typeof player.contractYears === 'number' && Number.isFinite(player.contractYears) && player.contractYears <= 1) reasons.push(`Kayıtlı sözleşme: ${player.contractYears} yıl`);

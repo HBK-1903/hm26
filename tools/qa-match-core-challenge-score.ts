@@ -7,6 +7,7 @@ import { aiChallengeResponsiveness, chooseAiTactic, chooseAiTacticDecision } fro
 import { MatchSession } from '../src/engine/session';
 import { buildQuickMatchResult } from '../src/engine/quickMatchResult';
 import { reduceMatchEvents } from '../src/engine/core/statReducer';
+import { LIVE_MATCH_SOURCES, readSourceBundle } from './qa-source-bundle';
 
 const home = CLUBS[0], away = CLUBS[12];
 const baseInput: MatchInput = {
@@ -81,7 +82,7 @@ const check = (name: string, pass: boolean, detail: string) => checks.push({ nam
 {
   const store = readFileSync(new URL('../src/store/game.tsx', import.meta.url), 'utf8');
   const prep = readFileSync(new URL('../src/screens/MatchPrep.tsx', import.meta.url), 'utf8');
-  const live = readFileSync(new URL('../src/screens/LiveMatch.tsx', import.meta.url), 'utf8');
+  const live = readSourceBundle(LIVE_MATCH_SOURCES);
   const simulation = readFileSync(new URL('../src/engine/core/simulation.ts', import.meta.url), 'utf8');
   const start = store.indexOf('const buildDemoMatch =');
   const end = store.indexOf('const playLeagueMatch =', start);

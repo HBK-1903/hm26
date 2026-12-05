@@ -4,6 +4,7 @@ import { CLUBS } from '../src/data/clubs';
 import { genSquad } from '../src/data/gen';
 import { buildHeadlines, buildMatchNews, leaguePulse, refereeReportEntries, selectTeamOfWeek } from '../src/data/newsroom';
 import type { DemoFixture, MatchArchiveEntry, Player, TableRow } from '../src/types';
+import { LIVE_MATCH_SOURCES, readSourceBundle } from './qa-source-bundle';
 
 const results: { name: string; pass: boolean; detail: string }[] = [];
 const check = (name: string, pass: boolean, detail: string) => results.push({ name, pass, detail });
@@ -73,7 +74,7 @@ const report: MatchArchiveEntry = {
 
 {
   const store = readFileSync(new URL('../src/store/game.tsx', import.meta.url), 'utf8');
-  const matchScreen = readFileSync(new URL('../src/screens/LiveMatch.tsx', import.meta.url), 'utf8');
+  const matchScreen = readSourceBundle(LIVE_MATCH_SOURCES);
   const shell = readFileSync(new URL('../src/screens/Shell.tsx', import.meta.url), 'utf8');
   const wired = store.includes('matchReports: (pxAny.matchReports as MatchArchiveEntry[]) ?? []')
     && store.includes('?? res.playerRows') && store.includes('matchReports: [matchReport,')

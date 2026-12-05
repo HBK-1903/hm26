@@ -471,7 +471,8 @@ for (const picker of ['showSubPicker', 'showTacticPicker']) {
     check('Checksum yeniden hesaplanmış ama motoru bozuk yedek mevcut kaydın üzerine yazılamaz', (await durable(page)).checksum === savedB.checksum && await page.getByRole('dialog', { name: 'Yedeği yükle?' }).count() === 0);
     await page.locator('input[type="file"]').setInputFiles({ name: 'canli-yedek.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)) });
     const dialog = page.getByRole('dialog', { name: 'Yedeği yükle?' });
-    await dialog.getByRole('button', { name: 'Evet, Yedeği Yükle' }).click();
+    // Mevcut kariyer bu günden beri indirilmediyse onay düğmesi "Yine de yükle (…)" olur (indirme uyarısı).
+    await dialog.getByRole('button', { name: /Evet, Yedeği Yükle|Yine de yükle/ }).click();
     await page.getByRole('dialog', { name: 'Yedek hazır' }).getByRole('button', { name: 'Yedeği Aç' }).click();
     await page.getByRole('button', { name: /Kayıtlı maça dön/ }).click();
     await page.getByRole('button', { name: 'Maça Devam Et', exact: true }).click();

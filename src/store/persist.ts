@@ -264,9 +264,24 @@ export function exportFileName(clubName: string, day: number): string {
   return `hm26-${safe}-gun${day}.json`;
 }
 
-// Dışa aktarma: masa v1 imzalı JSON dosyası
-export function exportSaveFile(blob: SaveBlob, meta: SaveMeta): Blob {
-  const payload = { format: 'hm26-save', version: SAVE_VERSION, exportedAt: Date.now(), meta, blob };
+/** İçe aktarılacak dosya üst sınırı: gerçek kayıtlar birkaç MB'dır; bunun üstü yanlış dosya kabul edilir. */
+export const MAX_IMPORT_CHARS = 25 * 1024 * 1024;
+
+/** Onay ekranında gösterilen, dosyadan okunan özet bilgi (kayıt verisinin kendisi değildir). */
+export interface BackupFileInfo {
+  clubName: string;
+  managerName: string;
+  day: number;
+  season: string | null;
+  exportedAt: number | null;
+  /** Dışa aktaran derlemenin kimliği; eski dosyalarda yoktur. */
+  appBuild: string | null;
+  schemaVersion: number;
+}
+
+// Dışa aktarma: sürümlü JSON dosyası. buildId, hangi derlemenin dosyayı ürettiğini tanılama için kaydeder.
+export function exportSaveFile(blob: SaveBlob, meta: SaveMeta, buildId?: string): Blob {
+  const payload = { format: 'hm26-save', version: SAVE_VERSION, exportedAt: Date.now(), ...(buildId ? { build: buildId } : {}), meta, blob };
   return new Blob([JSON.stringify(payload)], { type: 'application/json' });
 }
 
@@ -379,7 +394,8 @@ function validImportedBlob(value: unknown): value is SaveBlob {
   return true;
 }
 
-export function parseImportFile(text: string): { blob: SaveBlob } {
+export function parseImportFile(text: string): { blob: SaveBlob; info: BackupFileInfo } {
+  if (text.length > MAX_IMPORT_CHARS) throw new Error('Dosya çok büyük; HM26 kariyer dosyası gibi görünmüyor. Dosya değiştirilmedi.');
   let data: unknown;
   try { data = JSON.parse(text); }
   catch { throw new Error('Dosya okunamadı veya JSON biçimi bozuk.'); }
@@ -390,5 +406,18 @@ export function parseImportFile(text: string): { blob: SaveBlob } {
     throw new Error(`Sürüm uyumsuz: dosya v${String(data.version)}, uygulama v${SAVE_VERSION}. Güncelleyin.`);
   }
   if (!validImportedBlob(data.blob)) throw new Error('Yedek dosyası eksik veya bozuk; mevcut kariyer değiştirilmedi.');
-  return { blob: migrateBlob(data.blob) };
+  const blob = migrateBlob(data.blob);
+  const meta = isRecord(data.meta) ? data.meta : {};
+  const clubName = typeof meta.clubName === 'string' && meta.clubName.trim() ? meta.clubName.trim() : (clubByIdSafe(blob.career.clubId)?.name ?? 'Kulüp');
+  const managerName = typeof meta.managerName === 'string' && meta.managerName.trim() ? meta.managerName.trim() : blob.career.manager.name;
+  const info: BackupFileInfo = {
+    clubName,
+    managerName,
+    day: blob.career.day,
+    season: recordedSeasonLabel(blob) ?? (typeof meta.season === 'string' ? meta.season : null),
+    exportedAt: isFiniteNumber(data.exportedAt) ? data.exportedAt : null,
+    appBuild: typeof data.build === 'string' && data.build.length > 0 ? data.build : null,
+    schemaVersion: data.version as number,
+  };
+  return { blob, info };
 }

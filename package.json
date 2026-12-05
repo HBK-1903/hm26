@@ -3,6 +3,10 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "packageManager": "npm@10.9.8",
+  "engines": {
+    "node": ">=22.22.2 <23"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node tools/inject-sw-manifest.mjs",
@@ -10,7 +14,9 @@
     "qa:features": "tsx tools/qa-features-v099.ts",
     "qa:save-meta": "tsx tools/qa-save-metadata.ts",
     "qa:save-integrity": "node --import tsx --loader ./tools/qa-live-loader.mjs tools/qa-save-integrity.tsx",
+    "qa:backup-file": "tsx tools/qa-backup-file.ts",
     "qa:save-integrity:browser": "node tools/e2e-save-integrity.mjs",
+    "qa:backup-file:browser": "node tools/e2e-backup-file.mjs",
     "qa:career-continuity": "node --import tsx --loader ./tools/qa-live-loader.mjs tools/qa-career-continuity.tsx",
     "qa:club-continuity": "node --import tsx --loader ./tools/qa-live-loader.mjs tools/qa-club-continuity.tsx",
     "qa:club-career-planning:browser": "node tools/e2e-club-career-planning.mjs",

@@ -190,11 +190,16 @@ export const CHANGELOG: { v: string; lines: string[] }[] = [
 ];
 
 const KEY = 'm26-seen-version';
+/**
+ * Oyuncuya yalnızca güncel sürümün notlarını gösterir. Hiç sürüm kaydı yoksa (ilk kurulum veya temiz
+ * depolama) eski sürüm listesi açılmaz; sürüm sessizce görüldü sayılır. Yeni sürüm için bir kez gösterilir.
+ */
 export const unseenChangelog = (): string[] => {
   try {
     const seen = localStorage.getItem(KEY);
     if (seen === APP_VERSION) return [];
-    return CHANGELOG.map((c) => `${c.v}: ${c.lines[0]}`).concat(CHANGELOG[0].lines);
+    if (seen === null) { markChangelogSeen(); return []; }
+    return CHANGELOG[0].lines;
   } catch { return []; }
 };
 export const markChangelogSeen = () => { try { localStorage.setItem(KEY, APP_VERSION); } catch {} };

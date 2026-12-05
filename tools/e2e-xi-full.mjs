@@ -1,5 +1,7 @@
 // HM26 E2E — v0.9.7: tam profil "İlk 11'e Al" her durumda yuva-atama akışı + yuva dokunma hedefleri ≥44×44
 import { chromium } from 'playwright';
+// Playwright'ta isVisible zaman aşımını beklemez; görünürlük için kısa bir bekleme yapılır.
+const visibleWithin = (locator, timeout) => locator.first().waitFor({ state: 'visible', timeout }).then(() => true, () => false);
 const BASE = process.env.HM26_BASE_URL ?? 'http://localhost:4173';
 let failures = 0;
 const ok = (n, c, x = '') => { console.log((c ? '✅ ' : '❌ ') + n + (x ? ` | ${x}` : '')); if (!c) failures++; };
@@ -22,18 +24,20 @@ try {
   await page.getByRole('button', { name: /^Kadro$/ }).first().click({ force: true, timeout: 6000 });
   await page.locator('button').filter({ hasText: /yaş/ }).first().click({ force: true, timeout: 6000 });
   await page.getByRole('button', { name: /Tam Profili Aç/ }).first().click({ force: true, timeout: 6000 });
-  ok('T1 tam profil açık (Kariyer Dökümü kartı görünür)', await page.getByText(/Kariyer Dökümü/).isVisible({ timeout: 4000 }).catch(() => false));
+  ok('T1 tam profil açık (Kariyer Dökümü kartı görünür)', await visibleWithin(page.getByText(/Kariyer Dökümü/), 4000));
   await page.getByRole('button', { name: /^İlk 11'e Al$/ }).last().click({ force: true, timeout: 6000 });
 
   // T2: akış başladı mı? Taktik ekranı + pendingXI şeridi + yeşil parlatma
-  const banner = await page.getByText(/Sahaya al:/).isVisible({ timeout: 5000 }).catch(() => false);
+  // Taktik ekranı tembel yüklenir; şerit görünene kadar bekle (isVisible beklemez).
+  await page.getByText(/Sahaya al:/).first().waitFor({ state: 'visible', timeout: 10000 }).catch(() => {});
+  const banner = await page.getByText(/Sahaya al:/).isVisible().catch(() => false);
   const glow = await page.locator('button[data-compat="1"]').count(); // data-compat: tarayıcı style normalizasyonundan bağımsız kararlı işaret
   ok('T2 tam profil düğmesi → yuva atama akışı başladı (şerit + uyumlu yuva parlatması)', banner && glow > 0, `şerit=${banner} yeşilYuvalar=${glow}`);
 
   // T3: uyumlu yuvaya dokun → dizilim güncellenir
   await page.locator('button[data-compat="1"]').first().click({ force: true });
   await page.waitForTimeout(300);
-  ok('T3 yuvaya dokun → dizilim güncellendi (Manuel dizilim)', await page.getByText('Manuel dizilim').isVisible({ timeout: 4000 }).catch(() => false));
+  ok('T3 yuvaya dokun → dizilim güncellendi (Manuel dizilim)', await visibleWithin(page.getByText('Manuel dizilim'), 4000));
 
   // T4: 11 yuva düğmesinin dokunma hedefi ≥44×44 (görünür daire 24–29px kalabilir)
   const sizes = await page.locator('button[aria-label*="değiştir"]:not([aria-label*="Dizilişi"]), button[aria-label^="Yuva"]').evaluateAll(

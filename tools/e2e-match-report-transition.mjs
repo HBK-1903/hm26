@@ -166,7 +166,8 @@ try {
               // Exercise the actual hub/sheet under the second touch rather than a
               // still-disabled report. If the save is slow, report its true timing.
               await waitForHub(page);
-              if (label === daySave) await page.getByRole('dialog', { name: 'Gün Sonu Özeti' }).waitFor();
+              // Rutin maç günü Gün Sonu Özeti açmaz (P1.1); gün sonucu kısa bildirimle görünür.
+              if (label === daySave) await page.getByRole('status').filter({ hasText: 'Gün ilerledi' }).waitFor();
               const elapsed = await page.evaluate((at) => performance.now() - at, first.time);
               if (elapsed < delay) await page.waitForTimeout(delay - elapsed);
             }
@@ -206,7 +207,7 @@ try {
               throw new Error(`Geçersiz dokunuş zamanlaması veya sonuç durumu: ${JSON.stringify(detail)}`);
             }
             check(`${label}, ${delay} ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur`,
-              state.hash === '#hub' && state.reports === before.reports + 1 && state.day === expectedDay && !state.checkpoint && summaryVisible === (label === daySave),
+              state.hash === '#hub' && state.reports === before.reports + 1 && state.day === expectedDay && !state.checkpoint && summaryVisible === false,
               JSON.stringify({ state, summaryVisible, elapsed, second }));
             if (delay) check(`${label}, ${delay} ms: ikinci dokunuş yeni ekranda yakalanır`,
               !!second && second.hash === '#hub' && second.prevented && elapsed >= 0 && elapsed < 600,
@@ -319,7 +320,10 @@ try {
       const { button } = await readyButton(page, label); await clearEvents(page);
       const freshKey = label === daySave ? 'Space' : 'Enter';
       await button.focus(); await page.keyboard.press(freshKey); await waitForHub(page);
-      const target = label === daySave ? page.getByRole('dialog', { name: 'Gün Sonu Özeti' }).getByRole('button', { name: 'Tamam', exact: true }) : page.getByRole('button', { name: 'Kadro', exact: true });
+      // Olaysız gün modal açmaz (P1.1): özet varsa onun Tamam düğmesi, yoksa ana ekranın düğmesi korunur.
+      const summaryOk = page.getByRole('dialog', { name: 'Gün Sonu Özeti' }).getByRole('button', { name: 'Tamam', exact: true });
+      const hasSummary = label === daySave && await summaryOk.waitFor({ state: 'visible', timeout: 1500 }).then(() => true, () => false);
+      const target = hasSummary ? summaryOk : page.getByRole('button', { name: 'Kadro', exact: true });
       await target.focus();
       const heldBlocked = await target.evaluate((node) => ['Enter', ' '].every((key) => {
         const event = new KeyboardEvent('keydown', { key, repeat: true, bubbles: true, cancelable: true });
@@ -327,11 +331,11 @@ try {
       }));
       const beforeFresh = await current(page);
       await page.keyboard.press(freshKey);
-      if (label === daySave) await page.getByRole('dialog', { name: 'Gün Sonu Özeti' }).waitFor({ state: 'hidden' });
+      if (hasSummary) await page.getByRole('dialog', { name: 'Gün Sonu Özeti' }).waitFor({ state: 'hidden' });
       else await page.waitForFunction(() => location.hash === '#squad');
       const state = await current(page), log = await events(page);
       const expectedDay = before.day + (label === daySave ? 1 : 0);
-      check(`${label}: basılı Enter/Boşluk engellenir, yeni tuş gecikmeden çalışır`, heldBlocked && beforeFresh.hash === '#hub' && state.day === expectedDay && state.reports === before.reports + 1 && (label === daySave ? state.hash === '#hub' : state.hash === '#squad') && log[0]?.detail === 0 && errors.length === 0, JSON.stringify({ heldBlocked, freshKey, state, log, errors }));
+      check(`${label}: basılı Enter/Boşluk engellenir, yeni tuş gecikmeden çalışır`, heldBlocked && beforeFresh.hash === '#hub' && state.day === expectedDay && state.reports === before.reports + 1 && (hasSummary ? state.hash === '#hub' : state.hash === '#squad') && log[0]?.detail === 0 && errors.length === 0, JSON.stringify({ heldBlocked, freshKey, state, log, errors }));
     } catch (error) { failed++; console.error(`❌ Klavye (${label}): ${error?.stack ?? error}`); }
     finally { await fixture?.context.close(); }
   }

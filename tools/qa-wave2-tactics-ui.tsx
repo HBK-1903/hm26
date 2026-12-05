@@ -58,12 +58,16 @@ ok('Kondisyon tonları geçerli kümeden', Array.from(fitBadges).every((el) => [
 ok('Rozetlerde yıldızlı reyting var', (dom.window.document.body.textContent?.match(/★/g) ?? []).length >= 11);
 
 // 4) 2-dokunuş: bir saha yuvasına dokun → uyumlu yedekler yeşil çerçeve, uyumsuzlar soluk
-// Saha yuvalarının aria-label'ı mevki kodu + kondisyon içerir; başlıktaki "Dizilişi değiştir" bunu taşımaz.
+// Erişilebilir ad hem doğal mevkiyi hem atanmış maç yuvasını açıkça içerir.
+const positionNames = ['Kaleci', 'Stoper', 'Bek', 'Kanat bek', 'Ön libero', 'Merkez orta saha', 'Ofansif orta saha', 'Kanat', 'Santrfor'];
 const slotButtons = (Array.from(dom.window.document.querySelectorAll('button')) as HTMLButtonElement[])
-  .filter((b) => /\((KL|STP|BK|KB|DOS|MO|OOS|KNT|SN) \d+★, kondisyon/.test(b.getAttribute('aria-label') ?? ''));
-ok('Sahada 11 dokunulabilir oyuncu yuvası', slotButtons.length === 11, `adet=${slotButtons.length}`);
-// İlk GK dışı yuva (FB/WB grubundaki ilk buton)
-const target = slotButtons.find((b) => !b.getAttribute('aria-label')?.includes('(KL '))!;
+  .filter((button) => {
+    const label = button.getAttribute('aria-label') ?? '';
+    return positionNames.some((name) => label.includes(`Doğal mevki: ${name} · Maç yuvası:`)) && /· \d+ genel, kondisyon %\d+ değiştir(?: — mevki uyumsuzluğu)?$/.test(label);
+  });
+ok('Sahada 11 dokunulabilir oyuncu yuvası, doğal mevki ve maç yuvası ayrıdır', slotButtons.length === 11, `adet=${slotButtons.length}`);
+// İlk kaleci dışı saha yuvası (FB/WB grubundaki ilk buton)
+const target = slotButtons.find((button) => !button.getAttribute('aria-label')?.includes('Maç yuvası: Kaleci'))!;
 await act(async () => { target.click(); });
 await act(async () => { await new Promise((r) => setTimeout(r, 40)); });
 const compatCards = Array.from(dom.window.document.querySelectorAll('[data-bench-compat="1"]')) as HTMLElement[];

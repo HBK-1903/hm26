@@ -1,7 +1,9 @@
 // HM26 — v0.9.9 E2E: piyasa filtreleri + taktik GEN rozeti + canlı akış onarımı
 // Önkoşul: vite preview :4173. Çalıştır: node tools/e2e-v099.mjs
 import { chromium } from 'playwright';
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.HM26_CHROMIUM
+  ? { executablePath: process.env.HM26_CHROMIUM, headless: true, args: ['--no-sandbox', '--single-process', '--no-zygote', '--disable-dev-shm-usage'] }
+  : { headless: true });
 const width = Number(process.env.HM26_VIEWPORT_WIDTH ?? 390);
 const page = await browser.newPage({ viewport: { width, height: width <= 320 ? 720 : 844 }, locale: 'tr' });
 const pageErrors = [];
@@ -64,16 +66,23 @@ await tap(page.getByRole('button', { name: 'Oyuncu Ara' }));
 await page.waitForTimeout(500);
 const allCount = await page.locator('article').count();
 // Değer Seg: 3M+ seç
-await tap(page.getByRole('button', { name: '₺3M+' }));
+// Değer aralığı: en çok ₺M giriş alanı ile üst sınır (daraltmayı gerçekten gösteren eşik)
+const maxInput = page.locator('input[aria-label="En yüksek piyasa değeri ₺M"]');
+const valuesBefore = await page.locator('article').evaluateAll((els) => els.map((e) => +(e.getAttribute('data-market-value') ?? '0')));
+const cap = valuesBefore.length ? [...valuesBefore].sort((a, b) => a - b)[Math.floor(valuesBefore.length / 2)] : 0;
+await maxInput.fill(String(cap));
 await page.waitForTimeout(400);
 const hiCount = await page.locator('article').count();
-// Serbest filtresi: tüm satırlar Bedelsiz / Bosman olmalı
-await tap(page.getByRole('button', { name: 'Değer: Tümü' }));
+const hiMinOk = await page.locator('article').evaluateAll((els, c) => els.every((e) => +(e.getAttribute('data-market-value') ?? '0') <= c + 0.001), cap);
+await maxInput.fill('');
+await page.waitForTimeout(200);
+// Serbest filtresi: tüm satırlar Bedelsiz / Bosman olmalı (değer aralığını temizle)
 await tap(page.locator('button[data-filter="free"]'));
 await page.waitForTimeout(400);
 const freeCards = await page.locator('article').allTextContents();
 const allFree = freeCards.length > 0 && freeCards.every((t) => /Bedelsiz/.test(t));
-ok('B1 Ara: değer filtresi listeyi daraltıyor', hiCount >= 1 && hiCount <= allCount, `tum=${allCount} 3M+=${hiCount}`);
+// Liste sabit aday sayısıdır (24); filtre sayıyı değil, kartların değerlerini sınırlar.
+ok('B1 Ara: değer filtresi üst sınırın üstündeki kartları çıkarıyor', valuesBefore.some((v) => v > cap) && hiCount >= 1 && hiMinOk, `onceki-ustu=${valuesBefore.filter((v) => v > cap).length} ust<=${cap}M kart=${hiCount} hepsi<=ust=${hiMinOk}`);
 ok('B2 Ara: "Serbest / Bosman" filtresi yalnız bedelsiz kart bırakıyor', allFree, `serbest-kart=${freeCards.length}`);
 // Bütçe filtresi ara sekmesinde de görünür
 ok('B3 Ara: "Değeri ≤ bütçe" düğmesi sekmede mevcut', await page.locator('button[data-filter="budget"]').count() === 1);

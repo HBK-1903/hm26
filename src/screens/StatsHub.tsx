@@ -13,6 +13,7 @@ import { MatchHighlights } from '../components/match/MatchHighlights';
 import { archivedHighlightEvents } from '../engine/highlights';
 import { seasonRatings } from '../engine/seasonRatings';
 import { COMP_LABEL } from '../data/newsroom';
+import { positionLabel } from '../data/positionLabels';
 import { buildXptsTable, buildLeagueXptsTable, buildFairPlayTable, goalkeeperSaveRate, buildRefereeProfile } from '../engine/analytics';
 import { normalizeMyMatches, teamSplit, formStrip, goalBuckets, perMatch, xgTrend, xgVerdict, seasonMatchStats, cardDisciplineByPosition, type TeamSplitRow } from '../engine/teamInsights';
 import { goalMinuteProfile, firstGoalProfile, injuryTally, varStats } from '../engine/matchEvents';
@@ -425,7 +426,7 @@ export const StatsHub: React.FC = () => {
                       <div className="space-y-1">
                         {discipline.map((d) => (
                           <div key={d.posGroup} className="flex items-center gap-2 text-[11.5px]" data-discipline-row={d.posGroup}>
-                            <span className="w-14 shrink-0 font-bold text-secondary">{d.posGroup}</span>
+                            <span className="w-28 shrink-0 font-bold text-secondary">{positionLabel(d.posGroup)}</span>
                             <div className="flex-1 h-2.5 rounded-full bg-base overflow-hidden">
                               <div className="h-full bg-warn/80" style={{ width: `${Math.min(100, (d.yellows + d.reds * 3) * 12)}%` }} />
                             </div>
