@@ -1,4 +1,5 @@
-// HM26 — Derleme kimliği: sürüm numarası + build sırasında alınan kaynak kodu kimliği (git kısa karması ve tarih).
+// HM26 — Derleme kimliği: sürüm numarası + build sırasında alınan kaynak kodu kimliği (git kısa karması).
+// Tarih bilerek yok: derleme ortamının saati güvenilir değil.
 // Vite `define` ile enjekte edilir (vite.config.ts). Test/araç ortamında tanımsızsa yedek değer kullanılır.
 import { APP_VERSION } from './version';
 

@@ -1811,3 +1811,25 @@ Kullanıcı seçimi: bulut yedekleme yapılmadı; yalnızca mevcut dosya dışa/
 
 - **P1.4 — Store ve büyük ekranların bölünmesi.** `src/store/game.tsx` (2.517 satır), `LiveMatch.tsx` (1.406) ve `Market.tsx`'in Tur 98'de bölünmesi dışında kalan kısımları büyük bir refactor. Bu tur yalnızca test ve davranış düzeltmeleri yaptı; ek bölme kararı hâlâ kullanıcıdan bekleniyor.
 - Açık riskler (değişmedi): otomatik ilerletme effect'inin `g` bağımlılığı ve `markDayRead` riski incelenmedi; Phaser chunk ~1,48 MB; tavan aşımı kartı tarayıcıda gösterilmedi; fiziksel cihaz (iOS/Android) ve gerçek uçak modu doğrulanmadı.
+
+## Tur 100 — P1.5: sürüm ve derleme kimliğinin görünürlüğü
+
+### Mevcut durum (kod incelemesi)
+- Vite `define` ile derleme kimliği (`git rev-parse --short=7 HEAD`, değişiklik varsa `+değişiklik`) ve `src/buildInfo.ts` zaten vardı.
+- Ayarlar › Tanılama: sürüm, derleme kimliği, kayıt şeması, aktif önbellek (SW cache adı) ve "Tanılama bilgisini kopyala" düğmesi mevcuttu.
+- Eksik kalanlar: Yedekleme ekranı derlemeyi göstermiyordu (dışa aktarılan dosya zaten `build` alanını taşıyor); raporun istediği derleme zamanı yoktu.
+
+### Yapılan
+- `src/screens/Placeholder.tsx` Yedekleme kartına "Bu sürüm: derleme … · kayıt şeması …" satırı eklendi (`data-testid="backup-build"`).
+- `tools/e2e-first-career-flow.mjs`: Yedekleme ekranında derleme kimliğinin Ayarlar ile aynı olduğu kontrol edildi (18/18).
+
+### Derleme zamanı neden eklenmedi
+- Denendi: `git log -1 --format=%cI` ile kaynak tarihi. Ekranda `2026-12-05` çıktı; oturumun tarihi ise 2026-10-27. Derleme ortamının saati (ve commit zamanı) güvenilir değil; `date -u` de 2026-12-07 veriyor. Yanlış tarihi göstermemek için özellik geri alındı. Kod yorumundaki "makine saati güvenilir değil" gerekçesi bu gözlemle doğrulandı.
+- Sonuç: Kullanıcıya yalnızca kısa commit karması ve sürüm gösterilir. Tarih istenirse, derleme saati doğrulanmış bir CI ortamında `HM26_BUILD_ID` ile verilebilir.
+
+### Doğrulama
+- `tools/qa-first-career-flow.ts`: 44/44. `npx tsc --noEmit`: 0. `npm run build`: 0.
+- `tools/e2e-first-career-flow.mjs`: 18/18. `tools/e2e-backup-file.mjs`: 10/10. `npm run qa:sw-manifest`: 0.
+
+### Kapsam dışı
+- Raporun "canlı footer" notu: uygulamada footer bulunmuyor; sürüm Ayarlar/Tanılama ve sürüm notu sayfasında görünüyor. Footer eklenmedi.

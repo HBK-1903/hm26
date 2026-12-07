@@ -316,6 +316,7 @@ export const PlaceholderScreen: React.FC<{ id: 'careerProfile' | 'settings' | 'b
         <div className="text-primary text-[13px] font-bold">Dışa / İçe Aktarma</div>
         <p className="text-secondary text-[12px] mt-1.5 leading-snug">Tek dosya — kulüp adı ve gün etiketli JSON. İçe aktarımda dosya doğrulanır, sürüm uyumsuzsa reddedilir.</p>
         <p className="text-secondary text-[12px] mt-2 leading-snug">iPhone’da Safari ile Ana Ekran’a eklenen oyun ayrı kayıtlar kullanabilir. Geçişten önce kariyerini dışa aktar; diğer ortamda dosyayı içe aktar. Simge eklemek kariyeri otomatik taşımaz.</p>
+        <p className="text-muted text-[11px] mt-2 leading-snug" data-testid="backup-build">Bu sürüm: derleme {BUILD_ID} · kayıt şeması {SAVE_VERSION}. Dışa aktarılan dosya bu bilgiyi taşır.</p>
         <div className="grid grid-cols-2 gap-2 mt-3">
           <Btn variant="amber" disabled={backupBusy} className="!text-[12.5px]" onClick={() => void backupExport()}>Dışa Aktar</Btn>
           <Btn variant="secondary" disabled={backupBusy} className="!text-[12.5px]" onClick={() => backupInputRef.current?.click()}>İçe Aktar</Btn>

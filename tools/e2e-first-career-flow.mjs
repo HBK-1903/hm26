@@ -90,6 +90,11 @@ try {
   check('Sürüm notları Ayarlar\'da isteğe bağlı olarak açılabiliyor', (await page.getByText('Tüm sürüm notlarını göster').count()) === 1);
   check('Kopyala düğmesi tanılama bilgisini taşıyor', (await page.getByRole('button', { name: 'Tanılama bilgisini kopyala' }).count()) === 1);
   check('Kayıt şeması ve önbellek satırları görünür', (await page.getByTestId('save-schema').count()) === 1 && (await page.getByTestId('sw-cache').count()) === 1);
+  // Yedekleme ekranı, dışa aktarılan dosyanın hangi derlemeyle yazıldığını gösterir.
+  await page.getByRole('navigation', { name: 'Ana gezinme' }).getByRole('button', { name: 'Daha', exact: true }).click();
+  await page.getByRole('button', { name: /^Yedekleme/ }).click();
+  const backupBuild = (await page.getByTestId('backup-build').textContent())?.trim() ?? '';
+  check('Yedekleme ekranı derleme ve kayıt şeması bilgisini gösterir', backupBuild.includes(`derleme ${buildId}`) && backupBuild.includes(`kayıt şeması`), backupBuild.slice(0, 120));
 } catch (error) {
   check('E2E akışı hatasız tamamlandı', false, String(error).slice(0, 240));
 } finally {
