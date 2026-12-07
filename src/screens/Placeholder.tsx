@@ -9,13 +9,15 @@ import { MANAGER_BACKGROUNDS, ERAS, DIFFICULTIES } from '../data/meta';
 import { CareerSettings } from '../types';
 import { applyTheme, loadTheme, ThemePref } from '../utils/comfort';
 import { applyComfortSettings, saveLocalComfort } from '../utils/comfort';
-import { exportSaveFile, exportFileName, parseImportFile, SaveBlob, SaveMeta } from '../store/persist';
+import { exportSaveFile, exportFileName, parseImportFile, BackupFileInfo, SaveBlob, SaveMeta, SAVE_VERSION } from '../store/persist';
 import { careerSeasonLabel } from '../data/careerTimeline';
 import { clubByIdSafe } from '../data/clubs';
 import { dayToDate } from '../data/calendar';
 import { audio, AudioPrefs } from '../audio/engine';
 import { buildPressProfile } from '../engine/pressProfile';
 import { CareerTimeline } from '../components/CareerTimeline';
+import { APP_VERSION, CHANGELOG } from '../version';
+import { BUILD_ID, BUILD_LABEL } from '../buildInfo';
 
 export const PlaceholderScreen: React.FC<{ id: 'careerProfile' | 'settings' | 'backup' }> = ({ id }) => {
   const [theme, setTheme] = React.useState<ThemePref>(loadTheme());
@@ -23,9 +25,14 @@ export const PlaceholderScreen: React.FC<{ id: 'careerProfile' | 'settings' | 'b
   const [backupBusy, setBackupBusy] = useState(false);
   const [pendingImport, setPendingImport] = useState<SaveBlob | null>(null);
   const [importComplete, setImportComplete] = useState(false);
+  const [pendingInfo, setPendingInfo] = useState<BackupFileInfo | null>(null);
+  // Son dışa aktarmanın kariyer imzası (yuva|sezon|gün). Mevcut imza farklıysa kariyer o indirmeden sonra ilerlemiştir.
+  const [exportedSig, setExportedSig] = useState<string | null>(null);
   const backupInputRef = React.useRef<HTMLInputElement>(null);
   const g = useGame();
   const st = g.career.settings;
+  const currentSig = `${g.career.slot}|${g.seasonNo}|${g.career.day}`;
+  const currentBackedUp = exportedSig === currentSig;
   const [prefs, setPrefsState] = useState<AudioPrefs>(() => {
     try { return JSON.parse(localStorage.getItem('m26_audio') ?? '') ?? { master: 0.8, crowd: 0.7, fx: 0.9, music: 0.45 }; } catch { return { master: 0.8, crowd: 0.7, fx: 0.9, music: 0.45 }; }
   });
@@ -35,6 +42,30 @@ export const PlaceholderScreen: React.FC<{ id: 'careerProfile' | 'settings' | 'b
   React.useEffect(() => { audio.init(prefs); audio.setPrefs(prefs); }, []);
   const patch = <K extends keyof CareerSettings>(k: K, v: CareerSettings[K]) => {
     g.setCareer((c) => { const n = { ...c, settings: { ...c.settings, [k]: v } }; applyComfortSettings(n.settings); saveLocalComfort(n.settings); return n; });
+  };
+
+  const [swCache, setSwCache] = useState<string | null>(null);
+  const [diagMsg, setDiagMsg] = useState('');
+  React.useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const names = (await caches.keys()).filter((name) => name.startsWith('hm26-'));
+        if (alive) setSwCache(names.length ? names.join(', ') : 'yok (çevrimdışı önbellek kapalı)');
+      } catch {
+        if (alive) setSwCache('kullanılamıyor');
+      }
+    })();
+    return () => { alive = false; };
+  }, []);
+  const copyDiagnostics = async () => {
+    const text = [BUILD_LABEL, `Kayıt şeması: ${SAVE_VERSION}`, `Önbellek: ${swCache ?? 'bilinmiyor'}`].join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      setDiagMsg('Kopyalandı');
+    } catch {
+      setDiagMsg('Kopyalanamadı; satırları elle seçebilirsin.');
+    }
   };
 
   if (id === 'careerProfile') {
@@ -177,6 +208,35 @@ export const PlaceholderScreen: React.FC<{ id: 'careerProfile' | 'settings' | 'b
             <Btn variant="secondary" className="min-h-touch !px-3 !text-[12px]" onClick={() => { audio.unlock(); audio.play('goal'); }}>Ses Dene</Btn>
           </div>
         </Card>
+        <Card>
+          <div className="m26-overline mb-2.5">Sürüm notları</div>
+          <p className="text-secondary text-[12px] leading-snug mb-2">Yeni sürümler artık otomatik açılmaz; istediğinde buradan okuyabilirsin.</p>
+          <details className="text-[12px] text-primary/95">
+            <summary className="min-h-touch flex items-center cursor-pointer font-bold text-amber">Tüm sürüm notlarını göster</summary>
+            <div className="space-y-3 mt-2">
+              {CHANGELOG.map((release) => (
+                <div key={release.v}>
+                  <div className="text-[11px] font-bold text-muted uppercase tracking-wide">Sürüm {release.v}</div>
+                  <ul className="mt-1 space-y-1">{release.lines.map((line) => <li key={line} className="leading-snug">{line}</li>)}</ul>
+                </div>
+              ))}
+            </div>
+          </details>
+        </Card>
+        <Card>
+          <div className="m26-overline mb-2.5">Tanılama</div>
+          <dl className="text-[12px] space-y-1.5">
+            <div className="flex justify-between gap-3"><dt className="text-secondary">Sürüm</dt><dd className="text-primary font-semibold num">{APP_VERSION}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-secondary">Derleme</dt><dd className="text-primary font-semibold num break-all text-right" data-testid="build-id">{BUILD_ID}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-secondary">Kayıt şeması</dt><dd className="text-primary font-semibold num" data-testid="save-schema">{SAVE_VERSION}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-secondary">Aktif önbellek</dt><dd className="text-primary font-semibold num break-all text-right" data-testid="sw-cache">{swCache ?? 'yükleniyor…'}</dd></div>
+          </dl>
+          <div className="flex items-center gap-2 mt-3">
+            <Btn variant="secondary" className="!min-h-[40px] !text-[12px]" onClick={() => { void copyDiagnostics(); }}>Tanılama bilgisini kopyala</Btn>
+            {diagMsg && <span role="status" className="text-[11px] text-secondary">{diagMsg}</span>}
+          </div>
+          <p className="text-muted text-[10.5px] mt-2 leading-snug">Destek talebinde bu bilgiyi paylaşabilirsin; oyun verini ve kariyer adını içermez.</p>
+        </Card>
       </div>
     );
   }
@@ -197,11 +257,12 @@ export const PlaceholderScreen: React.FC<{ id: 'careerProfile' | 'settings' | 'b
         eraName: career.manager.era, kzp: career.manager.challengePoints, day: career.day, week: career.week,
         season: careerSeasonLabel(snapshot.seasonNo ?? 1), updatedAt: Date.now(),
       };
-      const file = exportSaveFile(snapshot, meta);
+      const file = exportSaveFile(snapshot, meta, BUILD_ID);
       const url = URL.createObjectURL(file);
       const a = document.createElement('a');
       a.href = url; a.download = exportFileName(clubName, career.day); a.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setExportedSig(`${career.slot}|${snapshot.seasonNo ?? 1}|${career.day}`);
       setBackupMsg(saved
         ? { text: 'Güncel kariyer dosyası indirildi — başka cihaza taşınabilir.', kind: 'ok' }
         : { text: 'Güncel durum yedek dosyasına indirildi; cihaz kaydı başarısız. Dosyayı güvenli bir yerde sakla.', kind: 'error' });
@@ -211,8 +272,9 @@ export const PlaceholderScreen: React.FC<{ id: 'careerProfile' | 'settings' | 'b
   };
   const backupImport = async (file: File) => {
     try {
-      const { blob } = parseImportFile(await file.text());
+      const { blob, info } = parseImportFile(await file.text());
       setBackupMsg(null);
+      setPendingInfo(info);
       setPendingImport({ ...blob, career: { ...blob.career, slot: g.career.slot } });
     } catch (e) {
       setBackupMsg({ text: e instanceof Error ? e.message : 'Dosya okunamadı.', kind: 'error' });
@@ -226,6 +288,7 @@ export const PlaceholderScreen: React.FC<{ id: 'careerProfile' | 'settings' | 'b
     if (ok) setImportComplete(true);
     else {
       setPendingImport(null);
+      setPendingInfo(null);
       setBackupMsg({ text: 'Yedek yazılamadı; mevcut kariyer değiştirilmedi. Yukarıdaki uyarıyı kontrol et.', kind: 'error' });
     }
   };
@@ -253,6 +316,7 @@ export const PlaceholderScreen: React.FC<{ id: 'careerProfile' | 'settings' | 'b
         <div className="text-primary text-[13px] font-bold">Dışa / İçe Aktarma</div>
         <p className="text-secondary text-[12px] mt-1.5 leading-snug">Tek dosya — kulüp adı ve gün etiketli JSON. İçe aktarımda dosya doğrulanır, sürüm uyumsuzsa reddedilir.</p>
         <p className="text-secondary text-[12px] mt-2 leading-snug">iPhone’da Safari ile Ana Ekran’a eklenen oyun ayrı kayıtlar kullanabilir. Geçişten önce kariyerini dışa aktar; diğer ortamda dosyayı içe aktar. Simge eklemek kariyeri otomatik taşımaz.</p>
+        <p className="text-muted text-[11px] mt-2 leading-snug" data-testid="backup-build">Bu sürüm: derleme {BUILD_ID} · kayıt şeması {SAVE_VERSION}. Dışa aktarılan dosya bu bilgiyi taşır.</p>
         <div className="grid grid-cols-2 gap-2 mt-3">
           <Btn variant="amber" disabled={backupBusy} className="!text-[12.5px]" onClick={() => void backupExport()}>Dışa Aktar</Btn>
           <Btn variant="secondary" disabled={backupBusy} className="!text-[12.5px]" onClick={() => backupInputRef.current?.click()}>İçe Aktar</Btn>
@@ -263,7 +327,7 @@ export const PlaceholderScreen: React.FC<{ id: 'careerProfile' | 'settings' | 'b
       <Card className="border-dashed">
         <div className="text-secondary text-[12px] leading-snug">Yuva yönetimi (devam et / sil / içe aktar) açılıştaki Kariyerler ekranında. Silme iki aşamalı onay ister.</div>
       </Card>
-      <Sheet open={!!pendingImport} dismissible={!backupBusy && !importComplete} onClose={() => setPendingImport(null)} title={importComplete ? 'Yedek hazır' : 'Yedeği yükle?'}>
+      <Sheet open={!!pendingImport} dismissible={!backupBusy && !importComplete} onClose={() => { setPendingImport(null); setPendingInfo(null); }} title={importComplete ? 'Yedek hazır' : 'Yedeği yükle?'}>
         {importComplete ? (
           <div className="space-y-3">
             <p className="text-primary text-sm">Yedek bu yuvaya kaydedildi. Eski kariyerin üzerine tekrar yazılmaması için yedeği aç.</p>
@@ -271,10 +335,30 @@ export const PlaceholderScreen: React.FC<{ id: 'careerProfile' | 'settings' | 'b
           </div>
         ) : (
           <div className="space-y-3">
-            <p className="text-primary text-sm font-semibold">{clubByIdSafe(pendingImport?.career.clubId ?? '')?.name ?? 'Kulüp'} · {pendingImport?.career.manager.name} · Gün {pendingImport?.career.day}</p>
-            <p className="text-secondary text-[12.5px] leading-relaxed">Bu yedek Yuva {g.career.slot} içindeki mevcut kariyerin üzerine yazılacak. Önce mevcut kariyerin yedeğini indir ve aynı kariyerin açık olduğu diğer sekmeleri kapat.</p>
-            <Btn variant="danger" disabled={backupBusy} className="w-full" onClick={() => { void confirmImport(); }}>{backupBusy ? 'Yükleniyor…' : 'Evet, Yedeği Yükle'}</Btn>
-            <Btn variant="secondary" disabled={backupBusy} className="w-full" onClick={() => setPendingImport(null)}>Vazgeç</Btn>
+            <div className="grid grid-cols-2 gap-2 text-[12px]" data-testid="backup-compare">
+              <div className="bg-base rounded-xl p-2.5 border border-line">
+                <div className="text-muted text-[10px] uppercase tracking-wide font-bold">Dosyadaki kariyer</div>
+                <div className="text-primary font-bold mt-1 leading-snug">{pendingInfo?.clubName ?? clubByIdSafe(pendingImport?.career.clubId ?? '')?.name ?? 'Kulüp'}</div>
+                <div className="text-secondary mt-0.5">{pendingInfo?.managerName ?? pendingImport?.career.manager.name}</div>
+                <div className="text-secondary mt-0.5 num">Gün {pendingInfo?.day ?? pendingImport?.career.day}{pendingInfo?.season ? ` · ${pendingInfo.season}` : ''}</div>
+                <div className="text-muted mt-1.5 text-[10.5px] leading-snug">
+                  {pendingInfo?.exportedAt ? `Dışa aktarıldı: ${new Date(pendingInfo.exportedAt).toLocaleString('tr-TR', { dateStyle: 'medium', timeStyle: 'short' })}` : 'Dışa aktarma tarihi yok'}
+                  <br />Derleme: {pendingInfo?.appBuild ?? 'bilinmiyor (eski dosya)'}
+                </div>
+              </div>
+              <div className="bg-base rounded-xl p-2.5 border border-line">
+                <div className="text-muted text-[10px] uppercase tracking-wide font-bold">Bu yuvadaki kariyer</div>
+                <div className="text-primary font-bold mt-1 leading-snug">{g.myClub.name}</div>
+                <div className="text-secondary mt-0.5">{g.career.manager.name}</div>
+                <div className="text-secondary mt-0.5 num">Gün {g.career.day} · Sezon {g.seasonNo}</div>
+                <div className="text-muted mt-1.5 text-[10.5px] leading-snug">Yuva {g.career.slot}</div>
+              </div>
+            </div>
+            <p className="text-secondary text-[12.5px] leading-relaxed">Bu yedek Yuva {g.career.slot} içindeki mevcut kariyerin üzerine yazılacak. Aynı kariyerin açık olduğu diğer sekmeleri kapat.</p>
+            {!currentBackedUp && <p role="status" className="text-warn text-[12px] leading-snug">Mevcut kariyer bu günden beri indirilmedi. Üzerine yazılırsa geri alınamaz.</p>}
+            {!currentBackedUp && <Btn variant="amber" disabled={backupBusy} className="w-full" onClick={() => { void backupExport(); }}>{backupBusy ? 'Hazırlanıyor…' : 'Önce mevcut kariyeri indir'}</Btn>}
+            <Btn variant="danger" disabled={backupBusy} className="w-full" onClick={() => { void confirmImport(); }}>{backupBusy ? 'Yükleniyor…' : currentBackedUp ? 'Evet, Yedeği Yükle' : 'Yine de yükle (mevcut kariyer indirilmedi)'}</Btn>
+            <Btn variant="secondary" disabled={backupBusy} className="w-full" onClick={() => { setPendingImport(null); setPendingInfo(null); }}>Vazgeç</Btn>
           </div>
         )}
       </Sheet>

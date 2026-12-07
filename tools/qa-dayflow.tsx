@@ -156,6 +156,8 @@ async function playLiveMatch(mode: 'answer' | 'decline', endDay = false) {
     ok(await click([tab]), `Analiz sekmesi açılıyor: ${tab.source}`);
     await tick(30);
   }
+  ok(!!dom.window.document.querySelector('[data-testid="plan-evidence-card"]'), 'Özet sekmesinde Karar → Kanıt → Sonuç kartı var');
+  ok(!/nedeniyle|sayesinde|yüzünden/.test(body()), 'Rapor metni nedensellik iddiası içermiyor');
   if (endDay) {
     // Yeni kısayol: röportaj sonrası tek dokunuşta kaydet + günü bitir
     const endDayBtn = findBtn([/Kaydet ve Günü Bitir/]);
@@ -166,10 +168,10 @@ async function playLiveMatch(mode: 'answer' | 'decline', endDay = false) {
     await tick(150);
     ok(gRef.career.day === matchDay + 1, `Gün tek dokunuşla ilerledi: ${matchDay} → ${gRef.career.day}`);
     ok((gRef.matchReports ?? []).length === reportsBefore + 1, 'Maç raporu yine de arşive işlendi');
-    ok(/Gün Sonu Özeti/.test(body()), 'Gün Sonu Özeti sheet’i açıldı');
+    // Boş gün (önemli gelişme yok): Gün Sonu Özeti açılmaz, kısa bildirim çıkar
+    ok(!/Gün Sonu Özeti/.test(body()), 'Boş maç sonrası günde Gün Sonu Özeti açılmadı');
+    ok(/Gün ilerledi · önemli bir gelişme yok\./.test(body()), 'Boş gün kısa bildirimle geçti');
     ok(!/Maç Hazırlığı/.test(body()), 'Ekran maç merkezinde kalmadı (Hub’a dönüldü)');
-    ok(await click([/^Tamam$/]), 'Özet sheet kapatıldı');
-    await tick(60);
     return;
   }
   ok(await click([/Sonucu Kaydet/]), 'Sonucu Kaydet butonuna basıldı');

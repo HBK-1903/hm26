@@ -132,6 +132,19 @@ export type Screen =
   | 'inbox' | 'careerProfile' | 'settings' | 'backup' | 'stats' | 'newsroom'
   | 'matchPrep' | 'liveMatch' | 'matchReport';
 
+/** P2.2: rakibe özgü tek öneri kararı. Yalnız aynı gün/ev/deplasman maçına ve aynı plana uygulanır. */
+export type MatchSuggestionKind = 'wingSqueeze' | 'highPress' | 'deepBlock';
+export interface MatchSuggestionDecision {
+  day: number; homeId: string; awayId: string;
+  planId: string;
+  accepted: boolean;
+  kind: MatchSuggestionKind;
+  title: string;
+  changes: Partial<TacticPlan>;
+  changeLabels: string[];
+  cost: string;
+}
+
 export interface MatchArchiveEntry {
   id: string;
   day: number;
@@ -159,6 +172,8 @@ export interface MatchArchiveEntry {
   pressH?: number; pressA?: number; wideH?: number; wideA?: number; centralH?: number; centralA?: number;
   // C2 (v3): sıkıştırılmış dakikalı olaylar [dakika, tür, taraf, oyuncu?]
   events?: CompactMatchEvent[];
+  /** P2.2: maçta kullanılan rakip önerisinin kararı ve bedeli; eski kayıtlarda yok */
+  scoutSuggestion?: { accepted: boolean; title: string; changeLabels: string[]; cost: string };
 }
 
 /**
@@ -302,6 +317,10 @@ export interface Career {
   shortlist?: string[];          // oyuncu id'leri (Sistem E)
   /** Dalga 1 (v0.5): haftalık antrenman odağı */
   trainingFocus?: { area: 'Teknik' | 'Hücum' | 'Defans' | 'Fizik' | 'Zekâ'; intensity: 'hafif' | 'normal' | 'yogun'; sinceDay: number };
+  /** İlk maç rehberi durumu (isteğe bağlı; eski kayıtlarda yok). Yalnız gösterim/ilerleme için kullanılır. */
+  onboarding?: { squadReviewed?: boolean; tacticsReviewed?: boolean; dismissed?: boolean };
+  /** P2.2: yalnız bir sonraki maça ait rakip önerisi kararı; eski kayıtlarda yok */
+  matchSuggestion?: MatchSuggestionDecision;
   /** Dalga 1 (v0.5): aktif ültimatom — 3 resmi maçta en az `need` puan */
   ultimatum?: { left: number; need: number; got: number; startDay: number };
   /** Dalga 1 (v0.5): kovulma sonrası iş arama; doluyken kulüp maçları AI'ya geçer, kullanıcı teklif seçene kadar işsiz */

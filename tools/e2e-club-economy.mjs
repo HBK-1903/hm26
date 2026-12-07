@@ -198,10 +198,11 @@ for (const [width, theme] of [[320, 'light'], [390, 'dark']]) {
     await gotoMenu(page); await patchFixture(page, { kind: 'month', playerId: id });
     await page.reload({ waitUntil: 'networkidle' }); await resume(page);
     await page.getByRole('button', { name: /Sonraki Gün/ }).click();
-    const daySummary = page.getByRole('dialog', { name: 'Gün Sonu Özeti' }); await daySummary.waitFor();
+    // Rutin ay sonu modal açmaz (P1.1); aylık net kısa gün bildiriminde görünür.
+    const cashToast = page.getByRole('status').filter({ hasText: 'Nakit akışı:' }); await cashToast.waitFor();
     const actualNetB = 550 - payrollBefore - wage - facilityB;
-    check(`${width}px: gerçek gün ilerletme imza sonrası aylık neti bildirir`, (await daySummary.innerText()).includes(`₺${(Math.abs(actualNetB) / 1000).toFixed(3)}M`));
-    await daySummary.getByRole('button', { name: 'Tamam' }).click();
+    check(`${width}px: gerçek gün ilerletme imza sonrası aylık neti bildirir`, (await cashToast.innerText()).includes(`₺${(Math.abs(actualNetB) / 1000).toFixed(3)}M`));
+    check(`${width}px: rutin ay sonu Gün Sonu Özeti modalını açmaz`, await page.getByRole('dialog', { name: 'Gün Sonu Özeti' }).count() === 0);
     const month = await waitSave(page, (entry) => entry?.blob?.career?.day === 30 && entry?.blob?.inbox?.some((m) => m.id === 'fin-30'));
     const monthReport = month.blob.inbox.find((m) => m.id === 'fin-30')?.body ?? '';
     check(`${width}px: ay sonu kayıtlı kasaya sponsor−gerçek maaş−tesisi binlik hassasiyetle uygular`,

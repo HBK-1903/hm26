@@ -6,6 +6,7 @@ import { aiDefaultTactic, type MatchInput } from '../src/engine/engine';
 import { MatchSession } from '../src/engine/session';
 import { presentationDelayMs, projectLiveMatch } from '../src/engine/adapters/liveProjection';
 import { LIVE_CONSOLE_TABS } from '../src/screens/liveMatchConsole';
+import { LIVE_MATCH_SOURCES, readSourceBundle } from './qa-source-bundle';
 
 const home = CLUBS[0], away = CLUBS[12];
 const input: MatchInput = {
@@ -65,7 +66,7 @@ const check = (name: string, pass: boolean, detail: string) => results.push({ na
 }
 
 {
-  const source = readFileSync(new URL('../src/screens/LiveMatch.tsx', import.meta.url), 'utf8');
+  const source = readSourceBundle(LIVE_MATCH_SOURCES);
   const projectionIsWired = source.includes('projectLiveMatch(session)')
     && source.includes('liveStats: MatchStats = projection.stats')
     && source.includes('projection.clock.minute') && source.includes('presentationDelayMs(speed)')

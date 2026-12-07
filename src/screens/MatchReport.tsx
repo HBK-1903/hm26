@@ -1,6 +1,6 @@
 // HM26 — UI/UX §5.15 Maç Sonu Analizi + §13 Maç Motoru istatistikleri
 import React, { useState } from 'react';
-import { DemoFixture } from '../types';
+import { DemoFixture, TacticPlan, MatchSuggestionDecision } from '../types';
 import { useGame, DemoMatchResult } from '../store/game';
 import { Card, Btn, Seg, Sheet } from '../components/ui/kit';
 import { MatchHighlights } from '../components/match/MatchHighlights';
@@ -11,8 +11,12 @@ import { clubById } from '../data/clubs';
 import { expectedMatchPoints } from '../engine/analytics';
 import { MatchDayHeader } from '../components/match/MatchDayUI';
 import { CinematicActionGuard, actionOrigin, type ActionOrigin } from '../components/cinematic/Cinematic';
+import { positionLabel } from '../data/positionLabels';
+import { buildPlanEvidence } from '../data/matchEvidence';
+import { PlanEvidenceCard } from '../components/match/PlanEvidenceCard';
+import { MatchSuggestionCard } from '../components/match/MatchSuggestionCard';
 
-export const MatchReport: React.FC<{ result: DemoMatchResult; fixture: DemoFixture; onDone: (origin: ActionOrigin | null) => void; onEndDay?: (origin: ActionOrigin | null) => void; onBackToMatch?: () => void; saveDisabled?: boolean; previousAction?: ActionOrigin | null }> = ({ result, onDone, onEndDay, onBackToMatch, saveDisabled = false, previousAction }) => {
+export const MatchReport: React.FC<{ result: DemoMatchResult; fixture: DemoFixture; onDone: (origin: ActionOrigin | null) => void; onEndDay?: (origin: ActionOrigin | null) => void; onBackToMatch?: () => void; saveDisabled?: boolean; previousAction?: ActionOrigin | null; plan?: TacticPlan | null; suggestion?: MatchSuggestionDecision | null }> = ({ result, onDone, onEndDay, onBackToMatch, saveDisabled = false, previousAction, plan = null, suggestion = null }) => {
   const g = useGame();
   const [repeatBlocked, setRepeatBlocked] = useState(false);
   const home = clubById(result.homeId);
@@ -52,6 +56,22 @@ export const MatchReport: React.FC<{ result: DemoMatchResult; fixture: DemoFixtu
   const oppWinP = mine === 'home' ? expectation.pAwayWin : expectation.pHomeWin;
   const pct = (v: number) => `${Math.round(v * 100)}%`;
   const actualPts = result.hg === result.ag ? 1 : (mine === 'home' ? result.hg > result.ag : result.ag > result.hg) ? 3 : 0;
+  // Karar (seçili plan) · Kanıt (maç verisi) · Sonuç (skor ve beklenen puan) — nedensellik iddiası yok
+  const planEvidence = buildPlanEvidence(plan, {
+    goalsFor: mine === 'home' ? result.hg : result.ag,
+    goalsAgainst: mine === 'home' ? result.ag : result.hg,
+    xgFor: myXg, xgAgainst: oppXg,
+    shotsFor: mine === 'home' ? result.shotsH : result.shotsA,
+    shotsOnFor: mine === 'home' ? result.shotsOnH : result.shotsOnA,
+    shotsAgainst: mine === 'home' ? result.shotsA : result.shotsH,
+    possessionFor: myPoss,
+    pressWinsFor: mine === 'home' ? result.pressWinsH : result.pressWinsA,
+    pressWinsAgainst: mine === 'home' ? result.pressWinsA : result.pressWinsH,
+    wideFor: mine === 'home' ? result.wideH : result.wideA,
+    centralFor: mine === 'home' ? result.centralH : result.centralA,
+    expectedPoints: myXp,
+    actualPoints: actualPts,
+  });
 
   return (
     <div className="matchday-page matchday-report" data-testid="matchday-report">
@@ -62,9 +82,9 @@ export const MatchReport: React.FC<{ result: DemoMatchResult; fixture: DemoFixtu
           <div className="matchday-result-hero matchday-report__hero">
             <span className="matchday-eyebrow">MAÇ SONU ANALİZİ <i /> {resTxt.toUpperCase()}</span>
             <div className="matchday-result-score">
-              <div><Crest club={home} size={58} variant="full" /><strong>{home.short}</strong><small>EV SAHİBİ</small></div>
+              <div><Crest club={home} size={58} variant="full" /><strong>{home.name}</strong><small>EV SAHİBİ</small></div>
               <div><span className="matchday-result-score__score num">{result.hg}<em>:</em>{result.ag}</span><small>MAÇ SONU</small></div>
-              <div><Crest club={away} size={58} variant="full" /><strong>{away.short}</strong><small>DEPLASMAN</small></div>
+              <div><Crest club={away} size={58} variant="full" /><strong>{away.name}</strong><small>DEPLASMAN</small></div>
             </div>
             <p>{home.name} <span>—</span> {away.name} <span> · </span> {home.stadium}</p>
             <div className="matchday-report__motm"><span>MAÇIN ADAMI</span><strong>{motmName} {award ? `· ${award.row.rating.toFixed(2)}` : ''}</strong></div>
@@ -93,6 +113,10 @@ export const MatchReport: React.FC<{ result: DemoMatchResult; fixture: DemoFixtu
                   ))}
                 </div>
               </Card>
+              <PlanEvidenceCard evidence={planEvidence} />
+              {suggestion && (
+                <MatchSuggestionCard decision={suggestion} evidence={{ mySide: mine, wideH: result.wideH, wideA: result.wideA, pressWinsH: result.pressWinsH, pressWinsA: result.pressWinsA, shotsH: result.shotsH, shotsA: result.shotsA }} />
+              )}
               <div className="grid grid-cols-3 gap-2">
                 {[
                   { k: 'xG (Takımım)', v: myXg.toFixed(2), c: 'var(--c-ok)' },
@@ -207,13 +231,13 @@ export const MatchReport: React.FC<{ result: DemoMatchResult; fixture: DemoFixtu
           {tab === 'karne' && (
             <div className="mt-4 space-y-2.5 m26-in">
               {[
-                { title: `Takımım — ${g.myClub.short ?? g.myClub.name}`, rows: myRows, accent: 'var(--c-ok)' },
-                { title: `Rakip — ${opponent.short ?? opponent.name}`, rows: oppRows, accent: 'var(--c-danger)' },
+                { title: `Takımım — ${g.myClub.name}`, rows: myRows, accent: 'var(--c-ok)' },
+                { title: `Rakip — ${opponent.name}`, rows: oppRows, accent: 'var(--c-danger)' },
               ].map((block) => (
                 <Card key={block.title}>
                   <div className="flex items-center justify-between mb-1.5">
                     <div className="text-[11px] uppercase font-bold" style={{ color: block.accent }}>{block.title}</div>
-                    <div className="text-muted text-[9px]">dk · G-A · şut · kart · kurtarış</div>
+                    <div className="text-muted text-[9px]">dk · gol · asist · şut · kart · kurtarış</div>
                   </div>
                   {block.rows.sort((x, y) => y[1].rating - x[1].rating).map(([pid, r]) => {
                     const p = g.playerOf(pid);
@@ -222,7 +246,8 @@ export const MatchReport: React.FC<{ result: DemoMatchResult; fixture: DemoFixtu
                       <div key={pid} className="flex items-center gap-2 py-1.5 border-b border-line/40 last:border-0">
                         <span className="num text-[10px] text-muted w-8">{r.min}'</span>
                         <div className="flex-1 min-w-0">
-                          <div className="text-[12px] text-primary truncate font-semibold">{p?.name ?? 'Oyuncu'} <span className="text-muted text-[10px] font-normal">({r.posGroup})</span></div>
+                          <div className="text-[12px] text-primary truncate font-semibold">{p?.name ?? 'Oyuncu'}</div>
+                          <div className="text-[9px] text-muted">Doğal mevki: {p ? positionLabel(p.group) : '—'} · Maç görevi: {positionLabel(r.posGroup)}</div>
                           <div className="text-[10px] text-secondary">
                             {r.g > 0 && <span className="text-amber font-bold mr-1.5">{r.g} ⚽</span>}
                             {r.a > 0 && <span className="text-amber mr-1.5">{r.a} asist</span>}
@@ -232,7 +257,7 @@ export const MatchReport: React.FC<{ result: DemoMatchResult; fixture: DemoFixtu
                             {r.red > 0 && <span className="inline-block w-1.5 h-2 rounded-sm bg-[#d92323] align-middle mr-1" />}
                           </div>
                         </div>
-                        <span className="num text-[12px] font-bold px-1.5 py-0.5 rounded-md" style={{ color: rc, border: `1px solid ${rc}` }}>{r.rating.toFixed(1)}</span>
+                        <span aria-label={`Maç notu ${r.rating.toFixed(1)} / 10`} title="Maç notu · 0–10" className="num text-[12px] font-bold px-1.5 py-0.5 rounded-md" style={{ color: rc, border: `1px solid ${rc}` }}>{r.rating.toFixed(1)}</span>
                       </div>
                     );
                   })}
@@ -254,7 +279,7 @@ export const MatchReport: React.FC<{ result: DemoMatchResult; fixture: DemoFixtu
                   <div key={i} data-testid="match-report-event" className="flex items-start gap-2 text-[12px] leading-snug border-b border-line/40 pb-2 last:border-0">
                     <span className="num text-muted shrink-0 w-8">{e.minute}'</span>
                     <span className={`flex-1 ${e.kind === 'goal' ? 'text-amber font-bold' : e.kind === 'save' ? 'text-info' : e.kind === 'card' ? 'text-warn' : 'text-primary/85'}`}>{e.text}</span>
-                    {(e.side === 'home' || e.side === 'away') && <span className="text-muted text-[9px] font-bold shrink-0">{e.side === 'home' ? home.short : away.short}</span>}
+                    {(e.side === 'home' || e.side === 'away') && <span title={e.side === 'home' ? home.name : away.name} className="text-muted text-[9px] font-bold shrink-0 max-w-[90px] truncate">{e.side === 'home' ? home.name : away.name}</span>}
                   </div>
                 ))}
                 {visibleEvents.length === 0 && <p className="text-secondary text-[12px] leading-relaxed py-2">{events.length === 0 ? 'Bu maç için olay kaydı bulunmuyor.' : 'Bu filtrede önemli olay bulunmuyor.'}</p>}

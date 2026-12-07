@@ -5,6 +5,7 @@ import {
   sellOnCredit, transferLeakRisk, transferOfferLeaks, withSellOnClause,
 } from '../src/data/transferNegotiation';
 import type { SellOnClause } from '../src/types';
+import { MARKET_SOURCES, readSourceBundle } from './qa-source-bundle';
 
 const results: { name: string; pass: boolean; detail: string }[] = [];
 const check = (name: string, pass: boolean, detail: string) => results.push({ name, pass, detail });
@@ -59,7 +60,7 @@ const check = (name: string, pass: boolean, detail: string) => results.push({ na
 
 {
   const store = readFileSync(new URL('../src/store/game.tsx', import.meta.url), 'utf8');
-  const market = readFileSync(new URL('../src/screens/Market.tsx', import.meta.url), 'utf8');
+  const market = readSourceBundle(MARKET_SOURCES);
   // Direct and accepted counter offers now share one settlement path using the chosen fee.
   // Behaviour of both paths is exercised against the real provider in qa:sale:ui.
   const persistence = store.includes('sellOnClauses: normalizeSellOnClauses(pxAny.sellOnClauses)')

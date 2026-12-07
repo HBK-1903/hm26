@@ -1552,3 +1552,309 @@ c9879cba5ec98df3873a814a2218111922023f086f54cd2b63cea1d2deab4bde  package-lock.j
 - Koşu sonrası #148 `node tools/e2e-update-game.mjs` ayrı tekrarlandı ve **9/9** geçti. #154 `node tools/e2e-wage-balance.mjs` özgün yerel tek-process ayarıyla 320 px kontrollerini geçti, sonraki browser sayfasında tekrar kapandı; ardından yalnız `.cache` altındaki geçici Chromium sarmalayıcısıyla (`--single-process`/`--no-zygote` kaldırılıp `--disable-gpu` eklenerek) **44/44** geçti: 320 px açık ve 390 px koyu tema. Bu izole tekrarlar tam koşu toplamını değiştirmez; 182 aşamanın tamamı sarmalayıcıyla yeniden çalıştırılmadı.
 - Üretim build'i geçti: TypeScript, `208` Vite modülü, SW precache `228` dosya, sürüm `c3b27f576a1b2703`; Phaser chunk için >1400 kB uyarısı sürüyor. Yerel önizleme/test emülasyonudur; fiziksel iOS/Safari veya gerçek cihaz testi değildir. Commit, push veya deployment yapılmadı.
 - Ayrıntılı stage çıktıları ve izole tekrar notları: `QA-AUTOMATION-LATEST.md`; son SHA-256 `0538915d86078da9cbaba11f1de4f6d9f09dae43b38b945eec34a3b174071c5c`. Ayrı stdout/stderr dosyası yok; tam koşu ve izole tekrarlar için kesin kayıt bu QA raporu ve test defteridir.
+
+## Tur 89 — doğal mevki / maç yuvası görevi etiketleri
+
+- Dal `arena/cf59fa3d-hm26`, HEAD `fbe90e13f03cf4d25c386f1d25f3576c0c3c0842`; çalışma değişiklikleri commit edilmedi. Arayüzde ortak Türkçe mevki/taktik etiketleri kullanılıyor; oyuncunun doğal mevkii (`Player.group`) maç yuvası görevi (`LineupSlot.slotGroup`) olarak gösterilmiyor, iki bilgi ayrı sunuluyor. Motor davranışı, altı formasyonun tahta/motor sıra dönüşümü ve eski kayıt uyumluluğu değiştirilmedi; oyuncu rolü maç motorunu etkiliyormuş gibi sunulmuyor.
+- Odaklı UI/provider kontrolleri: `npm run qa:market-squad:ui` **84/84**, `npm run qa:match-broadcast` **32/32**, `npm run qa:atmosphere-paper:ui` **54/54**, `npm run qa:wave2:ui` **PASS**, `npm run qa:newsroom:wave13` **6/6**, `npm run qa:analytics:ui` **PASS**.
+- Chromium E2E: `npm run qa:e2e:live` son tekrar **24/24** (B5 doğal mevki/maç görevi ayrımını da kapsıyor; B7 tam takım adları ve yalnız aynı ligdeki karşılaşma takımlarını doğruluyor), `npm run qa:match-report:transition:browser` **46/46**, `npm run qa:match-broadcast:browser` **56/56**, `npm run qa:match-walkout:browser` **101/101**. Bunlar başsız Chromium/emülasyon testleridir; fiziksel iOS/Safari testi değildir.
+- `npm run build` başarılı: **210** Vite modülü, service-worker precache **228** dosya. Phaser chunk **1,481.77 kB** olduğu için **1,400 kB** uyarısı sürüyor. İlgili E2E dosyalarının `node --check` denetimleri ile `git diff --check` geçti.
+- Tam `qa:all` bilerek çalıştırılmadı. Bu tur için ayrı stdout/stderr günlükleri saklanmadı; burada sayılanlar gerçek komut sonuçlarıdır.
+
+## Tur 90 — piyasa oyuncu arama filtreleri
+
+- `Piyasa > Oyuncu Ara` ekranına yaş aralığı (**20 ve altı, 21–24, 25–29, 30+**), minimum **GEN** (**60/70/80+**), minimum **POT** (**70/80/90+**) ve **Yerli/Yabancı** filtreleri eklendi. Mevki, oyuncu/kulüp adı, piyasa değeri, serbest/Bosman ve bütçe filtreleriyle birlikte çalışır; “Filtreleri temizle” tümünü sıfırlar. Yalnızca arama sonuçları/UI etkilenir; motor ve kayıt şeması değişmedi.
+- `npm run qa:market-squad:ui` **92/92**; yaş aralıklarının sınırları, GEN/POT eşikleri, yerli-yabancı ayrımı, filtre temizleme ve önceki mevki/arama birleşimi doğrulandı.
+- `npm run qa:market-squad:browser` **70/70**; başsız Chromium’da 320 px görünümde yaş, GEN, POT ve yabancı filtresi, temizleme, boş sonuç, klavye, satış akışları ve ekran taşması kontrol edildi. Fiziksel cihaz testi değildir.
+- `npm run build` başarılı: TypeScript, **210** Vite modülü, service-worker precache **228** dosya; sürüm `408c4263bec3a1d1`. Phaser chunk **1,481.77 kB** ile **1,400 kB** uyarısı devam ediyor. E2E `node --check` ve `git diff --check` geçti.
+- Tam `qa:all` çalıştırılmadı.
+
+## Tur 91 — elle fiyat aralığı ve sadeleştirilmiş piyasa filtreleri
+
+- Sabit piyasa değeri seçenekleri kaldırıldı; aramaya kullanıcının elle girdiği alt/üst piyasa değeri sınırları (₺M, 0,01 hassasiyet) eklendi. Sınırlar birlikte çalışır, alt sınır üst sınırı aşınca uyarı gösterilir ve temizleme ikisini de sıfırlar. Bunlar tahmini piyasa değerini arama filtresinde sınırlar; gerçek transfer bedeli pazarlık akışında kalır.
+- POT'a göre filtre kaldırıldı; oyuncu kartlarındaki POT bilgisi korunuyor. Yaş, GEN, mevki, yerli/yabancı, serbest/Bosman ve bütçe filtreleri yerinde; motor veya kayıt şeması değişmedi.
+- `npm run qa:market-squad:ui` **96/96**; elle girilen alt/üst ve birleşik fiyat aralığı, hatalı aralık uyarısı, POT filtresinin yokluğu, temizleme ve diğer filtreler geçti.
+- `npm run qa:market-squad:browser` **74/74**; Chromium 320 px arayüzünde aralık girişi, sonuçlar, uyarı/temizleme, yatay taşma ve piyasa regresyonları geçti. Fiziksel cihaz testi değildir.
+- `npm run build` başarılı: TypeScript, **210** Vite modülü, service-worker precache **228** dosya; sürüm `86a35a58d61a35bf`. Phaser chunk **1,481.77 kB** ile **1,400 kB** uyarısı sürüyor. E2E `node --check` ve `git diff --check` geçti. Tam `qa:all` çalıştırılmadı.
+
+## Tur 92 — desteklenen Node/npm sürümü ve CI sözleşmesi
+
+- Yerel doğrulanan ortam **Node 22.22.3 / npm 10.9.8**. `.nvmrc` Node’u `22.22.3` olarak sabitler; `package.json` ve `package-lock.json` kökünde `engines.node = ">=22.22.2 <23"`, `package.json` içinde `packageManager = "npm@10.9.8"`; `.npmrc` `engine-strict=true` ile uyumsuz Node kurulumunu reddeder.
+- `.github/workflows/qa.yml` içindeki eski Node 18 build işi de tam QA işi de `.nvmrc` üzerinden aynı desteklenen Node’u kurar. README geliştirici kurulum adımı eklendi. GitHub-hosted workflow bu oturumda çalıştırılmadı.
+- Temiz `npm ci` **182 paket** ekledi, **183** paket denetlendi, **0 açık** raporlandı.
+- `npm run qa:save-integrity` **23/23**; kota aşımı senaryosunda beklenen `QuotaExceededError` hata yolu da sınandı. `npm run qa:transfer-consistency` **22/22**.
+- `npm run build` geçti: TypeScript, **210** Vite modülü, service-worker precache **228** dosya. Phaser chunk **1,481.77 kB** olduğu için **1,400 kB** uyarısı sürüyor. `git diff --check` geçti. Tam `qa:all` bilerek çalıştırılmadı.
+
+## Tur 93 — birinci kariyer akışı, maç kanıt kartı, tembel ekranlar ve derleme kimliği
+
+- **Gün ilerletme:** Boş gün artık "Gün Sonu Özeti" açmaz; yalnız "Yeni gün", piyasa ve nakit gibi rutin satırlar varsa kısa bildirim çıkar. Olağandışı gelişmeler (ör. akademi süresi, kültür kararı) özet olarak kalır.
+- **"Maça kadar (N gün)":** Merkez'de en az iki gün kalınca görünür. Günleri tek tek işler; kritik karar/engel, yeni gelen ileti, olağandışı özet, sezon sonu/kariyer durumu veya maç günü geldiğinde durur. "Dur" düğmesiyle elle durdurulabilir; tek seferde en fazla 45 gün işlenir.
+- **Sürüm notu:** Yalnız güncel sürümün notları gösterilir (önceden tüm geçmiş sürüm başlıkları açılıyordu). Hiç kaydı olmayan ilk kurulumda eski notlar açılmaz, sürüm sessizce görüldü sayılır. Not maç, sezon sonu veya Merkez dışında açılmaz.
+- **Maç raporu, Karar → Kanıt → Sonuç:** Özet sekmesinde seçili plan (karar), xG/şut/topa sahip olma/pres/hücum tercihi (kanıt) ve skor ile xPTS karşılaştırması (sonuç) yan yana gösterilir. Kartta "birlikte görüldü" dili kullanılır; tek maçta planın sonucu nedenlediği iddia edilmez.
+- **İlk yükleme:** Kadro, Taktik, Piyasa, Kulüp, Müsabakalar, İstatistik, Basın Odası, Gelen Kutusu, Kariyer Profili/Ayarlar/Yedekleme ve Maç Hazırlığı route seviyesinde tembel yüklenir (`lazyWithRecovery`). Ekran yüklenirken yükleme durumu, kalıcı hata olursa yeniden yükleme yedeği gösterilir. Boşta kalınca Kadro/Taktik/Piyasa önceden indirilir.
+- **Ölçüm (üretim build'i):** Ana JS **1.241,42 kB → 653,71 kB** (gzip 215,51 kB). Phaser chunk'ı **1.481,77 kB** olarak değişmedi ve 1.400 kB uyarısı sürüyor. Build: 214 modül, service-worker precache **257** dosya, sürüm `6e9534f39ac60bf9`.
+- **Derleme kimliği:** Ayarlar > Tanılama bölümünde sürüm ve derleme kimliği gösterilir (git kısa karması, değişiklik varsa `+değişiklik`; git yoksa `yerel`). Tarih bilerek eklenmedi; sandbox saati güvenilir değil.
+
+### Doğrulama
+
+- `npx tsc --noEmit` ve `npm run build` geçti.
+- `npx tsx tools/qa-first-career-flow.ts` (yeni, saf mantık): **24/24** — boş gün filtresi, durdurma kuralları, kanıt kartında nedensellik dili yokluğu, sürüm notu ve derleme kimliği yedeği.
+- `node --import tsx --loader ./tools/qa-live-loader.mjs tools/qa-dayflow.tsx`: **119/119** (boş maç sonrası günde sheet açılmadığı ve plan-evidence kartının bulunduğu kontrolleri dahil; test beklentisi yeni kurala göre güncellendi).
+- `tools/e2e-first-career-flow.mjs` (yeni, production Chromium, 390 px): **11/11** — ilk kurulumda sürüm notu yok; Kadro/Taktik/Piyasa lazy açılış; "Maça kadar" ile maç gününe otomatik ulaşma ve durum metni; Ayarlar'da derleme kimliği; sayfa hatası yok. Ekran görüntüsü: `/tmp/hm26-e2e/first-career-auto-advance.png`.
+- `npm run qa:sw-manifest`: **6/6**.
+- `git diff --check` geçti.
+- Tam `qa:all` çalıştırılmadı.
+
+### Bu turda yapılmayanlar
+
+- Rehberli başlangıç (ilk kariyer kontrol listesi) uygulanmadı.
+- Gerçek GitHub Actions çalıştırması ve fiziksel cihaz testi yapılmadı.
+- Phaser chunk'ı ayrıca bölünmedi.
+
+## Tur 94 — kalan P1/P2 maddeleri: ilk maç rehberi, odak kartları, tanılama, store ilk dalgası
+
+- **İlk Maç Planı (P1.1):** İlk lig maçından önce Merkez'de üç adımlı rehber: kadroyu incele, taktik planını gözden geçir, antrenman odağını seç. Kadro ve Taktik ekranı açılınca ilgili adım bir kez işaretlenir; antrenman odağı kaydedilince üçüncü adım tamamlanır. Rehber “Rehberi kapat” ile kalıcı olarak gizlenebilir; ilk lig maçından sonra kendiliğinden görünmez. Alan `career.onboarding` isteğe bağlıdır, eski kayıtlarda yoktur.
+- **Kariyer odağı kartları (P2.1):** Merkez'de en fazla üç kart: Bu hafta (sakat/cezalı oyuncu veya 7 güne kalan maç), Bu ay (tesis projesi veya 10 güne kalan akademi süresi), Sezon hedefi (hedef ve güncel sıra). Gerçek durum yoksa kart çıkmaz.
+- **Tanılama (P1.5 tamamlandı):** Ayarlar > Tanılama bölümüne kayıt şeması (`SAVE_VERSION`), aktif önbellek adı (`hm26-…`) ve “Tanılama bilgisini kopyala” düğmesi eklendi. Ayrıca tam sürüm notları isteğe bağlı açılır bölüm olarak Ayarlar’da.
+- **Store ilk dalgası (P1.4):** Modül seviyesindeki saf kural yardımcıları (`seasonLabel`, `addCareerTrophy`, kupa turu, kadro çözümleme, maaş izni, iğne riski) `src/store/careerRules.ts` dosyasına taşındı; davranış değişmedi. `game.tsx` **2519 → 2424** satır. Market ve LiveMatch bölünmedi.
+- **Derleme:** `tsc --noEmit`, `npm run build` geçti; service-worker precache **257** dosya, sürüm `2fab300a84c48954`.
+
+### Doğrulama
+
+- `npx tsx tools/qa-first-career-flow.ts`: **36/36** (rehber adımları, kapatma, lig maçı sonrası gizlenme, işsizlik, odak kartı öncelik/sınır/boş durum kuralları dahil).
+- `tools/e2e-first-career-flow.mjs` (production Chromium, 390 px): **16/16** — rehber 2/3 işaretli, lazy ekranlar, “Maça kadar” ile maç gününe ulaşma, derleme kimliği, sürüm notu bölümü, kopyala düğmesi, kayıt şeması/önbellek satırları, sayfa hatası yok.
+- `qa:save-integrity` **23/23**; `qa:career-continuity` **44/44**; `qa:club-continuity` **30/30**; `qa:dayflow` **119/119**; `qa:sw-manifest` **6/6**.
+- `git diff --check` geçti. Tam `qa:all` çalıştırılmadı.
+
+### Bu turda yapılmayanlar
+
+- P2.2 (rakibe özgü “tek öneri, tek bedel”): motor girdisi ve taktik geçersiz kılma davranışını değiştirir; ayrı, denge QA’sı gerektiren bir dalga olarak bırakıldı.
+- P2.3 (çapraz cihaz/bulut yedekleme): hesap, sunucu, şifreleme ve KVKK kararları gerektirir; uygulanmadı.
+- Phaser chunk’ı (1.482 kB): zaten lazy yükleniyor; boyutu azaltmak Phaser’ın değiştirilmesini gerektirir.
+- Gerçek GitHub Actions ve fiziksel cihaz testi yapılmadı.
+
+## Tur 95 — P2.3 (b): mevcut dosya dışa/içe aktarmasının iyileştirilmesi
+
+Kullanıcı seçimi: bulut yedekleme yapılmadı; yalnızca mevcut dosya dışa/içe aktarma iyileştirildi.
+
+- **Dosya biçimi:** dışa aktarılan `.json` dosyasına derleme kimliği (`build`) eklendi. Eski dosyalar (alan yok) hâlâ içe aktarılır; onay ekranında "bilinmiyor (eski dosya)" olarak gösterilir.
+- **Boyut sınırı:** içe aktarılacak dosya 25 MB ile sınırlı (`MAX_IMPORT_CHARS`). Daha büyük dosya okunmadan reddedilir ve mevcut kariyer değişmez.
+- **Onay karşılaştırması:** içe aktarma onayında iki kart yan yana: "Dosyadaki kariyer" (kulüp, yönetici, gün/sezon, dışa aktarma tarihi, derleme) ve "Bu yuvadaki kariyer" (mevcut kulüp, yönetici, gün/sezon, yuva).
+- **İndirme uyarısı:** mevcut kariyer bu günden beri dosyaya indirilmediyse uyarı çıkar ("Mevcut kariyer bu günden beri indirilmedi. Üzerine yazılırsa geri alınamaz."). Bu durumda "Önce mevcut kariyeri indir" düğmesi ve "Yine de yükle (mevcut kariyer indirilmedi)" seçeneği görünür. Bugün indirilmişse doğrudan "Evet, Yedeği Yükle" görünür.
+- **Hatalı dosya:** bozuk JSON, HM26 olmayan dosya, sürüm uyumsuzluğu veya eksik gövde açık hata mesajıyla reddedilir; mevcut kariyer değiştirilmez.
+
+### Doğrulama
+
+- `npx tsc --noEmit -p .`: geçti (önceki tur `Placeholder.tsx` satır 31'deki TS2448/TS2454 hatası düzeltildi; `currentSig` tanımı `g` tanımının sonrasına taşındı).
+- `npm run build`: geçti; service-worker precache **257** dosya, sürüm `e5bbf0c5aec7966a` (çalışma ağacı değiştirilmiş olduğu için `+değişiklik` işaretli).
+- `npx tsx tools/qa-backup-file.ts` (`npm run qa:backup-file`): **14/14** — biçim, sürüm, boyut sınırı, eksik gövde, eski dosya uyumu.
+- `tools/e2e-backup-file.mjs` (`npm run qa:backup-file:browser`, production Chromium, 390 px, sentetik kayıt): **10/10** — dışa aktarma dosyası derleme kimliğini taşıyor; onay ekranı iki kartı gösteriyor; derleme bilgisi görünüyor; indirilmiş kariyerde uyarı yok; bozuk dosyada açık hata; gün ilerletildikten sonra "indirilmedi" uyarısı; "Önce mevcut kariyeri indir" sonrası uyarı kalkıyor; yükleme yuvaya kaydediyor; sayfa hatası yok.
+- Tarayıcı kontrolü, dosya tabanlı `input[type=file]` üzerinden yapıldı; onay ekranı metinleri `textContent` ile okundu (CSS `uppercase` nedeniyle `innerText` büyük harf döndürüyordu).
+- `qa:save-integrity` **23/23**; `qa:career-continuity` **44/44**; `qa:club-continuity` **30/30**; `qa:dayflow` **119/119**; `qa-first-career-flow` **36/36**; `e2e-first-career-flow` **16/16** (önceki turdan değişmedi, bu aşamadan sonra yeniden koşuldu).
+- `git diff --check`: geçti.
+- Tam `qa:all` çalıştırılmadı.
+
+### Ortam notu
+
+- Bu sandbox'ta Playwright'in Chromium indirmesi (CDN) izinli hostlara erişemediği için tarayıcı testleri, npm paketi `@sparticuz/chromium` ile repo dışındaki `/home/user/hm26-tools-tmp` klasöründe sağlanan Chromium üzerinden çalıştırıldı (`HM26_CHROMIUM` ve `LD_LIBRARY_PATH` ile). Repoya bağımlılık eklenmedi.
+- `package.json`: iki yeni script eklendi (`qa:backup-file`, `qa:backup-file:browser`). P0'daki `packageManager` ve `engines` alanları korunuyor.
+
+### Bu turda yapılmayanlar / açık kalanlar
+
+- P2.2 (rakibe özgü tek öneri) ve P2.3 bulut yedekleme ertelendi (kullanıcı kararı (b) ile uyumlu).
+- P1.4: Market ve LiveMatch ayrımı yapılmadı; `game.tsx` yalnız ilk dalgayla küçüldü.
+- `tools/e2e-v099.mjs`, `tools/e2e-v0910.mjs` güncellenmedi.
+- Otomatik ilerletme effect'inin `g` bağımlılığı ve `markDayRead` riski ayrıca incelenmedi.
+- PWA/offline ve `lazyWithRecovery` yeniden yükleme yolu tarayıcıda ayrıca doğrulanmadı.
+- Phaser ana chunk uyarısı (~1,48 MB) sürüyor; Phaser lazy chunk olarak ayrı, ana bundle'dan değil.
+
+## Tur 96 — P2.2 rakibe özgü tek öneri, P1.4 Market/LiveMatch ayrımı ve eski E2E güncellemesi
+
+### Düzeltme (Tur 95)
+
+- Tur 95'teki build kaydı (`sürüm e5bbf0c5aec7966a`, precache 257) bu turda geçersiz kılındı. Tur 95 bölümünde `qa:sw-manifest` iddiası yoktur; bu turda `npm run qa:sw-manifest` **6/6** yeniden koşuldu. Güncel sürüm `ea15d21ba9e766ac`.
+
+### P2.2 — maç öncesi rakibe özgü tek opsiyonel öneri
+
+- Kanıt kaynağı: scout raporu, MatchPrep ve taktik planı (`src/engine/matchSuggestion.ts`). Maç başına en fazla bir öneri çıkar; öncelik kanat > yüksek pres > derin savunma.
+- Kurallar, her biri en az 3 maç örneği ister (`hasSample`). Kanat (`wingSqueeze`): rakibin en iyi iki kanat ortalaması kendisininkinden en az 4 fazla ise genişlik 40, bekler kapalı; bedel: kanat hücumu düşer. Yüksek pres (`highPress`): rakip maç başına en az 1.6 gol yiyorsa ve kendi gücü rakipten büyük ya da eşitse pres ve tempo yükselir; bedel: kondisyon ve sakatlık riski. Derin savunma (`deepBlock`): rakip maç başına en az 2.0 gol atıyor ve kendi gücü rakipten küçükse pres düşer, savunma hattı derinleşir; bedel: pres baskısı düşer.
+- Karar: kabul/ret. Yalnız `accepted: true` ve aynı gün/ev/deplasman/plan kimliği eşleşirse taktik değişir; ret veya eşleşme yoksa plan aynen kalır. Dört taktik okuma noktası (hızlı sonuç ve canlı maç) aynı `applyMatchSuggestion` kuralından geçer.
+- Sonuç raporunda (`MatchSuggestionCard`) karar, bedel ve maçın gerçek sayıları birlikte görünür; metin nedensellik iddia etmez.
+- Motor etkisi (`tools/qa-match-suggestion.ts`, bölüm 6 dahil): kanat hücumu 74,604 → 68,865; yüksek pres pres skoru 73,595 → 79,482, kondisyon 87,799 → 87,743; derin savunma pres 73,595 → 67,707, blok 78,560 → 82,488. Hızlı maç çıktısı 6 tohumun 3'ünde değişir.
+- `npx tsx tools/qa-match-suggestion.ts`: **35/35**.
+- `tools/e2e-match-suggestion.mjs` (production Chromium, 390 px): **8/8** — öneri yok yolu, kartın 5. maç gününde çıkması, karar düğmeleri, kabul kararının yenilemeden sonra korunması, sayfa hatası yok. Geçici tanı satırı kaldırıldı.
+- Sınır: yeni kariyerin ilk lig maçında rakip geçmişi yoktur; kanat dışı kurallar ilk maçlarda tetiklenmez. E2E bu yüzden birkaç maç gününe kadar ilerler.
+
+### P1.4 — Market ve LiveMatch ayrımı
+
+- `src/screens/Market.tsx` (334 satır): `MarketScreen` ve `OfferFlow` burada; `OfferFlow` geriye dönük uyum için yeniden dışa aktarılır. Yeni dosyalar: `src/screens/market/MarketPlayerRow.tsx` (72), `MarketSideTabs.tsx` (154: gelen teklifler, sözleşmeler, transfer geçmişi), `OfferFlow.tsx` (342: pazarlık masası). Yedek: `Market.before.tsx`.
+- `src/screens/LiveMatch.tsx` 1443 → 1289 satır. Yeni dosyalar: `src/components/match/LiveSubPicker.tsx` (97), `LiveMatchCharts.tsx` (75: `XgTimeline`, `LiveShotMap`), `matchPositionDetails.ts` (6). Tip import'ları elle yazıldı ve `tsc` ile doğrulandı.
+- Ana `LiveMatch.tsx` içinde `PhaserPitch` ve geri kalan ana bileşen yerinde; ek bölme kararı verilmedi.
+- Doğrulama: `npx tsc --noEmit -p .` **geçti**; `npm run build` **geçti**; `qa:market-squad:ui` **96/96**; `qa:sale:ui` çıkış 0; `qa:transfer:scene:ui` **68/68**; `qa:substitution-continuity` **17/17**; `qa:live:checkpoint` **12/12**; `qa:live:wave10` **5/5**; `qa:match-broadcast` **32/32**; `qa:live-moments` **23/23**; `qa:cinematic:guard` **15 geçti / 0 başarısız**; `qa:incoming-offers` **7/7**; `qa:analytics:ui` geçti; `qa:interview` **145/145**.
+- `qa:match-finish`: önceki hata "xG grafiği Analiz sekmesinde bulunamadı" idi. Kök neden ürün değil, test beklentisiydi: grafik başlığı artık "Kümülatif beklenen gol (xG)" (`LiveMatchCharts.tsx`); test eski "Kümülatif xG" metnini arıyordu. Test beklentisi güncellendi; ürün davranışı değişmedi. Sonuç: çıkış 0, 0 hata.
+- `qa:market-squad:ui` tarayıcı testi (`tools/e2e-market-squad-polish.mjs`): **74/74**. Piyasa kartları için sayım, ekran lazy yüklendiğinden kartlar görününceye kadar beklenir hale getirildi (yarış düzeltmesi).
+
+### Eski E2E'lerin güncellenmesi
+
+- `tools/e2e-v099.mjs` (**12/12**, çıkış 0): Piyasa değer filtresi artık düğme değil, min/maks ₺M alanları. B1 kontrolü, sabit aday listesi (24) yerine üst sınırın üstündeki kartların çıktığını ve kalan kartların sınırın altında olduğunu sınar. Olay akışı "Spiker ve Maç Günlüğü" sekmesinden okunur.
+- `tools/e2e-v0910.mjs` (**7/7**, çıkış 0): "Akış" düğmesi yerine günlük sekmesi kullanılır; hız düğmesi `4 kat hız` olarak seçilir; sabit 15 sn bekleme yerine maç saati 45:00'a ulaşana kadar (zaman aşımlı) beklenir. Önceki sabit bekleme ilk devreye yetmiyordu (11/12 olay).
+- `tools/e2e-live-resume.mjs` (**74/74**): indirilmemiş kariyerde onay düğmesi "Yine de yükle (…)" olabildiği için iki etiket de kabul edilir.
+- İki betik Playwright'in kendi tarayıcısını değil, `HM26_CHROMIUM` ile verilen Chromium'u kullanır (`--no-sandbox`, `--single-process`).
+
+### Tam kontrol özeti
+
+- `npx tsc --noEmit -p .`: çıkış 0.
+- `npm run build`: çıkış 0; SW precache **257** dosya; sürüm `ea15d21ba9e766ac`.
+- `npm run qa:sw-manifest`: **6/6**.
+- `npm run qa:backup-file`: **14/14**; `e2e-backup-file.mjs`: **10/10**.
+- `e2e-first-career-flow.mjs`: **16/16**.
+- `e2e-match-suggestion.mjs`: **8/8**.
+- `e2e-market-squad-polish.mjs`: **74/74**.
+- `e2e-substitution-continuity.mjs`: **51/51**.
+- `e2e-live-resume.mjs`: **74/74**.
+- `e2e-v099.mjs`: **12/12**; `e2e-v0910.mjs`: **7/7**.
+- `qa:market-squad:ui` **96/96**, `qa:live:checkpoint` **12/12**, `qa:match-finish` çıkış 0, `qa-match-suggestion` **35/35**.
+- `git diff --check`: çıkış 0 (Market.tsx sonundaki fazla boş satır düzeltildi).
+- P0 kontrolü: `.nvmrc` 22.22.3, `.npmrc` `engine-strict=true`, `package.json` ve `package-lock.json` `engines`/`packageManager`, workflow `node-version-file: .nvmrc`, README kurulum adımı yerinde. Tur 92 değişiklikleri kayıp değil.
+- Tam `qa:all` çalıştırılmadı.
+
+### Bu turda yapılmayanlar / açık kalanlar
+
+- P2.3 bulut yedekleme kapsam dışıdır (kullanıcı kararı (b)).
+- `LiveMatch.tsx` 1289 satır; kalan ana bileşenin ayrıca bölünüp bölünmeyeceği ayrı karar.
+- Otomatik ilerletme effect'inin `g` bağımlılığı ve `markDayRead` riski ayrıca incelenmedi.
+- PWA/offline ve `lazyWithRecovery` yeniden yükleme yolu bu turda tarayıcıda doğrulanmadı.
+- Önizleme sunucusu (`npx vite preview --host 0.0.0.0 --port 4173`) bu turda güncel build (`ea15d21ba9e766ac`) ile yeniden başlatıldı.
+
+## Tur 97 — P2.1 sezon hedef kartları: maaş riski ve maç günü metni
+
+### Durum düzeltmesi
+
+- P2.1'in çekirdeği Tur 94'te zaten uygulanmıştı (`src/data/careerFocus.ts` → `seasonFocusCards`, Hub'da `data-testid="season-focus"`). Önceki turda bu madde "yapılmadı" diye yanlış işaretlendi; bu tur düzeltildi.
+- Eksik kalan spesifikasyon maddesi: **maaş riski** kartı. Ayrıca maç gününde "0 gün kaldı" ifadesi.
+
+### Yapılanlar
+
+- **Maaş riski:** Hub'daki maaş oranı (`wageRatioRaw`) `wageRatioPct` olarak modele verildi (isteğe bağlı alan; yoksa kart çıkmaz). "Bu ay" slotu tek kart taşır; öncelik: tavan aşımı (>%100, uyarı) > tesis projesi > akademi süresi > tavana yakınlık (>%90, uyarı).
+- Tavan aşımında oran ondalıklı gösterilir (100,4'ün "%100" olarak görünmemesi için).
+- **Maç günü metni:** Kalan gün 0 ise kart "Rakip maçına bugün çıkılacak." der; "0 gün kaldı" demez.
+- Kart sayısı hâlâ en fazla üç; hiçbir gerçek durum yoksa kart çıkmaz.
+
+### Doğrulama
+
+- `npx tsx tools/qa-first-career-flow.ts`: **44/44** (önceki 36 kontrol + maaş riski ve üç kart sırası 7 + maç günü 1).
+- `tools/e2e-first-career-flow.mjs` (production Chromium, 390 px): **17/17** — yeni kontrol: maç gününde Merkez odak kartı "Bu hafta" ve "bugün" metnini gösteriyor (`Elazığ Harput Atletik maçına bugün çıkılacak.`).
+- `npx tsc --noEmit -p .`: çıkış 0. `npm run build`: çıkış 0; SW precache **257**; sürüm `f1c2718398b003d0`. `npm run qa:sw-manifest`: çıkış 0. `git diff --check`: çıkış 0.
+- Sınır: tavan aşımı ve tavana yakınlık kartı tarayıcıda ayrıca üretilmedi (yapay olarak aşırı maaşlı kadro kurmak gerekir); bu kısım yalnız saf mantık testleriyle ve tip kontrolüyle doğrulandı.
+
+### Açık kalanlar
+
+- "İlk 6 hedefi" için ayrı bir hedef sıralaması yok; sezon kartı yönetim hedefinin metnini ve güncel sırayı gösterir.
+
+## Tur 98 — tam QA (`npm run qa:all`) koşusu ve triyaj
+
+### Sonuç
+
+- `node tools/qa-all.mjs` (182 aşama): ilk koşu **164/182**. Tarayıcı aşamalarının hepsi çalışmadı; sebep aşağıda. Rapor `QA-AUTOMATION-LATEST.md` içinde (düzeltmelerden önceki son koşu).
+- Tarayıcı katmanı: Playwright'in kendi Chromium'u bu sandbox'ta yok, `qa-all` kurulumu deneyip başarısız oldu ve **tüm tarayıcı E2E'lerini atladı** ("browser launch blocked"). Düzeltme: repo dışında `~/.cache/ms-playwright/chromium-1248` ve `chromium_headless_shell-1248` yollarına `/tmp/chromium` sembolik bağlantıları verildi (`HM26_CHROMIUM` + `LD_LIBRARY_PATH`). Repo kodu bu nedenle değişmedi; düz `chromium.launch()` çağrıları çalıştı.
+- İkinci koşu (düzeltme sonrası tarayıcı dahil): **164/182** → 18 başarısız aşama.
+
+### Bu turda düzeltilenler (kanıtlı)
+
+- `tools/qa-features-v099.ts` — "UI/store wiring" statik kontrolü takas seçicisini `Market.tsx` içinde arıyordu; Market bölündüğünden seçici `market/OfferFlow.tsx` içine taşındı. Statik okumalar artık `tools/qa-source-bundle.ts` ile bölünmüş dosyaların tamamını okur. Bu, aynı kalıbı kullanan 6 dosyada uygulandı (`qa-features-v099`, `qa-live-projection-wave10`, `qa-market-improvements`, `qa-match-core-challenge-score`, `qa-newsroom-wave13`, `qa-transfer-wave11`); 6/6 çıkış 0.
+- `tools/e2e-benchfirst.mjs` — Taktik ekranı tembel yüklendiği için yuva sayımı render'dan önce yapılıyordu (0 bulundu). İlk yuva görünene kadar bekleniyor: **5/5** (solo).
+- `tools/e2e-xi-warn.mjs` — uyarı metni sürüm değişiminde "turuncu üçgen" ifadesinden "doğal mevki" açıklamasına döndü; kontrol buna göre güncellendi (yüzde cezası hâlâ aranıyor): **çıkış 0** (solo).
+- `tools/e2e-xi-full.mjs` — "Sahaya al" şeridi için `isVisible` yerine görünene kadar bekleme: **çıkış 0** (solo).
+- `tools/e2e-stats.mjs` — `isVisible` Playwright 1.64'te beklemez; İstatistik ekranı tembel yüklendiği için başlık önce beklenir: **çıkış 0** (solo; bir önceki solo koşuda geçmemişti, zamanlamaya bağlı).
+- `tools/e2e-career-world.mjs` — "yenilenme" satırı tembel Piyasa ekranında görünene kadar beklenir: **çıkış 0** (solo).
+
+### Açık kalanlar (sınıflandırma)
+
+1. **Çevrimdışı lazy yükleme (ürün riski, öncelik yüksek).** `tools/e2e-offline-live.mjs`: çevrimdışıyken İstatistik'e geçince `StatsHub-*.js` ve `ExpandableRanking-*.js` `ERR_FAILED` ile düşüyor, uygulama kayıt ekranına dönüyor. Ölçümler: sayfa SW tarafından kontrol ediliyor (`controller: true`), önbellekte 257 kayıt var ve bu parçalar içinde; sayfanın kendi `fetch('/assets/StatsHub-…js')` çağrısı `200` dönüyor. Yani sorun SW önbelleği değil, modül yükleme (`import()`/modulepreload) yolu gibi görünüyor. Henüz kök neden bulunmadı. Bu, daha önce açık bırakılan "PWA/offline ve lazyWithRecovery tarayıcı doğrulaması" maddesinin somut karşılığı.
+2. **Tur 93 davranışı ile eski testler.** Boş/rutin günlerde "Gün Sonu Özeti" artık açılmıyor (yalnız olağandışı olaylar). `tools/e2e-club-economy.mjs` (320/390 finans akışı) ve `tools/e2e-live-v0911.mjs` (`Tamam`) bu diyaloğu bekliyor. Karar gerekli: aylık net gibi olaylar özet kapsamına girmeli mi? Girmeliyse ürün değişmeli; girmemeliyse testler güncellenmeli.
+3. **Piyasa kartında "Model değer" gerekçesi (ürün kararı).** `tools/e2e-club-career-planning.mjs` kartta "Model değer" metni bekliyor. Metin `src/engine/squadPlanning.ts` içinde üretiliyor, ancak kart yalnızca ilk gerekçeleri gösteriyor; bu kayıp bölmeden önceki yedekte de var (bölme nedeni değil).
+4. **Maç raporu tekrar-tık koruması.** `tools/e2e-match-report-transition.mjs` (8 kontrol, deterministik): "Kaydet ve Günü Bitir" sonrası ikinci tıklama ve hedef ekran beklentisi tutmuyor. Henüz incelenmedi.
+5. **Gazete ve Arşiv.** `tools/e2e-atmosphere-comparison-paper.mjs` (kısayol ve çevrimdışı gazete), `tools/e2e-career-scenes.mjs` ("Arşiv" düğmesi bulunamadı). İncelenmedi.
+6. **Düşük ekran yerleşimi.** `tools/e2e-cinematic-scenes.mjs` (320×480 altyazı/karar alanı), `tools/e2e-phase2-broadcast.mjs` (320 px gol anlatımı kırpılıyor), `tools/e2e-theme-visual.mjs` (`querySelectorAll` null). İncelenmedi.
+7. **Test altyapısı.** `tools/e2e-wage-balance.mjs` çıkış 13 (çözülmeyen üst düzey `await`): `--single-process` ile birden çok bağlam açılınca `context.newPage()` asılı kalıyor. Betik yeniden yazılmadı.
+8. **Kararsız.** `tools/e2e-domestic-cup-recovery.mjs` tam koşuda başarısız, tek başına geçiyor (zamanlama).
+
+### Doğrulama (bu turda)
+
+- `npx tsc --noEmit -p .`: çıkış 0 (son değişiklikten sonra).
+- Solo geçen betikler: `e2e-benchfirst` 5/5, `e2e-xi-warn`, `e2e-xi-full`, `e2e-stats`, `e2e-career-world`, `e2e-domestic-cup-recovery`, `qa-features-v099` 8/8, altı statik kontrol.
+- Tam `qa:all` yeniden koşulmadı; yukarıdaki açık kalanlar çözülmeden tam koşunun tekrarı anlamlı sonuç vermez.
+
+## Tur 99 — Tur 98 açık kalanlarının kapatılması ve tam QA (182/182)
+
+### Sonuç
+
+- `npm run qa:all` (`tools/qa-all.mjs`): **182/182 aşama geçti, 0 başarısız** (çıkış 0). Rapor: `QA-AUTOMATION-LATEST.md`, günlük: `/tmp/qa/qa-all3.log`.
+- `npx tsc --noEmit -p .`: 0. `npm run build`: 0. `npm run qa:sw-manifest`: 6/6.
+
+### Kök nedenler ve düzeltmeler
+
+1. **Çevrimdışı modül yükleme (ürün hatası, düzeltildi).** `public/sw.js` önbellek eşleşmesi `cache.match(request)` ile yapılıyordu. Sunucu `Vary: Origin` gönderiyor; önbellek girdileri `origin` başlığı tutmayan bir istekle kaydedildiği için `index-*.js`, `newsroom-*.js`, `StatsHub-*.js` gibi parçalar çevrimdışıyken eşleşmiyor, `import()` `ERR_FAILED` veriyordu. Önbellekte anahtarlar ve gövdeler sağlamdı (`ignoreVary` ile aynı girdi dönüyor). Düzeltme: tüm önbellek eşleşmeleri `{ ignoreVary: true }` ile yapılıyor (`/` kabuğu, `/assets/` karmalı eski sürüm arayışı ve normal yanıt). İçerikler URL'de karmalı ve aynı origin'den olduğu için `Vary` burada içerik ayrımı sağlamıyor. Sonuç: `e2e-offline-live` 28/28 (önce düşüyordu).
+2. **Rutin gün özeti (ürün kararı, uygulandı).** Rapor P1.1 gereği günlük özet yalnız gerçek olay (değişiklik, sakatlık, teklif, antrenman) varsa açılır; `ROUTINE_DAY_NOTE` ile "Nakit akışı" rutin sayılır. Ay sonu aylık net modal açmıyordu; bilgi kaybolmasın diye artık gün bildirimine (`role=status`) "Gün ilerledi · Nakit akışı: ... · [yeni ileti geldi | önemli bir gelişme yok]" olarak yazılıyor (`src/screens/Shell.tsx`). Eski testler (`club-economy`, `live-v0911`, `theme-visual`, `match-report-transition`) yeni davranışa göre güncellendi: özet yalnız açıldığında kapatılır, rutin günde modal olmadığı doğrulanır.
+3. **"Model değer" gerekçesi (ürün kaybı değil, test zamanlaması).** Gerekçe metni `squadPlanning.ts`'te üretiliyor ve kart gösteriyor; test, Piyasa tembel yüklendiği için kartları beklemeden okuyordu. `waitFor` eklendi: 52/52.
+4. **Dar ekran yerleşimi (düzeltildi).**
+   - `cinematic.css`: kısa ekranda (≤560px yükseklik, ≤859px genişlik) altyazı `max-height:112px; overflow-y:auto`; karar paneli 77px → 118px. `cinematic-scenes` 41/41.
+   - `matchDay.css`: ≤360px genişlikte kompakt etiket ve tepki satırı; 320px gol anlatımı kartta kırpılmadan sığıyor. `phase2-broadcast` 93/93.
+5. **Test altyapısı.**
+   - `e2e-wage-balance`: tek süreçli Chromium ilk bağlamdan sonra kapanıyordu (çıkış 13). Her görünüm kendi tarayıcısını açıyor: 44/44.
+   - `isVisible({ timeout })` (Playwright'ta beklemez) 12 kullanımı `visibleWithin` (`waitFor` tabanlı) ile değiştirildi: `e2e-stats` 7/7, `e2e-xi-full` 4/4, `e2e-benchfirst` 5/5.
+   - Tembel ekranlar için `waitFor` eklenen betikler: `e2e-atmosphere-comparison-paper` 51/51, `e2e-career-scenes` 60/60, `e2e-theme-visual` 43/43, `e2e-club-career-planning` 52/52.
+   - `match-report-transition`: normal ve `HM26_REACT_STRICT=1` varyantı 46/46 (rutin günde klavye koruması, özet varsa onun Tamam düğmesi, yoksa "Kadro" düğmesi üzerinde sınanır).
+   - `domestic-cup-recovery`: 38/38 (önceki kararsızlık giderildi).
+
+### Açık kalanlar (bu turda kapsam dışı)
+
+- **P1.4 — Store ve büyük ekranların bölünmesi.** `src/store/game.tsx` (2.517 satır), `LiveMatch.tsx` (1.406) ve `Market.tsx`'in Tur 98'de bölünmesi dışında kalan kısımları büyük bir refactor. Bu tur yalnızca test ve davranış düzeltmeleri yaptı; ek bölme kararı hâlâ kullanıcıdan bekleniyor.
+- Açık riskler (değişmedi): otomatik ilerletme effect'inin `g` bağımlılığı ve `markDayRead` riski incelenmedi; Phaser chunk ~1,48 MB; tavan aşımı kartı tarayıcıda gösterilmedi; fiziksel cihaz (iOS/Android) ve gerçek uçak modu doğrulanmadı.
+
+## Tur 100 — P1.5: sürüm ve derleme kimliğinin görünürlüğü
+
+### Mevcut durum (kod incelemesi)
+- Vite `define` ile derleme kimliği (`git rev-parse --short=7 HEAD`, değişiklik varsa `+değişiklik`) ve `src/buildInfo.ts` zaten vardı.
+- Ayarlar › Tanılama: sürüm, derleme kimliği, kayıt şeması, aktif önbellek (SW cache adı) ve "Tanılama bilgisini kopyala" düğmesi mevcuttu.
+- Eksik kalanlar: Yedekleme ekranı derlemeyi göstermiyordu (dışa aktarılan dosya zaten `build` alanını taşıyor); raporun istediği derleme zamanı yoktu.
+
+### Yapılan
+- `src/screens/Placeholder.tsx` Yedekleme kartına "Bu sürüm: derleme … · kayıt şeması …" satırı eklendi (`data-testid="backup-build"`).
+- `tools/e2e-first-career-flow.mjs`: Yedekleme ekranında derleme kimliğinin Ayarlar ile aynı olduğu kontrol edildi (18/18).
+
+### Derleme zamanı neden eklenmedi
+- Denendi: `git log -1 --format=%cI` ile kaynak tarihi. Ekranda `2026-12-05` çıktı; oturumun tarihi ise 2026-10-27. Derleme ortamının saati (ve commit zamanı) güvenilir değil; `date -u` de 2026-12-07 veriyor. Yanlış tarihi göstermemek için özellik geri alındı. Kod yorumundaki "makine saati güvenilir değil" gerekçesi bu gözlemle doğrulandı.
+- Sonuç: Kullanıcıya yalnızca kısa commit karması ve sürüm gösterilir. Tarih istenirse, derleme saati doğrulanmış bir CI ortamında `HM26_BUILD_ID` ile verilebilir.
+
+### Doğrulama
+- `tools/qa-first-career-flow.ts`: 44/44. `npx tsc --noEmit`: 0. `npm run build`: 0.
+- `tools/e2e-first-career-flow.mjs`: 18/18. `tools/e2e-backup-file.mjs`: 10/10. `npm run qa:sw-manifest`: 0.
+
+### Kapsam dışı
+- Raporun "canlı footer" notu: uygulamada footer bulunmuyor; sürüm Ayarlar/Tanılama ve sürüm notu sayfasında görünüyor. Footer eklenmedi.
+
+## Tur 101 — inceleme: otomatik ilerletme, kritik ileti okunma durumu ve tavan aşımı kartı
+
+### Kod değişikliği (`src/screens/Shell.tsx`)
+- `markDayRead`: `kind === 'kritik'` iletiler gün ilerletmesinde okundu işaretlenmiyor (görevden alınma, ültimatom, sakatlık nüksü). Önceki davranış: bütün eski okunmamışlar okundu oluyordu; bu da Merkez öncelik kartını ve sayacı oyuncu görmeden kaldırıyordu.
+- Otomatik ilerletme effect'i son oyun durumunu `gRef` üzerinden okuyor; bağımlılıkları `[autoAdvance, current]`.
+
+### Tavan aşımı kartı (önceki açık risk)
+- Kart mantığı `src/data/careerFocus.ts` (`wageRatioPct > 100` → "Bu ay" uyarı kartı, yüzde ondalıklı) ve Hub'daki "Tavan aşıldı" etiketi tarayıcıda hiç doğrulanmamıştı.
+- Yeni `tools/e2e-wage-ceiling-card.mjs` (`npm run qa:wage-ceiling:browser`): Kulüp › Finans ekranından gerçek tavan okunur (₺1.000M/ay); uygulama kapalıyken kayıttaki `budget.wbExtra` tavanı ~₺1k'ye indirecek şekilde ayarlanır; Merkez'de kart `%77500,0'i` olarak görünür ve "Tavan aşıldı" çıkar. **8/8.**
+- Not: `innerText` CSS `uppercase` nedeniyle "BU AY" döndürür; eşleşme büyük/küçük harf duyarsız yapıldı.
+
+### Kritik ileti testi
+- Yeni `tools/e2e-critical-inbox.mjs` (`npm run qa:critical-inbox:browser`): kayda bir kritik ve bir transfer iletisi eklenir → "Sonraki Gün" → kritik `read=false`, transfer `read=true`. **6/6.**
+- Ayırt edicilik kontrolü: `kritik` istisnası geçici olarak kaldırılıp build alındığında test **4/6** ile başarısız oldu (kritik `read=true`); istisna geri konup yeniden build alındı (`703fe879c9c889ac`).
+
+### Doğrulama
+- `npx tsc --noEmit -p .`: 0. `npm run build`: 0 (SW precache 257).
+- `tools/qa-first-career-flow.ts`: 44/44. `tools/e2e-first-career-flow.mjs`: 18/18 (Yedekleme derleme satırı dahil). `npm run qa:dayflow`: 119/119. `tools/e2e-match-suggestion.mjs`: 8/8. `npm run qa:sw-manifest`: 6/6.
+- Tarayıcı: `chromium.launch()` için `LD_LIBRARY_PATH=/tmp/al2023/lib` gerekti (libnspr4 eksik; sistem paketi değil, sandbox'taki mevcut kütüphane klasörü).
+
+### Açık kalanlar
+- Kritik iletinin kendisi (Merkez kartı) gerçek bir sakatlık nüksü/ültimatom senaryosunda tetiklenmedi; test iletiyi kayda elle ekliyor.
+- Tam `qa:all` bu turda yeniden koşulmadı (son tam koşu Tur 99: 182/182). Yeni iki browser testi `qa-all` listesine eklenmedi.
+- Fiziksel cihaz doğrulaması yapılmadı.

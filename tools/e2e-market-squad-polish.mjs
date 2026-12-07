@@ -67,6 +67,8 @@ try {
   await waitForSave((blob) => !!blob);
 
   await nav('Piyasa').click();
+  // Piyasa ekranı lazy yüklenir; kartların gelmesini bekle (sayım yarışını önler).
+  await page.getByTestId('market-player').first().waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
   let potential = await allPotential();
   check('320 px fırsat kartlarının tümünde potansiyel var', potential.count > 0 && potential.complete, JSON.stringify(potential));
   await screenshot('01-market-320');
@@ -79,7 +81,37 @@ try {
   check('Arama listesindeki bütün oyuncularda POT görünür', potential.count > 0 && potential.complete, JSON.stringify(potential));
   await page.getByRole('group', { name: 'Mevki filtresi' }).getByRole('button', { name: 'Kanat Bek' }).click();
   const positions = await page.getByTestId('market-player').evaluateAll((cards) => cards.map((card) => card.dataset.position));
-  check('Kanat bek filtresi yalnız doğru mevkiyi gösterir', positions.every((p) => p === 'WB'));
+  check('Kanat bek filtresi yalnız doğru mevkiyi gösterir', positions.length > 0 && positions.every((p) => p === 'WB'));
+  await page.getByRole('button', { name: /Filtreleri temizle/ }).click();
+  await page.getByLabel('Yaş filtresi').selectOption('25_29');
+  const ages = await page.getByTestId('market-player').evaluateAll((cards) => cards.map((card) => Number(card.dataset.age)));
+  check('Yaş filtresi seçili aralıkta oyuncuları gösterir', ages.length > 0 && ages.every((age) => age >= 25 && age <= 29));
+  await page.getByLabel('Yaş filtresi').selectOption('all');
+  await page.getByLabel('En düşük GEN').selectOption('70');
+  const gens = await page.getByTestId('market-player').evaluateAll((cards) => cards.map((card) => Number(card.dataset.gen)));
+  check('GEN filtresi seçilen tabanın altındakileri gizler', gens.length > 0 && gens.every((gen) => gen >= 70));
+  await page.getByLabel('En düşük GEN').selectOption('all');
+  check('Potansiyel filtresi arama ekranından kaldırıldı', await page.getByLabel('En düşük POT').count() === 0);
+  await page.getByLabel('Yerli / yabancı filtresi').selectOption('foreign');
+  const foreignFlags = await page.getByTestId('market-player').evaluateAll((cards) => cards.map((card) => card.dataset.foreign));
+  check('Yabancı filtresi doğru oyuncu niteliğine göre sonuçları daraltır', foreignFlags.length > 0 && foreignFlags.every((foreign) => foreign === 'true'));
+  await page.getByLabel('Yerli / yabancı filtresi').selectOption('all');
+  const minimumPrice = page.getByLabel('En düşük piyasa değeri ₺M');
+  const maximumPrice = page.getByLabel('En yüksek piyasa değeri ₺M');
+  await minimumPrice.fill('1');
+  const minimumValues = await page.getByTestId('market-player').evaluateAll((cards) => cards.map((card) => Number(card.dataset.marketValue)));
+  check('Elle girilen alt piyasa değeri fiyat filtresini uygular', minimumValues.length > 0 && minimumValues.every((value) => value >= 1));
+  await minimumPrice.fill('');
+  await maximumPrice.fill('3');
+  const maximumValues = await page.getByTestId('market-player').evaluateAll((cards) => cards.map((card) => Number(card.dataset.marketValue)));
+  check('Elle girilen üst piyasa değeri fiyat filtresini uygular', maximumValues.length > 0 && maximumValues.every((value) => value <= 3));
+  await minimumPrice.fill('1');
+  const boundedValues = await page.getByTestId('market-player').evaluateAll((cards) => cards.map((card) => Number(card.dataset.marketValue)));
+  check('Elle girilen alt ve üst fiyat sınırları birlikte işler', boundedValues.length > 0 && boundedValues.every((value) => value >= 1 && value <= 3));
+  await minimumPrice.fill('4');
+  check('Geçersiz fiyat aralığı için anlaşılır uyarı gösterilir', await page.getByRole('alert').getByText('En düşük değer, en yüksek değerden büyük olamaz.').isVisible());
+  await page.getByRole('button', { name: /Filtreleri temizle/ }).click();
+  check('Temizle yeni filtre seçimlerini de varsayılana döndürür', (await allPotential()).count > 0 && await page.getByLabel('Yaş filtresi').inputValue() === 'all' && await page.getByLabel('En düşük GEN').inputValue() === 'all' && await minimumPrice.inputValue() === '' && await maximumPrice.inputValue() === '' && await page.getByLabel('Yerli / yabancı filtresi').inputValue() === 'all');
   await page.getByRole('textbox', { name: 'Oyuncu veya kulüp ara' }).fill('kesinlikle-bulunmayan-qa-000');
   check('Sonuç bulunmazsa açıklayıcı boş durum var', await page.getByText(/Bu kriterde piyasada oyuncu yok/).isVisible());
   await page.getByRole('button', { name: /Filtreleri temizle/ }).click();

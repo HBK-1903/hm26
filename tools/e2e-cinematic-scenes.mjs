@@ -190,7 +190,9 @@ try {
   await page.setViewportSize({ width: 320, height: 480 });
   b = await bounds();
   const subtitleScrollable = await page.locator('.cinematic-layout__subtitle').evaluate((el) => el.scrollHeight <= el.clientHeight || ['auto', 'scroll'].includes(getComputedStyle(el).overflowY));
-  check('Kısa ekranda altyazı okunabilir ve karar alanı ulaşılabilir kalır', fits(b) && subtitleScrollable && await page.getByTestId('interview-option-2').count() === 1, JSON.stringify(b));
+  const optionCount = await page.getByTestId('interview-option-2').count();
+  const subtitleInfo = await page.locator('.cinematic-layout__subtitle').evaluate((el) => ({ scrollHeight: el.scrollHeight, clientHeight: el.clientHeight, overflowY: getComputedStyle(el).overflowY }));
+  check('Kısa ekranda altyazı okunabilir ve karar alanı ulaşılabilir kalır', fits(b) && subtitleScrollable && optionCount === 1, JSON.stringify({ b, subtitleScrollable, optionCount, subtitleInfo }));
   await page.getByTestId('cinematic-camera-toggle').click();
   const compactInterview = await page.evaluate(() => {
     const rect = (element) => { const r=element.getBoundingClientRect(); return {left:r.left,right:r.right,top:r.top,bottom:r.bottom}; };

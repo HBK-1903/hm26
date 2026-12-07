@@ -1,25 +1,31 @@
 // HM26 — UI/UX §4 Global Kabuk (v0.7.0: UI Prototip entegrasyonu — HM26 header + alt nav + daybar + Daha paneli)
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Screen } from '../types';
 import { GameIcon } from '../components/icons';
 import { useGame, dayToDate } from '../store/game';
 import { Hub } from './Hub';
-import { SquadScreen } from './Squad';
-import { TacticsScreen } from './Tactics';
-import { MarketScreen } from './Market';
-import { ClubScreen } from './Club';
-import { CompsScreen } from './Comps';
-import { StatsHub } from './StatsHub';
-import { NewsroomScreen } from './Newsroom';
-import { InboxScreen } from './Inbox';
-import { PlaceholderScreen } from './Placeholder';
 import { SeasonFinale } from './SeasonFinale';
 import { VersionNote } from '../components/ui/InstallBanner';
-import { MatchPrep } from './MatchPrep';
 import { ScreenBoundary } from '../components/ui/ScreenBoundary';
+import { ScreenChunkFallback, ScreenLoading } from '../components/ui/ScreenLoading';
+import { lazyWithRecovery } from '../utils/lazyWithRecovery';
 import { Sheet, Btn, useFocusTrap } from '../components/ui/kit';
 import { audio } from '../audio/engine';
 import { isRepeatedTransitionClick, type ActionOrigin } from '../components/cinematic/Cinematic';
+import { AUTO_STOP_TEXT, AutoAdvanceRun, decideAutoAdvance, notableDayNotes } from '../utils/dayAdvance';
+
+// Route-seviye tembel yükleme: açılışta yalnız Merkez ve kabuk indirilir; diğer ekranlar ilk
+// dokunuşta (ya da boşta kalındığında ön yüklemeyle) gelir. Chunk kurtarma davranışı lazyWithRecovery'dedir.
+const SquadScreen = lazyWithRecovery(() => import('./Squad').then((m) => ({ default: m.SquadScreen })), 'squad', ScreenChunkFallback);
+const TacticsScreen = lazyWithRecovery(() => import('./Tactics').then((m) => ({ default: m.TacticsScreen })), 'tactics', ScreenChunkFallback);
+const MarketScreen = lazyWithRecovery(() => import('./Market').then((m) => ({ default: m.MarketScreen })), 'market', ScreenChunkFallback);
+const ClubScreen = lazyWithRecovery(() => import('./Club').then((m) => ({ default: m.ClubScreen })), 'club', ScreenChunkFallback);
+const CompsScreen = lazyWithRecovery(() => import('./Comps').then((m) => ({ default: m.CompsScreen })), 'comps', ScreenChunkFallback);
+const StatsHub = lazyWithRecovery(() => import('./StatsHub').then((m) => ({ default: m.StatsHub })), 'stats', ScreenChunkFallback);
+const NewsroomScreen = lazyWithRecovery(() => import('./Newsroom').then((m) => ({ default: m.NewsroomScreen })), 'newsroom', ScreenChunkFallback);
+const InboxScreen = lazyWithRecovery(() => import('./Inbox').then((m) => ({ default: m.InboxScreen })), 'inbox', ScreenChunkFallback);
+const PlaceholderScreen = lazyWithRecovery(() => import('./Placeholder').then((m) => ({ default: m.PlaceholderScreen })), 'placeholder', ScreenChunkFallback);
+const MatchPrep = lazyWithRecovery(() => import('./MatchPrep').then((m) => ({ default: m.MatchPrep })), 'matchPrep', ScreenChunkFallback);
 
 const NAV: { id: Screen | 'more'; label: string; icon: string }[] = [
   { id: 'hub', label: 'Merkez', icon: 'home' },
@@ -89,6 +95,18 @@ export const AppShell: React.FC<{ pendingScreen: Screen | null; setPendingScreen
     return () => window.removeEventListener('beforeunload', warnBeforeUnload);
   }, []);
 
+  // Açılıştan sonra boşta kalınca sık kullanılan sekmeleri önceden indir; ilk sekme geçişi gecikmesin.
+  // Başarısızlık sessiz kalır: ekran açılırken lazyWithRecovery kurtarmayı zaten yapar.
+  useEffect(() => {
+    const warm = () => { void Promise.all([import('./Squad'), import('./Tactics'), import('./Market')]).catch(() => {}); };
+    const win = window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    if (win.requestIdleCallback) {
+      const handle = win.requestIdleCallback(warm, { timeout: 4000 });
+      return () => win.cancelIdleCallback?.(handle);
+    }
+    const handle = window.setTimeout(warm, 2000);
+    return () => window.clearTimeout(handle);
+  }, []);
   // §15.1: ilk kullanıcı temasında sesi aç + tercihleri yükle
   useEffect(() => {
     try {
@@ -180,8 +198,24 @@ export const AppShell: React.FC<{ pendingScreen: Screen | null; setPendingScreen
   const next = g.nextFixture;
   const daysLeft = next ? Math.max(0, next.day - g.career.day) : 0;
   const isMatchday = !g.career.jobSearch && !!next && daysLeft === 0;
-  // Gün ilerletmenin ortak çekirdeği: engel varsa sebep gösterilir, yoksa inbox
-  // okunur ve Gün Sonu Özeti sheet'i açılır. Hem Hub CTA'sı hem maç sonu akışı kullanır.
+  // "Maça kadar" yalnızca Merkez'de ve en az iki gün kala görünür; tek gün kaldıysa "Sonraki Gün" yeterli.
+  const canRunToMatch = current === 'hub' && !isMatchday && !g.career.jobSearch && !!next && daysLeft >= 2 && !g.liveMatchCheckpoint;
+  const [dayToast, setDayToast] = useState<string | null>(null);
+  const [autoAdvance, setAutoAdvance] = useState<AutoAdvanceRun | null>(null);
+  useEffect(() => {
+    if (!dayToast) return;
+    const timer = window.setTimeout(() => setDayToast(null), 2600);
+    return () => window.clearTimeout(timer);
+  }, [dayToast]);
+  // Yeni gelen iletiler okunmamış kalır; geri kalan okunmamışlar gün sonunda okunmuş sayılır (mevcut davranış).
+  // İstisna: 'kritik' iletiler (görevden alınma, ültimatom, sakatlık nüksü) oyuncu açana kadar okunmamış kalır;
+  // yoksa Merkez'deki öncelik kartı ve okunmamış sayacı, oyuncu görmeden kaybolurdu.
+  const markDayRead = (addedIds: string[]) => {
+    const added = new Set(addedIds);
+    g.setInbox((ms) => ms.map((m) => (added.has(m.id) || m.kind === 'kritik' ? m : { ...m, read: true })));
+  };
+  // Gün ilerletmenin ortak çekirdeği: engel varsa sebep gösterilir. Boş günler sheet açmaz; yalnızca
+  // dikkat isteyen özet satırları Gün Sonu Özeti olarak çıkar, geri kalanı kısa bildirimle geçer.
   const runAdvanceDay = () => {
     // §5.4 — kritik zorunlu karar varken ilerleme engellenir, sebep bildirilir
     const res = g.advanceDay();
@@ -189,15 +223,78 @@ export const AppShell: React.FC<{ pendingScreen: Screen | null; setPendingScreen
       setBlockedReason(res.reason ?? 'Bugün kritik bir karar bekleniyor.');
       return res;
     }
-    g.setInbox((ms) => ms.map((m) => ({ ...m, read: true })));
+    markDayRead(res.inboxAddedIds ?? []);
     setBlockedReason(null);
-    setLastSummary(res.summary.length ? res.summary : ['Gün sakin geçti.']);
+    const notable = notableDayNotes(res.summary);
+    if (notable.length) {
+      setDayToast(null);
+      setLastSummary(notable);
+    } else {
+      setLastSummary(null);
+      // Rutin gün modal açmaz; ayın maaş+tesis nakit satırı kısa bildirimde kalır ki oyuncu netini kaçırmasın.
+      const cash = res.summary.find((line) => /^Nakit akışı:/.test(line.trim()))?.trim();
+      const tail = res.inboxAddedIds?.length ? 'yeni ileti geldi.' : cash ? '' : 'önemli bir gelişme yok.';
+      setDayToast(['Gün ilerledi', cash, tail].filter(Boolean).join(' · '));
+    }
     return res;
   };
   const advance = () => {
     if (isMatchday) { go('matchPrep'); return; }
     runAdvanceDay();
   };
+  // "Maça kadar": günleri tek tek işler (her gün ayrı render'da); kritik karar, yeni ileti, olağandışı
+  // özet veya maç günü gelince durur. Döngü tek bir olay içinde değil, effect zincirinde çalışır ki
+  // her adım güncel kayıt durumunu görsün.
+  const finishAutoAdvance = (run: AutoAdvanceRun, reasonText: string) => {
+    setAutoAdvance(null);
+    const days = run.steps === 1 ? '1 gün' : `${run.steps} gün`;
+    const lines = [...run.notes];
+    if (run.newMessages > 0) lines.push(`${run.newMessages} yeni ileti gelen kutusunda.`);
+    if (lines.length) {
+      setLastSummary([`${days} işlendi.`, ...lines, reasonText]);
+    } else {
+      setLastSummary(null);
+      setDayToast(`${days} ilerledi · ${reasonText}`);
+    }
+  };
+  const startAdvanceToMatch = () => {
+    setBlockedReason(null);
+    setDayToast(null);
+    setAutoAdvance({ steps: 0, notes: [], newMessages: 0 });
+  };
+  // Effect yalnız otomatik ilerletme durumuna bağlıdır; son oyun durumu ref'ten okunur. Böylece
+  // her render (g her render'da yeni bir nesne) bekleyen 220 ms zamanlayıcıyı sıfırlamaz.
+  const gRef = useRef(g);
+  gRef.current = g;
+  useEffect(() => {
+    if (!autoAdvance) return;
+    const timer = window.setTimeout(() => {
+      const g = gRef.current;
+      const run = autoAdvance;
+      if (current !== 'hub' || g.seasonFinale || g.career.jobSearch || matchInProgress.current || hasPendingMatch.current || !g.nextFixture) {
+        finishAutoAdvance(run, AUTO_STOP_TEXT.situation);
+        return;
+      }
+      const before = g.nextFixture.day - g.career.day;
+      if (before <= 0) { finishAutoAdvance(run, AUTO_STOP_TEXT['match-day']); return; }
+      const res = g.advanceDay();
+      if (res.blocked) {
+        setAutoAdvance(null);
+        setBlockedReason(res.reason ?? AUTO_STOP_TEXT.blocked);
+        return;
+      }
+      markDayRead(res.inboxAddedIds ?? []);
+      const notable = notableDayNotes(res.summary);
+      const addedCount = res.inboxAddedIds?.length ?? 0;
+      const nextRun: AutoAdvanceRun = { steps: run.steps + 1, notes: [...run.notes, ...notable], newMessages: run.newMessages + addedCount };
+      const decision = decideAutoAdvance({ blocked: false, newMessages: addedCount, notableCount: notable.length, daysLeftAfterStep: before - 1, steps: nextRun.steps });
+      if (decision.kind === 'continue') { setAutoAdvance(nextRun); return; }
+      finishAutoAdvance(nextRun, AUTO_STOP_TEXT[decision.reason]);
+    }, 220);
+    return () => window.clearTimeout(timer);
+    // finishAutoAdvance/markDayRead yalnız stabil setState/setInbox çağırır; güncel oyun durumu gRef'tedir.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoAdvance, current]);
   // Maç sonu röportaj/rapor ekranından gelen "Kaydet ve Günü Bitir" çağrısı:
   // maç çoktan işlenmiş olacağından engel beklenmez; yine de engel olursa (ör. aynı
   // gün ikinci maç) Hub'daki engel bildirimi ve "Maç Merkezine Git" CTA'sı görünür.
@@ -255,6 +352,7 @@ export const AppShell: React.FC<{ pendingScreen: Screen | null; setPendingScreen
       <div className="flex-1 min-h-0 relative">
         {/* FIX P0/3: ekran-seviye hata sınırı — bölüm çökerse hub canlı kalır */}
         <ScreenBoundary key={current} screenName={current} onBackToHub={() => { setPendingScreen('hub'); setScreen('hub'); }}>
+          <Suspense fallback={<ScreenLoading />}>
           {current === 'hub' && <Hub go={go} onOpenWeekly={() => go('newsroom', 'weekly')} />}
           {joblessClubScreen && <div className="p-4"><div className="rounded-xl border border-line bg-surface p-4"><h2 className="text-primary font-bold">Henüz kulübün yok</h2><p className="text-secondary text-[13px] mt-2">Kadro, taktik, piyasa ve kulüp kararları yeni bir teklif kabul edene kadar kapalıdır. Son kulübünün projeleri kendi takviminde sürer.</p><Btn variant="amber" className="w-full mt-3" onClick={() => go('hub')}>İş tekliflerine dön</Btn></div></div>}
           {!joblessClubScreen && current === 'squad' && <SquadScreen goXI={goXI} goMarket={() => go('market')} />}
@@ -267,6 +365,7 @@ export const AppShell: React.FC<{ pendingScreen: Screen | null; setPendingScreen
           {current === 'newsroom' && <NewsroomScreen initialTab={newsInitialTab} />}
           {current === 'matchPrep' && <MatchPrep go={go} onEndDay={endDayFromMatch} onMatchSessionChange={setMatchInProgress} onResultSaved={(origin) => { postMatchTransition.current = { origin }; }} />}
           {(current === 'careerProfile' || current === 'settings' || current === 'backup') && <PlaceholderScreen id={current} />}
+          </Suspense>
         </ScreenBoundary>
       </div>
 
@@ -278,9 +377,14 @@ export const AppShell: React.FC<{ pendingScreen: Screen | null; setPendingScreen
               <span className="inline-flex items-center justify-center gap-1.5"><Icon id="shield" className="w-4 h-4" />{blockedReason}</span>
             </div>
           )}
-          <Btn variant="amber" className="w-full !min-h-[50px] text-[14px]" onClick={advance}>
-            {isMatchday ? 'Maç Merkezine Git' : 'Sonraki Gün'} →
-          </Btn>
+          {autoAdvance && <div role="status" className="mb-2 text-center text-[12px] text-secondary">Maça kadar ilerleniyor… {autoAdvance.steps} gün işlendi</div>}
+          <div className="flex gap-2">
+            <Btn variant="amber" className="flex-1 !min-h-[50px] text-[14px]" onClick={advance} disabled={!!autoAdvance}>
+              {isMatchday ? 'Maç Merkezine Git' : 'Sonraki Gün'} →
+            </Btn>
+            {canRunToMatch && !autoAdvance && <Btn variant="secondary" className="!min-h-[50px] text-[12.5px] whitespace-nowrap" onClick={startAdvanceToMatch}>Maça kadar ({daysLeft} gün)</Btn>}
+            {autoAdvance && <Btn variant="secondary" className="!min-h-[50px] text-[12.5px]" onClick={() => finishAutoAdvance(autoAdvance, AUTO_STOP_TEXT.user)}>Dur</Btn>}
+          </div>
         </div>
       )}
 
@@ -303,14 +407,15 @@ export const AppShell: React.FC<{ pendingScreen: Screen | null; setPendingScreen
         })}
       </nav>}
 
+      {dayToast && <div role="status" className="pointer-events-none fixed bottom-[calc(130px+var(--m26-safe-bottom))] left-1/2 z-[60] w-max max-w-[calc(100vw-32px)] -translate-x-1/2 rounded-xl border border-line bg-elevated px-3 py-2 text-center text-xs font-bold text-primary shadow-lg">{dayToast}</div>}
       {postMatchRepeatBlocked && <div role="status" className="pointer-events-none fixed bottom-[calc(130px+var(--m26-safe-bottom))] left-1/2 z-[60] w-max max-w-[calc(100vw-32px)] -translate-x-1/2 rounded-xl border border-line bg-elevated px-3 py-2 text-center text-xs font-bold text-primary shadow-lg">Yeni işlem için tekrar bas.</div>}
 
       {/* Keep the summary pending until the full-screen finale is dismissed;
           otherwise its focus trap blocks keyboard access to the finale. */}
       <Sheet open={!!lastSummary && !g.seasonFinale} onClose={() => setLastSummary(null)} title="Gün Sonu Özeti">
         <div className="space-y-2.5 pb-2">
-          {lastSummary?.map((s) => (
-            <div key={s} className="flex items-start gap-2.5 text-[13px] text-primary/95 leading-snug">
+          {lastSummary?.map((s, i) => (
+            <div key={i} className="flex items-start gap-2.5 text-[13px] text-primary/95 leading-snug">
               <span className="text-ok">✓</span><span>{s}</span>
             </div>
           ))}
@@ -338,7 +443,7 @@ export const AppShell: React.FC<{ pendingScreen: Screen | null; setPendingScreen
       </Sheet>
 
       {/* Aşama 4: sezon sonu sinematiği */}
-      <VersionNote />
+      <VersionNote enabled={current === 'hub' && !matchDayMode && !g.seasonFinale && !autoAdvance} />
       {g.seasonFinale && (
         <div ref={finaleTrapRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Sezon Sonu" className="fixed inset-0 z-[70]">
           <SeasonFinale

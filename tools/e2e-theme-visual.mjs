@@ -184,6 +184,7 @@ try {
       check(`${width}px yarı saydam tema sınıfları ve ink eşlemesi üretilir`, themed.header.includes('0.95') && themed.active.includes('0.05') && themed.ink === themed.primary, JSON.stringify(themed));
 
       await goMore('Ayarlar');
+      await page.locator('[aria-label="Tema seçimi"]').waitFor();
       const target = theme === 'light' ? 'Koyu' : 'Açık';
       const instant = await page.evaluate((label) => {
         const buttons = [...document.querySelector('[aria-label="Tema seçimi"]').querySelectorAll('button')];
@@ -254,6 +255,7 @@ try {
       await page.getByRole('button', { name: /Devam Et/ }).first().click();
       await page.getByRole('button', { name: 'Anladım' }).first().click({ timeout: 1000 }).catch(() => {});
       await goMore('Ayarlar');
+      await page.locator('[aria-label="Tema seçimi"]').waitFor();
       await chooseTheme('Sistem');
       await page.emulateMedia({ colorScheme: 'dark' });
       await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
@@ -266,6 +268,7 @@ try {
       const icon = await paper.evaluate((node) => ({ dark: getComputedStyle(node.querySelector('.gi-dark')).display, ivory: getComputedStyle(node.querySelector('.gi-ivory')).display }));
       check(`${width}px açık gazete ikonunda koyu tema da doğru varlığı kullanır`, icon.dark !== 'none' && icon.ivory === 'none', JSON.stringify(icon));
       await goMore('Ayarlar');
+      await page.locator('[aria-label="Tema seçimi"]').waitFor();
       await page.getByRole('switch', { name: 'Yüksek kontrast' }).click();
       await page.getByRole('switch', { name: 'Azaltılmış hareket' }).click();
       await chooseTheme(theme === 'light' ? 'Açık' : 'Koyu');
@@ -274,8 +277,11 @@ try {
         const next = page.getByRole('button', { name: /Sonraki Gün/ });
         if (!(await next.count())) break;
         await next.first().click();
+        // Olaysız gün modal açmaz (P1.1); yalnız dikkat isteyen günde özet kapatılır.
         const summary = page.getByRole('dialog', { name: 'Gün Sonu Özeti' });
-        await summary.getByRole('button', { name: 'Tamam' }).click();
+        if (await summary.waitFor({ state: 'visible', timeout: 1500 }).then(() => true, () => false)) {
+          await summary.getByRole('button', { name: 'Tamam' }).click();
+        }
       }
       await page.getByRole('button', { name: /Maç Merkezine Git/ }).first().click();
       await page.getByRole('button', { name: /Maça Başla/ }).first().click();

@@ -4,6 +4,7 @@ import { useGame } from '../../store/game';
 import { comparisonCandidates, comparisonClubName, comparisonPositionDetails, comparisonPositionSearchText, comparisonSearchKey, comparisonValues, marketRefreshDays } from '../../data/playerComparison';
 import { PlayerPortrait } from '../assets/Portrait';
 import { Sheet } from '../ui/kit';
+import { positionLabel } from '../../data/positionLabels';
 
 const LABELS = ['GEN', 'POT', 'Yaş', 'Maaş', 'Kondisyon', 'Doğal mevki', 'Kulüp'];
 
@@ -65,7 +66,7 @@ export const ComparisonDesk: React.FC<{ initialPlayer?: Player | null; onClose: 
               aria-label={`${player.name} seç${alreadySelected ? ', diğer tarafta seçili' : ''}`} data-testid="comparison-candidate" data-player-id={player.id}
               className="w-full min-h-[44px] flex items-center gap-2 text-left border-t border-line/50 py-1.5 disabled:opacity-45">
               <PlayerPortrait player={player} size={30} />
-              <span className="flex-1 min-w-0"><span className="block text-primary text-[11.5px] font-bold truncate">{player.name}</span><span className="block text-muted text-[10px] truncate">{comparisonClubName(player)} · {player.group}</span></span>
+              <span className="flex-1 min-w-0"><span className="block text-primary text-[11.5px] font-bold truncate">{player.name}</span><span className="block text-muted text-[10px] truncate">{comparisonClubName(player)} · {positionLabel(player.group)}</span></span>
               <span className="text-amber text-[10px] font-bold">{alreadySelected ? 'Seçili' : 'Seç'}</span>
             </button>;
           })}

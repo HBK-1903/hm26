@@ -117,7 +117,7 @@ try {
   await tap(slots.nth(0));
   await page.waitForTimeout(400);
   const explanation = await page.locator('[role="alert"]').allTextContents();
-  ok('G2b üçgenli yuvaya dokun → neden açıklaması (güç cezası %)', explanation.some((text) => /turuncu üçgen/.test(text) && /%\d+/.test(text)), `alert sayısı=${explanation.length}`);
+  ok('G2b üçgenli yuvaya dokun → neden açıklaması (güç cezası %)', explanation.some((text) => /doğal mevki/.test(text) && /%\d+/.test(text)), `alert sayısı=${explanation.length}`);
   // v0.9.4: pendingXI ile uyumsuz yuva → iki aşamalı onay akışı
   await tap(page.locator('nav[aria-label="Ana gezinme"] button', { hasText: 'Kadro' }));
   await page.waitForTimeout(500);

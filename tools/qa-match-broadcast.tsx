@@ -24,6 +24,7 @@ import { MatchSession } from '../src/engine/session';
 import { buildEngineInput } from '../src/engine/adapter';
 import { aiDefaultTactic } from '../src/engine/tactics';
 import { pitchTeamColors } from '../src/components/assets/pitchPresentation';
+import { positionLabel } from '../src/data/positionLabels';
 import type { Career, DemoFixture } from '../src/types';
 
 const career = { slot: 3, manager: { name: 'Yayın Testi', portrait: 0, background: 'eskiFutbolcu', era: 'gecis', difficulty: 'dengeli', challengePoints: 0 },
@@ -85,7 +86,23 @@ const engine = (index: number) => {
   return { input, side, home, away, match: new MatchSession(input) };
 };
 const choosePlan = () => click(q<HTMLButtonElement>('[aria-label="Maç planı seçimi"] button:nth-child(2)'), 'ikinci taktik');
-const presentedSlots = () => all('[data-testid="broadcast-player"]').map((node) => ({ id: node.getAttribute('data-player-id'), group: node.getAttribute('data-slot-group'), name: node.querySelector('strong')?.textContent }));
+const presentedSlots = () => all('[data-testid="broadcast-player"]').map((node) => ({ id: node.getAttribute('data-player-id'), group: node.getAttribute('data-slot-group'), name: node.querySelector('strong')?.textContent?.replace(/^#\d+\s*·\s*/, '') }));
+const presentedPositionCopyMatches = (expected: { id: string; group: string }[]) => {
+  const rows = all('[data-testid="broadcast-player"]');
+  return rows.length === expected.length && rows.every((node, index) => {
+    const player = g.playerOf(expected[index].id);
+    return !!player && node.querySelector('span')?.textContent === positionLabel(expected[index].group)
+      && node.querySelector('small')?.textContent === `Doğal mevki: ${positionLabel(player.group)}`;
+  });
+};
+const walkoutPositionCopyMatches = (expected: { id: string; group: string }[]) => {
+  const rows = all('[data-testid="walkout-player"]');
+  return rows.length === expected.length && rows.every((node, index) => {
+    const player = g.playerOf(expected[index].id), title = node.querySelector('title')?.textContent ?? '';
+    return !!player && title.includes(`Doğal mevki: ${positionLabel(player.group)}`)
+      && title.includes(`Maç görevi: ${positionLabel(expected[index].group)}`);
+  });
+};
 
 for (const side of ['home', 'away'] as const) {
   // Away fixture deliberately clashes, so live pitch selects the alternate kit.
@@ -103,12 +120,12 @@ for (const side of ['home', 'away'] as const) {
     && body().includes(current.home.name) && body().includes(current.away.name) && body().includes(current.home.stadium)
     && !sessionActive && !q('[role="timer"]'));
   await clickId('broadcast-lineup-open');
-  check(`${side}: gösterilen oyuncu, sıra ve yuva gerçek MatchSession ilk 11'i ile aynı`, JSON.stringify(presentedSlots()) === JSON.stringify(slots)
-    && (q('[data-testid="match-broadcast-intro"]')?.textContent ?? '').includes('3-5-2'), JSON.stringify(presentedSlots()));
+  check(`${side}: kadro sırası ve Türkçe görev/doğal mevki gerçek MatchSession ilk 11'i ile aynı`, JSON.stringify(presentedSlots()) === JSON.stringify(slots)
+    && presentedPositionCopyMatches(slots) && (q('[data-testid="match-broadcast-intro"]')?.textContent ?? '').includes('3-5-2'), JSON.stringify(presentedSlots()));
   await clickId('broadcast-open-walkout');
   const ceremony = all('[data-testid="walkout-player"]').map((node) => ({ id: node.getAttribute('data-player-id'), group: node.getAttribute('data-slot-group'), name: node.querySelector('title')?.textContent?.split(' · ')[0] }));
-  check(`${side}: sahaya çıkan 2D oyuncular gerçek motorun seçili kadrosu ve sırasıdır`, JSON.stringify(ceremony) === JSON.stringify(slots)
-    && q('[data-testid="match-walkout"]')?.getAttribute('data-motion') === 'reduced'
+  check(`${side}: sahaya çıkan 2D oyuncular gerçek motorun kadrosu, sırası ve Türkçe mevkileridir`, JSON.stringify(ceremony) === JSON.stringify(slots)
+    && walkoutPositionCopyMatches(slots) && q('[data-testid="match-walkout"]')?.getAttribute('data-motion') === 'reduced'
     && all('[data-testid="walkout-player"]').every((node) => node.getAttribute('data-progress') === '1.000'), JSON.stringify(ceremony));
   const colors = pitchTeamColors(current.home, current.away), kit = colors[side];
   const alternate = side === 'away' && colors.alternateAway;
@@ -118,6 +135,14 @@ for (const side of ['home', 'away'] as const) {
     && (q('[data-testid="match-walkout"]')?.textContent ?? '').includes('Alternatif forma') === alternate, `${current.home.id} - ${current.away.id}: ${kit.fill} / ${kit.outline}`);
   check(`${side}: seremonide gerçek ev sahibi stadı vardır, maç ve kariyer ilerlemez`, (q('[data-testid="walkout-scene"] svg')?.getAttribute('aria-label') ?? '').includes(current.home.stadium)
     && before === JSON.stringify(g.snapshotForBackup()) && !sessionActive && !q('[role="timer"]'));
+  const rosterSummary = q<HTMLElement>('[data-testid="walkout-roster"] summary');
+  if (rosterSummary) await act(async () => { rosterSummary.click(); });
+  const rosterRows = all('[data-testid="walkout-roster"] li');
+  check(`${side}: sahaya çıkış kadro dökümü doğal mevki ve maç görevini ayrı yazar`, rosterRows.length === slots.length && rosterRows.every((node, index) => {
+    const player = g.playerOf(slots[index].id);
+    return !!player && (node.textContent ?? '').includes(`Maç görevi: ${positionLabel(slots[index].group)}`)
+      && (node.textContent ?? '').includes(`Doğal mevki: ${positionLabel(player.group)}`);
+  }));
   await clickId('walkout-back');
   check(`${side}: seremoniden seçili kadroya dönülür, odak sahneyi açan kontroldedir`, q('[data-testid="match-broadcast-intro"]')?.getAttribute('data-stage') === 'lineup'
     && dom.window.document.activeElement === id('broadcast-open-walkout'));

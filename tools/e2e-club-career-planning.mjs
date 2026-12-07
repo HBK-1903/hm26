@@ -91,6 +91,8 @@ for (const width of widths) {
     check(`${width}px kadro planı klavyeyle açılır ve gerçek mevki hedeflerini gösterir`, await planButton.getAttribute('aria-expanded') === 'true' && (await plan.locator('[data-need]').count()) > 0 && await plan.getByText(/İkinci mevkiler gruplar arasında çakışabilir/).isVisible());
     await noOverflow('kadro planı');
     await plan.getByRole('button', { name: /Gerekçeli piyasa önerilerine git/ }).click();
+    await page.getByTestId('market-needs').waitFor();
+    await page.getByTestId('market-player').first().waitFor();
     check(`${width}px piyasa kartlarında gerekçeli model değeri görünür`, await page.getByTestId('market-needs').isVisible() && (await page.getByTestId('market-player').count()) > 0 && await page.getByTestId('market-player').first().getByText(/Model değer/).isVisible());
     await noOverflow('piyasa');
 
@@ -140,6 +142,7 @@ for (const width of widths) {
     await page.getByRole('dialog', { name: 'Kulüp ve kariyer' }).getByRole('button', { name: 'Kariyer Profili' }).click();
     const story = page.getByTestId('career-timeline');
     const job = story.locator('[data-moment-kind="job"]');
+    await story.waitFor(); await job.first().waitFor();
     check(`${width}px yeniden açılan kariyer hikâyesi gerçek görev kaydını gösterir`, await job.count() === 1 && (await job.innerText()).includes(targetName));
     await noOverflow('kariyer hikâyesi');
 

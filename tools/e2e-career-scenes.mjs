@@ -173,6 +173,7 @@ try {
   // Away fixture: stadium is the actual home ground; animation never starts a match itself.
   await toStart(); const { fixture } = await editSave('match'); await continueCareer();
   await page.getByRole('button', { name: /Maç Merkezine Git/ }).first().click();
+  await page.getByTestId('open-arrival').waitFor();
   check('Geliş sahnesi izlenmeden de maç başlatma seçeneği korunur', await page.getByTestId('open-arrival').isVisible() && await page.getByRole('button', { name: 'Maça Başla', exact: true }).isVisible() && !(await page.getByTestId('arrival-scene').count()));
   const homeStadium = await page.getByTestId('match-stadium').textContent();
   await page.getByTestId('open-arrival').click();

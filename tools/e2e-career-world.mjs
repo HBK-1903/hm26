@@ -101,6 +101,7 @@ try {
   const saved = await finishCareer(page, 'Dünya Ayar Testi');
   check('Seçilen dönem, bağımsız zorluk ve dört ayar kariyere kaydedilir', saved?.version === 5 && saved.manager.era === 'acik' && saved.manager.difficulty === 'zorlu' && saved.manager.challengePoints === 70 && saved.settings.goalPace === 'yuksek' && saved.settings.randomness === 'low' && saved.settings.injuryRate === 'yuksek' && saved.settings.marketRefresh === 'yogun', JSON.stringify(saved));
   await page.locator('nav[aria-label="Ana gezinme"] button', { hasText: 'Piyasa' }).click();
+  await page.getByText(/yenilenme:/).first().waitFor({ state: 'visible', timeout: 10000 }).catch(() => {}); // tembel Piyasa ekranı
   check('Yoğun piyasa seçimi oyunda 7 günlük döngüyü uygular', /yenilenme:\s*6g/i.test(await page.locator('body').innerText()));
   await page.reload({ waitUntil: 'networkidle' });
   await page.getByRole('button', { name: /Devam Et/ }).first().click();

@@ -9,10 +9,11 @@ import { boardToEngine, engineSlotForBoard, engineToBoard } from '../engine/line
 import { positionMod } from '../engine/ratings';
 import { canSlotGroup, cohesionEffectPct, cohesionFactor, fitnessRing, tacticalFamiliarity } from '../engine/tacticsStudio';
 import { Formation, Player } from '../types';
+import { positionLabel, positionShortLabel, tacticalSlotLabel, type TacticalSlotGroup } from '../data/positionLabels';
+import { ATTACK_DIRECTION_LABELS, DEFENSIVE_LINE_LABELS, gamePlanLabel, MIDFIELD_LINE_LABELS, PASS_RISK_LABELS, STRIKER_SUPPORT_LABELS, TEMPO_LABELS, TRI_STATE_LABELS } from '../data/tacticLabels';
 
-const POS_LABEL: Record<string, string> = { GK: 'KL', CB: 'STP', FB: 'BK', WB: 'KB', DM: 'DOS', CM: 'MO', AM: 'OOS', WG: 'KNT', ST: 'SN' };
 // Saha koordinatları (formasyon bazlı; yüzde) — §9.1 taban
-const SHAPE: Record<Formation, { guide: string; slots: { x: number; y: number; group: string }[] }> = {
+const SHAPE: Record<Formation, { guide: string; slots: { x: number; y: number; group: TacticalSlotGroup }[] }> = {
   '4-3-3': { guide: '4-3-3', slots: [{ x: 50, y: 90, group: 'GK' }, { x: 12, y: 74, group: 'FB/WB' }, { x: 33, y: 76, group: 'CB' }, { x: 67, y: 76, group: 'CB' }, { x: 88, y: 74, group: 'FB/WB' }, { x: 25, y: 50, group: 'CM' }, { x: 50, y: 55, group: 'DM/CM' }, { x: 75, y: 50, group: 'CM' }, { x: 15, y: 24, group: 'WG' }, { x: 50, y: 18, group: 'ST' }, { x: 85, y: 24, group: 'WG' }] },
   '4-2-3-1': { guide: '4-2-3-1', slots: [{ x: 50, y: 90, group: 'GK' }, { x: 12, y: 74, group: 'FB/WB' }, { x: 33, y: 76, group: 'CB' }, { x: 67, y: 76, group: 'CB' }, { x: 88, y: 74, group: 'FB/WB' }, { x: 36, y: 56, group: 'DM/CM' }, { x: 64, y: 56, group: 'DM/CM' }, { x: 15, y: 34, group: 'WG/AM' }, { x: 50, y: 36, group: 'AM' }, { x: 85, y: 34, group: 'WG/AM' }, { x: 50, y: 14, group: 'ST' }] },
   '4-4-2': { guide: '4-4-2', slots: [{ x: 50, y: 90, group: 'GK' }, { x: 12, y: 74, group: 'FB/WB' }, { x: 33, y: 76, group: 'CB' }, { x: 67, y: 76, group: 'CB' }, { x: 88, y: 74, group: 'FB/WB' }, { x: 14, y: 48, group: 'WG/CM' }, { x: 38, y: 52, group: 'CM' }, { x: 62, y: 52, group: 'CM' }, { x: 86, y: 48, group: 'WG/CM' }, { x: 35, y: 18, group: 'ST' }, { x: 65, y: 18, group: 'ST' }] },
@@ -23,6 +24,11 @@ const SHAPE: Record<Formation, { guide: string; slots: { x: number; y: number; g
 
 export const TacticsScreen: React.FC<{ pendingXI?: Player | null; onClearXI?: () => void; initialPlanIdx?: number; onPlanChange?: (index: number) => void; initialDrawer?: 'setpieces' }> = ({ pendingXI, onClearXI, initialPlanIdx = 0, onPlanChange, initialDrawer }) => {
   const g = useGame();
+  // İlk maç rehberi: taktik ekranı açılınca adım bir kez işaretlenir.
+  useEffect(() => {
+    if (!g.career.onboarding?.tacticsReviewed) g.setCareer((c) => ({ ...c, onboarding: { ...c.onboarding, tacticsReviewed: true } }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // The match-prep desk starts on the selected match plan, not always slot 1.
   const [planIdx, setPlanIdx] = useState(() => Math.max(0, Math.min(g.tactics.length - 1, initialPlanIdx)));
   const plan = g.tactics[planIdx];
@@ -47,6 +53,7 @@ export const TacticsScreen: React.FC<{ pendingXI?: Player | null; onClearXI?: ()
   // Use the engine's actual selection in board order, including replacements for
   // sold, duplicate, injured or suspended IDs in older manual lineups.
   const lineupIds = useMemo(() => engineToBoard(plan.formation, xi.slots.map((slot) => slot.player.id)), [xi, plan.formation]);
+  const boardSlotGroups = useMemo(() => engineToBoard(plan.formation, FORMATION_SLOTS[plan.formation]), [plan.formation]);
   const lineup = lineupIds.map((id) => g.mySquad.find((p) => p.id === id) ?? null);
   const benchAll = useMemo(() => {
     const seen = new Set(lineupIds.filter(Boolean) as string[]);
@@ -253,14 +260,14 @@ export const TacticsScreen: React.FC<{ pendingXI?: Player | null; onClearXI?: ()
           return (
             <div className="flex items-start gap-2 bg-warn/10 border border-warn/40 rounded-lg px-2.5 py-2 text-[12px] text-warn font-medium m26-in" role="alert">
               <GameIcon id="info" className="shrink-0 mt-px w-4 h-4" />
-              <span><b>{pendingXI.name}</b>, {i + 1}. yuvanın mevki grubu (<b>{sg}</b>) dışında. Maç motoru mevki dışı oyuncuya güç cezası uygular (<b>yaklaşık %{penaltyOf(i, pendingXI)}</b> daha düşük etkili). Yine de sahaya almak için <b>aynı yuvaya bir kez daha dokun</b>; vazgeçmek için başka yuva seç ya da ✕ ile iptal et.</span>
+              <span><b>{pendingXI.name}</b>'in doğal mevkisi <b>{positionLabel(pendingXI.group)}</b>; {i + 1}. saha yuvası <b>{tacticalSlotLabel(sg)}</b> kabul ediyor. Maç motoru bu uyumsuzluk için gücünü yaklaşık <b>%{penaltyOf(i, pendingXI)}</b> düşürür. Yine de sahaya almak için <b>aynı yuvaya bir kez daha dokun</b>; vazgeçmek için başka yuva seç ya da ✕ ile iptal et.</span>
             </div>
           );
         })()}
         {!pendingXI && slotPick !== null && lineup[slotPick] && !canSlot(SHAPE[plan.formation].slots[slotPick].group, lineup[slotPick]!) && (
           <div className="flex items-start gap-2 bg-warn/10 border border-warn/40 rounded-lg px-2.5 py-2 text-[12px] text-warn font-medium m26-in" role="alert">
             <GameIcon id="info" className="shrink-0 mt-px w-4 h-4" />
-            <span>Seçtiğin yuvadaki <b>{lineup[slotPick]!.name}</b> <b>{SHAPE[plan.formation].slots[slotPick].group}</b> grubu dışında oynuyor — turuncu üçgenin anlamı bu. Maçta gücü yaklaşık <b>%{penaltyOf(slotPick, lineup[slotPick]!)}</b> düşer; kulübeden uyumlu biriyle değiştir veya "Otomatik 11"e dön.</span>
+            <span><b>{lineup[slotPick]!.name}</b>'in doğal mevkisi <b>{positionLabel(lineup[slotPick]!.group)}</b>; bu formasyondaki saha görevi <b>{positionLabel(boardSlotGroups[slotPick] ?? 'GK')}</b> ({tacticalSlotLabel(SHAPE[plan.formation].slots[slotPick].group)} yuvası). Mevki uyumsuzluğu maç etkisini yaklaşık <b>%{penaltyOf(slotPick, lineup[slotPick]!)}</b> düşürür. Kulübeden uyumlu biriyle değiştir veya "Otomatik 11"e dön.</span>
           </div>
         )}
         {!pendingXI && arm?.startsWith('bp:') && (() => {
@@ -272,7 +279,7 @@ export const TacticsScreen: React.FC<{ pendingXI?: Player | null; onClearXI?: ()
           return (
             <div className="flex items-start gap-2 bg-warn/10 border border-warn/40 rounded-lg px-2.5 py-2 text-[12px] text-warn font-medium m26-in" role="alert">
               <GameIcon id="info" className="shrink-0 mt-px w-4 h-4" />
-              <span><b>{bp.name}</b>, {i + 1}. yuvanın mevki grubu (<b>{sg}</b>) dışında — güç cezası yaklaşık <b>%{penaltyOf(i, bp)}</b>. Yine de sahaya almak için <b>aynı yuvaya bir kez daha dokun</b>; vazgeçmek için başka yuva seç.</span>
+              <span><b>{bp.name}</b>'in doğal mevkisi <b>{positionLabel(bp.group)}</b>; {i + 1}. saha yuvası <b>{tacticalSlotLabel(sg)}</b> kabul ediyor. Bu uyumsuzluk gücünü yaklaşık <b>%{penaltyOf(i, bp)}</b> düşürür. Yine de sahaya almak için <b>aynı yuvaya bir kez daha dokun</b>; vazgeçmek için başka yuva seç.</span>
             </div>
           );
         })()}
@@ -283,7 +290,7 @@ export const TacticsScreen: React.FC<{ pendingXI?: Player | null; onClearXI?: ()
           return (
             <div className="flex items-start gap-2 bg-warn/10 border border-warn/40 rounded-lg px-2.5 py-2 text-[12px] text-warn font-medium m26-in" role="alert">
               <GameIcon id="info" className="shrink-0 mt-px w-4 h-4" />
-              <span><b>{bp.name}</b> seçili yuvada uyumsuz (grup <b>{SHAPE[plan.formation].slots[slotPick]?.group}</b>) — güç cezası yaklaşık <b>%{penaltyOf(slotPick, bp)}</b>. Onaylamak için aynı oyuncuya <b>tekrar dokun</b>; başka yedek seçersen uyarı kalkar.</span>
+              <span><b>{bp.name}</b>'in doğal mevkisi <b>{positionLabel(bp.group)}</b>; seçili saha yuvası <b>{tacticalSlotLabel(SHAPE[plan.formation].slots[slotPick]?.group)}</b> kabul ediyor. Mevki uyumsuzluğu gücünü yaklaşık <b>%{penaltyOf(slotPick, bp)}</b> düşürür. Onaylamak için aynı oyuncuya <b>tekrar dokun</b>; başka yedek seçersen uyarı kalkar.</span>
             </div>
           );
         })()}
@@ -301,6 +308,7 @@ export const TacticsScreen: React.FC<{ pendingXI?: Player | null; onClearXI?: ()
           {/* FAZ 2: 11 oyuncu — tap-to-swap aktif */}
           {SHAPE[plan.formation].slots.map((slot, i) => {
             const player: Player | null = lineup[i] ?? null;
+            const assignedGroup = boardSlotGroups[i] ?? 'GK';
             const name = player ? player.name.split(' ').slice(-1)[0] : '';
             const warn = player && player.fitness < 60;
             const fit = player ? fitnessRing(player.fitness) : null;
@@ -314,10 +322,10 @@ export const TacticsScreen: React.FC<{ pendingXI?: Player | null; onClearXI?: ()
             const isPenalty = player && plan.setPieces.penalty === player.id;
             return (
               
-              <button key={i} data-lineup-id={player?.id} data-slot-index={i} data-compat={compatible ? '1' : undefined} onClick={() => onSlotTap(i)}
+              <button key={i} data-lineup-id={player?.id} data-slot-index={i} data-slot-group={assignedGroup} data-compat={compatible ? '1' : undefined} onClick={() => onSlotTap(i)}
                 className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center justify-center gap-[3px] min-w-[64px] min-h-[48px]"
                 style={{ left: `${slot.x}%`, top: `${slot.y}%` }}
-                aria-label={player ? `${player.name} (${POS_LABEL[player.group]} ${player.ratings.gen}★, kondisyon %${player.fitness}) değiştir${oop ? ' — mevki dışı konumda' : ''}` : `Yuva ${i + 1} boş`}
+                aria-label={player ? `${player.name} · Doğal mevki: ${positionLabel(player.group)} · Maç yuvası: ${positionLabel(assignedGroup)} · ${player.ratings.gen} genel, kondisyon %${player.fitness} değiştir${oop ? ' — mevki uyumsuzluğu' : ''}` : `Yuva ${i + 1} boş`}
                 aria-pressed={picked}>
                 <span data-fit={fit?.tone ?? 'green'} className={`relative w-[29px] h-[29px] rounded-full flex items-center justify-center text-[11px] font-extrabold num ${fit?.pulse && !reduceMotion ? 'animate-pulse' : ''}`}
                   style={picked
@@ -328,7 +336,7 @@ export const TacticsScreen: React.FC<{ pendingXI?: Player | null; onClearXI?: ()
                   {i + 1}
                   {warn && <span className="absolute -top-1 -right-1.5 w-3 h-3 rounded-full bg-warn text-[7px] text-[var(--c-base)] font-bold flex items-center justify-center">!</span>}
                   {oop && (
-                    <span data-oop="true" title={`${name} mevki grubu dışında (${slot.group})`} role="img" aria-label="Mevki dışı uyarısı"
+                    <span data-oop="true" title={`${name} · doğal mevki: ${positionLabel(player.group)} · saha yuvası: ${positionLabel(assignedGroup)} · kabul edilen mevki: ${tacticalSlotLabel(slot.group)}`} role="img" aria-label="Mevki uyumsuzluğu uyarısı"
                       className="absolute -top-1 -left-1.5 w-3.5 h-3.5 flex items-center justify-center"
                       style={{ filter: 'drop-shadow(0 1px 1px rgba(0,0,0,.45))' }}>
                       <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true">
@@ -343,7 +351,7 @@ export const TacticsScreen: React.FC<{ pendingXI?: Player | null; onClearXI?: ()
                 </span>
                 <span className={`flex flex-col items-center leading-[1.15] px-[5px] py-[3px] rounded border max-w-[72px] ${picked ? 'border-amber text-amber' : 'border-[#37634e] text-white'}`} style={{ background: '#08241bee' }}>
                   <span className="text-[9px] font-semibold max-w-[66px] truncate">{name || '—'}</span>
-                  {player && <span data-slot-gen={player.ratings.gen} className="num text-[8.5px] font-extrabold text-amber/95 mt-px leading-none">{POS_LABEL[player.group]} {player.ratings.gen}★</span>}
+                  {player && <span data-slot-gen={player.ratings.gen} title={`Doğal mevki: ${positionLabel(player.group)} · Maç yuvası: ${positionLabel(assignedGroup)}`} className="num text-[7.5px] font-extrabold text-amber/95 mt-px leading-tight">Doğal {positionShortLabel(player.group)} · Yuva {positionShortLabel(assignedGroup)} · {player.ratings.gen}★</span>}
                 </span>
               </button>
             );
@@ -377,13 +385,13 @@ export const TacticsScreen: React.FC<{ pendingXI?: Player | null; onClearXI?: ()
               data-bench-compat={pickedGroup !== null && benchCompat ? '1' : undefined}
               data-bench-fit={benchFit.tone}
               aria-pressed={benchPick === p.id}
-              aria-label={slotPick === null && !pendingXI ? `${p.name} — sahaya almak için seç, sonra yuvaya dokun` : `${p.name} — seçili yuvaya sahaya al${dimmed ? ' (mevki dışı, ceza uygulanır)' : ''}`}
+              aria-label={`${p.name}, doğal mevki ${positionLabel(p.group)} — ${slotPick === null && !pendingXI ? 'sahaya almak için seç, sonra yuvaya dokun' : `seçili yuvaya sahaya al${dimmed ? ' (mevki dışı, ceza uygulanır)' : ''}`}`}
               onClick={() => onBenchTap(p)}
               className={`relative shrink-0 min-w-[64px] min-h-[48px] bg-surface border rounded-lg px-2 py-2 text-center ${benchPick === p.id ? 'border-amber ring-2 ring-amber/50' : pickedGroup !== null ? (benchCompat ? 'border-[#4ade80] ring-2 ring-[#4ade80]/40' : 'border-line opacity-45') : 'border-line'}`}>
               <span className="absolute top-1 right-1 w-2 h-2 rounded-full" data-bench-dot={benchFit.tone} style={{ background: benchFit.tone === 'red' ? '#ef4444' : benchFit.tone === 'amber' ? '#f3c64e' : '#4ade80' }} title={`Kondisyon %${p.fitness} · ${benchFit.label}`} />
               {arm === `bench:${p.id}` && <span className="block text-[9px] text-warn font-bold">⚠ tekrar dokun = onay</span>}
               <span className="block text-[10px] text-primary font-semibold truncate max-w-[64px]">{p.name.split(' ').slice(-1)[0]}</span>
-              <span className="block text-muted text-[9px] mt-1">{POS_LABEL[p.group]} · <span className="num">{p.ratings.gen}</span>★</span>
+              <span className="block text-muted text-[9px] mt-1" title={`Doğal mevki: ${positionLabel(p.group)}`}>{positionShortLabel(p.group)} · <span className="num">{p.ratings.gen}</span>★</span>
               <span className={`block text-[8px] mt-0.5 ${matchBenchIds.has(p.id) ? 'text-ok' : 'text-muted'}`}>{matchBenchIds.has(p.id) ? 'Maç yedeği' : 'Maç dışında'}</span>
               {p.suspendedMatches > 0 ? <span className="block text-[9px] text-danger">Cezalı</span> : p.injuredDays > 0 ? <span className="block text-[9px] text-warn">{g.riskPlayIds?.includes(p.id) ? 'İğne onaylı' : 'Sakat'}</span> : null}
               {slotPick !== null
@@ -420,12 +428,12 @@ export const TacticsScreen: React.FC<{ pendingXI?: Player | null; onClearXI?: ()
               <ToggleRow label="Bekler ileri konumlansın" value={plan.fbAdvanced} onChange={(v) => setPlan({ fbAdvanced: v })} note="İleri bekler kanat üretimini artırır; geride alan bırakır." />
               <div>
                 <div className="text-[12.5px] text-primary font-semibold mb-1.5">Orta saha çizgisi</div>
-                <Seg options={[{ v: 'low', label: 'Alçak' }, { v: 'mid', label: 'Orta' }, { v: 'high', label: 'Yüksek' }]} value={plan.midLine} onChange={(v) => setPlan({ midLine: v as any })} />
+                <Seg options={[{ v: 'low', label: MIDFIELD_LINE_LABELS.low }, { v: 'mid', label: MIDFIELD_LINE_LABELS.mid }, { v: 'high', label: MIDFIELD_LINE_LABELS.high }]} value={plan.midLine} onChange={(v) => setPlan({ midLine: v as any })} />
                 <p className="text-muted text-[11px] mt-1">Yüksek çizgi orta saha ve presi güçlendirir, savunma bloğunu zayıflatır; alçak çizgi ters etki yapar.</p>
               </div>
               <div>
                 <div className="text-[12.5px] text-primary font-semibold mb-1.5">Forvet destek mesafesi</div>
-                <Seg options={[{ v: 'low', label: 'Yakın' }, { v: 'mid', label: 'Orta' }, { v: 'high', label: 'Uzun' }]} value={plan.strikerSupport} onChange={(v) => setPlan({ strikerSupport: v as any })} />
+                <Seg options={[{ v: 'low', label: STRIKER_SUPPORT_LABELS.low }, { v: 'mid', label: STRIKER_SUPPORT_LABELS.mid }, { v: 'high', label: STRIKER_SUPPORT_LABELS.high }]} value={plan.strikerSupport} onChange={(v) => setPlan({ strikerSupport: v as any })} />
                 <p className="text-muted text-[11px] mt-1">Yakın destek merkez bağlantısını artırır; uzun mesafe geçiş ve son bölgede güç kazandırır, orta saha bağlantısını azaltır.</p>
               </div>
             </div>
@@ -438,7 +446,7 @@ export const TacticsScreen: React.FC<{ pendingXI?: Player | null; onClearXI?: ()
               <Card key={p.id} onClick={() => setPlan({ plan: p.id })} accent={plan.plan === p.id ? 'var(--c-accent)' : undefined} className={plan.plan === p.id ? '!border-amber' : ''}>
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="text-primary font-bold text-[14px]">{p.name}</div>
+                    <div className="text-primary font-bold text-[14px]">{gamePlanLabel(p.id)}</div>
                     <p className="text-secondary text-[12px] leading-snug mt-1">{p.fx}</p>
                   </div>
                   {plan.plan === p.id && <Badge kind="ok">Aktif</Badge>}
@@ -452,18 +460,18 @@ export const TacticsScreen: React.FC<{ pendingXI?: Player | null; onClearXI?: ()
           <Card className="m26-in space-y-3.5">
             {(
               [
-                ['Pres', 'low', 'Düşük', 'mid', 'Orta', 'high', 'Yüksek', 'press'],
-                ['Tempo', 'low', 'Yavaş', 'mid', 'Dengeli', 'high', 'Hızlı', 'tempo'],
-                ['Hücum yönü', 'left', 'Sol', 'center', 'Merkez', 'right', 'Sağ', 'direction'],
-                ['Savunma çizgisi', 'deep', 'Derin', 'normal', 'Normal', 'high', 'Önde', 'defLine'],
-                ['Pas riski', 'safe', 'Güvenli', 'mid', 'Dengeli', 'direct', 'Direkt', 'passRisk'],
+                ['Pres', 'low', TRI_STATE_LABELS.low, 'mid', TRI_STATE_LABELS.mid, 'high', TRI_STATE_LABELS.high, 'press'],
+                ['Tempo', 'low', TEMPO_LABELS.low, 'mid', TEMPO_LABELS.mid, 'high', TEMPO_LABELS.high, 'tempo'],
+                ['Hücum yönü', 'left', ATTACK_DIRECTION_LABELS.left, 'center', ATTACK_DIRECTION_LABELS.center, 'right', ATTACK_DIRECTION_LABELS.right, 'direction'],
+                ['Savunma çizgisi', 'deep', DEFENSIVE_LINE_LABELS.deep, 'normal', DEFENSIVE_LINE_LABELS.normal, 'high', DEFENSIVE_LINE_LABELS.high, 'defLine'],
+                ['Pas riski', 'safe', PASS_RISK_LABELS.safe, 'mid', PASS_RISK_LABELS.mid, 'direct', PASS_RISK_LABELS.direct, 'passRisk'],
               ] as const
             ).map((row) => (
               <div key={row[7]}>
                 <div className="text-[12.5px] text-primary font-semibold mb-1.5">{row[0]}</div>
                 {row[0] === 'Hücum yönü' ? (
                   <Seg
-                    options={[{ v: 'left', label: 'Sol' }, { v: 'center', label: 'Merkez' }, { v: 'right', label: 'Sağ' }, { v: 'balanced', label: 'Dengeli' }]}
+                    options={[{ v: 'left', label: ATTACK_DIRECTION_LABELS.left }, { v: 'center', label: ATTACK_DIRECTION_LABELS.center }, { v: 'right', label: ATTACK_DIRECTION_LABELS.right }, { v: 'balanced', label: ATTACK_DIRECTION_LABELS.balanced }]}
                     value={plan.direction}
                     onChange={(v) => setPlan({ direction: v as any })}
                   />
@@ -501,9 +509,9 @@ export const TacticsScreen: React.FC<{ pendingXI?: Player | null; onClearXI?: ()
             const status = player.suspendedMatches > 0 ? 'Cezalı' : player.injuredDays > 0 ? (g.riskPlayIds?.includes(player.id) ? 'İğne onaylı' : 'Sakat') : null;
             return (
               <button key={player.id} type="button" data-roster-list-id={player.id} data-roster-compat={pickedGroup && compatible ? '1' : undefined} onClick={() => onBenchTap(player, true)}
-                aria-pressed={benchPick === player.id} aria-label={`${player.name}, ${POS_LABEL[player.group]}, ${player.ratings.gen} genel${status ? `, ${status}` : ''}${pickedGroup && !compatible ? ', mevki dışı' : ''}`}
+                aria-pressed={benchPick === player.id} aria-label={`${player.name}, doğal mevki ${positionLabel(player.group)}, ${player.ratings.gen} genel${status ? `, ${status}` : ''}${pickedGroup && !compatible ? ', seçili saha yuvasıyla uyumsuz' : ''}`}
                 className={`w-full min-h-[52px] flex items-center gap-3 text-left rounded-xl border px-3 py-2 ${benchPick === player.id ? 'border-amber bg-amber/10' : pickedGroup && compatible ? 'border-ok/60 bg-ok/5' : 'border-line bg-surface'}`}>
-                <span className="num w-8 shrink-0 text-amber text-[11px] font-bold">{POS_LABEL[player.group]}</span>
+                <span className="num w-8 shrink-0 text-amber text-[11px] font-bold" title={`Doğal mevki: ${positionLabel(player.group)}`}>{positionShortLabel(player.group)}</span>
                 <span className="min-w-0 flex-1 text-primary text-[12px] font-semibold break-words">{player.name}{status && <span className="block text-warn text-[10px]">{status}</span>}</span>
                 <span className="num shrink-0 text-secondary text-[11px]">{player.ratings.gen}★ · %{player.fitness}</span>
               </button>
@@ -528,7 +536,7 @@ export const TacticsScreen: React.FC<{ pendingXI?: Player | null; onClearXI?: ()
               return <button key={player.id} type="button" data-bench-choice={player.id} aria-pressed={selected} disabled={!eligible || (!selected && benchDraft.length >= benchLimit)}
                 onClick={() => setBenchDraft((ids) => ids.includes(player.id) ? ids.filter((id) => id !== player.id) : [...ids, player.id])}
                 className={`w-full min-h-[52px] flex items-center gap-3 rounded-xl border px-3 py-2 text-left disabled:opacity-45 ${selected ? 'border-amber bg-amber/10' : 'border-line bg-surface'}`}>
-                <span className="w-8 shrink-0 text-amber text-[11px] font-bold">{POS_LABEL[player.group]}</span>
+                <span className="w-8 shrink-0 text-amber text-[11px] font-bold" title={`Doğal mevki: ${positionLabel(player.group)}`}>{positionShortLabel(player.group)}</span>
                 <span className="min-w-0 flex-1 text-primary text-[12px] font-semibold break-words">{player.name}{status && <span className="block text-warn text-[10px]">{status}</span>}</span>
                 <span className="shrink-0 text-[11px] text-secondary">{selected ? '✓ Seçili' : 'Seç'} · {player.ratings.gen}★</span>
               </button>;

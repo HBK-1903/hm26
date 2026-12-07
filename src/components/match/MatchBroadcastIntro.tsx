@@ -6,6 +6,7 @@ import { Crest } from '../assets/Crest';
 import { SceneBackdrop } from '../cinematic/SceneBackdrop';
 import { actionOrigin, CinematicActionGuard, CinematicLayout, resetCinematicScroll, type ActionOrigin } from '../cinematic/Cinematic';
 import { Btn } from '../ui/kit';
+import { positionLabel } from '../../data/positionLabels';
 import { MatchWalkout } from './MatchWalkout';
 import './matchBroadcastIntro.css';
 
@@ -114,7 +115,7 @@ export const MatchBroadcastIntro: React.FC<{
         </div>
         {lineup.length ? <ol className="match-broadcast__lineup" data-testid="broadcast-lineup" aria-label={`${team.name} seçili ilk 11`}>
           {lineup.map(({ player, slotGroup }) => <li key={player.id} data-testid="broadcast-player" data-player-id={player.id} data-slot-group={slotGroup}>
-            <span>{slotGroup}</span><strong>{player.name}</strong>
+            <span>{positionLabel(slotGroup)}</span><div className="min-w-0"><strong>{player.kitNumber ? `#${player.kitNumber} · ` : ''}{player.name}</strong><small>Doğal mevki: {positionLabel(player.group)}</small></div>
           </li>)}
         </ol> : <p className="match-broadcast__hint">Kullanılabilir kadroda gösterilecek oyuncu bulunmuyor.</p>}
         {lineup.length > 0 && lineup.length < 11 && <p className="match-broadcast__hint">Kullanılabilir kadrodan {lineup.length} oyuncu seçilebildi.</p>}

@@ -31,8 +31,11 @@ for (let d = 0; d < 10; d++) {
   const next = page.getByRole('button', { name: /Sonraki Gün/ });
   if (!(await next.count())) break;
   await next.first().click();
+  // Olaysız günlerde özet açılmaz (P1.1); yalnız dikkat isteyen günde modal kapatılır.
   const summary = page.getByRole('dialog', { name: 'Gün Sonu Özeti' });
-  await summary.getByRole('button', { name: 'Tamam', exact: true }).click();
+  if (await summary.waitFor({ state: 'visible', timeout: 1500 }).then(() => true, () => false)) {
+    await summary.getByRole('button', { name: 'Tamam', exact: true }).click();
+  }
 }
 await page.getByRole('button', { name: /Maç Merkezine Git/ }).last().click();
 const startMatch = page.getByRole('button', { name: /Maça Başla/ }).first();
@@ -45,7 +48,7 @@ await page.getByRole('timer').waitFor({ timeout: 15000 }).catch(async (error) =>
   throw error;
 });
 const liveText = await page.locator('body').innerText();
-ok('B1 sabit skorbug xG/şut/isabet/korner metrikleri', ['xG', 'ŞUT', 'İSABET', 'KORNER'].every((x) => liveText.includes(x)) && await page.getByRole('button', { name: 'Maçı duraklat' }).count() === 1);
+ok('B1 sabit skorbug beklenen gol/şut/isabet/korner metrikleri', ['BEKLENEN GOL (xG)', 'ŞUT', 'İSABETLİ ŞUT', 'KORNER'].every((x) => liveText.includes(x)) && await page.getByRole('button', { name: 'Maçı duraklat' }).count() === 1);
 ok('B2 süre ve hız kontrolleri sabit skorbugda', await page.getByRole('group', { name: 'Maç oynatma hızı' }).getByRole('button').count() === 4 && /\d+:\d+/.test(liveText));
 const tablist = page.getByRole('tablist', { name: 'Maç konsolu sekmeleri' });
 ok('B3 altı erişilebilir konsol sekmesi', await tablist.getByRole('tab').count() === 6);
@@ -72,11 +75,31 @@ const noteCleared = !/Azaltılmış hareket ayarı titreşimi engelliyor/.test(a
 ok('W3 sistem hareket tercihi titreşim engeli uyarısını açıp kapatır', reducedMotionNote && noteCleared);
 await page.getByRole('dialog', { name: 'Kenar Talimatı' }).getByRole('button', { name: 'Kapat', exact: true }).last().click();
 await page.getByRole('tab', { name: 'Reytingler ve Karne' }).click();
-ok('B5 canlı reyting sekmesi 22 ilk-11 oyuncusunu içeriyor', /Canlı Reytingler & Karne/.test(await page.locator('body').innerText()) && await page.getByText(/Kond\./).count() >= 10);
-await page.getByRole('dialog', { name: 'Reytingler ve Karne' }).getByRole('button', { name: 'Analiz', exact: true }).click();
+const ratingsDialog = page.getByRole('dialog', { name: 'Reytingler ve Karne' });
+const livePlayerRows = await ratingsDialog.locator('[data-live-player-id]').allTextContents();
+const positionCopyOk = livePlayerRows.length === 22 && livePlayerRows.every((text) => text.includes('Doğal mevki:') && text.includes('Maç görevi:') && !/(?:Doğal mevki|Maç görevi):\s*(?:GK|CB|FB|WB|DM|CM|AM|WG|ST)\b/.test(text));
+const fullClubNamesOk = await Promise.all(['home', 'away'].map(async (side) => {
+  const heading = page.locator(`[data-score-club="${side}"] b`);
+  return !!(await heading.textContent())?.trim() && (await heading.getAttribute('title')) === (await heading.textContent())?.trim();
+})).then((values) => values.every(Boolean));
+ok('B5 canlı oyuncu karnesi forma numarası, doğal mevki ve maç görevini ayrı gösterir', /Canlı Reytingler & Karne/.test(await page.locator('body').innerText()) && livePlayerRows.length === 22 && positionCopyOk && await page.getByText('Kondisyon', { exact: true }).count() >= 10 && fullClubNamesOk);
+await ratingsDialog.getByRole('button', { name: 'Analiz', exact: true }).click();
 ok('B6 analiz sekmesinde gerçek şut haritası ve kanal özeti var', await page.getByRole('img', { name: /Canlı şut haritası/ }).count() === 1 && /Sol \d+%/.test(await page.locator('body').innerText()));
 await page.getByRole('dialog', { name: 'Analiz ve Şut Haritası' }).getByRole('button', { name: 'Puan', exact: true }).click();
-ok('B7 canlı tablo geçici/projeksiyon etiketi taşıyor', /KAYDEDİLMEDİ/.test(await page.locator('body').innerText()) && /geçici|lig puanlarını değiştirmez/.test(await page.locator('body').innerText()));
+const projectedLeagueTable = page.getByRole('table', { name: 'Canlı lig tablosu' });
+const projectedTableText = await projectedLeagueTable.innerText();
+const matchClubNames = await Promise.all(['home', 'away'].map((side) => page.locator(`[data-score-club="${side}"] b`).textContent()));
+const projectedClubCells = await projectedLeagueTable.locator('[role="cell"][title]').evaluateAll((cells) => cells.map((cell) => ({ title: cell.getAttribute('title'), text: cell.textContent?.trim() })));
+const projectedMatchRows = await projectedLeagueTable.locator('[data-match-club="true"]').allInnerTexts();
+const projectedLeagueLabels = {
+  notCommitted: /KAYDEDİLMEDİ/.test(await page.locator('body').innerText()),
+  explanation: /geçici|lig puanlarını değiştirmez/.test(await page.locator('body').innerText()),
+  teamHeader: await projectedLeagueTable.getByRole('columnheader', { name: 'Takım', exact: true }).count(),
+  playedHeader: await projectedLeagueTable.getByRole('columnheader', { name: 'Oynanan maç' }).count(),
+  allClubNamesFull: projectedClubCells.length > 0 && projectedClubCells.every((club) => !!club.title && club.text === club.title),
+  matchLeagueRows: projectedMatchRows.map((row) => ({ row, sameLeagueMatchClub: matchClubNames.some((name) => !!name && row.includes(name)) })),
+};
+ok('B7 canlı lig tablosu geçici olduğu açıklanır; tam takım adları ve sütun başlıkları görünür', projectedLeagueLabels.notCommitted && projectedLeagueLabels.explanation && projectedLeagueLabels.teamHeader === 1 && projectedLeagueLabels.playedHeader === 1 && projectedLeagueLabels.allClubNamesFull && projectedLeagueLabels.matchLeagueRows.length > 0 && projectedLeagueLabels.matchLeagueRows.every((row) => row.sameLeagueMatchClub), JSON.stringify(projectedLeagueLabels));
 await page.getByRole('dialog', { name: 'Canlı Puan Durumu' }).getByRole('button', { name: 'Kapat', exact: true }).click();
 const heatButton = page.getByRole('button', { name: /Isı Haritası/ });
 await heatButton.click({ force: true });

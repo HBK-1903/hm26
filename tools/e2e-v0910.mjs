@@ -1,6 +1,8 @@
 // HM26 — v0.9.10 motor anlatım E2E: canlı maçta oyuncu-zincirli olay kalitesi
 import { chromium } from 'playwright';
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.HM26_CHROMIUM
+  ? { executablePath: process.env.HM26_CHROMIUM, headless: true, args: ['--no-sandbox', '--single-process', '--no-zygote', '--disable-dev-shm-usage'] }
+  : { headless: true });
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'tr' });
 let fail = 0;
 const ok = (n, c, x = '') => { console.log((c ? '✅ ' : '❌ ') + n + (x ? ` | ${x}` : '')); if (!c) fail++; };
@@ -32,12 +34,18 @@ await page.getByRole('button', { name: /Maç Merkezine Git/ }).first().click({ f
 await page.waitForTimeout(800);
 await page.getByRole('button', { name: /Maça Başla/ }).first().click({ force: true });
 await page.waitForTimeout(500);
-await page.locator('button').filter({ hasText: /^4×$/ }).first().evaluate((el) => el.click()); // 4x hız
-// Akış modu → tüm olaylar görünür
-await page.locator('button').filter({ hasText: 'Akış' }).first().evaluate((el) => el.click());
+await page.getByRole('button', { name: '4 kat hız' }).first().click({ force: true }); // 4x hız
+// Olay akışı: "Spiker ve Maç Günlüğü" sekmesi → tüm olaylar görünür
+await page.getByRole('tab', { name: 'Spiker ve Maç Günlüğü' }).click({ force: true });
 await page.waitForTimeout(2500);
 const early = await page.locator('[role="log"][aria-label="Maç olay akışı"] > div > div.flex').allTextContents();
-await page.waitForTimeout(12500); // 4x: ~90msn → ~devre
+// 4x hızda ilk devre sonuna (45:00) kadar bekle; sabit süre yerine maç saatine bakılır.
+for (let k = 0; k < 180; k++) {
+  const tm = (await page.getByRole('timer').innerText().catch(() => '')).trim();
+  const minute = Number(tm.split(':')[0]);
+  if (/devre|HT/i.test(tm) || (Number.isFinite(minute) && minute >= 45)) break;
+  await page.waitForTimeout(1000);
+}
 
 const lines = await page.locator('[role="log"][aria-label="Maç olay akışı"] > div > div.flex').allTextContents();
 ok('C1 Akış: ilk devre sonunda ≥12 olay', lines.length >= 12, `satir=${lines.length}`);

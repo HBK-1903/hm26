@@ -26,6 +26,7 @@ import { headToHead } from '../engine/teamInsights';
 import { goalMinuteProfile } from '../engine/matchEvents';
 import { COMP_LABEL } from '../data/newsroom';
 import { opponentScout } from '../engine/scout';
+import { buildMatchSuggestion, wingIndex, suggestionDecision, sameFixtureKey } from '../engine/matchSuggestion';
 import { rotationAdvice } from '../engine/squadInsights';
 import { autoLineup } from '../engine/profiles';
 import { boardToEngine } from '../engine/lineupOrder';
@@ -482,7 +483,42 @@ export const MatchPrep: React.FC<{ go: (s: Screen) => void; onEndDay?: () => voi
                   <div className="text-muted text-[9.5px] uppercase">Öne çıkan oyuncu</div>
                   <div className="text-primary text-[13px] font-bold mt-0.5 truncate">{star ? `${star.name} · GEN ${star.ratings.gen}` : '—'}</div>
                 </div>
-                <p className="text-info text-[11.5px] mt-2.5">Öneri: Rakip {opp.strength} gücünde — {g.tactics[activeTacticIdx]?.plan === 'dusukBlok' ? 'Düşük Blok doğru eşleşme.' : 'Dengeli çıkış savunma arkasını korur.'}</p>
+                {(() => {
+                  // P2.2: maç başına en fazla tek rakibe özgü öneri; kabul/ret her iki seçenekle eşit. Kanıt yoksa öneri yok.
+                  const suggestion = buildMatchSuggestion({
+                    plan: selectedPlan, ownStrength: g.myClub.strength, oppStrength: opp.strength, oppScout: scout,
+                    ownWing: wingIndex(g.mySquad), oppWing: wingIndex(g.squads[opp.id] ?? []),
+                  });
+                  const stored = g.career.matchSuggestion;
+                  const decision = stored && sameFixtureKey(stored, next) && stored.planId === selectedPlan.id ? stored : null;
+                  const locked = started || !!g.liveMatchCheckpoint;
+                  return (
+                    <div data-testid="opp-suggestion" className="bg-base/70 rounded-lg p-2.5 mt-2.5">
+                      <div className="text-muted text-[9.5px] uppercase">Rakibe özgü öneri · isteğe bağlı</div>
+                      {!suggestion ? (
+                        <p className="text-secondary text-[12px] mt-1">Bu rakip için veriye dayanan net bir öneri yok; mevcut planınla devam edebilirsin.</p>
+                      ) : (
+                        <div className="mt-1 space-y-1.5">
+                          <p className="text-primary text-[13px] font-bold" data-testid="opp-suggestion-title">{suggestion.title}</p>
+                          <p className="text-secondary text-[11.5px] leading-snug">{suggestion.reason}</p>
+                          <p className="text-secondary text-[11.5px] leading-snug">Değişiklik: <b className="text-primary">{suggestion.changeLabels.join(' · ')}</b></p>
+                          <p className="text-warn text-[11.5px] leading-snug" data-testid="opp-suggestion-cost"><b>Bedel:</b> {suggestion.cost}</p>
+                          <div className="grid grid-cols-2 gap-2 pt-1">
+                            <Btn variant={decision?.accepted ? 'amber' : 'secondary'} className="!text-[12px]" disabled={locked} testId="opp-suggestion-accept"
+                              onClick={() => g.setMatchSuggestion(suggestionDecision(suggestion, selectedPlan, next, true))}>Öneriyi uygula</Btn>
+                            <Btn variant={decision && !decision.accepted ? 'amber' : 'secondary'} className="!text-[12px]" disabled={locked} testId="opp-suggestion-reject"
+                              onClick={() => g.setMatchSuggestion(suggestionDecision(suggestion, selectedPlan, next, false))}>Planımla devam et</Btn>
+                          </div>
+                          <p className="text-muted text-[10.5px] leading-snug" data-testid="opp-suggestion-status">
+                            {locked ? 'Maç başladığı için karar değiştirilemez.'
+                              : decision ? (decision.accepted ? 'Karar: öneri bu maçta uygulanacak. Sonuç motorun gerçek çıktısıdır.' : 'Karar: plan aynen kullanılacak.')
+                              : 'Karar henüz verilmedi; maça başlamadan seçebilirsin.'}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             </Card>
           );

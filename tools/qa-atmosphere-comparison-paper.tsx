@@ -30,6 +30,7 @@ import { liveReactionForEvent, reactionFromBatch, recentLiveReactions } from '..
 import { MatchSession } from '../src/engine/session';
 import { buildEngineInput, matchEventsToDemo } from '../src/engine/adapter';
 import { clubById } from '../src/data/clubs';
+import { positionLabel, positionShortLabel } from '../src/data/positionLabels';
 import type { Career, DemoFixture, MatchArchiveEntry, TransferLogEntry } from '../src/types';
 
 const career = {
@@ -189,12 +190,24 @@ check('Piyasadaki oyuncu karşılaştırmanın ilk tarafına taşınır', q('[da
 const newsSave = structuredClone(baseline) as SaveBlob & Record<string, any>;
 newsSave.seasonNo = 2; newsSave.career.day = 2; newsSave.fixtures = [fixture(1, career.clubId, opponentId, 1, 2)];
 newsSave.friendlies = []; newsSave.cup.fixtures = []; newsSave.cup.rounds = []; newsSave.international.cups = [];
-newsSave.matchReports = [report(fixture(1, career.clubId, opponentId), 1, 1)];
+const newsroomPlayers = [...g.mySquad.map((player) => ({ player, clubId: career.clubId })), ...(g.squads[opponentId] ?? []).map((player) => ({ player, clubId: opponentId }))];
+const newsroomReport = report(fixture(1, career.clubId, opponentId), 1, 2);
+newsroomReport.playerRows = Object.fromEntries(newsroomPlayers.map(({ player }, index) => [player.id, { min: 90, g: 0, a: 0, yellow: 0, red: 0, rating: 6.5 + (index % 3) * 0.1, posGroup: player.group }]));
+newsroomReport.playerClubIds = Object.fromEntries(newsroomPlayers.map(({ player, clubId }) => [player.id, clubId]));
+newsSave.matchReports = [newsroomReport];
 newsSave.transferLog = [transfer('eski', 1, 1, 'Eski Sezon Oyuncusu'), transfer('yeni', 1, 2, 'Yeni Sezon Oyuncusu')];
 await mount('newsroom', newsSave);
 check('Gazete gerçek skor, form ve yalnız bu sezon transferini gösterir', !!q('[data-testid="weekly-paper"]') && body().includes('1–2') && body().includes('Yeni Sezon Oyuncusu') && !body().includes('Eski Sezon Oyuncusu'));
 check('Bilinmeyen sezon sınırı gazetenin üzerinde dürüstçe açıklanır', !!q('[data-testid="weekly-boundary-note"]') && body().includes('bitiş günü kaydedilmediğinden'));
 check('Basın Odasının eski beş bölümü korunur ve Gazete ayrıca açılır', ['Manşet', 'Gazete', 'Lig Nabzı', 'Haftanın 11’i', 'Hakemler', 'Taraftar'].every((label) => !!buttonText(label)));
+await click(buttonText('Haftanın 11’i'), 'Haftanın 11’i');
+const newsroomPositionBadges = all('abbr[aria-label]');
+check('Haftanın 11’i kısa etiketi gösterirken tam Türkçe mevkiyi erişilebilir ad olarak sunar', newsroomPositionBadges.length === 11 && newsroomPositionBadges.every((badge) => {
+  const playerName = badge.closest('div.min-w-0')?.querySelector('div')?.textContent?.trim();
+  const member = newsroomPlayers.find((item) => item.player.name === playerName);
+  return !!member && badge.textContent === positionShortLabel(member.player.group) && badge.getAttribute('aria-label') === positionLabel(member.player.group)
+    && (badge.parentElement?.textContent ?? '').includes(clubById(member.clubId).name);
+}));
 
 atmosphereProps = { club: clubById(career.clubId), manager: career.manager, bench: g.mySquad.slice(1, 4), managerSuspended: false,
   reaction: liveReactionForEvent(goalHome, 'home', career.clubId, opponentId), recentReactions: reactionHistory, reactionSequence: 1, paused: false, done: false, reducedMotion: false };
