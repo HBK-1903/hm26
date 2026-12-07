@@ -1833,3 +1833,28 @@ Kullanıcı seçimi: bulut yedekleme yapılmadı; yalnızca mevcut dosya dışa/
 
 ### Kapsam dışı
 - Raporun "canlı footer" notu: uygulamada footer bulunmuyor; sürüm Ayarlar/Tanılama ve sürüm notu sayfasında görünüyor. Footer eklenmedi.
+
+## Tur 101 — inceleme: otomatik ilerletme, kritik ileti okunma durumu ve tavan aşımı kartı
+
+### Kod değişikliği (`src/screens/Shell.tsx`)
+- `markDayRead`: `kind === 'kritik'` iletiler gün ilerletmesinde okundu işaretlenmiyor (görevden alınma, ültimatom, sakatlık nüksü). Önceki davranış: bütün eski okunmamışlar okundu oluyordu; bu da Merkez öncelik kartını ve sayacı oyuncu görmeden kaldırıyordu.
+- Otomatik ilerletme effect'i son oyun durumunu `gRef` üzerinden okuyor; bağımlılıkları `[autoAdvance, current]`.
+
+### Tavan aşımı kartı (önceki açık risk)
+- Kart mantığı `src/data/careerFocus.ts` (`wageRatioPct > 100` → "Bu ay" uyarı kartı, yüzde ondalıklı) ve Hub'daki "Tavan aşıldı" etiketi tarayıcıda hiç doğrulanmamıştı.
+- Yeni `tools/e2e-wage-ceiling-card.mjs` (`npm run qa:wage-ceiling:browser`): Kulüp › Finans ekranından gerçek tavan okunur (₺1.000M/ay); uygulama kapalıyken kayıttaki `budget.wbExtra` tavanı ~₺1k'ye indirecek şekilde ayarlanır; Merkez'de kart `%77500,0'i` olarak görünür ve "Tavan aşıldı" çıkar. **8/8.**
+- Not: `innerText` CSS `uppercase` nedeniyle "BU AY" döndürür; eşleşme büyük/küçük harf duyarsız yapıldı.
+
+### Kritik ileti testi
+- Yeni `tools/e2e-critical-inbox.mjs` (`npm run qa:critical-inbox:browser`): kayda bir kritik ve bir transfer iletisi eklenir → "Sonraki Gün" → kritik `read=false`, transfer `read=true`. **6/6.**
+- Ayırt edicilik kontrolü: `kritik` istisnası geçici olarak kaldırılıp build alındığında test **4/6** ile başarısız oldu (kritik `read=true`); istisna geri konup yeniden build alındı (`703fe879c9c889ac`).
+
+### Doğrulama
+- `npx tsc --noEmit -p .`: 0. `npm run build`: 0 (SW precache 257).
+- `tools/qa-first-career-flow.ts`: 44/44. `tools/e2e-first-career-flow.mjs`: 18/18 (Yedekleme derleme satırı dahil). `npm run qa:dayflow`: 119/119. `tools/e2e-match-suggestion.mjs`: 8/8. `npm run qa:sw-manifest`: 6/6.
+- Tarayıcı: `chromium.launch()` için `LD_LIBRARY_PATH=/tmp/al2023/lib` gerekti (libnspr4 eksik; sistem paketi değil, sandbox'taki mevcut kütüphane klasörü).
+
+### Açık kalanlar
+- Kritik iletinin kendisi (Merkez kartı) gerçek bir sakatlık nüksü/ültimatom senaryosunda tetiklenmedi; test iletiyi kayda elle ekliyor.
+- Tam `qa:all` bu turda yeniden koşulmadı (son tam koşu Tur 99: 182/182). Yeni iki browser testi `qa-all` listesine eklenmedi.
+- Fiziksel cihaz doğrulaması yapılmadı.

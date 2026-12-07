@@ -39,6 +39,8 @@
     "qa:wage-balance": "tsx tools/qa-wage-balance.ts",
     "qa:wage-continuity": "node --import tsx --loader ./tools/qa-live-loader.mjs tools/qa-wage-continuity.tsx",
     "qa:wage-balance:browser": "node tools/e2e-wage-balance.mjs",
+    "qa:critical-inbox:browser": "node tools/e2e-critical-inbox.mjs",
+    "qa:wage-ceiling:browser": "node tools/e2e-wage-ceiling-card.mjs",
 
     "qa:tactics-v2": "tsx tools/qa-tactics-v2.ts",
     "qa:ai-manager": "tsx tools/check-ai-manager.ts",

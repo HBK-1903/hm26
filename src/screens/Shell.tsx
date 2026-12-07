@@ -208,9 +208,11 @@ export const AppShell: React.FC<{ pendingScreen: Screen | null; setPendingScreen
     return () => window.clearTimeout(timer);
   }, [dayToast]);
   // Yeni gelen iletiler okunmamış kalır; geri kalan okunmamışlar gün sonunda okunmuş sayılır (mevcut davranış).
+  // İstisna: 'kritik' iletiler (görevden alınma, ültimatom, sakatlık nüksü) oyuncu açana kadar okunmamış kalır;
+  // yoksa Merkez'deki öncelik kartı ve okunmamış sayacı, oyuncu görmeden kaybolurdu.
   const markDayRead = (addedIds: string[]) => {
     const added = new Set(addedIds);
-    g.setInbox((ms) => ms.map((m) => (added.has(m.id) ? m : { ...m, read: true })));
+    g.setInbox((ms) => ms.map((m) => (added.has(m.id) || m.kind === 'kritik' ? m : { ...m, read: true })));
   };
   // Gün ilerletmenin ortak çekirdeği: engel varsa sebep gösterilir. Boş günler sheet açmaz; yalnızca
   // dikkat isteyen özet satırları Gün Sonu Özeti olarak çıkar, geri kalanı kısa bildirimle geçer.
@@ -260,9 +262,14 @@ export const AppShell: React.FC<{ pendingScreen: Screen | null; setPendingScreen
     setDayToast(null);
     setAutoAdvance({ steps: 0, notes: [], newMessages: 0 });
   };
+  // Effect yalnız otomatik ilerletme durumuna bağlıdır; son oyun durumu ref'ten okunur. Böylece
+  // her render (g her render'da yeni bir nesne) bekleyen 220 ms zamanlayıcıyı sıfırlamaz.
+  const gRef = useRef(g);
+  gRef.current = g;
   useEffect(() => {
     if (!autoAdvance) return;
     const timer = window.setTimeout(() => {
+      const g = gRef.current;
       const run = autoAdvance;
       if (current !== 'hub' || g.seasonFinale || g.career.jobSearch || matchInProgress.current || hasPendingMatch.current || !g.nextFixture) {
         finishAutoAdvance(run, AUTO_STOP_TEXT.situation);
@@ -285,9 +292,9 @@ export const AppShell: React.FC<{ pendingScreen: Screen | null; setPendingScreen
       finishAutoAdvance(nextRun, AUTO_STOP_TEXT[decision.reason]);
     }, 220);
     return () => window.clearTimeout(timer);
-    // finishAutoAdvance/markDayRead are recreated each render; the timer must follow the latest game state.
+    // finishAutoAdvance/markDayRead yalnız stabil setState/setInbox çağırır; güncel oyun durumu gRef'tedir.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoAdvance, g, current]);
+  }, [autoAdvance, current]);
   // Maç sonu röportaj/rapor ekranından gelen "Kaydet ve Günü Bitir" çağrısı:
   // maç çoktan işlenmiş olacağından engel beklenmez; yine de engel olursa (ör. aynı
   // gün ikinci maç) Hub'daki engel bildirimi ve "Maç Merkezine Git" CTA'sı görünür.
