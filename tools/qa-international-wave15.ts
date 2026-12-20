@@ -95,7 +95,7 @@ const season = buildInternationalSeason({ seasonNo: 3, seed: 150001, tables, dom
 }
 
 {
-  const store = readFileSync(new URL('../src/store/game.tsx', import.meta.url), 'utf8');
+  const store = ['../src/store/game.tsx', '../src/store/seasonSim.ts'].map((file) => readFileSync(new URL(file, import.meta.url), 'utf8')).join('\n');
   const ui = readFileSync(new URL('../src/screens/Comps.tsx', import.meta.url), 'utf8');
   const newsroom = readFileSync(new URL('../src/screens/Newsroom.tsx', import.meta.url), 'utf8');
   const wired = store.includes('normalizeInternationalSeason(pxAny.international, fallbackIntl)')

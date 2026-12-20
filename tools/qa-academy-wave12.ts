@@ -52,7 +52,7 @@ const check = (name: string, pass: boolean, detail: string) => results.push({ na
 }
 
 {
-  const store = readFileSync(new URL('../src/store/game.tsx', import.meta.url), 'utf8');
+  const store = ['../src/store/game.tsx', '../src/store/seasonSim.ts'].map((file) => readFileSync(new URL(file, import.meta.url), 'utf8')).join('\n');
   const ui = readFileSync(new URL('../src/screens/Club.tsx', import.meta.url), 'utf8');
   const pass = store.includes('normalizeAcademyIntake((snapshot.career ?? initialCareer).academyIntake)')
     && store.includes('evaluateAcademySigning(') && store.includes('signingFees:')
