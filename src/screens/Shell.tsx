@@ -6,6 +6,7 @@ import { useGame, dayToDate } from '../store/game';
 import { Hub } from './Hub';
 import { SeasonFinale } from './SeasonFinale';
 import { VersionNote } from '../components/ui/InstallBanner';
+import { firstMatchPlan } from '../data/careerFocus';
 import { ScreenBoundary } from '../components/ui/ScreenBoundary';
 import { ScreenChunkFallback, ScreenLoading } from '../components/ui/ScreenLoading';
 import { lazyWithRecovery } from '../utils/lazyWithRecovery';
@@ -62,6 +63,8 @@ function screenFromHash(): Screen {
 
 export const AppShell: React.FC<{ pendingScreen: Screen | null; setPendingScreen: (s: Screen | null) => void; onMatchDayModeChange?: (active: boolean) => void }> = ({ pendingScreen, setPendingScreen, onMatchDayModeChange }) => {
   const g = useGame();
+  // İlk lig maçından önce açık olan ilk maç rehberi (kart görünürlüğüyle aynı kural).
+  const firstPlanOpen = firstMatchPlan({ career: g.career, leagueMatchesPlayed: (g.matchReports ?? []).filter((m) => m.comp === 'lig').length }).visible;
   const finaleTrapRef = useFocusTrap<HTMLDivElement>(!!g.seasonFinale, { lockBody: true });
   const [screen, setScreen] = useState<Screen>(screenFromHash);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -443,7 +446,8 @@ export const AppShell: React.FC<{ pendingScreen: Screen | null; setPendingScreen
       </Sheet>
 
       {/* Aşama 4: sezon sonu sinematiği */}
-      <VersionNote enabled={current === 'hub' && !matchDayMode && !g.seasonFinale && !autoAdvance} />
+      {/* İlk maç planı açıkken sürüm notu otomatik açılmaz; Merkez'deki "Neler yeni?" bağlantısıyla okunur. */}
+      <VersionNote enabled={current === 'hub' && !matchDayMode && !g.seasonFinale && !autoAdvance && !firstPlanOpen} />
       {g.seasonFinale && (
         <div ref={finaleTrapRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Sezon Sonu" className="fixed inset-0 z-[70]">
           <SeasonFinale

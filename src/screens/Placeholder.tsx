@@ -18,6 +18,7 @@ import { buildPressProfile } from '../engine/pressProfile';
 import { CareerTimeline } from '../components/CareerTimeline';
 import { APP_VERSION, CHANGELOG } from '../version';
 import { BUILD_ID, BUILD_LABEL } from '../buildInfo';
+import { writeBackupMarker } from '../data/backupReminder';
 
 export const PlaceholderScreen: React.FC<{ id: 'careerProfile' | 'settings' | 'backup' }> = ({ id }) => {
   const [theme, setTheme] = React.useState<ThemePref>(loadTheme());
@@ -262,6 +263,8 @@ export const PlaceholderScreen: React.FC<{ id: 'careerProfile' | 'settings' | 'b
       const a = document.createElement('a');
       a.href = url; a.download = exportFileName(clubName, career.day); a.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      // Hatırlatıcı işareti: dosya indirme tetiklendi; diskte tamamlandığı tarayıcı tarafından doğrulanamaz.
+      writeBackupMarker({ slot: career.slot, day: career.day, seasonNo: snapshot.seasonNo ?? 1, exportedAt: Date.now() });
       setExportedSig(`${career.slot}|${snapshot.seasonNo ?? 1}|${career.day}`);
       setBackupMsg(saved
         ? { text: 'Güncel kariyer dosyası indirildi — başka cihaza taşınabilir.', kind: 'ok' }

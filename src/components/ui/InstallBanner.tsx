@@ -2,7 +2,7 @@
 // beforeinstallprompt yakala → Hub'da sakin bant; iOS için paylaşım-ipucu sayfası.
 import React, { useEffect, useState } from 'react';
 import { Sheet, Btn } from './kit';
-import { APP_VERSION, unseenChangelog, markChangelogSeen } from '../../version';
+import { APP_VERSION, CHANGELOG, unseenChangelog, markChangelogSeen } from '../../version';
 
 // ── Kurulum daveti ──
 export const InstallBanner: React.FC = () => {
@@ -52,9 +52,27 @@ export const VersionNote: React.FC<{ enabled?: boolean }> = ({ enabled = true })
     <Sheet open onClose={() => { markChangelogSeen(); setLines([]); }} title={`Sürüm ${APP_VERSION} — Yenilikler`}>
       <div className="space-y-2 text-[13px] text-primary/95 leading-snug">
         {lines.map((l, i) => <p key={i}>{l}</p>)}
-        <p className="text-muted text-[11.5px]">Tam değişiklik günlüğü oyun içi QA-REPORT ekosisteminde korunur.</p>
+        <p className="text-muted text-[11.5px]">Tüm sürüm notları Ayarlar › Sürüm notları bölümünde.</p>
         <Btn variant="amber" className="w-full" onClick={() => { markChangelogSeen(); setLines([]); }}>Anladım</Btn>
       </div>
     </Sheet>
+  );
+};
+
+// ── "Neler yeni?" bağlantısı (ilk kariyerde otomatik sürüm notu yerine) ──
+// Güncel sürüm notunu kullanıcı isterse açar; kapatınca sürüm görüldü sayılır.
+export const WhatsNewButton: React.FC = () => {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" data-testid="whats-new-link" onClick={() => setOpen(true)} className="min-h-[36px] shrink-0 text-[11px] text-amber font-bold underline">Neler yeni?</button>
+      <Sheet open={open} onClose={() => { markChangelogSeen(); setOpen(false); }} title={`Sürüm ${APP_VERSION} — Yenilikler`}>
+        <div className="space-y-2 text-[13px] text-primary/95 leading-snug">
+          {CHANGELOG[0].lines.map((l, i) => <p key={i}>{l}</p>)}
+          <p className="text-muted text-[11.5px]">Tüm sürüm notları Ayarlar › Sürüm notları bölümünde.</p>
+          <Btn variant="amber" className="w-full" onClick={() => { markChangelogSeen(); setOpen(false); }}>Anladım</Btn>
+        </div>
+      </Sheet>
+    </>
   );
 };

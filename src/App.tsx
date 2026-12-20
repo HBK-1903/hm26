@@ -1,10 +1,14 @@
 // HM26 — kök uygulama: açılış / kariyer yuvaları / sihirbaz / oyun kabuğu
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { Career, Screen } from './types';
 import { GameProvider, useGame } from './store/game';
 import { AppShell } from './screens/Shell';
 import { Splash, CareerSlots } from './screens/Startup';
-import { Wizard } from './screens/newcareer/Wizard';
+import { lazyWithRecovery } from './utils/lazyWithRecovery';
+import { ScreenChunkFallback } from './components/ui/ScreenLoading';
+
+// Yeni kariyer sihirbazı yalnızca 'wizard' aşamasında gerekir; ilk açılış paketinden ayrıldı (P1.3).
+const Wizard = lazyWithRecovery(() => import('./screens/newcareer/Wizard').then((m) => ({ default: m.Wizard })), 'wizard', ScreenChunkFallback);
 import { SaveBlob, lastActiveSlot, readSave, quickContinueLabel } from './store/persist';
 import { warmDb } from './store/persist';
 import { applyTheme, loadTheme } from './utils/comfort';
@@ -134,7 +138,9 @@ export default function App() {
           />
         )}
         {phase === 'wizard' && (
-          <Wizard slot={wizardSlot} onDone={startCareer} onBack={() => setPhase('slots')} />
+          <Suspense fallback={<ScreenChunkFallback />}>
+            <Wizard slot={wizardSlot} onDone={startCareer} onBack={() => setPhase('slots')} />
+          </Suspense>
         )}
         {phase === 'game' && career && (
           <GameProvider career={career} snapshot={snapshot} initialUpdatedAt={snapshotUpdatedAt}>

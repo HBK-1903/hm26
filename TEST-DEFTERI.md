@@ -1858,3 +1858,78 @@ Kullanıcı seçimi: bulut yedekleme yapılmadı; yalnızca mevcut dosya dışa/
 - Kritik iletinin kendisi (Merkez kartı) gerçek bir sakatlık nüksü/ültimatom senaryosunda tetiklenmedi; test iletiyi kayda elle ekliyor.
 - Tam `qa:all` bu turda yeniden koşulmadı (son tam koşu Tur 99: 182/182). Yeni iki browser testi `qa-all` listesine eklenmedi.
 - Fiziksel cihaz doğrulaması yapılmadı.
+
+## Tur 102 — P1/P2 inceleme önerileri (P1.1, P1.2, P1.3 kısmi, P1.5, P2.1, P2.4; P1.4 onay bekliyor)
+
+### Kod ve belge değişiklikleri
+- **P1.1 hızlı sonuç → rapor**: `MatchPrep.tsx` hızlı sonuç diyaloğuna "Ne öğrendim" satırı (plan etiketi, skor, xG ve "nedenlediğini göstermez" sınır notu). `MatchReport.tsx` salt okunur rapor kapanışı.
+- **P1.2 performans bütçesi**: `vite.config.ts` içindeki `manualChunks` kaldırıldı (Phaser soğuk açılış yolundan çıktı). `tools/qa-bundle-budget.mjs` eklendi (6/6). Mutasyon: eski config ile `tools/e2e-cold-start.mjs` 1/3 (Phaser splash'ta isteniyordu); yeni config ile 3/3.
+- **P1.3 route-level lazy**: ekranların çoğu zaten `lazyWithRecovery` ile lazy. Bu turda `App.tsx` içindeki `Wizard` (yalnız yeni kariyer aşaması) lazy yapıldı. Giriş chunk'ı (gzip, bütçe betiği): 213,7 → 207,1 KB; `Wizard` ayrı 7,1 KB chunk. Wizard SW precache'te (`dist/sw.js`).
+- **P1.5 yedek hatırlatıcısı**: `src/data/backupReminder.ts` (saf karar + işaret), `Hub.tsx` kartı, `Placeholder.tsx` dışa aktarma işareti. Eşikler: yedek yokken gün 14; eski yedek 21 gün; sezon değişiminde her zaman.
+- **P2.1 ilk sezon planı özetleri**: `src/data/careerFocus.ts` `firstMatchPlan` tamamlanan adımlara gerçek veriden özet ekler; `Hub.tsx` `first-plan-summary` ile gösterir.
+- **P2.4 yayın kabul listesi**: `docs/SURUM-KABUL-KONTROL-LISTESI.md`.
+- **P1.4 (game.tsx) — geri alındı**: sezon çekirdeğinin ilk dalgası (`seasonSim.ts`, `createSeasonSim`) uygulanıp testlerden geçti; ancak P1.4 kullanıcı tarafından ertelenmişti ve onay yoktu. Değişiklik geri alındı (`game.tsx` HEAD'de). Bağımlılık haritası ve onay istenen dalgalar: `docs/P1-4-STORE-BOLUNME-PLANI.md`. LiveMatch bölünmesi de onay bekliyor.
+- **E2E araçları**: `tools/e2e-failure-shot.mjs` (başarısızlıkta `_shots/failures/` ekran görüntüsü; `_shots/` gitignore'da). `tools/e2e-offline-v0911.mjs` `HM26_CHROMIUM` desteği aldı. `tools/e2e-quick-report.mjs` kayıt sayımı (`manager26` → `saves` → `blob.matchReports`) ve Türkçe büyük/küçük harf duyarlı eşleşme ile düzeltildi; `quick-lesson` kontrolü rapor açılmadan önce yapılır.
+- **Script bağlama**: `package.json` yeni script'ler (`qa:bundle-budget`, `qa:first-plan-summary`, `qa:first-plan-summary:browser`, `qa:backup-reminder:browser`, `qa:cold-start:browser`, `qa:offline-shell:browser`). `tools/qa-all.mjs`: kural kontrolleri, bütçe (build sonrası) ve tarayıcı E2E'leri (cold-start, offline-v0911, quick-report, first-plan-summary, backup-reminder, critical-inbox, wage-ceiling) eklendi.
+
+### Doğrulama
+- `npx tsc --noEmit -p .`: 0. `npm run build`: 0.
+- Kural testleri: `qa:backup-reminder` 10/10; `qa:first-plan-summary` 6/6; `qa:bundle-budget` 6/6; `qa:sw-manifest` 6/6.
+- Tarayıcı: `e2e-quick-report` **11/11** (önceki 8/11; kayıt sayımı ve Türkçe eşleşme düzeltildi, quick-lesson kontrolü yeri değiştirildi); `e2e-first-plan-summary` **7/7** (yeni; "22/22 oyuncu uygun", "Dengeli Oyun · 4-3-3"); `e2e-backup-reminder` 9/9 (önceki tur); `e2e-cold-start` 3/3; `e2e-offline-v0911` 4/4; `e2e-first-career-flow` 18/18; `e2e-match-suggestion` 8/8; `e2e-club-economy` 61/61; `e2e-wage-balance` 44/44.
+- Simülasyon/süreklilik (P1.4 denemesi sırasında, geri alma öncesi): dayflow 119/119, career/club/economy/loan/wage/domestic-cup/board-budget vb. hepsi geçti. Geri alma sonrası `tsc` 0.
+- **Tam `npm run qa:all`**: **192/192 aşama geçti, 0 başarısız** (`/tmp/qa/qa-all4.log`, `QA-AUTOMATION-LATEST.md` güncellendi). Yeni eklenen 10 adım dahil PASS.
+
+### Ortam notu
+- Playwright'ın kendi Chromium'u bu sandbox'ta yoktu; `~/.cache/ms-playwright/chromium-1248` ve `chromium_headless_shell-1248` yolları `/tmp/chromium` binary'sine sembolik bağlantı ile gösterildi (repo dışı). `LD_LIBRARY_PATH=/tmp/al2023/lib` gerekli.
+
+### Açık kalanlar
+- P1.4 (store bölünmesi) ve P2 LiveMatch bölünmesi: onay bekleniyor (`docs/P1-4-STORE-BOLUNME-PLANI.md`).
+- Fiziksel cihaz matrisi (iOS Safari, Android Chrome, düşük bellek, ekran okuyucu): yapılmadı; kabul listesi hazır.
+- Açılış süresi (ms) ölçülmedi; bayt bütçesi gzip ile ölçülüyor.
+- Commit ve push yapılmadı (kullanıcı istemedi).
+
+## Tur 103 — kalan P1/P2 maddeleri: changelog, E2E kararlılığı, açılış ölçümü
+
+### Kod ve belge değişiklikleri
+- **Changelog (ilk kariyer)**: güncelleme sonrası sürüm notu, ilk lig maçından önceki "İlk Maç Planı" açıkken otomatik açılmaz (`Shell.tsx`, `firstMatchPlan(...).visible`). Merkez'deki plan kartına `Neler yeni?` bağlantısı eklendi (`WhatsNewButton`, `data-testid="whats-new-link"`). Sürüm notu alt metni iç jargondan arındırıldı: "Tüm sürüm notları Ayarlar › Sürüm notları bölümünde."
+- **E2E tanılama**: `tools/e2e-failure-shot.mjs` artık `startTrace`/`stopTrace` içerir; yalnızca başarısızlıkta `_shots/traces/<ad>.zip` yazılır. Dört tarayıcı testine bağlandı (cold-start, quick-report, first-plan-summary, backup-reminder).
+- **Sıralı smoke katmanı**: `npm run qa:smoke:browser` altı tarayıcı testini sırayla çalıştırır. `qa-all` tarayıcı E2E'leri zaten sıralıdır; paralel shard kullanılmadı.
+- **Açılış ölçümü**: `tools/e2e-cold-start.mjs` FCP, LCP, DCL, load ve aktarılan JS baytını (performans girdisinden, `content-length` olmadan) raporlar. `HM26_PROFILE=midrange` (CPU 4×, 12 Mbps, 150 ms gecikme) emülasyonu eklendi; `npm run qa:cold-start:midrange:browser`.
+- `package.json`: `qa:smoke:browser`, `qa:cold-start:midrange:browser`. `qa-all.mjs`: midrange koşusu ve yeni `first-plan-summary` testi.
+- `docs/SURUM-KABUL-KONTROL-LISTESI.md`: emülasyon ölçüm tablosu ve yeni otomatik kapılar.
+
+### Doğrulama
+- `tsc`: 0. `npm run build`: 0. `qa:bundle-budget`: 6/6 (giriş 207,3 KB gzip).
+- `e2e-first-plan-summary`: **11/11** (changelog kuralı ve "Neler yeni?" dahil).
+- **Mutasyon**: `!firstPlanOpen` koşulu kaldırılınca test **10/11** ile başarısız oldu (sürüm notu otomatik açıldı). Test ilk denemede bunu yakalamıyordu; genel "Anladım" adımı diyaloğu önceden kapatıyordu. Kontrol kariyer başlangıcında, o adımdan önce yapılacak şekilde düzeltildi. Koşul geri konup yeniden build alındı.
+- `e2e-cold-start` masaüstü **4/4**; orta sınıf emülasyonu **4/4** (splash 1016 ms, FCP 688 ms, LCP 908 ms).
+- `e2e-quick-report` 11/11; `e2e-backup-reminder` 9/9.
+- `qa:smoke:browser` iki kez üst üste çalıştı: iki koşuda da çıkış 0, aynı sayılar (flake görülmedi).
+- **Tam `npm run qa:all`: 193/193 aşama geçti, 0 başarısız** (`/tmp/qa/qa-all5.log`, `QA-AUTOMATION-LATEST.md` güncellendi).
+
+### Bilinçli olarak yapılmayanlar
+- **P1.4 (`game.tsx`) ve P2 `LiveMatch.tsx` bölünmesi**: onay yok; kod değiştirilmedi. Plan: `docs/P1-4-STORE-BOLUNME-PLANI.md`.
+- **P2.1 "geri alınabilir ilk karar"**: ürün kararı gerektirir (hangi karar, hangi bedel). Önerilmedi, uygulanmadı.
+- **Gerçek cihaz matrisi** (iOS Safari, Android Chrome, düşük bellek, ekran okuyucu): yapılmadı; ölçümler emülasyondur.
+- **Sunucu logu**: Tur 104'te giderildi. `tools/qa-preview.mjs` önizleme loguna `_shots/qa-preview.log` yazar; `qa-all` başarısız aşamada son satırları rapora ekler (birim testi PASS).
+- **Commit ve push**: istenmedi, yapılmadı.
+
+### Tur 104 (P1.4 ve LiveMatch ilk dilimi, P2.1 geri alınabilir taktik kararı)
+- **Onay sonrası durum:** Kullanıcı P1.4 dilim 1'in uygulanmasını ve LiveMatch'in ilk dilimini onayladı; P2.1 seçimi "Taktik değişikliği" oldu. Tam `qa:all` istenmedi, çalıştırılmadı.
+- **Onaysız başlatılmış iki iş önce geri alınmıştı** (P1.4 ve LiveMatch). Bunların regresyon koşusu (18 `qa:*` + 9 `e2e-*`, hepsi çıkış 0) P1.4 kodunda yapıldı; sonuç `/tmp/qa/p14-results.txt` geçici dosyada.
+- **P1.4 dilim 1 yeniden uygulandı** (`src/store/game.tsx` 1778 satır, `src/store/seasonSim.ts` 738 satır). Yedek: `_shots/p14-dilim1-onaysiz/` (git dışı). `tsc` 0; altın sezon testi 620/620 PASS (63 kullanıcı maçı).
+- **LiveMatch ilk dilimi:** olay akışı bloğu `src/components/match/LiveEventFeed.tsx` bileşenine taşındı (`forwardRef`, `role="log"` ve `aria-live` korunur). `LiveMatch.tsx` 1289 → 1261 satır. Davranış değişmedi.
+  - `e2e-live-v0911` 24/24; `e2e-phase1-live` 23/23.
+- **P2.1 geri alınabilir taktik kararı:** İlk lig maçından önce ve aynı oyun gününde yapılan son taktik/diziliş değişikliği, Merkez'deki İlk Maç Planı kartındaki "Geri al" düğmesiyle geri alınır.
+  - Kayıt: `career.onboarding.tacticUndo` (isteğe bağlı alan; eski kayıtlarla uyumlu). Kural: `firstPlanTacticUndo` (`src/data/careerFocus.ts`).
+  - `qa:tactic-undo` 5/5 (gün, lig maçı, iş arama, kayıt yok).
+  - `e2e-tactic-undo` 8/8. **Mutasyon:** diziliş düğmesinden `recordUndo` kaldırılınca 4/6 ile başarısız (test gerçekten ayırt ediyor); dosya geri yüklendi.
+  - `e2e-first-plan-summary` 11/11 (Hub kartı değişti, regresyon yok).
+- **Sunucu logu:** `tools/qa-preview.mjs` artık `_shots/qa-preview.log` yazar; `qa-all` başarısız aşamada son satırları ekler. `qa-preview.test` PASS.
+- Golden 620/620; paket bütçesi 6/6 (giriş 207,9 KB gzip, sınır 240 KB).
+
+### Bilinçli olarak yapılmayanlar
+- **P1.4 dilim 2+ ve LiveMatch'in diğer dilimleri** (Pitch, Controls): onay yok. Plan: `docs/P1-4-STORE-BOLUNME-PLANI.md`.
+- **Tam `qa:all` bu turda çalıştırılmadı** (kullanıcı talimatı). Son tam koşu 193/193 P1.4 ve P2.1 öncesi koda aittir.
+- **Gerçek cihaz matrisi** (iOS Safari, Android Chrome, düşük bellek, ekran okuyucu): yapılmadı; ölçümler emülasyondur.
+- **Commit ve push**: istenmedi, yapılmadı.

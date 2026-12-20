@@ -16,7 +16,7 @@ import { buildPlanEvidence } from '../data/matchEvidence';
 import { PlanEvidenceCard } from '../components/match/PlanEvidenceCard';
 import { MatchSuggestionCard } from '../components/match/MatchSuggestionCard';
 
-export const MatchReport: React.FC<{ result: DemoMatchResult; fixture: DemoFixture; onDone: (origin: ActionOrigin | null) => void; onEndDay?: (origin: ActionOrigin | null) => void; onBackToMatch?: () => void; saveDisabled?: boolean; previousAction?: ActionOrigin | null; plan?: TacticPlan | null; suggestion?: MatchSuggestionDecision | null }> = ({ result, onDone, onEndDay, onBackToMatch, saveDisabled = false, previousAction, plan = null, suggestion = null }) => {
+export const MatchReport: React.FC<{ result: DemoMatchResult; fixture: DemoFixture; onDone: (origin: ActionOrigin | null) => void; onEndDay?: (origin: ActionOrigin | null) => void; onBackToMatch?: () => void; saveDisabled?: boolean; previousAction?: ActionOrigin | null; plan?: TacticPlan | null; suggestion?: MatchSuggestionDecision | null; /** Sonuç zaten işlendi (hızlı sonuç incelemesi): kaydetme düğmeleri yerine salt okunur kapanış. */ committed?: boolean }> = ({ result, onDone, onEndDay, onBackToMatch, saveDisabled = false, previousAction, plan = null, suggestion = null, committed = false }) => {
   const g = useGame();
   const [repeatBlocked, setRepeatBlocked] = useState(false);
   const home = clubById(result.homeId);
@@ -75,7 +75,7 @@ export const MatchReport: React.FC<{ result: DemoMatchResult; fixture: DemoFixtu
 
   return (
     <div className="matchday-page matchday-report" data-testid="matchday-report">
-      <MatchDayHeader title="Maç sonu analizi" status="SONUÇ ONAY BEKLİYOR" onBack={onBackToMatch} backLabel="Maç ekranına dön" backShortLabel="Maça dön" />
+      <MatchDayHeader title="Maç sonu analizi" status={committed ? 'SONUÇ İŞLENDİ' : 'SONUÇ ONAY BEKLİYOR'} onBack={onBackToMatch} backLabel={committed ? 'Hızlı sonuca dön' : 'Maç ekranına dön'} backShortLabel={committed ? 'Dön' : 'Maça dön'} />
       <div className="matchday-report__scroll">
         <div className="matchday-report__inner">
           <div className="matchday-report__intro"><div><span className="matchday-section-label">SON DÜDÜK <i /> MAÇ RAPORU</span><h1>Hikâye sahada yazıldı<span>.</span></h1><p>Sonucu ve maçın öne çıkan verilerini incele.</p></div><span>HM26 / MAÇ GÜNÜ</span></div>
@@ -293,6 +293,14 @@ export const MatchReport: React.FC<{ result: DemoMatchResult; fixture: DemoFixtu
       <Sheet open={highlightsOpen} onClose={() => setHighlightsOpen(false)} title="Öne Çıkan Anlar" tall>
         {highlightsOpen && <MatchHighlights home={home} away={away} homeGoals={result.hg} awayGoals={result.ag} events={events} reduceMotion={g.career.settings.reduceMotion} />}
       </Sheet>
+      {committed ? (
+      <footer className="matchday-report__footer" data-testid="match-report-footer">
+        <div className="matchday-report__footer-inner">
+          <p><b>Sonuç işlendi.</b><span>Bu maç zaten sezona ve tabloya kaydedildi; bu ekran yalnızca inceleme içindir.</span></p>
+          <div className="matchday-report__actions"><Btn variant="amber" testId="quick-report-back" onClick={() => onDone(null)}>Hızlı sonuca dön</Btn></div>
+        </div>
+      </footer>
+      ) : (
       <footer className="matchday-report__footer" data-testid="match-report-footer">
         <div className="matchday-report__footer-inner">
           <p><b>Son karar senin.</b><span aria-live="polite">{repeatBlocked ? 'Kaydetmek için düğmeye yeniden bas.' : 'Sonuç kaydedildiğinde kariyerine işlenir.'}</span></p>
@@ -302,6 +310,7 @@ export const MatchReport: React.FC<{ result: DemoMatchResult; fixture: DemoFixtu
           </CinematicActionGuard>
         </div>
       </footer>
+      )}
     </div>
   );
 };

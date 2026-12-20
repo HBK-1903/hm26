@@ -6,11 +6,13 @@ import { Card, Btn, Badge, Sheet } from '../components/ui/kit';
 import { Crest } from '../components/assets/Crest';
 import { GameIcon } from '../components/icons';
 import { clubById, LEAGUES } from '../data/clubs';
-import { InstallBanner } from '../components/ui/InstallBanner';
+import { InstallBanner, WhatsNewButton } from '../components/ui/InstallBanner';
 import { opponentScout } from '../engine/scout';
 import { normalizeMyMatches } from '../engine/teamInsights';
 import { TrainingGround } from '../components/TrainingGround';
-import { firstMatchPlan, seasonFocusCards, type FirstMatchStepId } from '../data/careerFocus';
+import { firstMatchPlan, firstPlanTacticUndo, seasonFocusCards, type FirstMatchStepId } from '../data/careerFocus';
+import { backupReminder, readBackupMarker } from '../data/backupReminder';
+import { GAME_PLAN_LABELS } from '../data/tacticLabels';
 
 export const Hub: React.FC<{ go: (s: Screen) => void; onOpenWeekly?: () => void }> = ({ go, onOpenWeekly }) => {
   const g = useGame();
@@ -36,11 +38,19 @@ export const Hub: React.FC<{ go: (s: Screen) => void; onOpenWeekly?: () => void 
   const tf = g.career.trainingFocus ?? { area: 'Teknik' as const, intensity: 'normal' as const, sinceDay: 1 };
   const tlvl = (g.career.clubFacilities ?? g.myClub.facilities).training;
   // İlk maç rehberi ve kariyer odak kartları: yalnız mevcut kayıt durumundan türetilir.
-  const firstPlan = firstMatchPlan({ career: g.career, leagueMatchesPlayed: (g.matchReports ?? []).filter((match) => match.comp === 'lig').length });
+  const firstPlan = firstMatchPlan({
+    career: g.career,
+    leagueMatchesPlayed: (g.matchReports ?? []).filter((match) => match.comp === 'lig').length,
+    squad: { total: g.mySquad.length, unavailable: g.mySquad.filter((p) => p.injuredDays > 0 || p.suspendedMatches > 0).length },
+    planLabel: g.tactics[0] ? `${GAME_PLAN_LABELS[g.tactics[0].plan]} · ${g.tactics[0].formation}` : null,
+  });
+  const tacticUndo = firstPlanTacticUndo({ career: g.career, leagueMatchesPlayed: (g.matchReports ?? []).filter((match) => match.comp === 'lig').length });
   const academy = g.career.academyIntake;
   const academyOpen = !!academy && academy.candidates.some((c) => !academy.signed.includes(c.id) && !academy.passed.includes(c.id));
   const academyLeft = academy?.expiresDay !== undefined ? academy.expiresDay - g.career.day : null;
   const project = g.career.pending?.activeProject ?? null;
+  // Yedek tazelik hatırlatıcısı: yalnız son dışa aktarma eskiyse görünür (src/data/backupReminder.ts).
+  const backupDue = backupReminder({ slot: g.career.slot, day: g.career.day, seasonNo: g.seasonNo, marker: readBackupMarker(g.career.slot) });
   const focusCards = g.career.jobSearch ? [] : seasonFocusCards({
     unavailablePlayers: g.mySquad.filter((p) => p.injuredDays > 0 || p.suspendedMatches > 0).length,
     nextFixtureDaysLeft: next ? daysLeft : null,
@@ -145,20 +155,35 @@ export const Hub: React.FC<{ go: (s: Screen) => void; onOpenWeekly?: () => void 
                     <span aria-hidden className={`w-5 h-5 shrink-0 rounded-full flex items-center justify-center text-[11px] font-bold ${step.done ? 'bg-ok text-on-accent' : 'border border-line text-muted'}`}>{step.done ? '✓' : ''}</span>
                     <div className="flex-1 min-w-0">
                       <div className={`text-[12.5px] font-bold ${step.done ? 'text-muted line-through' : 'text-primary'}`}>{step.label}</div>
-                      <div className="text-muted text-[10.5px] leading-snug">{step.hint}</div>
+                      <div className="text-muted text-[10.5px] leading-snug" data-testid={step.summary ? 'first-plan-summary' : undefined}>{step.summary ?? step.hint}</div>
                     </div>
                     {!step.done && <Btn variant="secondary" className="!min-h-[36px] !px-2.5 !text-[11px]" onClick={() => openFirstStep(step.id)}>Aç</Btn>}
                   </li>
                 ))}
               </ol>
+              {tacticUndo && (
+                <div data-testid="first-plan-tactic-undo" className="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-line bg-base/60 px-2.5 py-2">
+                  <span className="text-secondary text-[11px] leading-snug">Bugün yaptığın taktik değişikliği geri alınabilir.</span>
+                  <Btn variant="secondary" className="!min-h-[36px] !px-2.5 !text-[11px] shrink-0" onClick={() => g.undoFirstPlanTactic()}>Geri al</Btn>
+                </div>
+              )}
               <div className="flex items-center justify-between gap-2 mt-3">
                 <span className="text-muted text-[10.5px] leading-snug">Hazır olunca “Maça kadar” ile olaysız günleri geç.</span>
-                <button type="button" onClick={dismissFirstPlan} className="min-h-[36px] shrink-0 text-[11px] text-muted underline">Rehberi kapat</button>
+                <div className="flex items-center gap-3 shrink-0">
+                  <WhatsNewButton />
+                  <button type="button" onClick={dismissFirstPlan} className="min-h-[36px] shrink-0 text-[11px] text-muted underline">Rehberi kapat</button>
+                </div>
               </div>
             </Card>
           </div>
         )}
 
+        {backupDue.due && (
+          <div data-testid="backup-reminder" role="status" className="bg-surface border border-warn/50 rounded-card px-3.5 py-2.5 text-[12px] text-secondary leading-snug flex items-start justify-between gap-3">
+            <span>{backupDue.text}</span>
+            <button type="button" className="shrink-0 text-amber font-bold underline min-h-touch" onClick={() => go('backup')}>Yedekle</button>
+          </div>
+        )}
         {focusCards.length > 0 && (
           <div data-testid="season-focus" className="grid gap-2 m26-in">
             {focusCards.map((card) => (

@@ -170,7 +170,8 @@ export const TacticsScreen: React.FC<{ pendingXI?: Player | null; onClearXI?: ()
     return Math.round((1 - positionMod(p, g0)) * 100);
   };
 
-  const setPlan = (patch: Partial<typeof plan>) => g.updateTactic(planIdx, { ...plan, ...patch });
+  // recordUndo: İlk Maç Planı'nda ilk lig maçından önceki değişiklik aynı gün geri alınabilir.
+  const setPlan = (patch: Partial<typeof plan>) => g.updateTactic(planIdx, { ...plan, ...patch }, { recordUndo: true });
 
   const onBenchTap = (player: Player, fromRoster = false) => {
     if (pendingXI) return;
@@ -417,7 +418,7 @@ export const TacticsScreen: React.FC<{ pendingXI?: Player | null; onClearXI?: ()
             </div>
             <div className="grid grid-cols-3 gap-2">
               {FORMATIONS.map((f) => (
-                <button key={f} onClick={() => { setArm(null); setSlotPick(null); setBenchPick(null); setAvailabilityWarning(null); g.updateTactic(planIdx, { ...plan, formation: f, customLineup: undefined }); }} className={`min-h-touch rounded-xl border text-[13px] font-bold num ${plan.formation === f ? 'bg-amber text-on-accent border-amber' : 'bg-base text-primary border-line'}`}>{f}</button>
+                <button key={f} onClick={() => { setArm(null); setSlotPick(null); setBenchPick(null); setAvailabilityWarning(null); g.updateTactic(planIdx, { ...plan, formation: f, customLineup: undefined }, { recordUndo: true }); }} className={`min-h-touch rounded-xl border text-[13px] font-bold num ${plan.formation === f ? 'bg-amber text-on-accent border-amber' : 'bg-base text-primary border-line'}`}>{f}</button>
               ))}
             </div>
             <div className="mt-4 space-y-3.5">
