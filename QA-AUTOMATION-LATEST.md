@@ -1,190 +1,201 @@
 # HM26 — Sıralı Otomatik QA
-**Çalıştırma:** 2026-12-05T08:29:37.275Z
-**Sonuç:** 182/182 geçti · 0 başarısız
+**Çalıştırma:** 2026-12-08T15:56:21.056Z
+**Sonuç:** 193/193 geçti · 0 başarısız
 | # | Aşama | Sonuç |
 |---:|---|---|
 | 1 | QA runner exit, signal and timeout handling | ✅ PASS |
 | 2 | Browser save readiness handles delay and stale data | ✅ PASS |
 | 3 | Production build + TypeScript + offline manifest | ✅ PASS |
-| 4 | QA preview server startup and cleanup | ✅ PASS |
-| 5 | PWA headers, manifest, icons and update lifecycle | ✅ PASS |
-| 6 | Content-derived service-worker build identity | ✅ PASS |
-| 7 | Save integrity, legacy migration and transaction conflicts (jsdom) | ✅ PASS |
-| 8 | Career continuity, recovery, training and match health (jsdom) | ✅ PASS |
-| 9 | Club investment, stadium income and jobless continuity (jsdom) | ✅ PASS |
-| 10 | Squad planning, recommendation evidence and ownership (jsdom) | ✅ PASS |
-| 11 | Career opportunities, confirmation and recorded timeline (jsdom) | ✅ PASS |
-| 12 | Manager trophy evidence across dismissal and club moves (jsdom) | ✅ PASS |
-| 13 | Domestic cup progression, final and legacy recovery (jsdom) | ✅ PASS |
-| 14 | Loan ownership and original wage across season and reload (jsdom) | ✅ PASS |
-| 15 | Transfer, swap, sale, renewal and wage-cap consistency (jsdom) | ✅ PASS |
-| 16 | Free agents, youth and roster continuity over seasons (jsdom) | ✅ PASS |
-| 17 | Budget precision and batched academy/finance transactions (jsdom) | ✅ PASS |
-| 18 | Club economy ceilings, cash flow and bounded opening projections | ✅ PASS |
-| 19 | Legacy cash, FFP and promotion/relegation club economy (jsdom) | ✅ PASS |
-| 20 | League wage balance and pre-change generation baselines | ✅ PASS |
-| 21 | Legacy wages, unsigned candidate quotes and promotion continuity (jsdom) | ✅ PASS |
-| 22 | Versioned tactics, legacy replay and paired samples | ✅ PASS |
-| 23 | Substitution AI, decisions and versioned replay | ✅ PASS |
-| 24 | Substitution queues, injury fitness and historical replay | ✅ PASS |
-| 25 | Substitution AI paired sample and legal decisions | ✅ PASS |
-| 26 | Cross-stage confirmation and repeated gesture guard (jsdom) | ✅ PASS |
-| 27 | Project-local security skill installation checks (not an audit) | ✅ PASS |
-| 28 | Security skill finding and coverage validator unit tests (not an audit) | ✅ PASS |
-| 29 | Agency development role installation checks (not independent agents) | ✅ PASS |
-| 30 | Core integrity / serialization QA (11 tests) | ✅ PASS |
-| 31 | Save-slot season metadata and legacy compatibility QA | ✅ PASS |
-| 32 | Stress and broad feature QA (37 tests) | ✅ PASS |
-| 33 | Goalkeeper/stat consistency QA | ✅ PASS |
-| 34 | Assets and brand manifest QA | ✅ PASS |
-| 35 | Live engine parity (300 matches) | ✅ PASS |
-| 36 | Quick-match score/event consistency (KZP patch regression) | ✅ PASS |
-| 37 | Match insight evidence QA (60 deterministic results) | ✅ PASS |
-| 38 | League/cup balance simulation (4,000 matches) | ✅ PASS |
-| 39 | Medical, protest, penalty, shout and telemetry QA | ✅ PASS |
-| 40 | Pitch Wave 1 geometry and goal-line clearance QA (6 checks) | ✅ PASS |
-| 41 | Pitch formation, team colors and motion cadence | ✅ PASS |
-| 42 | Transient possession trace, cue matching and replay | ✅ PASS |
-| 43 | Twenty-four pre-animation deterministic match baselines | ✅ PASS |
-| 44 | Live engine projection and speed parity | ✅ PASS |
-| 45 | Shared UI notification timing | ✅ PASS |
-| 46 | New career advanced world settings | ✅ PASS |
-| 47 | Stadium arrival choreography and timeline | ✅ PASS |
-| 48 | Match walkout choreography and timeline | ✅ PASS |
-| 49 | Live match scenes, evidence and stadium identity | ✅ PASS |
-| 50 | Recorded highlight route interpolation | ✅ PASS |
-| 51 | Match presentation phase 1: recorded shot and replay facts | ✅ PASS |
-| 52 | Written match commentary, score context and replay | ✅ PASS |
-| 53 | Match presentation phase 2: ordered broadcast and recovery | ✅ PASS |
-| 54 | Transfer presentation rules, voices and local artwork | ✅ PASS |
-| 55 | Written transfer dialogue, context and recordings | ✅ PASS |
-| 56 | Offline crowd audio graph, controls and lifecycle | ✅ PASS |
-| 57 | Newsroom saved-evidence regression | ✅ PASS |
-| 58 | Market refresh, shortlist and press-room links | ✅ PASS |
-| 59 | Wave 0: corrections and club history | ✅ PASS |
-| 60 | Wave 1: player analytics | ✅ PASS |
-| 61 | Wave 2: tactical familiarity | ✅ PASS |
-| 62 | Wave 3: squad and rotation | ✅ PASS |
-| 63 | Wave 4: cohesion and match samples | ✅ PASS |
-| 64 | Wave 5: match-day decisions | ✅ PASS |
-| 65 | Wave 6: team statistics | ✅ PASS |
-| 66 | Wave 7: supporter atmosphere | ✅ PASS |
-| 67 | Match and career analytics | ✅ PASS |
-| 68 | Scout and press-profile data | ✅ PASS |
-| 69 | Match preparation and league analytics data | ✅ PASS |
-| 70 | Match finish stress and seed invariants | ✅ PASS |
-| 71 | Paper theme and offline UI contracts | ✅ PASS |
-| 72 | MatchCore event/reducer contracts | ✅ PASS |
-| 73 | Production simulation isolation, legacy adapter and replay | ✅ PASS |
-| 74 | MatchCore state and deterministic input | ✅ PASS |
-| 75 | MatchCore live/instant and replay parity | ✅ PASS |
-| 76 | Live-match checkpoint, decisions and deterministic replay | ✅ PASS |
-| 77 | MatchCore shot and VAR consistency | ✅ PASS |
-| 78 | MatchCore time, fatigue and player minutes | ✅ PASS |
-| 79 | MatchCore injuries and substitutions | ✅ PASS |
-| 80 | MatchCore referees and set pieces | ✅ PASS |
-| 81 | MatchCore tactics and AI decisions | ✅ PASS |
-| 82 | Versioned possession rules, historical golden replays and v4 causality | ✅ PASS |
-| 83 | Versioned possession rules and paired press/balance samples | ✅ PASS |
-| 84 | Match flow v5–v8: event causality, checkpoint and observations | ✅ PASS |
-| 85 | Versioned goalkeeper availability, attribution and replay (v7) | ✅ PASS |
-| 86 | Match flow v5/v6: paired balance and tactical trade-offs | ✅ PASS |
-| 87 | Goal pace, randomness and causal score calibration (6,480 matches) | ✅ PASS |
-| 88 | League and favorite balance simulation (10,000 matches) | ✅ PASS |
-| 89 | Challenge balance simulation (15,000 matches) | ✅ PASS |
-| 90 | Transfer negotiation and resale clauses | ✅ PASS |
-| 91 | Academy recruitment and limits | ✅ PASS |
-| 92 | Club culture and financial decisions | ✅ PASS |
-| 93 | Board budget approval, refusal, limits and durable save | ✅ PASS |
-| 94 | International competition progression | ✅ PASS |
-| 95 | AI appearances, score fingerprint, ratings and legacy saves | ✅ PASS |
-| 96 | Classic interviews and outcomes | ✅ PASS |
-| 97 | GameProvider played-fixture and durable save | ✅ PASS |
-| 98 | Transfer negotiation and save integration (jsdom) | ✅ PASS |
-| 99 | Sale negotiation, settlement and save integration (jsdom) | ✅ PASS |
-| 100 | Generated incoming offers, empty buyer pool and sale (jsdom) | ✅ PASS |
-| 101 | Market potential, rotation, match plan and legacy saves (jsdom) | ✅ PASS |
-| 102 | Contract renewal and recorded match highlights (jsdom) | ✅ PASS |
-| 103 | Live reactions, player comparison and weekly paper (jsdom) | ✅ PASS |
-| 104 | Match arrival, award, training and career story (jsdom) | ✅ PASS |
-| 105 | Optional match broadcast, selected lineup and walkout (jsdom) | ✅ PASS |
-| 106 | Newsroom and fan atmosphere regression (jsdom) | ✅ PASS |
-| 107 | Tactics editor regression (jsdom) | ✅ PASS |
-| 108 | Squad rotation and health regression (jsdom) | ✅ PASS |
-| 109 | Matchday preparation regression (jsdom) | ✅ PASS |
-| 110 | Batched halftime event and decision flow (jsdom) | ✅ PASS |
-| 111 | Injury treatment and return do not repeat decisions (jsdom) | ✅ PASS |
-| 112 | Match finish, last-whistle reaction and manual interview (jsdom) | ✅ PASS |
-| 113 | Cancelled goal live presentation, audio and match finish (jsdom) | ✅ PASS |
-| 114 | Match finish recovery after simulated engine failure (jsdom) | ✅ PASS |
-| 115 | Matchday progression and end-day regression (jsdom) | ✅ PASS |
-| 116 | Team insights and statistics UI (jsdom) | ✅ PASS |
-| 117 | Player analytics and match history UI (jsdom) | ✅ PASS |
-| 118 | Scout, interview and press profile UI (jsdom) | ✅ PASS |
-| 119 | News and career analytics UI (jsdom) | ✅ PASS |
-| 120 | Match preparation and league analytics UI (jsdom) | ✅ PASS |
-| 121 | Playwright Chromium launch smoke test | ✅ PASS |
-| 122 | Delayed career save readiness E2E | ✅ PASS |
-| 123 | New career advanced world settings and save E2E | ✅ PASS |
-| 124 | Embedded asset rendering E2E | ✅ PASS |
-| 125 | Icon system E2E | ✅ PASS |
-| 126 | Statistics and career history E2E | ✅ PASS |
-| 127 | Complete statistics and league rankings E2E (320px and 390px) | ✅ PASS |
-| 128 | Full tactical roster, league names and ratings E2E (320px and 390px) | ✅ PASS |
-| 129 | Bench, global market and complete records E2E (320px and 390px) | ✅ PASS |
-| 130 | Live-match resume, decisions, backup and failure E2E | ✅ PASS |
-| 131 | Live-match recorded injuries and red-card health E2E | ✅ PASS |
-| 132 | Multi-season archive and newsroom E2E (320px and 390px) | ✅ PASS |
-| 133 | Stacked dialogs, focus, pause and clinic E2E (320px and 390px) | ✅ PASS |
-| 134 | Production service worker offline live-match resume E2E | ✅ PASS |
-| 135 | Production splash, saved comfort and offline quick-continue E2E | ✅ PASS |
-| 136 | Substitution AI advice, confirmation and recovery E2E | ✅ PASS |
-| 137 | Injury decisions, queued substitutions and risky reserves E2E | ✅ PASS |
-| 138 | Save-slot delete flow E2E | ✅ PASS |
-| 139 | Unreadable save slots, retry and stale-delete E2E (320px and 390px) | ✅ PASS |
-| 140 | Backup, storage failure, legacy migration and stale-tab E2E (390px) | ✅ PASS |
-| 141 | Backup, storage failure, legacy migration and stale-tab E2E (320px) | ✅ PASS |
-| 142 | Board budget approval and reload on migrated career E2E (390px) | ✅ PASS |
-| 143 | Board budget approval and reload on migrated career E2E (320px) | ✅ PASS |
-| 144 | Club economy, signing and monthly cash flow E2E (320px and 390px) | ✅ PASS |
-| 145 | Domestic cup recovery, archive and offline season closure E2E (320px and 390px) | ✅ PASS |
-| 146 | Club stadium, career opportunities and squad planning E2E (320px and 390px) | ✅ PASS |
-| 147 | Service-worker two-release and offline isolation E2E | ✅ PASS |
-| 148 | Save-before-update and multi-tab game update E2E | ✅ PASS |
-| 149 | Full profile → starting XI E2E | ✅ PASS |
-| 150 | Out-of-position warning E2E | ✅ PASS |
-| 151 | Bench-first tactical flow E2E | ✅ PASS |
-| 152 | Medical/mentoring/trade E2E | ✅ PASS |
-| 153 | Transfer theatre, signing and offline media E2E | ✅ PASS |
-| 154 | Wage balance, legacy shortlist/academy and offline signing E2E (320px and 390px) | ✅ PASS |
-| 155 | Full-screen negotiation and interview cinematics E2E | ✅ PASS |
-| 156 | Theme contrast, comfort settings and responsive layouts E2E | ✅ PASS |
-| 157 | iPhone 13 and responsive match-day device emulation E2E | ✅ PASS |
-| 158 | Match report to hub repeated-gesture and durable-save E2E | ✅ PASS |
-| 159 | Match report repeat-gesture and durable-save E2E (React StrictMode) | ✅ PASS |
-| 160 | Market potential, rotation and sale negotiation E2E | ✅ PASS |
-| 161 | Loan terms, responsive sheet and durable acceptance E2E | ✅ PASS |
-| 162 | Contract renewal and recorded match highlights E2E | ✅ PASS |
-| 163 | Live reactions, player comparison and weekly paper E2E | ✅ PASS |
-| 164 | Match arrival, award, training and career story E2E | ✅ PASS |
-| 165 | Stadium arrival timeline, replay and motion controls E2E (320px and 390px) | ✅ PASS |
-| 166 | Optional match broadcast, audio and direct paths E2E (dev fixture) | ✅ PASS |
-| 167 | Match walkout timeline, audio and motion controls E2E (dev fixture) | ✅ PASS |
-| 168 | Live stadium, event scenes and trophy ceremony E2E (dev fixture) | ✅ PASS |
-| 169 | Themed animations and motion accessibility E2E (320px and 390px) | ✅ PASS |
-| 170 | Market filters and live tactic flow E2E (390px) | ✅ PASS |
-| 171 | Market filters and live tactic flow E2E (320px) | ✅ PASS |
-| 172 | Injury treatment and return E2E (320px home, 390px away) | ✅ PASS |
-| 173 | Live scorebug, feed, accessible Phaser pitch and action E2E (v0.9.12) | ✅ PASS |
-| 174 | Deterministic Phaser motion and pause E2E | ✅ PASS |
-| 175 | Phaser possession animation and motion controls E2E | ✅ PASS |
-| 176 | Real live possession, interruptions and recovery E2E | ✅ PASS |
-| 177 | Production offline possession and checkpoint E2E | ✅ PASS |
-| 178 | Recorded highlight playback E2E (phase 1) | ✅ PASS |
-| 179 | Recorded live match presentation E2E (phase 1) | ✅ PASS |
-| 180 | Ordered broadcast, checkpoints and fallback E2E (phase 2) | ✅ PASS |
-| 181 | Genuine current-rules possession, live cues, analysis, quick result and archive E2E (phase 3) | ✅ PASS |
-| 182 | PWA offline shell + cached bundles E2E (v0.9.12) | ✅ PASS |
+| 4 | Bundle budget: cold-start JS/CSS, entry, lazy Phaser and Wizard split | ✅ PASS |
+| 5 | QA preview server startup and cleanup | ✅ PASS |
+| 6 | PWA headers, manifest, icons and update lifecycle | ✅ PASS |
+| 7 | Content-derived service-worker build identity | ✅ PASS |
+| 8 | Save integrity, legacy migration and transaction conflicts (jsdom) | ✅ PASS |
+| 9 | Career continuity, recovery, training and match health (jsdom) | ✅ PASS |
+| 10 | Club investment, stadium income and jobless continuity (jsdom) | ✅ PASS |
+| 11 | Squad planning, recommendation evidence and ownership (jsdom) | ✅ PASS |
+| 12 | Career opportunities, confirmation and recorded timeline (jsdom) | ✅ PASS |
+| 13 | Manager trophy evidence across dismissal and club moves (jsdom) | ✅ PASS |
+| 14 | Domestic cup progression, final and legacy recovery (jsdom) | ✅ PASS |
+| 15 | Loan ownership and original wage across season and reload (jsdom) | ✅ PASS |
+| 16 | Transfer, swap, sale, renewal and wage-cap consistency (jsdom) | ✅ PASS |
+| 17 | Free agents, youth and roster continuity over seasons (jsdom) | ✅ PASS |
+| 18 | Budget precision and batched academy/finance transactions (jsdom) | ✅ PASS |
+| 19 | Club economy ceilings, cash flow and bounded opening projections | ✅ PASS |
+| 20 | Legacy cash, FFP and promotion/relegation club economy (jsdom) | ✅ PASS |
+| 21 | League wage balance and pre-change generation baselines | ✅ PASS |
+| 22 | Legacy wages, unsigned candidate quotes and promotion continuity (jsdom) | ✅ PASS |
+| 23 | Versioned tactics, legacy replay and paired samples | ✅ PASS |
+| 24 | Substitution AI, decisions and versioned replay | ✅ PASS |
+| 25 | Substitution queues, injury fitness and historical replay | ✅ PASS |
+| 26 | Substitution AI paired sample and legal decisions | ✅ PASS |
+| 27 | Cross-stage confirmation and repeated gesture guard (jsdom) | ✅ PASS |
+| 28 | Project-local security skill installation checks (not an audit) | ✅ PASS |
+| 29 | Security skill finding and coverage validator unit tests (not an audit) | ✅ PASS |
+| 30 | Agency development role installation checks (not independent agents) | ✅ PASS |
+| 31 | Backup reminder rules: threshold, season change and shown-once marker | ✅ PASS |
+| 32 | First match plan summary from real squad and plan data | ✅ PASS |
+| 33 | Core integrity / serialization QA (11 tests) | ✅ PASS |
+| 34 | Save-slot season metadata and legacy compatibility QA | ✅ PASS |
+| 35 | Stress and broad feature QA (37 tests) | ✅ PASS |
+| 36 | Goalkeeper/stat consistency QA | ✅ PASS |
+| 37 | Assets and brand manifest QA | ✅ PASS |
+| 38 | Live engine parity (300 matches) | ✅ PASS |
+| 39 | Quick-match score/event consistency (KZP patch regression) | ✅ PASS |
+| 40 | Match insight evidence QA (60 deterministic results) | ✅ PASS |
+| 41 | League/cup balance simulation (4,000 matches) | ✅ PASS |
+| 42 | Medical, protest, penalty, shout and telemetry QA | ✅ PASS |
+| 43 | Pitch Wave 1 geometry and goal-line clearance QA (6 checks) | ✅ PASS |
+| 44 | Pitch formation, team colors and motion cadence | ✅ PASS |
+| 45 | Transient possession trace, cue matching and replay | ✅ PASS |
+| 46 | Twenty-four pre-animation deterministic match baselines | ✅ PASS |
+| 47 | Live engine projection and speed parity | ✅ PASS |
+| 48 | Shared UI notification timing | ✅ PASS |
+| 49 | New career advanced world settings | ✅ PASS |
+| 50 | Stadium arrival choreography and timeline | ✅ PASS |
+| 51 | Match walkout choreography and timeline | ✅ PASS |
+| 52 | Live match scenes, evidence and stadium identity | ✅ PASS |
+| 53 | Recorded highlight route interpolation | ✅ PASS |
+| 54 | Match presentation phase 1: recorded shot and replay facts | ✅ PASS |
+| 55 | Written match commentary, score context and replay | ✅ PASS |
+| 56 | Match presentation phase 2: ordered broadcast and recovery | ✅ PASS |
+| 57 | Transfer presentation rules, voices and local artwork | ✅ PASS |
+| 58 | Written transfer dialogue, context and recordings | ✅ PASS |
+| 59 | Offline crowd audio graph, controls and lifecycle | ✅ PASS |
+| 60 | Newsroom saved-evidence regression | ✅ PASS |
+| 61 | Market refresh, shortlist and press-room links | ✅ PASS |
+| 62 | Wave 0: corrections and club history | ✅ PASS |
+| 63 | Wave 1: player analytics | ✅ PASS |
+| 64 | Wave 2: tactical familiarity | ✅ PASS |
+| 65 | Wave 3: squad and rotation | ✅ PASS |
+| 66 | Wave 4: cohesion and match samples | ✅ PASS |
+| 67 | Wave 5: match-day decisions | ✅ PASS |
+| 68 | Wave 6: team statistics | ✅ PASS |
+| 69 | Wave 7: supporter atmosphere | ✅ PASS |
+| 70 | Match and career analytics | ✅ PASS |
+| 71 | Scout and press-profile data | ✅ PASS |
+| 72 | Match preparation and league analytics data | ✅ PASS |
+| 73 | Match finish stress and seed invariants | ✅ PASS |
+| 74 | Paper theme and offline UI contracts | ✅ PASS |
+| 75 | MatchCore event/reducer contracts | ✅ PASS |
+| 76 | Production simulation isolation, legacy adapter and replay | ✅ PASS |
+| 77 | MatchCore state and deterministic input | ✅ PASS |
+| 78 | MatchCore live/instant and replay parity | ✅ PASS |
+| 79 | Live-match checkpoint, decisions and deterministic replay | ✅ PASS |
+| 80 | MatchCore shot and VAR consistency | ✅ PASS |
+| 81 | MatchCore time, fatigue and player minutes | ✅ PASS |
+| 82 | MatchCore injuries and substitutions | ✅ PASS |
+| 83 | MatchCore referees and set pieces | ✅ PASS |
+| 84 | MatchCore tactics and AI decisions | ✅ PASS |
+| 85 | Versioned possession rules, historical golden replays and v4 causality | ✅ PASS |
+| 86 | Versioned possession rules and paired press/balance samples | ✅ PASS |
+| 87 | Match flow v5–v8: event causality, checkpoint and observations | ✅ PASS |
+| 88 | Versioned goalkeeper availability, attribution and replay (v7) | ✅ PASS |
+| 89 | Match flow v5/v6: paired balance and tactical trade-offs | ✅ PASS |
+| 90 | Goal pace, randomness and causal score calibration (6,480 matches) | ✅ PASS |
+| 91 | League and favorite balance simulation (10,000 matches) | ✅ PASS |
+| 92 | Challenge balance simulation (15,000 matches) | ✅ PASS |
+| 93 | Transfer negotiation and resale clauses | ✅ PASS |
+| 94 | Academy recruitment and limits | ✅ PASS |
+| 95 | Club culture and financial decisions | ✅ PASS |
+| 96 | Board budget approval, refusal, limits and durable save | ✅ PASS |
+| 97 | International competition progression | ✅ PASS |
+| 98 | AI appearances, score fingerprint, ratings and legacy saves | ✅ PASS |
+| 99 | Classic interviews and outcomes | ✅ PASS |
+| 100 | GameProvider played-fixture and durable save | ✅ PASS |
+| 101 | Transfer negotiation and save integration (jsdom) | ✅ PASS |
+| 102 | Sale negotiation, settlement and save integration (jsdom) | ✅ PASS |
+| 103 | Generated incoming offers, empty buyer pool and sale (jsdom) | ✅ PASS |
+| 104 | Market potential, rotation, match plan and legacy saves (jsdom) | ✅ PASS |
+| 105 | Contract renewal and recorded match highlights (jsdom) | ✅ PASS |
+| 106 | Live reactions, player comparison and weekly paper (jsdom) | ✅ PASS |
+| 107 | Match arrival, award, training and career story (jsdom) | ✅ PASS |
+| 108 | Optional match broadcast, selected lineup and walkout (jsdom) | ✅ PASS |
+| 109 | Newsroom and fan atmosphere regression (jsdom) | ✅ PASS |
+| 110 | Tactics editor regression (jsdom) | ✅ PASS |
+| 111 | Squad rotation and health regression (jsdom) | ✅ PASS |
+| 112 | Matchday preparation regression (jsdom) | ✅ PASS |
+| 113 | Batched halftime event and decision flow (jsdom) | ✅ PASS |
+| 114 | Injury treatment and return do not repeat decisions (jsdom) | ✅ PASS |
+| 115 | Match finish, last-whistle reaction and manual interview (jsdom) | ✅ PASS |
+| 116 | Cancelled goal live presentation, audio and match finish (jsdom) | ✅ PASS |
+| 117 | Match finish recovery after simulated engine failure (jsdom) | ✅ PASS |
+| 118 | Matchday progression and end-day regression (jsdom) | ✅ PASS |
+| 119 | Team insights and statistics UI (jsdom) | ✅ PASS |
+| 120 | Player analytics and match history UI (jsdom) | ✅ PASS |
+| 121 | Scout, interview and press profile UI (jsdom) | ✅ PASS |
+| 122 | News and career analytics UI (jsdom) | ✅ PASS |
+| 123 | Match preparation and league analytics UI (jsdom) | ✅ PASS |
+| 124 | Playwright Chromium launch smoke test | ✅ PASS |
+| 125 | Delayed career save readiness E2E | ✅ PASS |
+| 126 | Cold start keeps Phaser out of the splash and screen navigation E2E | ✅ PASS |
+| 127 | Cold start on mid-range emulation (CPU 4x, 12 Mbps; informational timings) E2E | ✅ PASS |
+| 128 | Offline first-open shell and hashed bundles E2E | ✅ PASS |
+| 129 | Quick result to read-only match report E2E | ✅ PASS |
+| 130 | First career plan summary from real squad and tactics review E2E | ✅ PASS |
+| 131 | Backup reminder card and export-cleared marker E2E | ✅ PASS |
+| 132 | Critical inbox card E2E | ✅ PASS |
+| 133 | Wage ceiling card E2E | ✅ PASS |
+| 134 | New career advanced world settings and save E2E | ✅ PASS |
+| 135 | Embedded asset rendering E2E | ✅ PASS |
+| 136 | Icon system E2E | ✅ PASS |
+| 137 | Statistics and career history E2E | ✅ PASS |
+| 138 | Complete statistics and league rankings E2E (320px and 390px) | ✅ PASS |
+| 139 | Full tactical roster, league names and ratings E2E (320px and 390px) | ✅ PASS |
+| 140 | Bench, global market and complete records E2E (320px and 390px) | ✅ PASS |
+| 141 | Live-match resume, decisions, backup and failure E2E | ✅ PASS |
+| 142 | Live-match recorded injuries and red-card health E2E | ✅ PASS |
+| 143 | Multi-season archive and newsroom E2E (320px and 390px) | ✅ PASS |
+| 144 | Stacked dialogs, focus, pause and clinic E2E (320px and 390px) | ✅ PASS |
+| 145 | Production service worker offline live-match resume E2E | ✅ PASS |
+| 146 | Production splash, saved comfort and offline quick-continue E2E | ✅ PASS |
+| 147 | Substitution AI advice, confirmation and recovery E2E | ✅ PASS |
+| 148 | Injury decisions, queued substitutions and risky reserves E2E | ✅ PASS |
+| 149 | Save-slot delete flow E2E | ✅ PASS |
+| 150 | Unreadable save slots, retry and stale-delete E2E (320px and 390px) | ✅ PASS |
+| 151 | Backup, storage failure, legacy migration and stale-tab E2E (390px) | ✅ PASS |
+| 152 | Backup, storage failure, legacy migration and stale-tab E2E (320px) | ✅ PASS |
+| 153 | Board budget approval and reload on migrated career E2E (390px) | ✅ PASS |
+| 154 | Board budget approval and reload on migrated career E2E (320px) | ✅ PASS |
+| 155 | Club economy, signing and monthly cash flow E2E (320px and 390px) | ✅ PASS |
+| 156 | Domestic cup recovery, archive and offline season closure E2E (320px and 390px) | ✅ PASS |
+| 157 | Club stadium, career opportunities and squad planning E2E (320px and 390px) | ✅ PASS |
+| 158 | Service-worker two-release and offline isolation E2E | ✅ PASS |
+| 159 | Save-before-update and multi-tab game update E2E | ✅ PASS |
+| 160 | Full profile → starting XI E2E | ✅ PASS |
+| 161 | Out-of-position warning E2E | ✅ PASS |
+| 162 | Bench-first tactical flow E2E | ✅ PASS |
+| 163 | Medical/mentoring/trade E2E | ✅ PASS |
+| 164 | Transfer theatre, signing and offline media E2E | ✅ PASS |
+| 165 | Wage balance, legacy shortlist/academy and offline signing E2E (320px and 390px) | ✅ PASS |
+| 166 | Full-screen negotiation and interview cinematics E2E | ✅ PASS |
+| 167 | Theme contrast, comfort settings and responsive layouts E2E | ✅ PASS |
+| 168 | iPhone 13 and responsive match-day device emulation E2E | ✅ PASS |
+| 169 | Match report to hub repeated-gesture and durable-save E2E | ✅ PASS |
+| 170 | Match report repeat-gesture and durable-save E2E (React StrictMode) | ✅ PASS |
+| 171 | Market potential, rotation and sale negotiation E2E | ✅ PASS |
+| 172 | Loan terms, responsive sheet and durable acceptance E2E | ✅ PASS |
+| 173 | Contract renewal and recorded match highlights E2E | ✅ PASS |
+| 174 | Live reactions, player comparison and weekly paper E2E | ✅ PASS |
+| 175 | Match arrival, award, training and career story E2E | ✅ PASS |
+| 176 | Stadium arrival timeline, replay and motion controls E2E (320px and 390px) | ✅ PASS |
+| 177 | Optional match broadcast, audio and direct paths E2E (dev fixture) | ✅ PASS |
+| 178 | Match walkout timeline, audio and motion controls E2E (dev fixture) | ✅ PASS |
+| 179 | Live stadium, event scenes and trophy ceremony E2E (dev fixture) | ✅ PASS |
+| 180 | Themed animations and motion accessibility E2E (320px and 390px) | ✅ PASS |
+| 181 | Market filters and live tactic flow E2E (390px) | ✅ PASS |
+| 182 | Market filters and live tactic flow E2E (320px) | ✅ PASS |
+| 183 | Injury treatment and return E2E (320px home, 390px away) | ✅ PASS |
+| 184 | Live scorebug, feed, accessible Phaser pitch and action E2E (v0.9.12) | ✅ PASS |
+| 185 | Deterministic Phaser motion and pause E2E | ✅ PASS |
+| 186 | Phaser possession animation and motion controls E2E | ✅ PASS |
+| 187 | Real live possession, interruptions and recovery E2E | ✅ PASS |
+| 188 | Production offline possession and checkpoint E2E | ✅ PASS |
+| 189 | Recorded highlight playback E2E (phase 1) | ✅ PASS |
+| 190 | Recorded live match presentation E2E (phase 1) | ✅ PASS |
+| 191 | Ordered broadcast, checkpoints and fallback E2E (phase 2) | ✅ PASS |
+| 192 | Genuine current-rules possession, live cues, analysis, quick result and archive E2E (phase 3) | ✅ PASS |
+| 193 | PWA offline shell + cached bundles E2E (v0.9.12) | ✅ PASS |
 ## Bulgular ve açık işler
 - **Bu koşudaki testler:** tüm aşamalar geçti; test kapsamı dışındaki kusurlar ayrıca incelenmelidir.
 - **Otomasyon düzeltmesi:** eski E2E betiklerindeki :3001 adresleri ortak `HM26_BASE_URL` ile :4173 preview adresine alındı; yeniden koşuda ilgili akışlar geçti.
@@ -218,10 +229,10 @@ Exit: 0
 
 vite v6.4.5 building for production...
 transforming...
-✓ 225 modules transformed.
+✓ 226 modules transformed.
 rendering chunks...
 computing gzip size...
-dist/index.html                                 5.81 kB │ gzip:   1.67 kB
+dist/index.html                                 5.74 kB │ gzip:   1.64 kB
 dist/assets/Club-CvignvRH.css                   2.73 kB │ gzip:   1.02 kB
 dist/assets/Placeholder-RmCNXecC.css            2.89 kB │ gzip:   1.02 kB
 dist/assets/Market-AO9ZSYtF.css                 3.76 kB │ gzip:   1.21 kB
@@ -230,49 +241,62 @@ dist/assets/MatchHighlights-CYDuNEGE.css        7.32 kB │ gzip:   2.05 kB
 dist/assets/useTransferSpeech-CUSBXjFz.css     19.61 kB │ gzip:   4.61 kB
 dist/assets/index-4bhIiEmA.css                 71.25 kB │ gzip:  14.75 kB
 dist/assets/MatchPrep-QnXk0RRc.css             79.89 kB │ gzip:  15.26 kB
-dist/assets/pressProfile-B52CmOfR.js            0.48 kB │ gzip:   0.36 kB
-dist/assets/ExpandableRecords-Dc8LVAKn.js       0.65 kB │ gzip:   0.45 kB
+dist/assets/pressProfile-ukAgOHma.js            0.47 kB │ gzip:   0.36 kB
+dist/assets/ExpandableRecords-Dcl5q0tr.js       0.65 kB │ gzip:   0.45 kB
 dist/assets/positionLabels-CWuAT_jw.js          0.70 kB │ gzip:   0.37 kB
-dist/assets/ExpandableRanking-Dw0bxChY.js       2.04 kB │ gzip:   0.95 kB
-dist/assets/squadInsights-3E31weQr.js           2.05 kB │ gzip:   1.08 kB
+dist/assets/ExpandableRanking-DXEOx0jI.js       2.04 kB │ gzip:   0.95 kB
+dist/assets/squadInsights-DJNctwd3.js           2.05 kB │ gzip:   1.08 kB
+dist/assets/Stadium-DTPaF_E3.js                 2.27 kB │ gzip:   0.82 kB
 dist/assets/atmosphere-pzkTMnXL.js              2.54 kB │ gzip:   1.44 kB
-dist/assets/charts-GamwoMD1.js                  3.17 kB │ gzip:   1.31 kB
+dist/assets/charts-eOloOQSS.js                  3.17 kB │ gzip:   1.31 kB
 dist/assets/analytics-B7wgWVhA.js               3.51 kB │ gzip:   1.34 kB
-dist/assets/Inbox-CA6o59Pr.js                   5.23 kB │ gzip:   2.07 kB
-dist/assets/newsroom-Q2T5XgK0.js                6.67 kB │ gzip:   3.13 kB
-dist/assets/squadPlanning-839iiUag.js          12.02 kB │ gzip:   4.86 kB
-dist/assets/MatchHighlights-BFN6zEqr.js        12.76 kB │ gzip:   4.85 kB
-dist/assets/Placeholder-CKaV0br2.js            24.05 kB │ gzip:   7.95 kB
-dist/assets/Comps-DgxtTE49.js                  24.77 kB │ gzip:   6.86 kB
-dist/assets/Newsroom-n_BFaK5J.js               26.13 kB │ gzip:   7.97 kB
-dist/assets/useTransferSpeech-n75EKBzK.js      27.54 kB │ gzip:   8.18 kB
-dist/assets/Tactics-57mA1ijU.js                30.95 kB │ gzip:   9.54 kB
-dist/assets/StatsHub-BKF9kr58.js               31.53 kB │ gzip:   8.81 kB
-dist/assets/PhaserPitch-Dv93cJ--.js            32.44 kB │ gzip:  10.80 kB
-dist/assets/Squad-DtrX1g0u.js                  32.92 kB │ gzip:  10.08 kB
-dist/assets/Club-B3p55ukG.js                   39.20 kB │ gzip:  12.56 kB
-dist/assets/Market-DqXC3vwo.js                102.64 kB │ gzip:  28.08 kB
-dist/assets/MatchPrep-DiUhh2cw.js             219.67 kB │ gzip:  69.72 kB
-dist/assets/index-B95ILKth.js                 662.95 kB │ gzip: 218.79 kB
-dist/assets/phaser-0YPJO2g1.js              1,481.77 kB │ gzip: 339.84 kB
-✓ built in 8.95s
-SW precache: 257 dosya, sürüm 7155f2bbe0ab7679
+dist/assets/Inbox-CyqkpxP9.js                   5.20 kB │ gzip:   2.05 kB
+dist/assets/newsroom-Bv0F0lkT.js                6.67 kB │ gzip:   3.14 kB
+dist/assets/squadPlanning-CBORkqlb.js          12.03 kB │ gzip:   4.87 kB
+dist/assets/MatchHighlights-CdjtNVQw.js        12.76 kB │ gzip:   4.86 kB
+dist/assets/Wizard-D7wR1-rT.js                 22.43 kB │ gzip:   7.12 kB
+dist/assets/Placeholder-Cm2CEw5C.js            24.30 kB │ gzip:   8.00 kB
+dist/assets/Comps-CNr3pg9V.js                  24.74 kB │ gzip:   6.84 kB
+dist/assets/Newsroom-D4idK5Yw.js               26.10 kB │ gzip:   7.95 kB
+dist/assets/useTransferSpeech-DYoOStLt.js      27.53 kB │ gzip:   8.18 kB
+dist/assets/Tactics-DXXx5XZl.js                30.92 kB │ gzip:   9.52 kB
+dist/assets/StatsHub-BD8wB1XI.js               31.50 kB │ gzip:   8.79 kB
+dist/assets/Squad-Da8XT0Jf.js                  32.90 kB │ gzip:  10.07 kB
+dist/assets/Club-DElCJEa-.js                   39.20 kB │ gzip:  12.56 kB
+dist/assets/Market-DO9HGOX5.js                102.63 kB │ gzip:  28.08 kB
+dist/assets/MatchPrep-Cw8Zlq4M.js             221.16 kB │ gzip:  70.13 kB
+dist/assets/index-Cu4fJsgz.js                 641.98 kB │ gzip: 212.75 kB
+dist/assets/PhaserPitch-CcynXfJf.js         1,514.51 kB │ gzip: 350.47 kB
+✓ built in 10.30s
+SW precache: 258 dosya, sürüm b52466a06d2c5e35
 ```
+## 4. Bundle budget: cold-start JS/CSS, entry, lazy Phaser and Wizard split
+Exit: 0
 
-Stderr:
 ```text
-(!) Some chunks are larger than 1400 kB after minification. Consider:
-- Using dynamic import() to code-split the application
-- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
-- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+> manager26@1.0.0 qa:bundle-budget
+> node tools/qa-bundle-budget.mjs
+
+HM26 paket bütçesi (gzip, seviye 9)
+PASS  soğuk açılış JS (gzip)                207.3 KB  (sınır 250 KB)
+PASS  entry JS (gzip)                       207.3 KB  (sınır 240 KB)
+PASS  MatchPrep JS (gzip, lazy)              68.2 KB  (sınır 80 KB)
+PASS  Phaser/saha JS (gzip, lazy)           339.8 KB  (sınır 370 KB)
+PASS  soğuk açılış CSS (gzip)                14.3 KB  (sınır 40 KB)
+PASS  Phaser soğuk açılışta yüklenmiyor  hayır
+
+Soğuk açılış dosyaları: index-Cu4fJsgz.js
+Soğuk açılış CSS: index-4bhIiEmA.css · index-Cu4fJsgz.js
+
+PAKET-BÜTÇESI: 6/6
 ```
-## 4. QA preview server startup and cleanup
+## 5. QA preview server startup and cleanup
 Exit: 0
 
 ```text
 ✅ QA preview matches dist index and service worker, rejects stale content, releases its port and force-stops stubborn children
 ```
-## 5. PWA headers, manifest, icons and update lifecycle
+## 6. PWA headers, manifest, icons and update lifecycle
 Exit: 0
 
 ```text
@@ -288,7 +312,7 @@ Exit: 0
 
 PWA-QA: 6/6 PASS
 ```
-## 6. Content-derived service-worker build identity
+## 7. Content-derived service-worker build identity
 Exit: 0
 
 ```text
@@ -304,7 +328,7 @@ Exit: 0
 
 6/6 içerik-karması kontrolü geçti.
 ```
-## 7. Save integrity, legacy migration and transaction conflicts (jsdom)
+## 8. Save integrity, legacy migration and transaction conflicts (jsdom)
 Exit: 0
 
 ```text
@@ -340,7 +364,7 @@ Exit: 0
 
 Stderr:
 ```text
-(node:64455) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:77600) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 [save] Yedek içe aktarılamadı: DOMException [QuotaExceededError]: quota
@@ -352,7 +376,7 @@ Stderr:
     at async Object.restoreBackup (/home/user/hm26/src/store/game.tsx:554:7)
     at async <anonymous> (/home/user/hm26/tools/qa-save-integrity.tsx:194:43)
 ```
-## 8. Career continuity, recovery, training and match health (jsdom)
+## 9. Career continuity, recovery, training and match health (jsdom)
 Exit: 0
 
 ```text
@@ -409,11 +433,11 @@ CAREER-CONTINUITY: 44/44
 
 Stderr:
 ```text
-(node:64579) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:77694) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
-## 9. Club investment, stadium income and jobless continuity (jsdom)
+## 10. Club investment, stadium income and jobless continuity (jsdom)
 Exit: 0
 
 ```text
@@ -456,11 +480,11 @@ CLUB-CONTINUITY: 30/30 geçti
 
 Stderr:
 ```text
-(node:64804) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:77835) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
-## 10. Squad planning, recommendation evidence and ownership (jsdom)
+## 11. Squad planning, recommendation evidence and ownership (jsdom)
 Exit: 0
 
 ```text
@@ -499,11 +523,11 @@ SQUAD-PLANNING: 26/26 geçti
 
 Stderr:
 ```text
-(node:64927) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:77904) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
-## 11. Career opportunities, confirmation and recorded timeline (jsdom)
+## 12. Career opportunities, confirmation and recorded timeline (jsdom)
 Exit: 0
 
 ```text
@@ -533,11 +557,11 @@ CAREER-OPPORTUNITIES: 17/17 geçti
 
 Stderr:
 ```text
-(node:65050) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:77973) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
-## 12. Manager trophy evidence across dismissal and club moves (jsdom)
+## 13. Manager trophy evidence across dismissal and club moves (jsdom)
 Exit: 0
 
 ```text
@@ -558,11 +582,11 @@ TROPHY-EVIDENCE: 8/8 geçti
 
 Stderr:
 ```text
-(node:65122) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:78052) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
-## 13. Domestic cup progression, final and legacy recovery (jsdom)
+## 14. Domestic cup progression, final and legacy recovery (jsdom)
 Exit: 0
 
 ```text
@@ -629,11 +653,11 @@ DOMESTIC-CUP: 54/54 geçti
 
 Stderr:
 ```text
-(node:65245) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:78121) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
-## 14. Loan ownership and original wage across season and reload (jsdom)
+## 15. Loan ownership and original wage across season and reload (jsdom)
 Exit: 0
 
 ```text
@@ -663,11 +687,11 @@ LOAN-CONTINUITY: 17/17 geçti
 
 Stderr:
 ```text
-(node:65368) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:78190) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
-## 15. Transfer, swap, sale, renewal and wage-cap consistency (jsdom)
+## 16. Transfer, swap, sale, renewal and wage-cap consistency (jsdom)
 Exit: 0
 
 ```text
@@ -699,7 +723,7 @@ Exit: 0
 
 TRANSFER TUTARLILIĞI: 22/22
 ```
-## 16. Free agents, youth and roster continuity over seasons (jsdom)
+## 17. Free agents, youth and roster continuity over seasons (jsdom)
 Exit: 0
 
 ```text
@@ -729,11 +753,11 @@ PLAYER-SEASON-CONTINUITY: 17/17 geçti
 
 Stderr:
 ```text
-(node:65573) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:78338) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
-## 17. Budget precision and batched academy/finance transactions (jsdom)
+## 18. Budget precision and batched academy/finance transactions (jsdom)
 Exit: 0
 
 ```text
@@ -760,11 +784,11 @@ ECONOMY-PRECISION: 14/14 geçti
 
 Stderr:
 ```text
-(node:65703) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:78407) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
-## 18. Club economy ceilings, cash flow and bounded opening projections
+## 19. Club economy ceilings, cash flow and bounded opening projections
 Exit: 0
 
 ```text
@@ -791,7 +815,7 @@ KOK: 1200 başlangıç · eski/yeni tavan aşımı 213/0 · en az 1/2 teklif 120
 
 CLUB-ECONOMY: 14/14 geçti
 ```
-## 19. Legacy cash, FFP and promotion/relegation club economy (jsdom)
+## 20. Legacy cash, FFP and promotion/relegation club economy (jsdom)
 Exit: 0
 
 ```text
@@ -838,11 +862,11 @@ CLUB-ECONOMY-CONTINUITY: 34/34 geçti
 
 Stderr:
 ```text
-(node:65900) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:78506) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
-## 20. League wage balance and pre-change generation baselines
+## 21. League wage balance and pre-change generation baselines
 Exit: 0
 
 ```text
@@ -873,7 +897,7 @@ Exit: 0
 
 WAGE-BALANCE: 21/21
 ```
-## 21. Legacy wages, unsigned candidate quotes and promotion continuity (jsdom)
+## 22. Legacy wages, unsigned candidate quotes and promotion continuity (jsdom)
 Exit: 0
 
 ```text
@@ -903,11 +927,11 @@ WAGE-CONTINUITY: 17/17
 
 Stderr:
 ```text
-(node:66053) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:78629) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
-## 22. Versioned tactics, legacy replay and paired samples
+## 23. Versioned tactics, legacy replay and paired samples
 Exit: 0
 
 ```text
@@ -932,7 +956,7 @@ Exit: 0
 
 TACTICS-V2: 15/15 geçti; 600 eşlenik örnek maç
 ```
-## 23. Substitution AI, decisions and versioned replay
+## 24. Substitution AI, decisions and versioned replay
 Exit: 0
 
 ```text
@@ -975,7 +999,7 @@ Exit: 0
 
 AI yöneticisi: 33 odaklı kontrol geçti.
 ```
-## 24. Substitution queues, injury fitness and historical replay
+## 25. Substitution queues, injury fitness and historical replay
 Exit: 0
 
 ```text
@@ -1002,7 +1026,7 @@ Exit: 0
 
 DEĞİŞİKLİK SÜREKLİLİĞİ: 17/17
 ```
-## 25. Substitution AI paired sample and legal decisions
+## 26. Substitution AI paired sample and legal decisions
 Exit: 0
 
 ```text
@@ -1020,7 +1044,7 @@ Toplam eşlenik örnek: v2 n=300, değişiklik=43, en az 1=42, en çok=2, gol/ma
 Tekrar kontrolü: 18; hak, mevki ve canlı kullanıcı tarafına müdahale ihlali: 0
 AI örnek simülasyonu: PASS (karar kalitesi veya tam denge kanıtı değildir).
 ```
-## 26. Cross-stage confirmation and repeated gesture guard (jsdom)
+## 27. Cross-stage confirmation and repeated gesture guard (jsdom)
 Exit: 0
 
 ```text
@@ -1048,11 +1072,11 @@ CINEMATIC-ACTION-GUARD: 15 geçti, 0 başarısız
 
 Stderr:
 ```text
-(node:66755) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:79066) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
-## 27. Project-local security skill installation checks (not an audit)
+## 28. Project-local security skill installation checks (not an audit)
 Exit: 0
 
 ```text
@@ -1069,7 +1093,7 @@ Exit: 0
 
 7/7 skill kurulum kontrolü geçti. Bu kontrol güvenlik denetimi değildir.
 ```
-## 28. Security skill finding and coverage validator unit tests (not an audit)
+## 29. Security skill finding and coverage validator unit tests (not an audit)
 Exit: 0
 
 ```text
@@ -1080,391 +1104,391 @@ TAP version 13
 # Subtest: accepts an empty ledger and complete units
 ok 1 - accepts an empty ledger and complete units
   ---
-  duration_ms: 6.299082
+  duration_ms: 4.783764
   type: 'test'
   ...
 # Subtest: accepts a complete ledger through the CLI
 ok 2 - accepts a complete ledger through the CLI
   ---
-  duration_ms: 33.38771
+  duration_ms: 28.73005
   type: 'test'
   ...
 # Subtest: text preflight ignores structural characters and escapes inside strings
 ok 3 - text preflight ignores structural characters and escapes inside strings
   ---
-  duration_ms: 33.950043
+  duration_ms: 29.443073
   type: 'test'
   ...
 # Subtest: text preflight enforces structural cardinality limits
 ok 4 - text preflight enforces structural cardinality limits
   ---
-  duration_ms: 77.65374
+  duration_ms: 57.761418
   type: 'test'
   ...
 # Subtest: text preflight rejects malformed structural truncation cleanly
 ok 5 - text preflight rejects malformed structural truncation cleanly
   ---
-  duration_ms: 0.322625
+  duration_ms: 0.231599
   type: 'test'
   ...
 # Subtest: derives collision-free canonical IDs from exact UTF-8 references
 ok 6 - derives collision-free canonical IDs from exact UTF-8 references
   ---
-  duration_ms: 0.707346
+  duration_ms: 0.625341
   type: 'test'
   ...
 # Subtest: rejects noncanonical, duplicate, and colliding IDs
 ok 7 - rejects noncanonical, duplicate, and colliding IDs
   ---
-  duration_ms: 2.035573
+  duration_ms: 1.134302
   type: 'test'
   ...
 # Subtest: requires canonical references to be own properties
 ok 8 - requires canonical references to be own properties
   ---
-  duration_ms: 0.476676
+  duration_ms: 0.369352
   type: 'test'
   ...
 # Subtest: rejects aliases for one semantic tuple
 ok 9 - rejects aliases for one semantic tuple
   ---
-  duration_ms: 7.496681
+  duration_ms: 6.785502
   type: 'test'
   ...
 # Subtest: requires lexicographic order
 ok 10 - requires lexicographic order
   ---
-  duration_ms: 0.661597
+  duration_ms: 0.54925
   type: 'test'
   ...
 # Subtest: validates assignment block maps
 ok 11 - validates assignment block maps
   ---
-  duration_ms: 0.464194
+  duration_ms: 0.345781
   type: 'test'
   ...
 # Subtest: requires owned artifacts for local checks and null artifacts for source checks
 ok 12 - requires owned artifacts for local checks and null artifacts for source checks
   ---
-  duration_ms: 7.425546
+  duration_ms: 1.347606
   type: 'test'
   ...
 # Subtest: requires canonical lowercase filesystem-safe agent IDs
 ok 13 - requires canonical lowercase filesystem-safe agent IDs
   ---
-  duration_ms: 0.295647
+  duration_ms: 0.377117
   type: 'test'
   ...
 # Subtest: enforces state evidence
 ok 14 - enforces state evidence
   ---
-  duration_ms: 2.024248
+  duration_ms: 2.081712
   type: 'test'
   ...
 # Subtest: archives prior evidence when a critic assigns a fresh owner
 ok 15 - archives prior evidence when a critic assigns a fresh owner
   ---
-  duration_ms: 0.690526
+  duration_ms: 0.602097
   type: 'test'
   ...
 # Subtest: preserves candidate provenance when reassignment must be deferred
 ok 16 - preserves candidate provenance when reassignment must be deferred
   ---
-  duration_ms: 0.232373
+  duration_ms: 0.222634
   type: 'test'
   ...
 # Subtest: rejects reassignment owner reuse and evidence mixing
 ok 17 - rejects reassignment owner reuse and evidence mixing
   ---
-  duration_ms: 1.688262
+  duration_ms: 1.753541
   type: 'test'
   ...
 # Subtest: rejects unsafe paths and malformed fingerprints
 ok 18 - rejects unsafe paths and malformed fingerprints
   ---
-  duration_ms: 0.637564
+  duration_ms: 0.623751
   type: 'test'
   ...
 # Subtest: rejects format, default-ignorable, and invalid-scalar prose
 ok 19 - rejects format, default-ignorable, and invalid-scalar prose
   ---
-  duration_ms: 1.526023
+  duration_ms: 0.703067
   type: 'test'
   ...
 # Subtest: quotes input-derived controls in direct validation errors
 ok 20 - quotes input-derived controls in direct validation errors
   ---
-  duration_ms: 0.703172
+  duration_ms: 0.607682
   type: 'test'
   ...
 # Subtest: quotes input-derived controls in CLI validation errors
 ok 21 - quotes input-derived controls in CLI validation errors
   ---
-  duration_ms: 28.959465
+  duration_ms: 27.958352
   type: 'test'
   ...
 # Subtest: returns a generic syntax error without parser-supplied controls
 ok 22 - returns a generic syntax error without parser-supplied controls
   ---
-  duration_ms: 26.631647
+  duration_ms: 27.651879
   type: 'test'
   ...
 # Subtest: does not reflect controls from a failed CLI input path
 ok 23 - does not reflect controls from a failed CLI input path
   ---
-  duration_ms: 26.738324
+  duration_ms: 25.009923
   type: 'test'
   ...
 # Subtest: rejects invalid UTF-8 through the CLI
 ok 24 - rejects invalid UTF-8 through the CLI
   ---
-  duration_ms: 27.098193
+  duration_ms: 26.325373
   type: 'test'
   ...
 # Subtest: rejects a FIFO through the CLI without blocking
 ok 25 - rejects a FIFO through the CLI without blocking
   ---
-  duration_ms: 31.124975
+  duration_ms: 28.347014
   type: 'test'
   ...
 # Subtest: rejects a symlink through the CLI
 ok 26 - rejects a symlink through the CLI
   ---
-  duration_ms: 27.0662
+  duration_ms: 25.051338
   type: 'test'
   ...
 # Subtest: rejects deeply nested input without recursion failure
 ok 27 - rejects deeply nested input without recursion failure
   ---
-  duration_ms: 30.727427
+  duration_ms: 28.256756
   type: 'test'
   ...
 # Subtest: rejects multi-megabyte nesting under a constrained Node heap
 ok 28 - rejects multi-megabyte nesting under a constrained Node heap
   ---
-  duration_ms: 85.609735
+  duration_ms: 83.880462
   type: 'test'
   ...
 # Subtest: caps malformed 10000-unit validation output
 ok 29 - caps malformed 10000-unit validation output
   ---
-  duration_ms: 43.566414
+  duration_ms: 41.345958
   type: 'test'
   ...
 # Subtest: rejects malformed top-level data and excessive unit counts
 ok 30 - rejects malformed top-level data and excessive unit counts
   ---
-  duration_ms: 0.854669
+  duration_ms: 0.982902
   type: 'test'
   ...
 # Subtest: accepts a canonical ID derived from near-maximum multibyte references
 ok 31 - accepts a canonical ID derived from near-maximum multibyte references
   ---
-  duration_ms: 45.28163
+  duration_ms: 37.946268
   type: 'test'
   ...
 # Subtest: schema is an actual top-level array with exactly three branches
 ok 32 - schema is an actual top-level array with exactly three branches
   ---
-  duration_ms: 1.547053
+  duration_ms: 1.433614
   type: 'test'
   ...
 # Subtest: accepts a producer-shaped findings document through the CLI
 ok 33 - accepts a producer-shaped findings document through the CLI
   ---
-  duration_ms: 34.261669
+  duration_ms: 32.916675
   type: 'test'
   ...
 # Subtest: accepts empty output and each complete branch
 ok 34 - accepts empty output and each complete branch
   ---
-  duration_ms: 6.791993
+  duration_ms: 6.41609
   type: 'test'
   ...
 # Subtest: allows a one-line finding trace
 ok 35 - allows a one-line finding trace
   ---
-  duration_ms: 0.507039
+  duration_ms: 0.427762
   type: 'test'
   ...
 # Subtest: rejects empty required content
 ok 36 - rejects empty required content
   ---
-  duration_ms: 6.431865
+  duration_ms: 5.141238
   type: 'test'
   ...
 # Subtest: preserves exact payload and replacement-code strings
 ok 37 - preserves exact payload and replacement-code strings
   ---
-  duration_ms: 0.979043
+  duration_ms: 0.949226
   type: 'test'
   ...
 # Subtest: rejects invalid scalars and whitespace, control, format, or default-ignorable prose
 ok 38 - rejects invalid scalars and whitespace, control, format, or default-ignorable prose
   ---
-  duration_ms: 22.929879
+  duration_ms: 34.744304
   type: 'test'
   ...
 # Subtest: quotes input-derived controls in direct validation values and paths
 ok 39 - quotes input-derived controls in direct validation values and paths
   ---
-  duration_ms: 1.060784
+  duration_ms: 1.037236
   type: 'test'
   ...
 # Subtest: rejects line zero
 ok 40 - rejects line zero
   ---
-  duration_ms: 0.895628
+  duration_ms: 0.745893
   type: 'test'
   ...
 # Subtest: does not treat inherited or Object-prototype properties as schema properties
 ok 41 - does not treat inherited or Object-prototype properties as schema properties
   ---
-  duration_ms: 2.796186
+  duration_ms: 0.749027
   type: 'test'
   ...
 # Subtest: oneOf requires exactly one passing branch
 ok 42 - oneOf requires exactly one passing branch
   ---
-  duration_ms: 0.265711
+  duration_ms: 0.190374
   type: 'test'
   ...
 # Subtest: rejects duplicate fingerprints and unique array entries
 ok 43 - rejects duplicate fingerprints and unique array entries
   ---
-  duration_ms: 1.204298
+  duration_ms: 0.668028
   type: 'test'
   ...
 # Subtest: uses canonical Set uniqueness for structured entries at the array limit
 ok 44 - uses canonical Set uniqueness for structured entries at the array limit
   ---
-  duration_ms: 9.779615
+  duration_ms: 3.983262
   type: 'test'
   ...
 # Subtest: bounds canonical uniqueness keys and Set storage
 ok 45 - bounds canonical uniqueness keys and Set storage
   ---
-  duration_ms: 37.018725
+  duration_ms: 33.294797
   type: 'test'
   ...
 # Subtest: requires findings to be sorted by fingerprint
 ok 46 - requires findings to be sorted by fingerprint
   ---
-  duration_ms: 0.578316
+  duration_ms: 0.671004
   type: 'test'
   ...
 # Subtest: rejects severity above demonstrated impact
 ok 47 - rejects severity above demonstrated impact
   ---
-  duration_ms: 0.570766
+  duration_ms: 0.386219
   type: 'test'
   ...
 # Subtest: rejects unsafe source paths
 ok 48 - rejects unsafe source paths
   ---
-  duration_ms: 22.218096
+  duration_ms: 28.809932
   type: 'test'
   ...
 # Subtest: accepts legitimate Unicode source paths and prose
 ok 49 - accepts legitimate Unicode source paths and prose
   ---
-  duration_ms: 0.899539
+  duration_ms: 0.799055
   type: 'test'
   ...
 # Subtest: CLI rejects input above the byte limit without an exception trace
 ok 50 - CLI rejects input above the byte limit without an exception trace
   ---
-  duration_ms: 34.976509
+  duration_ms: 34.257185
   type: 'test'
   ...
 # Subtest: CLI rejects invalid UTF-8 without replacement or an exception trace
 ok 51 - CLI rejects invalid UTF-8 without replacement or an exception trace
   ---
-  duration_ms: 30.839007
+  duration_ms: 27.347083
   type: 'test'
   ...
 # Subtest: quotes input-derived controls in CLI validation errors
 ok 52 - quotes input-derived controls in CLI validation errors
   ---
-  duration_ms: 32.930536
+  duration_ms: 36.963171
   type: 'test'
   ...
 # Subtest: returns a generic syntax error without parser-supplied controls
 ok 53 - returns a generic syntax error without parser-supplied controls
   ---
-  duration_ms: 28.479819
+  duration_ms: 27.306207
   type: 'test'
   ...
 # Subtest: does not reflect controls from a failed CLI input path
 ok 54 - does not reflect controls from a failed CLI input path
   ---
-  duration_ms: 28.752029
+  duration_ms: 25.802876
   type: 'test'
   ...
 # Subtest: CLI rejects lone-surrogate prose without changing payload semantics
 ok 55 - CLI rejects lone-surrogate prose without changing payload semantics
   ---
-  duration_ms: 32.954481
+  duration_ms: 32.230448
   type: 'test'
   ...
 # Subtest: CLI rejects Unicode format controls in source paths
 ok 56 - CLI rejects Unicode format controls in source paths
   ---
-  duration_ms: 34.654692
+  duration_ms: 32.337423
   type: 'test'
   ...
 # Subtest: CLI rejects a FIFO without blocking
 ok 57 - CLI rejects a FIFO without blocking
   ---
-  duration_ms: 31.111979
+  duration_ms: 31.785815
   type: 'test'
   ...
 # Subtest: CLI rejects a symlink without following it
 ok 58 - CLI rejects a symlink without following it
   ---
-  duration_ms: 27.62544
+  duration_ms: 26.321425
   type: 'test'
   ...
 # Subtest: CLI rejects input above the nesting-depth limit without an exception trace
 ok 59 - CLI rejects input above the nesting-depth limit without an exception trace
   ---
-  duration_ms: 31.913243
+  duration_ms: 27.213028
   type: 'test'
   ...
 # Subtest: CLI rejects an oversized array without an exception trace
 ok 60 - CLI rejects an oversized array without an exception trace
   ---
-  duration_ms: 28.95187
+  duration_ms: 30.356959
   type: 'test'
   ...
 # Subtest: checks pattern and branch invariants
 ok 61 - checks pattern and branch invariants
   ---
-  duration_ms: 1.012652
+  duration_ms: 0.978133
   type: 'test'
   ...
 # Subtest: rejects unsupported and malformed schema keywords
 ok 62 - rejects unsupported and malformed schema keywords
   ---
-  duration_ms: 1.431321
+  duration_ms: 0.218193
   type: 'test'
   ...
 # Subtest: caps malformed 1000-finding validation output
 ok 63 - caps malformed 1000-finding validation output
   ---
-  duration_ms: 33.046789
+  duration_ms: 36.48055
   type: 'test'
   ...
 # Subtest: caps amplified in-limit findings output under a constrained Node heap
 ok 64 - caps amplified in-limit findings output under a constrained Node heap
   ---
-  duration_ms: 227.70195
+  duration_ms: 224.309783
   type: 'test'
   ...
 # Subtest: keeps shared helpers aligned with the coverage-ledger validator
 ok 65 - keeps shared helpers aligned with the coverage-ledger validator
   ---
-  duration_ms: 2.02528
+  duration_ms: 2.153454
   type: 'test'
   ...
 1..65
@@ -1475,9 +1499,9 @@ ok 65 - keeps shared helpers aligned with the coverage-ledger validator
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 1465.356809
+# duration_ms 1382.183005
 ```
-## 29. Agency development role installation checks (not independent agents)
+## 30. Agency development role installation checks (not independent agents)
 Exit: 0
 
 ```text
@@ -1494,7 +1518,43 @@ Exit: 0
 
 7/7 rol kurulum kontrolü geçti; bu kontrol bağımsız ajan çalıştırmaz.
 ```
-## 30. Core integrity / serialization QA (11 tests)
+## 31. Backup reminder rules: threshold, season change and shown-once marker
+Exit: 0
+
+```text
+> manager26@1.0.0 qa:backup-reminder
+> tsx tools/qa-backup-reminder.ts
+
+✅ yedek yokken ilk iki hafta sessiz
+✅ yedek yokken eşikten sonra hatırlatır
+✅ yeni alınmış yedekte hatırlatma yok
+✅ eşiğin bir gün altında hatırlatma yok
+✅ eşikte eski yedek hatırlatır | Son yedek dosyası 21 gün önce alındı. Yedekleme ekranından yeni bir dosya al.
+✅ sezon değişince hatırlatır
+✅ başka slotun işareti yok sayılır
+✅ bozuk işaret güvenle yok sayılır
+✅ işaret yazma ve okuma tutarlı
+✅ depolama hatası yazmayı çökertmez
+
+BACKUP-REMINDER: 10/10
+```
+## 32. First match plan summary from real squad and plan data
+Exit: 0
+
+```text
+> manager26@1.0.0 qa:first-plan-summary
+> tsx tools/qa-first-plan-summary.ts
+
+✅ hiçbir adım tamamlanmadıysa özet yok
+✅ kadro tamamlanınca gerçek sayılarla özet çıkar | 21/24 oyuncu uygun, 3 sakat veya cezalı.
+✅ kadro özeti yoksa (veri 0) özet üretilmez
+✅ taktik tamamlanınca plan adı özette
+✅ antrenman odağı seçilince özet çıkar
+✅ ilk lig maçı oynanınca rehber görünmez
+
+FIRST-PLAN-SUMMARY: 6/6
+```
+## 33. Core integrity / serialization QA (11 tests)
 Exit: 0
 
 ```text
@@ -1514,7 +1574,7 @@ Exit: 0
 
 11 test, 0 başarısız
 ```
-## 31. Save-slot season metadata and legacy compatibility QA
+## 34. Save-slot season metadata and legacy compatibility QA
 Exit: 0
 
 ```text
@@ -1530,7 +1590,7 @@ Exit: 0
 
 9/9 sezon metaverisi kontrolü geçti.
 ```
-## 32. Stress and broad feature QA (37 tests)
+## 35. Stress and broad feature QA (37 tests)
 Exit: 0
 
 ```text
@@ -1576,7 +1636,7 @@ Exit: 0
 
 37 test · 0 başarısız · 2 uyarı
 ```
-## 33. Goalkeeper/stat consistency QA
+## 36. Goalkeeper/stat consistency QA
 Exit: 0
 
 ```text
@@ -1585,7 +1645,7 @@ Exit: 0
 
 FAZ A doğrulama: 2 test, 0 başarısız
 ```
-## 34. Assets and brand manifest QA
+## 37. Assets and brand manifest QA
 Exit: 0
 
 ```text
@@ -1597,13 +1657,13 @@ Exit: 0
 
 5 test, 0 başarısız
 ```
-## 35. Live engine parity (300 matches)
+## 38. Live engine parity (300 matches)
 Exit: 0
 
 ```text
 MatchSession parity: n=300 | avgG 1.93 | ev 44.3% ber 27.7% dep 28.0%
 ```
-## 36. Quick-match score/event consistency (KZP patch regression)
+## 39. Quick-match score/event consistency (KZP patch regression)
 Exit: 0
 
 ```text
@@ -1616,7 +1676,7 @@ Exit: 0
 
 MATCH-CORE-CHALLENGE-SCORE: 6/6
 ```
-## 37. Match insight evidence QA (60 deterministic results)
+## 40. Match insight evidence QA (60 deterministic results)
 Exit: 0
 
 ```text
@@ -1626,7 +1686,7 @@ Exit: 0
 
 MATCH-CORE-EVIDENCE-INSIGHTS: 3/3
 ```
-## 38. League/cup balance simulation (4,000 matches)
+## 41. League/cup balance simulation (4,000 matches)
 Exit: 0
 
 ```text
@@ -1646,7 +1706,7 @@ Not: hedef davranışlar
  - Kupa sürpriz düşük ama sıfır değil
  - Kırmızı kart ~%10–20 maçta
 ```
-## 39. Medical, protest, penalty, shout and telemetry QA
+## 42. Medical, protest, penalty, shout and telemetry QA
 Exit: 0
 
 ```text
@@ -1661,7 +1721,7 @@ Exit: 0
 
 8 test · 0 başarısız
 ```
-## 40. Pitch Wave 1 geometry and goal-line clearance QA (6 checks)
+## 43. Pitch Wave 1 geometry and goal-line clearance QA (6 checks)
 Exit: 0
 
 ```text
@@ -1674,7 +1734,7 @@ Exit: 0
 
 PITCH-WAVE1: 6/6 passed
 ```
-## 41. Pitch formation, team colors and motion cadence
+## 44. Pitch formation, team colors and motion cadence
 Exit: 0
 
 ```text
@@ -1708,7 +1768,7 @@ Exit: 0
 
 PITCH-MOTION: 27/27
 ```
-## 42. Transient possession trace, cue matching and replay
+## 45. Transient possession trace, cue matching and replay
 Exit: 0
 
 ```text
@@ -1728,13 +1788,13 @@ Exit: 0
 
 POSSESSION-ANIMATION: 13/13
 ```
-## 43. Twenty-four pre-animation deterministic match baselines
+## 46. Twenty-four pre-animation deterministic match baselines
 Exit: 0
 
 ```text
 ✅ 24 complete deterministic matches versus pre-animation golden; digest 49bd8489
 ```
-## 44. Live engine projection and speed parity
+## 47. Live engine projection and speed parity
 Exit: 0
 
 ```text
@@ -1746,7 +1806,7 @@ Exit: 0
 
 LIVE-PROJECTION-WAVE10: 5/5
 ```
-## 45. Shared UI notification timing
+## 48. Shared UI notification timing
 Exit: 0
 
 ```text
@@ -1757,7 +1817,7 @@ Exit: 0
 
 UI-SMOOTHNESS: 4/4
 ```
-## 46. New career advanced world settings
+## 49. New career advanced world settings
 Exit: 0
 
 ```text
@@ -1774,7 +1834,7 @@ Exit: 0
 
 CAREER-WORLD-UI: 10/10
 ```
-## 47. Stadium arrival choreography and timeline
+## 50. Stadium arrival choreography and timeline
 Exit: 0
 
 ```text
@@ -1803,7 +1863,7 @@ Exit: 0
 
 Geliş zaman çizelgesi: 22/22 geçti.
 ```
-## 48. Match walkout choreography and timeline
+## 51. Match walkout choreography and timeline
 Exit: 0
 
 ```text
@@ -1828,7 +1888,7 @@ Exit: 0
 
 SAHAYA ÇIKIŞ ZAMAN ÇİZELGESİ: 18/18
 ```
-## 49. Live match scenes, evidence and stadium identity
+## 52. Live match scenes, evidence and stadium identity
 Exit: 0
 
 ```text
@@ -1858,7 +1918,7 @@ Exit: 0
 
 CANLI MAÇ SAHNELERİ: 23/23
 ```
-## 50. Recorded highlight route interpolation
+## 53. Recorded highlight route interpolation
 Exit: 0
 
 ```text
@@ -1878,7 +1938,7 @@ Exit: 0
 
 HIGHLIGHT-MOTION: 13/13
 ```
-## 51. Match presentation phase 1: recorded shot and replay facts
+## 54. Match presentation phase 1: recorded shot and replay facts
 Exit: 0
 
 ```text
@@ -1912,7 +1972,7 @@ Exit: 0
 
 MAÇ SUNUMU AŞAMA 1: 27/27
 ```
-## 52. Written match commentary, score context and replay
+## 55. Written match commentary, score context and replay
 Exit: 0
 
 ```text
@@ -1942,7 +2002,7 @@ Exit: 0
 
 YAZILI MAÇ ANLATIMI: 23/23
 ```
-## 53. Match presentation phase 2: ordered broadcast and recovery
+## 56. Match presentation phase 2: ordered broadcast and recovery
 Exit: 0
 
 ```text
@@ -1994,7 +2054,7 @@ Exit: 0
 
 MAÇ SUNUMU AŞAMA 2: 45/45
 ```
-## 54. Transfer presentation rules, voices and local artwork
+## 57. Transfer presentation rules, voices and local artwork
 Exit: 0
 
 ```text
@@ -2011,7 +2071,7 @@ Exit: 0
 
 TRANSFER-SCENE: 10/10
 ```
-## 55. Written transfer dialogue, context and recordings
+## 58. Written transfer dialogue, context and recordings
 Exit: 0
 
 ```text
@@ -2031,7 +2091,7 @@ Exit: 0
 
 YAZILI TRANSFER REPLİKLERİ: 13/13
 ```
-## 56. Offline crowd audio graph, controls and lifecycle
+## 59. Offline crowd audio graph, controls and lifecycle
 Exit: 0
 
 ```text
@@ -2048,7 +2108,7 @@ Exit: 0
 
 ATMOSFER SES MOTORU: 10/10
 ```
-## 57. Newsroom saved-evidence regression
+## 60. Newsroom saved-evidence regression
 Exit: 0
 
 ```text
@@ -2061,7 +2121,7 @@ Exit: 0
 
 NEWSROOM-WAVE13: 6/6
 ```
-## 58. Market refresh, shortlist and press-room links
+## 61. Market refresh, shortlist and press-room links
 Exit: 0
 
 ```text
@@ -2071,7 +2131,7 @@ Exit: 0
 
 MARKET-IMPROVEMENTS: 3/3
 ```
-## 59. Wave 0: corrections and club history
+## 62. Wave 0: corrections and club history
 Exit: 0
 
 ```text
@@ -2101,7 +2161,7 @@ Exit: 0
 
 DALGA0-QA: 20/20 PASS
 ```
-## 60. Wave 1: player analytics
+## 63. Wave 1: player analytics
 Exit: 0
 
 ```text
@@ -2138,7 +2198,7 @@ Exit: 0
 
 DALGA1-ANALITIK-QA: 27/27 PASS
 ```
-## 61. Wave 2: tactical familiarity
+## 64. Wave 2: tactical familiarity
 Exit: 0
 
 ```text
@@ -2169,7 +2229,7 @@ Exit: 0
 
 DALGA2-TAKTIK-QA: 21/21 PASS
 ```
-## 62. Wave 3: squad and rotation
+## 65. Wave 3: squad and rotation
 Exit: 0
 
 ```text
@@ -2202,7 +2262,7 @@ Exit: 0
 
 DALGA3-KADRO-QA: 23/23 PASS
 ```
-## 63. Wave 4: cohesion and match samples
+## 66. Wave 4: cohesion and match samples
 Exit: 0
 
 ```text
@@ -2234,7 +2294,7 @@ Exit: 0
 
 DALGA4-UYUM-QA: 22/22 PASS
 ```
-## 64. Wave 5: match-day decisions
+## 67. Wave 5: match-day decisions
 Exit: 0
 
 ```text
@@ -2278,7 +2338,7 @@ Exit: 0
 
 DALGA5-MACGUNU-QA: 34/34 PASS
 ```
-## 65. Wave 6: team statistics
+## 68. Wave 6: team statistics
 Exit: 0
 
 ```text
@@ -2309,7 +2369,7 @@ Exit: 0
 
 DALGA6-TAKIM-QA: 21/21 PASS
 ```
-## 66. Wave 7: supporter atmosphere
+## 69. Wave 7: supporter atmosphere
 Exit: 0
 
 ```text
@@ -2349,7 +2409,7 @@ Exit: 0
 
 DALGA7-ATMOSFER-QA: 30/30 PASS
 ```
-## 67. Match and career analytics
+## 70. Match and career analytics
 Exit: 0
 
 ```text
@@ -2392,7 +2452,7 @@ Exit: 0
 
 ANALITIK-QA: 33/33 PASS
 ```
-## 68. Scout and press-profile data
+## 71. Scout and press-profile data
 Exit: 0
 
 ```text
@@ -2437,7 +2497,7 @@ Exit: 0
 
 SCOUT-QA: 35/35 PASS
 ```
-## 69. Match preparation and league analytics data
+## 72. Match preparation and league analytics data
 Exit: 0
 
 ```text
@@ -2515,7 +2575,7 @@ Exit: 0
 
 CWAVE-QA: 68/68 PASS
 ```
-## 70. Match finish stress and seed invariants
+## 73. Match finish stress and seed invariants
 Exit: 0
 
 ```text
@@ -2527,7 +2587,7 @@ Exit: 0
 
 2 test · 0 başarısız
 ```
-## 71. Paper theme and offline UI contracts
+## 74. Paper theme and offline UI contracts
 Exit: 0
 
 ```text
@@ -2544,7 +2604,7 @@ Exit: 0
 
 UI-WAVE9: 7/7 passed
 ```
-## 72. MatchCore event/reducer contracts
+## 75. MatchCore event/reducer contracts
 Exit: 0
 
 ```text
@@ -2559,7 +2619,7 @@ Exit: 0
 
 MATCH-CORE-WAVE1: 5/5
 ```
-## 73. Production simulation isolation, legacy adapter and replay
+## 76. Production simulation isolation, legacy adapter and replay
 Exit: 0
 
 ```text
@@ -2583,7 +2643,7 @@ Exit: 0
 
 14/14 üretim maç çekirdeği kontrolü geçti.
 ```
-## 74. MatchCore state and deterministic input
+## 77. MatchCore state and deterministic input
 Exit: 0
 
 ```text
@@ -2597,7 +2657,7 @@ Exit: 0
 
 MATCH-CORE-WAVE2: 4/4
 ```
-## 75. MatchCore live/instant and replay parity
+## 78. MatchCore live/instant and replay parity
 Exit: 0
 
 ```text
@@ -2612,7 +2672,7 @@ Exit: 0
 
 MATCH-CORE-WAVE3: 5/5
 ```
-## 76. Live-match checkpoint, decisions and deterministic replay
+## 79. Live-match checkpoint, decisions and deterministic replay
 Exit: 0
 
 ```text
@@ -2634,7 +2694,7 @@ Exit: 0
 
 12/12 canlı checkpoint motor kontrolü geçti.
 ```
-## 77. MatchCore shot and VAR consistency
+## 80. MatchCore shot and VAR consistency
 Exit: 0
 
 ```text
@@ -2649,7 +2709,7 @@ Exit: 0
 
 MATCH-CORE-WAVE4: 5/5
 ```
-## 78. MatchCore time, fatigue and player minutes
+## 81. MatchCore time, fatigue and player minutes
 Exit: 0
 
 ```text
@@ -2664,7 +2724,7 @@ Exit: 0
 
 MATCH-CORE-WAVE5: 5/5
 ```
-## 79. MatchCore injuries and substitutions
+## 82. MatchCore injuries and substitutions
 Exit: 0
 
 ```text
@@ -2679,7 +2739,7 @@ Exit: 0
 
 MATCH-CORE-WAVE6: 5/5
 ```
-## 80. MatchCore referees and set pieces
+## 83. MatchCore referees and set pieces
 Exit: 0
 
 ```text
@@ -2693,7 +2753,7 @@ Exit: 0
 
 MATCH-CORE-WAVE7: 4/4
 ```
-## 81. MatchCore tactics and AI decisions
+## 84. MatchCore tactics and AI decisions
 Exit: 0
 
 ```text
@@ -2707,7 +2767,7 @@ Exit: 0
 
 MATCH-CORE-WAVE8: 4/4
 ```
-## 82. Versioned possession rules, historical golden replays and v4 causality
+## 85. Versioned possession rules, historical golden replays and v4 causality
 Exit: 0
 
 ```text
@@ -2779,7 +2839,7 @@ Exit: 0
 
 MAÇ KURALLARI AŞAMA 3: 62/62
 ```
-## 83. Versioned possession rules and paired press/balance samples
+## 86. Versioned possession rules and paired press/balance samples
 Exit: 0
 
 ```text
@@ -2801,7 +2861,7 @@ Diğer v3→v4 / maç: faul 6.98→6.56, sarı 0.62→0.59, kırmızı 0.08→0.
 
 AŞAMA 3 DENGE: 10/10; 500 eşlenik v3/v4 çifti ve 150 üçlü pres örneği. Gerçek lig kalibrasyonu değildir.
 ```
-## 84. Match flow v5–v8: event causality, checkpoint and observations
+## 87. Match flow v5–v8: event causality, checkpoint and observations
 Exit: 0
 
 ```text
@@ -2847,7 +2907,7 @@ Exit: 0
 
 MAÇ AKIŞI V5/V6: 36/36; 100 sentetik gerçek motor maçı.
 ```
-## 85. Versioned goalkeeper availability, attribution and replay (v7)
+## 88. Versioned goalkeeper availability, attribution and replay (v7)
 Exit: 0
 
 ```text
@@ -2874,7 +2934,7 @@ Exit: 0
 
 KEEPER-V7: 17/17
 ```
-## 86. Match flow v5/v6: paired balance and tactical trade-offs
+## 89. Match flow v5/v6: paired balance and tactical trade-offs
 Exit: 0
 
 ```text
@@ -2897,7 +2957,7 @@ Toplam 500 eşlenik maç üçlüsü: v4 gol 2.50, xG 2.50, şut 14.29, ev topu %
 
 MAÇ AKIŞI V5/V6 DENGE: 12/12; 500 eşlenik v4/v5/v6 üçlüsü ve 150 üçlü pres örneği. Gerçek lig kalibrasyonu değildir.
 ```
-## 87. Goal pace, randomness and causal score calibration (6,480 matches)
+## 90. Goal pace, randomness and causal score calibration (6,480 matches)
 Exit: 0
 
 ```text
@@ -2944,7 +3004,7 @@ high/yuksek/favorite-away: n=240 goals=3.07 xG=3.10 H/D/A=1.3%/8.8%/90.0% team7+
 
 10/10 gol dengesi kontrolü geçti.
 ```
-## 88. League and favorite balance simulation (10,000 matches)
+## 91. League and favorite balance simulation (10,000 matches)
 Exit: 0
 
 ```text
@@ -2967,7 +3027,7 @@ favori_deplasman   n=2,000 avgG=2.87 xG=0.23-2.73 H/D/A=2.3%/8.1%/89.6% fav=89.6
 TOTAL n=10000 avgG=2.30 balancedAvgG=2.01 favWins=75.3% overallHome=44.8% balancedHome=44.2% 0-0=13.8% 9+=0.2% redMatches=13.9% reds=1509 corners=22823 pens=1519 AIChanges=16921
 WAVE8 BALANCE: PASS (deterministic event/stat integrity enforced by every completed MatchSession)
 ```
-## 89. Challenge balance simulation (15,000 matches)
+## 92. Challenge balance simulation (15,000 matches)
 Exit: 0
 
 ```text
@@ -2999,7 +3059,7 @@ legendary/favori_ev: n=1000 avgG=2.64 xG=2.71 H/D/A=89.20%/8.30%/2.50% fav=89.20
 legendary/favori_deplasman: n=1000 avgG=2.89 xG=2.95 H/D/A=2.60%/7.00%/90.40% fav=90.40% upset=2.60% 1H/2H=1.52/1.37 5+=16.90% 1H5+=2.50% 1Hteam7+=0.00% team7+=1.50% xG6+=0.00% 9+=0.10% cards=1.82R=0.19 injuries=0.663 AI=1.86
 CHALLENGE-BALANCE: PASS (15k; separate normal leagues and favorite H/A tail limits by difficulty)
 ```
-## 90. Transfer negotiation and resale clauses
+## 93. Transfer negotiation and resale clauses
 Exit: 0
 
 ```text
@@ -3015,7 +3075,7 @@ Exit: 0
 
 TRANSFER-WAVE11: 6/6
 ```
-## 91. Academy recruitment and limits
+## 94. Academy recruitment and limits
 Exit: 0
 
 ```text
@@ -3030,7 +3090,7 @@ Exit: 0
 
 ACADEMY-WAVE12: 5/5
 ```
-## 92. Club culture and financial decisions
+## 95. Club culture and financial decisions
 Exit: 0
 
 ```text
@@ -3048,7 +3108,7 @@ Exit: 0
 
 CULTURE-WAVE14: 8/8
 ```
-## 93. Board budget approval, refusal, limits and durable save
+## 96. Board budget approval, refusal, limits and durable save
 Exit: 0
 
 ```text
@@ -3081,7 +3141,7 @@ Exit: 0
 
 23/23 yönetim bütçesi kontrolü geçti.
 ```
-## 94. International competition progression
+## 97. International competition progression
 Exit: 0
 
 ```text
@@ -3097,7 +3157,7 @@ Exit: 0
 
 INTERNATIONAL-WAVE15: 6/6
 ```
-## 95. AI appearances, score fingerprint, ratings and legacy saves
+## 98. AI appearances, score fingerprint, ratings and legacy saves
 Exit: 0
 
 ```text
@@ -3143,11 +3203,11 @@ Exit: 0
 
 Stderr:
 ```text
-(node:81406) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:88989) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
-## 96. Classic interviews and outcomes
+## 99. Classic interviews and outcomes
 Exit: 0
 
 ```text
@@ -3302,7 +3362,7 @@ Exit: 0
 
 ROPORTAJ-QA: 145/145 PASS
 ```
-## 97. GameProvider played-fixture and durable save
+## 100. GameProvider played-fixture and durable save
 Exit: 0
 
 ```text
@@ -3330,7 +3390,7 @@ Maç sonrası nextFixture: gün 13 rize_yagmur vs denizli_yesilova [hazirlik] pl
 ✅ Taraftar nabzı gerçek veriyle çalıştı (momentum: warm, güven 64/100)
 ✅ Oynanan maç gerçek test yuvasına kaydedildi.
 ```
-## 98. Transfer negotiation and save integration (jsdom)
+## 101. Transfer negotiation and save integration (jsdom)
 Exit: 0
 
 ```text
@@ -3411,11 +3471,11 @@ TRANSFER-SCENE-UI: 68/68
 
 Stderr:
 ```text
-(node:81652) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:89178) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
-## 99. Sale negotiation, settlement and save integration (jsdom)
+## 102. Sale negotiation, settlement and save integration (jsdom)
 Exit: 0
 
 ```text
@@ -3474,11 +3534,11 @@ SALE-FLOW: 46/46 geçti
 
 Stderr:
 ```text
-(node:81775) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:89247) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
-## 100. Generated incoming offers, empty buyer pool and sale (jsdom)
+## 103. Generated incoming offers, empty buyer pool and sale (jsdom)
 Exit: 0
 
 ```text
@@ -3498,11 +3558,11 @@ INCOMING-OFFERS: 7/7 geçti
 
 Stderr:
 ```text
-(node:81949) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:89340) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
-## 101. Market potential, rotation, match plan and legacy saves (jsdom)
+## 104. Market potential, rotation, match plan and legacy saves (jsdom)
 Exit: 0
 
 ```text
@@ -3611,11 +3671,11 @@ MARKET-SQUAD-POLISH: 96/96 geçti
 
 Stderr:
 ```text
-(node:82021) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:89409) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
-## 102. Contract renewal and recorded match highlights (jsdom)
+## 105. Contract renewal and recorded match highlights (jsdom)
 Exit: 0
 
 ```text
@@ -3708,11 +3768,11 @@ Exit: 0
 
 Stderr:
 ```text
-(node:82297) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:89554) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
-## 103. Live reactions, player comparison and weekly paper (jsdom)
+## 106. Live reactions, player comparison and weekly paper (jsdom)
 Exit: 0
 
 ```text
@@ -3779,11 +3839,11 @@ Exit: 0
 
 Stderr:
 ```text
-(node:82471) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:89667) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
-## 104. Match arrival, award, training and career story (jsdom)
+## 107. Match arrival, award, training and career story (jsdom)
 Exit: 0
 
 ```text
@@ -3846,11 +3906,11 @@ Kariyer sahneleri: 50/50 geçti.
 
 Stderr:
 ```text
-(node:82594) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:89760) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
-## 105. Optional match broadcast, selected lineup and walkout (jsdom)
+## 108. Optional match broadcast, selected lineup and walkout (jsdom)
 Exit: 0
 
 ```text
@@ -3895,11 +3955,11 @@ MAÇ ÖNÜ YAYINI PROVIDER: 32/32
 
 Stderr:
 ```text
-(node:82768) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:89843) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
-## 106. Newsroom and fan atmosphere regression (jsdom)
+## 109. Newsroom and fan atmosphere regression (jsdom)
 Exit: 0
 
 ```text
@@ -3926,11 +3986,11 @@ DALGA7-ATMOSFER-UI: PASS
 
 Stderr:
 ```text
-(node:82891) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:89922) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
-## 107. Tactics editor regression (jsdom)
+## 110. Tactics editor regression (jsdom)
 Exit: 0
 
 ```text
@@ -3957,12 +4017,12 @@ DALGA2-TAKTIK-UI: PASS
 
 Stderr:
 ```text
-(node:83014) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:89991) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 Warning: `ReactDOMTestUtils.act` is deprecated in favor of `React.act`. Import `act` from `react` instead of `react-dom/test-utils`. See https://react.dev/warnings/react-dom-test-utils for more info.
 ```
-## 108. Squad rotation and health regression (jsdom)
+## 111. Squad rotation and health regression (jsdom)
 Exit: 0
 
 ```text
@@ -3987,12 +4047,12 @@ DALGA3-KADRO-UI: PASS (kadro)
 
 Stderr:
 ```text
-(node:83086) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:90036) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 Warning: `ReactDOMTestUtils.act` is deprecated in favor of `React.act`. Import `act` from `react` instead of `react-dom/test-utils`. See https://react.dev/warnings/react-dom-test-utils for more info.
 ```
-## 109. Matchday preparation regression (jsdom)
+## 112. Matchday preparation regression (jsdom)
 Exit: 0
 
 ```text
@@ -4016,12 +4076,12 @@ DALGA5-MACGUNU-UI: PASS
 
 Stderr:
 ```text
-(node:83158) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:90105) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 Warning: `ReactDOMTestUtils.act` is deprecated in favor of `React.act`. Import `act` from `react` instead of `react-dom/test-utils`. See https://react.dev/warnings/react-dom-test-utils for more info.
 ```
-## 110. Batched halftime event and decision flow (jsdom)
+## 113. Batched halftime event and decision flow (jsdom)
 Exit: 0
 
 ```text
@@ -4299,7 +4359,7 @@ act(() => {
 
 This ensures that you're testing the behavior the user would see in the browser. Learn more at https://reactjs.org/link/wrap-tests-with-act
     at GameProvider (/home/user/hm26/src/store/game.tsx:245:40)
-(node:85644) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:91366) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 Warning: An update to Root inside a test was not wrapped in act(...).
@@ -4370,7 +4430,7 @@ act(() => {
 This ensures that you're testing the behavior the user would see in the browser. Learn more at https://reactjs.org/link/wrap-tests-with-act
     at GameProvider (/home/user/hm26/src/store/game.tsx:245:40)
 ```
-## 111. Injury treatment and return do not repeat decisions (jsdom)
+## 114. Injury treatment and return do not repeat decisions (jsdom)
 Exit: 0
 
 ```text
@@ -4385,7 +4445,7 @@ Maç günü: day=6, fikstür gün 6 [hazirlik]
 
 Stderr:
 ```text
-(node:88012) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:92523) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 Warning: An update to Root inside a test was not wrapped in act(...).
@@ -4456,7 +4516,7 @@ act(() => {
 This ensures that you're testing the behavior the user would see in the browser. Learn more at https://reactjs.org/link/wrap-tests-with-act
     at GameProvider (/home/user/hm26/src/store/game.tsx:245:40)
 ```
-## 112. Match finish, last-whistle reaction and manual interview (jsdom)
+## 115. Match finish, last-whistle reaction and manual interview (jsdom)
 Exit: 0
 
 ```text
@@ -4574,7 +4634,7 @@ Maç sonrası nextFixture: gün 13 rize_yagmur vs denizli_yesilova played=false
 
 Stderr:
 ```text
-(node:88288) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:92688) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 Warning: An update to Root inside a test was not wrapped in act(...).
@@ -4645,7 +4705,7 @@ act(() => {
 This ensures that you're testing the behavior the user would see in the browser. Learn more at https://reactjs.org/link/wrap-tests-with-act
     at GameProvider (/home/user/hm26/src/store/game.tsx:245:40)
 ```
-## 113. Cancelled goal live presentation, audio and match finish (jsdom)
+## 116. Cancelled goal live presentation, audio and match finish (jsdom)
 Exit: 0
 
 ```text
@@ -4763,7 +4823,7 @@ Maç sonrası nextFixture: gün 13 rize_yagmur vs denizli_yesilova played=false
 
 Stderr:
 ```text
-(node:90706) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:93909) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 Warning: An update to Root inside a test was not wrapped in act(...).
@@ -4834,7 +4894,7 @@ act(() => {
 This ensures that you're testing the behavior the user would see in the browser. Learn more at https://reactjs.org/link/wrap-tests-with-act
     at GameProvider (/home/user/hm26/src/store/game.tsx:245:40)
 ```
-## 114. Match finish recovery after simulated engine failure (jsdom)
+## 117. Match finish recovery after simulated engine failure (jsdom)
 Exit: 0
 
 ```text
@@ -4874,7 +4934,7 @@ Maç sonrası nextFixture: gün 13 rize_yagmur vs denizli_yesilova played=false
 
 Stderr:
 ```text
-(node:92980) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:95083) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 Warning: An update to Root inside a test was not wrapped in act(...).
@@ -4951,7 +5011,7 @@ This ensures that you're testing the behavior the user would see in the browser.
     at listOnTimeout (node:internal/timers:585:17)
     at process.processTimers (node:internal/timers:521:7)
 ```
-## 115. Matchday progression and end-day regression (jsdom)
+## 118. Matchday progression and end-day regression (jsdom)
 Exit: 0
 
 ```text
@@ -5206,7 +5266,7 @@ act(() => {
 This ensures that you're testing the behavior the user would see in the browser. Learn more at https://reactjs.org/link/wrap-tests-with-act
     at GameProvider (/home/user/hm26/src/store/game.tsx:245:40)
 ```
-## 116. Team insights and statistics UI (jsdom)
+## 119. Team insights and statistics UI (jsdom)
 Exit: 0
 
 ```text
@@ -5230,12 +5290,12 @@ DALGA6-TAKIM-UI: PASS
 
 Stderr:
 ```text
-(node:99051) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:98135) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 Warning: `ReactDOMTestUtils.act` is deprecated in favor of `React.act`. Import `act` from `react` instead of `react-dom/test-utils`. See https://react.dev/warnings/react-dom-test-utils for more info.
 ```
-## 117. Player analytics and match history UI (jsdom)
+## 120. Player analytics and match history UI (jsdom)
 Exit: 0
 
 ```text
@@ -5391,7 +5451,7 @@ act(() => {
 This ensures that you're testing the behavior the user would see in the browser. Learn more at https://reactjs.org/link/wrap-tests-with-act
     at GameProvider (/home/user/hm26/src/store/game.tsx:245:40)
 ```
-## 118. Scout, interview and press profile UI (jsdom)
+## 121. Scout, interview and press profile UI (jsdom)
 Exit: 0
 
 ```text
@@ -5551,7 +5611,7 @@ act(() => {
 This ensures that you're testing the behavior the user would see in the browser. Learn more at https://reactjs.org/link/wrap-tests-with-act
     at GameProvider (/home/user/hm26/src/store/game.tsx:245:40)
 ```
-## 119. News and career analytics UI (jsdom)
+## 122. News and career analytics UI (jsdom)
 Exit: 0
 
 ```text
@@ -5713,7 +5773,7 @@ act(() => {
 This ensures that you're testing the behavior the user would see in the browser. Learn more at https://reactjs.org/link/wrap-tests-with-act
     at GameProvider (/home/user/hm26/src/store/game.tsx:245:40)
 ```
-## 120. Match preparation and league analytics UI (jsdom)
+## 123. Match preparation and league analytics UI (jsdom)
 Exit: 0
 
 ```text
@@ -5886,15 +5946,130 @@ act(() => {
 This ensures that you're testing the behavior the user would see in the browser. Learn more at https://reactjs.org/link/wrap-tests-with-act
     at GameProvider (/home/user/hm26/src/store/game.tsx:245:40)
 ```
-## 121. Playwright Chromium launch smoke test
+## 124. Playwright Chromium launch smoke test
 Exit: 0
-## 122. Delayed career save readiness E2E
+## 125. Delayed career save readiness E2E
 Exit: 0
 
 ```text
 ✅ Delayed IndexedDB save is awaited and stale career is rejected | reads=5
 ```
-## 123. New career advanced world settings and save E2E
+## 126. Cold start keeps Phaser out of the splash and screen navigation E2E
+Exit: 0
+
+```text
+ℹ️  [desktop] splash'a kadar 175 ms · FCP 144 ms · LCP 144 ms · DCL 62 ms · load 62 ms · JS 1 dosya, 207.8 KB aktarıldı
+✅ [desktop] splash 20 sn içinde görünür | 175 ms
+✅ soğuk açılışta Phaser istenmiyor
+✅ Kadro/Taktik/Piyasa/Merkez gezintisinde Phaser istenmiyor
+✅ uygulama hatası yok
+
+COLD-START-BROWSER: 4/4
+```
+## 127. Cold start on mid-range emulation (CPU 4x, 12 Mbps; informational timings) E2E
+Exit: 0
+
+```text
+ℹ️  [midrange] splash'a kadar 981 ms · FCP 720 ms · LCP 976 ms · DCL 552 ms · load 552 ms · JS 1 dosya, 207.8 KB aktarıldı
+✅ [midrange] splash 20 sn içinde görünür | 981 ms
+✅ soğuk açılışta Phaser istenmiyor
+✅ Kadro/Taktik/Piyasa/Merkez gezintisinde Phaser istenmiyor
+✅ uygulama hatası yok
+
+COLD-START-BROWSER: 4/4
+```
+## 128. Offline first-open shell and hashed bundles E2E
+Exit: 0
+
+```text
+✅ O1 Service Worker registers and activates | {"supported":true,"active":true}
+✅ O2 First reload is controlled by the service worker
+✅ O3 App shell renders on an offline navigation | onlineChars=43 offlineChars=43
+✅ O4 Offline cache contains app shell + app/Phaser bundles | {"cacheCount":1,"missing":[]}
+
+E2E-OFFLINE-V0912: 4/4 passed
+```
+## 129. Quick result to read-only match report E2E
+Exit: 0
+
+```text
+✅ ilk maç gününe ulaşıldı
+✅ hızlı sonuçta "ne öğrendim" satırı nedensellik iddiası yapmadan sınır notu taşır
+✅ hızlı sonuçta "Maç raporu ve karar değerlendirmesi" düğmesi var
+✅ rapor "SONUÇ İŞLENDİ" durumunda açılır
+✅ rapor "Karar → Kanıt → Sonuç" kartını gösterir
+✅ rapor kaydetme düğmesi içermez (salt okunur)
+✅ rapor kapanışı açıklar: sonuç zaten işlendi
+✅ rapordan dönüşte hızlı sonuç korunur
+✅ sonuç kayda tek kez işlendi (rapor incelemesi dahil) | 0 → 1 | kayıt=1 alanlar=career,seasonNo,leagueOf,table,fixtures,friendlies,cup,international,internationalArchive,inbox,tactics,extraSquads
+✅ Ana Merkez'e dönüş çalışır
+✅ uygulama hatası yok
+
+QUICK-REPORT-BROWSER: 11/11
+```
+## 130. First career plan summary from real squad and tactics review E2E
+Exit: 0
+
+```text
+✅ Merkez ilk maç planı kartını gösterir
+✅ tamamlanmadan özet satırı yok (ipucu gösterilir)
+✅ Kadro ve Taktik gözden geçirildikten sonra özet satırları görünür | 2 satır
+✅ kadro özeti gerçek sayıları taşır (ör. "21/24 oyuncu uygun") | 22/22 oyuncu uygun. | Plan: Dengeli Oyun · 4-3-3. Değiştirmek istersen tahtadan yapabilirsin.
+✅ plan özeti oyuncuya görünen plan adını taşır
+✅ özet içinde "undefined" veya "NaN" yok
+✅ ilk plan açıkken sürüm notu otomatik açılmaz
+✅ ilk plan kartında "Neler yeni?" bağlantısı var
+✅ "Neler yeni?" güncel sürüm notunu açar
+✅ sürüm notu kapatılınca güncel sürüm görüldü sayılır | seen=1.0.0
+✅ uygulama hatası yok
+
+FIRST-PLAN-SUMMARY-BROWSER: 11/11
+```
+## 131. Backup reminder card and export-cleared marker E2E
+Exit: 0
+
+```text
+✅ yeni kariyerde hatırlatma yok
+✅ başlangıçta yedek işareti yok
+✅ dışa aktarma geçerli kariyer yedeği indirir | anahtarlar: format,version,exportedAt,build,meta,blob
+✅ dışa aktarma son yedek işaretini yazar | m26_backup_marker_1
+✅ taze yedekte Merkez hatırlatma göstermez
+✅ eski yedekte Merkez hatırlatma gösterir | Son yedek dosyası 30 gün önce alındı. Yedekleme ekranından yeni bir dosya al.Yedekle
+✅ hatırlatma yedekleme eylemi sunar
+✅ "Yedekle" yedekleme ekranını açar
+✅ uygulama hatası yok
+
+BACKUP-REMINDER-BROWSER: 9/9
+```
+## 132. Critical inbox card E2E
+Exit: 0
+
+```text
+✅ kayda iki okunmamış ileti eklendi
+✅ gün ilerledi | gün 1 → 2
+✅ kritik ileti gün ilerletmesinden sonra okunmamış kaldı | read=false
+✅ transfer iletisi gün ilerletmesinde okundu sayıldı | read=true
+✅ Merkez öncelik kartı kritik iletiyi gösteriyor
+✅ uygulama hatası yok
+
+CRITICAL-INBOX-BROWSER: 6/6
+```
+## 133. Wage ceiling card E2E
+Exit: 0
+
+```text
+✅ Kulüp ekranında gerçek maaş tavanı okunur | tavan ₺1.000M/ay
+✅ kayıt okunabiliyor
+✅ kayıt tavanı ₺1k/ay olacak şekilde ayarlanabildi
+✅ Merkez "Bu ay" kartı tavan aşımını gösterir | BU HAFTA Elazığ Harput Atletik maçına 5 gün kaldı. BU AY Maaş yükü bütçe tavanının %77500,0'i; yenileme ve maaş kararlarını gözden geçir.
+✅ tavan aşımında yüzde %100 olarak gösterilmez
+✅ Merkez ekranında "Tavan aşıldı" uyarısı görünür
+✅ tavan aşımı sayfa taşması üretmez
+✅ uygulama hatası yok
+
+WAGE-CEILING-CARD-BROWSER: 8/8
+```
+## 134. New career advanced world settings and save E2E
 Exit: 0
 
 ```text
@@ -5920,7 +6095,7 @@ Exit: 0
 
 CAREER-WORLD-BROWSER: 19 geçti, 0 başarısız
 ```
-## 124. Embedded asset rendering E2E
+## 135. Embedded asset rendering E2E
 Exit: 0
 
 ```text
@@ -5934,13 +6109,13 @@ Exit: 0
 
 E2E-ASSETS: 7/7 geçti
 ```
-## 125. Icon system E2E
+## 136. Icon system E2E
 Exit: 0
 
 ```text
 screenshots ✓
 ```
-## 126. Statistics and career history E2E
+## 137. Statistics and career history E2E
 Exit: 0
 
 ```text
@@ -5954,7 +6129,7 @@ Exit: 0
 
 6 test, 0 başarısız
 ```
-## 127. Complete statistics and league rankings E2E (320px and 390px)
+## 138. Complete statistics and league rankings E2E (320px and 390px)
 Exit: 0
 
 ```text
@@ -6087,7 +6262,7 @@ Exit: 0
 
 RANKING-BROWSER: 126/126
 ```
-## 128. Full tactical roster, league names and ratings E2E (320px and 390px)
+## 139. Full tactical roster, league names and ratings E2E (320px and 390px)
 Exit: 0
 
 ```text
@@ -6278,7 +6453,7 @@ Exit: 0
 
 184/184 kadro/lig Chromium kontrolü geçti.
 ```
-## 129. Bench, global market and complete records E2E (320px and 390px)
+## 140. Bench, global market and complete records E2E (320px and 390px)
 Exit: 0
 
 ```text
@@ -6352,7 +6527,7 @@ Exit: 0
 
 67/67 yeni özellik Chromium kontrolü geçti.
 ```
-## 130. Live-match resume, decisions, backup and failure E2E
+## 141. Live-match resume, decisions, backup and failure E2E
 Exit: 0
 
 ```text
@@ -6433,7 +6608,7 @@ Exit: 0
 
 74/74 canlı maç kurtarma Chromium kontrolü geçti.
 ```
-## 131. Live-match recorded injuries and red-card health E2E
+## 142. Live-match recorded injuries and red-card health E2E
 Exit: 0
 
 ```text
@@ -6454,7 +6629,7 @@ Exit: 0
 
 LIVE-HEALTH: 14/14
 ```
-## 132. Multi-season archive and newsroom E2E (320px and 390px)
+## 143. Multi-season archive and newsroom E2E (320px and 390px)
 Exit: 0
 
 ```text
@@ -6475,7 +6650,7 @@ Exit: 0
 
 SEASON-ARCHIVE: 14/14
 ```
-## 133. Stacked dialogs, focus, pause and clinic E2E (320px and 390px)
+## 144. Stacked dialogs, focus, pause and clinic E2E (320px and 390px)
 Exit: 0
 
 ```text
@@ -6514,7 +6689,7 @@ Exit: 0
 
 LAYERED-DIALOGS: 32/32
 ```
-## 134. Production service worker offline live-match resume E2E
+## 145. Production service worker offline live-match resume E2E
 Exit: 0
 
 ```text
@@ -6549,7 +6724,7 @@ Exit: 0
 
 28/28 çevrimdışı canlı maç Chromium kontrolü geçti (tam akış).
 ```
-## 135. Production splash, saved comfort and offline quick-continue E2E
+## 146. Production splash, saved comfort and offline quick-continue E2E
 Exit: 0
 
 ```text
@@ -6569,7 +6744,7 @@ Exit: 0
 ✅ Geçici uzun etiket testinden sonra gerçek kayıt bilgisi geri gelir
 ✅ Azaltılmış hareket seçiminde açılışta çalışan animasyon yoktur
 ✅ Önceden yüklenmiş üretim uygulaması ve yerel logo çevrimdışı açılır | {"offline":true,"controlled":true,"loaded":true,"src":"/assets/brand/HM26_Seffaf.webp","cached":true}
-✅ Çevrimdışı kayıt yuvası ve kulüp bilgisi görülebilir | Denizli Yeşilova SK 2026–27 · 1. Gün · Geçiş Dönemi · KZP 45 Açılış Testi · Son kayıt: 05 Ara 08:47 ⋯
+✅ Çevrimdışı kayıt yuvası ve kulüp bilgisi görülebilir | Denizli Yeşilova SK 2026–27 · 1. Gün · Geçiş Dönemi · KZP 45 Açılış Testi · Son kayıt: 08 Ara 16:16 ⋯
 ✅ Çevrimdışı hızlı devam aynı yerel kariyeri açar
 ✅ Üretim açılış ve çevrimdışı akışında tarayıcı hatası yok
 ✅ Kaydedilmiş büyük yazı, yüksek kontrast ve hareket tercihi ilk açılışta uygulanır | {"first":{"motion":true,"contrast":true,"textSize":"buyuk","animations":0},"font":16.875}
@@ -6581,7 +6756,7 @@ Exit: 0
 
 25/25 açılış ve çevrimdışı Chromium kontrolü geçti.
 ```
-## 136. Substitution AI advice, confirmation and recovery E2E
+## 147. Substitution AI advice, confirmation and recovery E2E
 Exit: 0
 
 ```text
@@ -6619,7 +6794,7 @@ Exit: 0
 
 31/31 AI menajeri Chromium kontrolü geçti.
 ```
-## 137. Injury decisions, queued substitutions and risky reserves E2E
+## 148. Injury decisions, queued substitutions and risky reserves E2E
 Exit: 0
 
 ```text
@@ -6677,7 +6852,7 @@ Exit: 0
 
 DEĞİŞİKLİK TARAYICI SÜREKLİLİĞİ: 51/51
 ```
-## 138. Save-slot delete flow E2E
+## 149. Save-slot delete flow E2E
 Exit: 0
 
 ```text
@@ -6695,7 +6870,7 @@ Exit: 0
 
 SONUÇ: YUVA SİLME TAMAM
 ```
-## 139. Unreadable save slots, retry and stale-delete E2E (320px and 390px)
+## 150. Unreadable save slots, retry and stale-delete E2E (320px and 390px)
 Exit: 0
 
 ```text
@@ -6736,7 +6911,7 @@ Exit: 0
 
 SLOT-FAILURES: 34/34
 ```
-## 140. Backup, storage failure, legacy migration and stale-tab E2E (390px)
+## 151. Backup, storage failure, legacy migration and stale-tab E2E (390px)
 Exit: 0
 
 ```text
@@ -6770,7 +6945,7 @@ Exit: 0
 
 27/27 gerçek tarayıcı kayıt kontrolü geçti.
 ```
-## 141. Backup, storage failure, legacy migration and stale-tab E2E (320px)
+## 152. Backup, storage failure, legacy migration and stale-tab E2E (320px)
 Exit: 0
 
 ```text
@@ -6804,7 +6979,7 @@ Exit: 0
 
 27/27 gerçek tarayıcı kayıt kontrolü geçti.
 ```
-## 142. Board budget approval and reload on migrated career E2E (390px)
+## 153. Board budget approval and reload on migrated career E2E (390px)
 Exit: 0
 
 ```text
@@ -6820,7 +6995,7 @@ Exit: 0
 
 9/9 yönetim bütçesi tarayıcı kontrolü geçti (390px).
 ```
-## 143. Board budget approval and reload on migrated career E2E (320px)
+## 154. Board budget approval and reload on migrated career E2E (320px)
 Exit: 0
 
 ```text
@@ -6836,7 +7011,7 @@ Exit: 0
 
 9/9 yönetim bütçesi tarayıcı kontrolü geçti (320px).
 ```
-## 144. Club economy, signing and monthly cash flow E2E (320px and 390px)
+## 155. Club economy, signing and monthly cash flow E2E (320px and 390px)
 Exit: 0
 
 ```text
@@ -6904,7 +7079,7 @@ Exit: 0
 
 CLUB-ECONOMY-BROWSER: 61/61 geçti
 ```
-## 145. Domestic cup recovery, archive and offline season closure E2E (320px and 390px)
+## 156. Domestic cup recovery, archive and offline season closure E2E (320px and 390px)
 Exit: 0
 
 ```text
@@ -6954,7 +7129,7 @@ Exit: 0
 ✅ 390px: tarayıcıda işlenmemiş JS hatası yok
 DOMESTIC-CUP-BROWSER: 44/44 geçti
 ```
-## 146. Club stadium, career opportunities and squad planning E2E (320px and 390px)
+## 157. Club stadium, career opportunities and squad planning E2E (320px and 390px)
 Exit: 0
 
 ```text
@@ -7013,7 +7188,7 @@ Exit: 0
 
 CLUB-CAREER-PLANNING BROWSER: 52/52 geçti (320px + 390px)
 ```
-## 147. Service-worker two-release and offline isolation E2E
+## 158. Service-worker two-release and offline isolation E2E
 Exit: 0
 
 ```text
@@ -7031,7 +7206,7 @@ Exit: 0
 
 11/11 service-worker tarayıcı kontrolü geçti.
 ```
-## 148. Save-before-update and multi-tab game update E2E
+## 159. Save-before-update and multi-tab game update E2E
 Exit: 0
 
 ```text
@@ -7047,7 +7222,7 @@ Exit: 0
 
 9/9 aktif oyun güncelleme kontrolü geçti.
 ```
-## 149. Full profile → starting XI E2E
+## 160. Full profile → starting XI E2E
 Exit: 0
 
 ```text
@@ -7058,7 +7233,7 @@ Exit: 0
 
 4 test, 0 başarısız
 ```
-## 150. Out-of-position warning E2E
+## 161. Out-of-position warning E2E
 Exit: 0
 
 ```text
@@ -7080,7 +7255,7 @@ Exit: 0
 
 SONUÇ: TÜM GEREKSİNİMLER GEÇTİ
 ```
-## 151. Bench-first tactical flow E2E
+## 162. Bench-first tactical flow E2E
 Exit: 0
 
 ```text
@@ -7092,7 +7267,7 @@ Exit: 0
 
 5 test, 0 başarısız
 ```
-## 152. Medical/mentoring/trade E2E
+## 163. Medical/mentoring/trade E2E
 Exit: 0
 
 ```text
@@ -7103,7 +7278,7 @@ Exit: 0
 
 0 BAŞARISIZ · 0 uyarı (atlananlar ⚟)
 ```
-## 153. Transfer theatre, signing and offline media E2E
+## 164. Transfer theatre, signing and offline media E2E
 Exit: 0
 
 ```text
@@ -7152,7 +7327,7 @@ Seçilen aday: Cemal Mense Serbest · Kanat · 33 yaş Yerli oyuncu Ücret refer
 ✅ 320 px yıldız fotoğrafı doğru oyuncuyla panele sığar ve numarasızdır | {"left":31,"right":289,"width":258,"inner":320,"available":320}
 ✅ Kısa fotoğraf flaşı biter ve yıldız karesi açık kalır
 ✅ 320 px ekranda sunucu altyazısı kesilmeden ve sahneyle birlikte görünür | {"left":0,"right":320,"text":"Sunucu↻ DinleAtla🔊 Ses açık“Yıldız transferimizi taraftarımızın önünde karşılıyoruz.”"}
-✅ Üretim servis çalışanı etkin | {"active":true,"caches":["hm26-v015-7155f2bbe0ab7679"]}
+✅ Üretim servis çalışanı etkin | {"active":true,"caches":["hm26-v015-b52466a06d2c5e35"]}
 ✅ Eski sürüm medyası ve 53 ses çevrimdışı önbellekten açılıyor | 56/56
 ✅ 53 MP3 çevrimdışıyken tarayıcı tarafından çözümleniyor | 53/53
 ✅ Çevrimdışıyken taraftar mesajı seçilen oyuncu sesi ve kendi altyazısıyla oynar
@@ -7162,7 +7337,7 @@ Seçilen aday: Cemal Mense Serbest · Kanat · 33 yaş Yerli oyuncu Ücret refer
 
 TRANSFER-SCENE-BROWSER: 51/51
 ```
-## 154. Wage balance, legacy shortlist/academy and offline signing E2E (320px and 390px)
+## 165. Wage balance, legacy shortlist/academy and offline signing E2E (320px and 390px)
 Exit: 0
 
 ```text
@@ -7213,14 +7388,14 @@ Exit: 0
 
 WAGE-BALANCE-BROWSER: 44/44
 ```
-## 155. Full-screen negotiation and interview cinematics E2E
+## 166. Full-screen negotiation and interview cinematics E2E
 Exit: 0
 
 ```text
 ✅ 320 px transfer pazarlığı tam ekran ve erişilebilir diyalogdur | {"width":320,"height":720,"documentWidth":320,"overlay":{"left":0,"right":320,"top":0,"bottom":720,"width":320,"height":720},"scene":{"left":0,"right":320,"top":58,"bottom":302.9375,"width":320,"height":244.9375},"subtitle":{"left":0,"right":320,"top":302.9375,"bottom":398.9375,"width":320,"height":96},"panel":{"left":0,"right":320,"top":398.9375,"bottom":720,"width":320,"height":321.0625}}
 ✅ Masa ve gerçek iki karakter kendine özgü kulüp odasında geniş açıda birlikte görünür
 ✅ Sahne gerçek oyuncuyu ve rakip kulübü kullanır
-✅ Kısa ekranda görüşme etiketi, yüzler ve masa birbirini örtmez | {"heading":{"left":10,"right":134.203125,"top":62,"bottom":98.1875},"actors":[{"left":104.390625,"right":152,"top":102.45272827148438,"bottom":160.04669189453125},{"left":168,"right":215.609375,"top":101.15492248535156,"bottom":159.43972778320312}],"desk":{"left":22.390625,"right":297.609375,"top":140.734375,"bottom":158.734375},"caption":{"left":10,"right":310,"top":162.3125,"bottom":184.8125},"labels":["none","none"]}
+✅ Kısa ekranda görüşme etiketi, yüzler ve masa birbirini örtmez | {"heading":{"left":10,"right":134.203125,"top":62,"bottom":98.1875},"actors":[{"left":104.390625,"right":152,"top":102.45271301269531,"bottom":160.04669189453125},{"left":168,"right":215.609375,"top":101.15492248535156,"bottom":159.43972778320312}],"desk":{"left":22.390625,"right":297.609375,"top":140.734375,"bottom":158.734375},"caption":{"left":10,"right":310,"top":162.3125,"bottom":184.8125},"labels":["none","none"]}
 ✅ Sert replikte kamera menajere yumuşakça yaklaşır; teklif kontrolü yerindedir
 ✅ Yakınlaşma kendiliğinden geniş kadraja döner, oyun aşaması değişmez
 ✅ Satıcının gerçek yanıtında kamera temsilciye yaklaşır
@@ -7251,7 +7426,7 @@ Exit: 0
 ✅ 390 px koyu temada röportaj ve bütün seçenekler taşmaz | {"width":390,"height":844,"documentWidth":390,"overlay":{"left":0,"right":390,"top":0,"bottom":844,"width":390,"height":844},"scene":{"left":0,"right":390,"top":58,"bottom":348.8125,"width":390,"height":290.8125},"subtitle":{"left":0,"right":390,"top":348.8125,"bottom":484.5625,"width":390,"height":135.75},"panel":{"left":0,"right":390,"top":484.5625,"bottom":783,"width":390,"height":298.4375}}
 ✅ Ana ses kapalıyken yerel ses çalmaz ve altyazı korunur
 ✅ Kısa ekranda altyazı okunabilir ve karar alanı ulaşılabilir kalır | {"b":{"width":320,"height":480,"documentWidth":320,"overlay":{"left":0,"right":320,"top":0,"bottom":480,"width":320,"height":480},"scene":{"left":0,"right":320,"top":58,"bottom":188.8125,"width":320,"height":130.8125},"subtitle":{"left":0,"right":320,"top":188.8125,"bottom":300.8125,"width":320,"height":112},"panel":{"left":0,"right":320,"top":300.8125,"bottom":419,"width":320,"height":118.1875}},"subtitleScrollable":true,"optionCount":1,"subtitleInfo":{"scrollHeight":152,"clientHeight":111,"overflowY":"auto"}}
-✅ Kısa röportajda başlık karakter yüzlerini ve etiketleri kapatmaz | {"heading":{"left":10,"right":141.609375,"top":64,"bottom":100.59375},"actors":[{"left":104.390625,"right":152,"top":105.06158447265625,"bottom":162.65582275390625},{"left":168,"right":215.609375,"top":103.76417541503906,"bottom":162.04904174804688}],"labels":["none","none"]}
+✅ Kısa röportajda başlık karakter yüzlerini ve etiketleri kapatmaz | {"heading":{"left":10,"right":141.609375,"top":64,"bottom":100.59375},"actors":[{"left":104.390625,"right":152,"top":105.06088256835938,"bottom":162.65550231933594},{"left":168,"right":215.609375,"top":103.76429748535156,"bottom":162.04910278320312}],"labels":["none","none"]}
 ✅ Uzun stat adı kısa röportajda yüzleri örtmez | {"facesClear":true,"nowrap":true}
 ✅ Dikey ve yatay ekranlarda röportaj yüzleri, omuzları, mikrofon ve kameraman görünür | [{"width":320,"height":480,"noOverflow":true,"facesVisible":true,"shouldersVisible":true,"mic":true,"camera":true},{"width":320,"height":720,"noOverflow":true,"facesVisible":true,"shouldersVisible":true,"mic":true,"camera":true},{"width":360,"height":640,"noOverflow":true,"facesVisible":true,"shouldersVisible":true,"mic":true,"camera":true},{"width":390,"height":844,"noOverflow":true,"facesVisible":true,"shouldersVisible":true,"mic":true,"camera":true},{"width":540,"height":720,"noOverflow":true,"facesVisible":true,"shouldersVisible":true,"mic":true,"camera":true},{"width":568,"height":320,"noOverflow":true,"facesVisible":true,"shouldersVisible":true,"mic":true,"camera":true},{"width":844,"height":390,"noOverflow":true,"facesVisible":true,"shouldersVisible":true,"mic":true,"camera":true},{"width":860,"height":480,"noOverflow":true,"facesVisible":true,"shouldersVisible":true,"mic":true,"camera":true},{"width":915,"height":412,"noOverflow":true,"facesVisible":true,"shouldersVisible":true,"mic":true,"camera":true},{"width":1280,"height":800,"noOverflow":true,"facesVisible":true,"shouldersVisible":true,"mic":true,"camera":true}]
 ✅ Azaltılmış hareket ve sessizlikte mikrofon cevabı gösterir, kamera ve ekip sabittir | {"shot":"wide","target":"manager","micTransition":"none","crewAnimation":"none","speaking":"none"}
@@ -7261,7 +7436,7 @@ Exit: 0
 
 CINEMATIC-SCENES-BROWSER: 41 geçti, 0 başarısız
 ```
-## 156. Theme contrast, comfort settings and responsive layouts E2E
+## 167. Theme contrast, comfort settings and responsive layouts E2E
 Exit: 0
 
 ```text
@@ -7307,11 +7482,11 @@ Exit: 0
 ✅ 390px sahadan ve yedekten seçilen oyuncuların ayrıntıları okunur | 12.78 / 12.39:1
 ✅ 390px gece konsolu simgeleri tema ne olursa olsun açık kalır
 ✅ 390px yakalanmamış tarayıcı hatası yok
-✅ 320px dolu ev/deplasman tablosu klavyeyle son sütununa kayar | {"before":{"width":270,"scroll":390},"after":{"left":119,"max":120,"focused":true}}
+✅ 320px dolu ev/deplasman tablosu klavyeyle son sütununa kayar | {"before":{"width":270,"scroll":390},"after":{"left":120,"max":120,"focused":true}}
 
 THEME-UI BROWSER: 43/43 geçti (320px + 390px)
 ```
-## 157. iPhone 13 and responsive match-day device emulation E2E
+## 168. iPhone 13 and responsive match-day device emulation E2E
 Exit: 0
 
 ```text
@@ -7437,133 +7612,133 @@ Exit: 0
 
 138/138 maç günü cihaz-emülasyonu kontrolü geçti (Chromium; fiziksel iOS testi değil).
 ```
-## 158. Match report to hub repeated-gesture and durable-save E2E
+## 169. Match report to hub repeated-gesture and durable-save E2E
 Exit: 0
 
 ```text
-✅ Sonucu Kaydet — Ana Merkez, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":170,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":934.7999999988824,"hash":"#hub","prevented":true,"settled":true}}
-✅ Sonucu Kaydet — Ana Merkez, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":934.7999999988824,"hash":"#hub","prevented":true,"settled":true}
+✅ Sonucu Kaydet — Ana Merkez, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":24,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":960.5,"hash":"#hub","prevented":true,"settled":true}}
+✅ Sonucu Kaydet — Ana Merkez, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":960.5,"hash":"#hub","prevented":true,"settled":true}
 ✅ Sonucu Kaydet — Ana Merkez, 0 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":6,"reports":1,"checkpoint":false}
 ✅ Sonucu Kaydet — Ana Merkez, 0 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":6,"reports":1,"errors":[]}
-✅ Sonucu Kaydet — Ana Merkez, 150 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":156,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":799.4000000003725,"hash":"#hub","prevented":true,"settled":true}}
-✅ Sonucu Kaydet — Ana Merkez, 150 ms: ikinci dokunuş yeni ekranda yakalanır | {"elapsed":156,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":799.4000000003725,"hash":"#hub","prevented":true,"settled":true}}
+✅ Sonucu Kaydet — Ana Merkez, 150 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":226,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":977.0999999996275,"hash":"#hub","prevented":true,"settled":true}}
+✅ Sonucu Kaydet — Ana Merkez, 150 ms: ikinci dokunuş yeni ekranda yakalanır | {"elapsed":226,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":977.0999999996275,"hash":"#hub","prevented":true,"settled":true}}
 ✅ Sonucu Kaydet — Ana Merkez, 150 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":6,"reports":1,"checkpoint":false}
 ✅ Sonucu Kaydet — Ana Merkez, 150 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":6,"reports":1,"errors":[]}
-✅ Sonucu Kaydet — Ana Merkez, 380 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":385,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":1073.3999999985099,"hash":"#hub","prevented":true,"settled":true}}
-✅ Sonucu Kaydet — Ana Merkez, 380 ms: ikinci dokunuş yeni ekranda yakalanır | {"elapsed":385,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":1073.3999999985099,"hash":"#hub","prevented":true,"settled":true}}
+✅ Sonucu Kaydet — Ana Merkez, 380 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":382,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":1035.4000000003725,"hash":"#hub","prevented":true,"settled":true}}
+✅ Sonucu Kaydet — Ana Merkez, 380 ms: ikinci dokunuş yeni ekranda yakalanır | {"elapsed":382,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":1035.4000000003725,"hash":"#hub","prevented":true,"settled":true}}
 ✅ Sonucu Kaydet — Ana Merkez, 380 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":6,"reports":1,"checkpoint":false}
 ✅ Aynı konuma 600 ms sonrasındaki bilinçli dokunuş Kadro’yu açar
 ✅ Sonucu Kaydet — Ana Merkez, 380 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":6,"reports":1,"errors":[]}
 
 Kaydet ve Günü Bitir →, 0 ms: bağımsız kayıt 1/5
-✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":26,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":684,"hash":"#hub","prevented":true,"settled":true}}
-✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":684,"hash":"#hub","prevented":true,"settled":true}
+✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":45,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":797.1000000005588,"hash":"#hub","prevented":true,"settled":true}}
+✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":797.1000000005588,"hash":"#hub","prevented":true,"settled":true}
 ✅ Kaydet ve Günü Bitir →, 0 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":7,"reports":1,"checkpoint":false}
 ✅ Kaydet ve Günü Bitir →, 0 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":7,"reports":1,"errors":[]}
 
 Kaydet ve Günü Bitir →, 0 ms: bağımsız kayıt 2/5
-✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":20,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":689.8000000007451,"hash":"#hub","prevented":true,"settled":true}}
-✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":689.8000000007451,"hash":"#hub","prevented":true,"settled":true}
+✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":36,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":939.7999999998137,"hash":"#hub","prevented":true,"settled":true}}
+✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":939.7999999998137,"hash":"#hub","prevented":true,"settled":true}
 ✅ Kaydet ve Günü Bitir →, 0 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":7,"reports":1,"checkpoint":false}
 ✅ Kaydet ve Günü Bitir →, 0 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":7,"reports":1,"errors":[]}
 
 Kaydet ve Günü Bitir →, 0 ms: bağımsız kayıt 3/5
-✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":122,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":768.2999999988824,"hash":"#hub","prevented":true,"settled":true}}
-✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":768.2999999988824,"hash":"#hub","prevented":true,"settled":true}
+✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":121,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":1116.2000000001863,"hash":"#hub","prevented":true,"settled":true}}
+✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":1116.2000000001863,"hash":"#hub","prevented":true,"settled":true}
 ✅ Kaydet ve Günü Bitir →, 0 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":7,"reports":1,"checkpoint":false}
 ✅ Kaydet ve Günü Bitir →, 0 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":7,"reports":1,"errors":[]}
 
 Kaydet ve Günü Bitir →, 0 ms: bağımsız kayıt 4/5
-✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":128,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":683.4000000003725,"hash":"#hub","prevented":true,"settled":true}}
-✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":683.4000000003725,"hash":"#hub","prevented":true,"settled":true}
+✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":180,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":801.4000000003725,"hash":"#hub","prevented":true,"settled":true}}
+✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":801.4000000003725,"hash":"#hub","prevented":true,"settled":true}
 ✅ Kaydet ve Günü Bitir →, 0 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":7,"reports":1,"checkpoint":false}
 ✅ Kaydet ve Günü Bitir →, 0 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":7,"reports":1,"errors":[]}
 
 Kaydet ve Günü Bitir →, 0 ms: bağımsız kayıt 5/5
-✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":85,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":709.5999999996275,"hash":"#hub","prevented":true,"settled":true}}
-✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":709.5999999996275,"hash":"#hub","prevented":true,"settled":true}
+✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":146,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":768.3000000007451,"hash":"#hub","prevented":true,"settled":true}}
+✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":768.3000000007451,"hash":"#hub","prevented":true,"settled":true}
 ✅ Kaydet ve Günü Bitir →, 0 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":7,"reports":1,"checkpoint":false}
 ✅ Kaydet ve Günü Bitir →, 0 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":7,"reports":1,"errors":[]}
-✅ Kaydet ve Günü Bitir →, 150 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":150,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":817.3000000007451,"hash":"#hub","prevented":true,"settled":true}}
-✅ Kaydet ve Günü Bitir →, 150 ms: ikinci dokunuş yeni ekranda yakalanır | {"elapsed":150,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":817.3000000007451,"hash":"#hub","prevented":true,"settled":true}}
+✅ Kaydet ve Günü Bitir →, 150 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":237,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":892.5,"hash":"#hub","prevented":true,"settled":true}}
+✅ Kaydet ve Günü Bitir →, 150 ms: ikinci dokunuş yeni ekranda yakalanır | {"elapsed":237,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":892.5,"hash":"#hub","prevented":true,"settled":true}}
 ✅ Kaydet ve Günü Bitir →, 150 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":7,"reports":1,"checkpoint":false}
 ✅ Kaydet ve Günü Bitir →, 150 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":7,"reports":1,"errors":[]}
-✅ Kaydet ve Günü Bitir →, 380 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":381,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":975.5999999996275,"hash":"#hub","prevented":true,"settled":true}}
-✅ Kaydet ve Günü Bitir →, 380 ms: ikinci dokunuş yeni ekranda yakalanır | {"elapsed":381,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":975.5999999996275,"hash":"#hub","prevented":true,"settled":true}}
+✅ Kaydet ve Günü Bitir →, 380 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":382,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":1160.5999999996275,"hash":"#hub","prevented":true,"settled":true}}
+✅ Kaydet ve Günü Bitir →, 380 ms: ikinci dokunuş yeni ekranda yakalanır | {"elapsed":382,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":1160.5999999996275,"hash":"#hub","prevented":true,"settled":true}}
 ✅ Kaydet ve Günü Bitir →, 380 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":7,"reports":1,"checkpoint":false}
 ✅ Kaydet ve Günü Bitir →, 380 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":7,"reports":1,"errors":[]}
-✅ Farklı konumdaki bilinçli dokunuş beklemeden Piyasa’yı açar | {"delta":146.59999999962747,"log":[{"target":"Sonucu Kaydet — Ana Merkez","surface":"report","detail":2,"x":105,"y":599,"time":669.0999999996275,"hash":"#matchPrep","prevented":false,"settled":true},{"target":"Piyasa","surface":"hub","detail":1,"x":271,"y":601,"time":815.6999999992549,"hash":"#hub","prevented":false,"settled":true}],"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#market"},"errors":[]}
-✅ Dokunmayla kayıttan sonraki yeni klavye onayı anında çalışır | {"delta":95.90000000037253,"log":[{"target":"Sonucu Kaydet — Ana Merkez","surface":"report","detail":2,"x":105,"y":599,"time":686.6999999992549,"hash":"#matchPrep","prevented":false,"settled":true},{"target":"Kadro","surface":"hub","detail":0,"x":0,"y":0,"time":782.5999999996275,"hash":"#hub","prevented":false,"settled":true}],"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#squad"},"errors":[]}
+✅ Farklı konumdaki bilinçli dokunuş beklemeden Piyasa’yı açar | {"delta":233.5,"log":[{"target":"Sonucu Kaydet — Ana Merkez","surface":"report","detail":2,"x":105,"y":599,"time":673.9000000003725,"hash":"#matchPrep","prevented":false,"settled":true},{"target":"Piyasa","surface":"hub","detail":1,"x":271,"y":601,"time":907.4000000003725,"hash":"#hub","prevented":false,"settled":true}],"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#market"},"errors":[]}
+✅ Dokunmayla kayıttan sonraki yeni klavye onayı anında çalışır | {"delta":246.79999999981374,"log":[{"target":"Sonucu Kaydet — Ana Merkez","surface":"report","detail":2,"x":105,"y":599,"time":726.0999999996275,"hash":"#matchPrep","prevented":false,"settled":true},{"target":"Kadro","surface":"hub","detail":0,"x":0,"y":0,"time":972.8999999994412,"hash":"#hub","prevented":false,"settled":true}],"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#squad"},"errors":[]}
 ✅ Tarayıcı geri işlemi eski dokunma korumasını temizler | {"prevented":false,"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#matchPrep"},"errors":[]}
-✅ Sonucu Kaydet — Ana Merkez: basılı Enter/Boşluk engellenir, yeni tuş gecikmeden çalışır | {"heldBlocked":true,"freshKey":"Enter","state":{"day":6,"reports":1,"checkpoint":false,"hash":"#squad"},"log":[{"target":"Sonucu Kaydet — Ana Merkez","surface":"report","detail":0,"x":0,"y":0,"time":617,"hash":"#matchPrep","prevented":false,"settled":true},{"target":"Kadro","surface":"hub","detail":0,"x":0,"y":0,"time":747.8000000007451,"hash":"#hub","prevented":false,"settled":true}],"errors":[]}
-✅ Kaydet ve Günü Bitir →: basılı Enter/Boşluk engellenir, yeni tuş gecikmeden çalışır | {"heldBlocked":true,"freshKey":"Space","state":{"day":7,"reports":1,"checkpoint":false,"hash":"#squad"},"log":[{"target":"end-day-after-match","surface":"report","detail":0,"x":0,"y":0,"time":618.7999999988824,"hash":"#matchPrep","prevented":false,"settled":true},{"target":"Kadro","surface":"hub","detail":0,"x":0,"y":0,"time":2215.89999999851,"hash":"#hub","prevented":false,"settled":true}],"errors":[]}
+✅ Sonucu Kaydet — Ana Merkez: basılı Enter/Boşluk engellenir, yeni tuş gecikmeden çalışır | {"heldBlocked":true,"freshKey":"Enter","state":{"day":6,"reports":1,"checkpoint":false,"hash":"#squad"},"log":[{"target":"Sonucu Kaydet — Ana Merkez","surface":"report","detail":0,"x":0,"y":0,"time":650.7000000001863,"hash":"#matchPrep","prevented":false,"settled":true},{"target":"Kadro","surface":"hub","detail":0,"x":0,"y":0,"time":933.7000000001863,"hash":"#hub","prevented":false,"settled":true}],"errors":[]}
+✅ Kaydet ve Günü Bitir →: basılı Enter/Boşluk engellenir, yeni tuş gecikmeden çalışır | {"heldBlocked":true,"freshKey":"Space","state":{"day":7,"reports":1,"checkpoint":false,"hash":"#squad"},"log":[{"target":"end-day-after-match","surface":"report","detail":0,"x":0,"y":0,"time":814.5999999996275,"hash":"#matchPrep","prevented":false,"settled":true},{"target":"Kadro","surface":"hub","detail":0,"x":0,"y":0,"time":2427.9000000003725,"hash":"#hub","prevented":false,"settled":true}],"errors":[]}
 
 46/46 maç raporu geçişi kontrolü geçti (Chromium; fiziksel iOS testi değil).
 ```
-## 159. Match report repeat-gesture and durable-save E2E (React StrictMode)
+## 170. Match report repeat-gesture and durable-save E2E (React StrictMode)
 Exit: 0
 
 ```text
-✅ Sonucu Kaydet — Ana Merkez, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":58,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":734.4000000003725,"hash":"#hub","prevented":true,"settled":true}}
-✅ Sonucu Kaydet — Ana Merkez, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":734.4000000003725,"hash":"#hub","prevented":true,"settled":true}
+✅ Sonucu Kaydet — Ana Merkez, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":44,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":1040.2999999998137,"hash":"#hub","prevented":true,"settled":true}}
+✅ Sonucu Kaydet — Ana Merkez, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":1040.2999999998137,"hash":"#hub","prevented":true,"settled":true}
 ✅ Sonucu Kaydet — Ana Merkez, 0 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":6,"reports":1,"checkpoint":false}
 ✅ Sonucu Kaydet — Ana Merkez, 0 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":6,"reports":1,"errors":[]}
-✅ Sonucu Kaydet — Ana Merkez, 150 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":151,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":872.4000000003725,"hash":"#hub","prevented":true,"settled":true}}
-✅ Sonucu Kaydet — Ana Merkez, 150 ms: ikinci dokunuş yeni ekranda yakalanır | {"elapsed":151,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":872.4000000003725,"hash":"#hub","prevented":true,"settled":true}}
+✅ Sonucu Kaydet — Ana Merkez, 150 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":224,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":969.2999999998137,"hash":"#hub","prevented":true,"settled":true}}
+✅ Sonucu Kaydet — Ana Merkez, 150 ms: ikinci dokunuş yeni ekranda yakalanır | {"elapsed":224,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":969.2999999998137,"hash":"#hub","prevented":true,"settled":true}}
 ✅ Sonucu Kaydet — Ana Merkez, 150 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":6,"reports":1,"checkpoint":false}
 ✅ Sonucu Kaydet — Ana Merkez, 150 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":6,"reports":1,"errors":[]}
-✅ Sonucu Kaydet — Ana Merkez, 380 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":382,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":952.9000000003725,"hash":"#hub","prevented":true,"settled":true}}
-✅ Sonucu Kaydet — Ana Merkez, 380 ms: ikinci dokunuş yeni ekranda yakalanır | {"elapsed":382,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":952.9000000003725,"hash":"#hub","prevented":true,"settled":true}}
+✅ Sonucu Kaydet — Ana Merkez, 380 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":380,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":1066.2999999998137,"hash":"#hub","prevented":true,"settled":true}}
+✅ Sonucu Kaydet — Ana Merkez, 380 ms: ikinci dokunuş yeni ekranda yakalanır | {"elapsed":380,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":1066.2999999998137,"hash":"#hub","prevented":true,"settled":true}}
 ✅ Sonucu Kaydet — Ana Merkez, 380 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":6,"reports":1,"checkpoint":false}
 ✅ Aynı konuma 600 ms sonrasındaki bilinçli dokunuş Kadro’yu açar
 ✅ Sonucu Kaydet — Ana Merkez, 380 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":6,"reports":1,"errors":[]}
 
 Kaydet ve Günü Bitir →, 0 ms: bağımsız kayıt 1/5
-✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":140,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":739.8000000007451,"hash":"#hub","prevented":true,"settled":true}}
-✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":739.8000000007451,"hash":"#hub","prevented":true,"settled":true}
+✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":135,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":792,"hash":"#hub","prevented":true,"settled":true}}
+✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":792,"hash":"#hub","prevented":true,"settled":true}
 ✅ Kaydet ve Günü Bitir →, 0 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":7,"reports":1,"checkpoint":false}
 ✅ Kaydet ve Günü Bitir →, 0 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":7,"reports":1,"errors":[]}
 
 Kaydet ve Günü Bitir →, 0 ms: bağımsız kayıt 2/5
-✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":143,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":807.4000000003725,"hash":"#hub","prevented":true,"settled":true}}
-✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":807.4000000003725,"hash":"#hub","prevented":true,"settled":true}
+✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":162,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":905.0999999996275,"hash":"#hub","prevented":true,"settled":true}}
+✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":905.0999999996275,"hash":"#hub","prevented":true,"settled":true}
 ✅ Kaydet ve Günü Bitir →, 0 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":7,"reports":1,"checkpoint":false}
 ✅ Kaydet ve Günü Bitir →, 0 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":7,"reports":1,"errors":[]}
 
 Kaydet ve Günü Bitir →, 0 ms: bağımsız kayıt 3/5
-✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":121,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":869.1999999992549,"hash":"#hub","prevented":true,"settled":true}}
-✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":869.1999999992549,"hash":"#hub","prevented":true,"settled":true}
+✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":140,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":863.7000000001863,"hash":"#hub","prevented":true,"settled":true}}
+✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":863.7000000001863,"hash":"#hub","prevented":true,"settled":true}
 ✅ Kaydet ve Günü Bitir →, 0 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":7,"reports":1,"checkpoint":false}
 ✅ Kaydet ve Günü Bitir →, 0 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":7,"reports":1,"errors":[]}
 
 Kaydet ve Günü Bitir →, 0 ms: bağımsız kayıt 4/5
-✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":136,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":725,"hash":"#hub","prevented":true,"settled":true}}
-✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":725,"hash":"#hub","prevented":true,"settled":true}
+✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":139,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":822.5,"hash":"#hub","prevented":true,"settled":true}}
+✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":822.5,"hash":"#hub","prevented":true,"settled":true}
 ✅ Kaydet ve Günü Bitir →, 0 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":7,"reports":1,"checkpoint":false}
 ✅ Kaydet ve Günü Bitir →, 0 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":7,"reports":1,"errors":[]}
 
 Kaydet ve Günü Bitir →, 0 ms: bağımsız kayıt 5/5
-✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":83,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":721.0999999996275,"hash":"#hub","prevented":true,"settled":true}}
-✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":721.0999999996275,"hash":"#hub","prevented":true,"settled":true}
+✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":136,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":740.7000000001863,"hash":"#hub","prevented":true,"settled":true}}
+✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":740.7000000001863,"hash":"#hub","prevented":true,"settled":true}
 ✅ Kaydet ve Günü Bitir →, 0 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":7,"reports":1,"checkpoint":false}
 ✅ Kaydet ve Günü Bitir →, 0 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":7,"reports":1,"errors":[]}
-✅ Kaydet ve Günü Bitir →, 150 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":150,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":853.8999999985099,"hash":"#hub","prevented":true,"settled":true}}
-✅ Kaydet ve Günü Bitir →, 150 ms: ikinci dokunuş yeni ekranda yakalanır | {"elapsed":150,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":853.8999999985099,"hash":"#hub","prevented":true,"settled":true}}
+✅ Kaydet ve Günü Bitir →, 150 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":226,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":811.7000000001863,"hash":"#hub","prevented":true,"settled":true}}
+✅ Kaydet ve Günü Bitir →, 150 ms: ikinci dokunuş yeni ekranda yakalanır | {"elapsed":226,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":811.7000000001863,"hash":"#hub","prevented":true,"settled":true}}
 ✅ Kaydet ve Günü Bitir →, 150 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":7,"reports":1,"checkpoint":false}
 ✅ Kaydet ve Günü Bitir →, 150 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":7,"reports":1,"errors":[]}
-✅ Kaydet ve Günü Bitir →, 380 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":382,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":999.2000000011176,"hash":"#hub","prevented":true,"settled":true}}
-✅ Kaydet ve Günü Bitir →, 380 ms: ikinci dokunuş yeni ekranda yakalanır | {"elapsed":382,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":999.2000000011176,"hash":"#hub","prevented":true,"settled":true}}
+✅ Kaydet ve Günü Bitir →, 380 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":382,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":1010.0999999996275,"hash":"#hub","prevented":true,"settled":true}}
+✅ Kaydet ve Günü Bitir →, 380 ms: ikinci dokunuş yeni ekranda yakalanır | {"elapsed":382,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":1010.0999999996275,"hash":"#hub","prevented":true,"settled":true}}
 ✅ Kaydet ve Günü Bitir →, 380 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":7,"reports":1,"checkpoint":false}
 ✅ Kaydet ve Günü Bitir →, 380 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":7,"reports":1,"errors":[]}
-✅ Farklı konumdaki bilinçli dokunuş beklemeden Piyasa’yı açar | {"delta":158.59999999962747,"log":[{"target":"Sonucu Kaydet — Ana Merkez","surface":"report","detail":2,"x":105,"y":599,"time":694.4000000003725,"hash":"#matchPrep","prevented":false,"settled":true},{"target":"Piyasa","surface":"hub","detail":1,"x":271,"y":601,"time":853,"hash":"#hub","prevented":false,"settled":true}],"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#market"},"errors":[]}
-✅ Dokunmayla kayıttan sonraki yeni klavye onayı anında çalışır | {"delta":203.80000000074506,"log":[{"target":"Sonucu Kaydet — Ana Merkez","surface":"report","detail":2,"x":105,"y":599,"time":605.9000000003725,"hash":"#matchPrep","prevented":false,"settled":true},{"target":"Kadro","surface":"hub","detail":0,"x":0,"y":0,"time":809.7000000011176,"hash":"#hub","prevented":false,"settled":true}],"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#squad"},"errors":[]}
+✅ Farklı konumdaki bilinçli dokunuş beklemeden Piyasa’yı açar | {"delta":154,"log":[{"target":"Sonucu Kaydet — Ana Merkez","surface":"report","detail":2,"x":105,"y":599,"time":731.5,"hash":"#matchPrep","prevented":false,"settled":true},{"target":"Piyasa","surface":"hub","detail":1,"x":271,"y":601,"time":885.5,"hash":"#hub","prevented":false,"settled":true}],"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#market"},"errors":[]}
+✅ Dokunmayla kayıttan sonraki yeni klavye onayı anında çalışır | {"delta":127.6000000005588,"log":[{"target":"Sonucu Kaydet — Ana Merkez","surface":"report","detail":2,"x":105,"y":599,"time":811.7000000001863,"hash":"#matchPrep","prevented":false,"settled":true},{"target":"Kadro","surface":"hub","detail":0,"x":0,"y":0,"time":939.3000000007451,"hash":"#hub","prevented":false,"settled":true}],"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#squad"},"errors":[]}
 ✅ Tarayıcı geri işlemi eski dokunma korumasını temizler | {"prevented":false,"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#matchPrep"},"errors":[]}
-✅ Sonucu Kaydet — Ana Merkez: basılı Enter/Boşluk engellenir, yeni tuş gecikmeden çalışır | {"heldBlocked":true,"freshKey":"Enter","state":{"day":6,"reports":1,"checkpoint":false,"hash":"#squad"},"log":[{"target":"Sonucu Kaydet — Ana Merkez","surface":"report","detail":0,"x":0,"y":0,"time":783.3000000007451,"hash":"#matchPrep","prevented":false,"settled":true},{"target":"Kadro","surface":"hub","detail":0,"x":0,"y":0,"time":916.5999999996275,"hash":"#hub","prevented":false,"settled":true}],"errors":[]}
-✅ Kaydet ve Günü Bitir →: basılı Enter/Boşluk engellenir, yeni tuş gecikmeden çalışır | {"heldBlocked":true,"freshKey":"Space","state":{"day":7,"reports":1,"checkpoint":false,"hash":"#squad"},"log":[{"target":"end-day-after-match","surface":"report","detail":0,"x":0,"y":0,"time":708.6999999992549,"hash":"#matchPrep","prevented":false,"settled":true},{"target":"Kadro","surface":"hub","detail":0,"x":0,"y":0,"time":2335.5,"hash":"#hub","prevented":false,"settled":true}],"errors":[]}
+✅ Sonucu Kaydet — Ana Merkez: basılı Enter/Boşluk engellenir, yeni tuş gecikmeden çalışır | {"heldBlocked":true,"freshKey":"Enter","state":{"day":6,"reports":1,"checkpoint":false,"hash":"#squad"},"log":[{"target":"Sonucu Kaydet — Ana Merkez","surface":"report","detail":0,"x":0,"y":0,"time":807.3000000007451,"hash":"#matchPrep","prevented":false,"settled":true},{"target":"Kadro","surface":"hub","detail":0,"x":0,"y":0,"time":938,"hash":"#hub","prevented":false,"settled":true}],"errors":[]}
+✅ Kaydet ve Günü Bitir →: basılı Enter/Boşluk engellenir, yeni tuş gecikmeden çalışır | {"heldBlocked":true,"freshKey":"Space","state":{"day":7,"reports":1,"checkpoint":false,"hash":"#squad"},"log":[{"target":"end-day-after-match","surface":"report","detail":0,"x":0,"y":0,"time":653.7000000001863,"hash":"#matchPrep","prevented":false,"settled":true},{"target":"Kadro","surface":"hub","detail":0,"x":0,"y":0,"time":2387.0999999996275,"hash":"#hub","prevented":false,"settled":true}],"errors":[]}
 
 46/46 maç raporu geçişi kontrolü geçti (Chromium, React StrictMode; fiziksel iOS testi değil).
 ```
-## 160. Market potential, rotation and sale negotiation E2E
+## 171. Market potential, rotation and sale negotiation E2E
 Exit: 0
 
 ```text
@@ -7627,7 +7802,7 @@ Exit: 0
 ✅ Kayıtlı maç varken yedeklemeye erişilebilir
 ✅ Yedeklemeden dönünce maç aynı kayıt noktasında sürer
 ✅ Yedeklemeden sonra canlı günlük de korunur
-✅ Maç bittiğinde ekran otomatik geçmez, kullanıcıyı bekler | başlangıç=0:00 1. YARI; süre=73246 ms
+✅ Maç bittiğinde ekran otomatik geçmez, kullanıcıyı bekler | başlangıç=0:00 1. YARI; süre=78355 ms
 ✅ Son düdükten sonra canlı günlük incelenebilir
 ✅ Gerçek maç sonunda röportajın kendi çizimli tüneli açılır
 ✅ Canlı maç raporunda özet kullanıcı açana kadar başlamaz
@@ -7644,7 +7819,7 @@ Exit: 0
 
 MARKET-SQUAD-BROWSER: 74 geçti, 0 başarısız
 ```
-## 161. Loan terms, responsive sheet and durable acceptance E2E
+## 172. Loan terms, responsive sheet and durable acceptance E2E
 Exit: 0
 
 ```text
@@ -7683,7 +7858,7 @@ Exit: 0
 
 32/32 kiralık Chromium kontrolü geçti.
 ```
-## 162. Contract renewal and recorded match highlights E2E
+## 173. Contract renewal and recorded match highlights E2E
 Exit: 0
 
 ```text
@@ -7730,7 +7905,7 @@ Exit: 0
 
 RENEWAL-HIGHLIGHTS-BROWSER: 40 geçti, 0 başarısız
 ```
-## 163. Live reactions, player comparison and weekly paper E2E
+## 174. Live reactions, player comparison and weekly paper E2E
 Exit: 0
 
 ```text
@@ -7769,7 +7944,7 @@ Exit: 0
 ✅ Gerçek oyuncu değişikliği sonrası kulübe isimleri güncellenir
 ✅ Gerçek motor gol/kurtarış/kart ürettiğinde kulübe ve tribün tepki verir | goal · celebrate
 ✅ Tepki yalnız gerçek olay türü ve metniyle gösterilir
-✅ Duraklatma maç saatini ve animasyon sahnesini dondurur | [{"state":"paused","time":400.00199999952457},{"state":"paused","time":400.00199999952457},{"state":"paused","time":400.00199999952457}]
+✅ Duraklatma maç saatini ve animasyon sahnesini dondurur | [{"state":"paused","time":266.68700000014314},{"state":"paused","time":266.68700000014314},{"state":"paused","time":266.68700000014314}]
 ✅ 320 px olay kartını kenar talimatı düğmesi örtmez | {"cardReceivesHit":true,"buttonInConsole":true}
 ✅ Kenar talimatı simgesi koyu zeminde okunaklı | kontrast=5.91
 ✅ Son tepkiler açılabilir ve gerçek maç olayını korur
@@ -7781,14 +7956,14 @@ Exit: 0
 ✅ 390 px olay kartını kenar talimatı düğmesi örtmez | {"cardReceivesHit":true,"buttonInConsole":true}
 ✅ Devam düğmesi maç saatini yeniden çalıştırır
 ✅ Azaltılmış hareket maç devam ederken de sahne animasyonlarını kapalı tutar | ilk=0; son=0
-✅ Kulübe görünümü açıkken maç son düdüğe ulaşır | başlangıç=9:36 1. YARI; süre=80444 ms
+✅ Kulübe görünümü açıkken maç son düdüğe ulaşır | başlangıç=9:40 1. YARI; süre=82143 ms
 ✅ Son düdükte sahne ve saat durur; röportaj kendiliğinden açılmaz
 ✅ Röportaj yalnız kullanıcının düğmesiyle açılır
 ✅ Tarayıcıda yakalanmamış uygulama hatası yok
 
 51/51 geçti
 ```
-## 164. Match arrival, award, training and career story E2E
+## 175. Match arrival, award, training and career story E2E
 Exit: 0
 
 ```text
@@ -7800,8 +7975,8 @@ Exit: 0
 ✅ Fizik seçimi sahnenin gerçek çalışmasını değiştirir
 ✅ Zekâ seçimi sahnenin gerçek çalışmasını değiştirir
 ✅ Teknik seçimi sahnenin gerçek çalışmasını değiştirir
-✅ Seçili teknik çalışmasında oyuncu gerçekten hareket eder | matrix(1, 0, 0, 1, 0, 0) → matrix(1, 0, 0, 1, 27.858, -10.7146)
-✅ Tesis duraklatılınca animasyon gerçekten durur | matrix(1, 0, 0, 1, 34.832, -13.3969) → matrix(1, 0, 0, 1, 34.832, -13.3969)
+✅ Seçili teknik çalışmasında oyuncu gerçekten hareket eder | matrix(1, 0, 0, 1, 0.0540865, -0.0208025) → matrix(1, 0, 0, 1, 27.8566, -10.7141)
+✅ Tesis duraklatılınca animasyon gerçekten durur | matrix(1, 0, 0, 1, 34.8336, -13.3976) → matrix(1, 0, 0, 1, 34.8336, -13.3976)
 ✅ Yoğunluk seçimi hız ve kayıtlı odağa yansır
 ✅ İşletim sisteminin azaltılmış hareket tercihi tesisi durdurur
 ✅ 390 px tesis panel dışına taşmaz | {"width":390,"scrollWidth":390,"left":20,"right":370,"elWidth":350,"dialogLeft":0,"dialogRight":390}
@@ -7819,7 +7994,7 @@ Exit: 0
 ✅ Çevrimdışı müze koyu temada görünür ve kayıtları değiştirmez
 ✅ Geliş sahnesi izlenmeden de maç başlatma seçeneği korunur
 ✅ Deplasmanda takım otobüsü gerçek ev sahibi stadyumuna gelir
-✅ Otobüs sahnede gerçekten ilerler | -239.87 → -230.9
+✅ Otobüs sahnede gerçekten ilerler | -239.95 → -231.68
 ✅ Duraklatma otobüsü ve dekoru dondurur
 ✅ Sürgü otobüsü park eder, iki kapıyı açar ve gerçek altı oyuncuyu gösterir
 ✅ 320 px geliş sahnesi panele sığar | {"width":320,"scrollWidth":320,"left":20,"right":300,"elWidth":280,"dialogLeft":0,"dialogRight":320}
@@ -7833,7 +8008,7 @@ Exit: 0
 ✅ Çevrimdışı üretim seremonisi yayındaki gerçek 11 ile açılır ve ev sahibi stadını kullanır
 ✅ Forma çakışmasında çevrimdışı deplasman seremonisi canlı sahanın alternatif renklerini gösterir | trabzon_karayel
 ✅ Çevrimdışı seremoninin son karesi gerçek 11 ile kalır; maçı ve kaydı ilerletmez
-✅ Seremoninin yerel tribün kaydı çevrimdışı önbellekten çözülür ve sessiz değildir | {"status":200,"duration":10.8,"rms":0.06358601712637456}
+✅ Seremoninin yerel tribün kaydı çevrimdışı önbellekten çözülür ve sessiz değildir | {"status":200,"duration":10.8,"rms":0.06358601258854431}
 ✅ Hızlı sonuç açık kalır; ödül isteğe bağlıdır
 ✅ Ödül oyuncusu ve puanı maçın gerçek arşiv satırıyla aynıdır
 ✅ Türkçe ödül anonsunun altyazısı ve ses kontrolü görünür
@@ -7855,7 +8030,7 @@ Exit: 0
 
 Kariyer sahneleri Chromium: 60/60 geçti.
 ```
-## 165. Stadium arrival timeline, replay and motion controls E2E (320px and 390px)
+## 176. Stadium arrival timeline, replay and motion controls E2E (320px and 390px)
 Exit: 0
 
 ```text
@@ -7888,7 +8063,7 @@ Exit: 0
 ✅ 390px: sürgü aynı ana dönünce sahnenin tüm katmanları aynı kareyi gösterir
 ✅ 390px: son kare altı gerçek oyuncuyu, açık kapıyı ve giriş aşamasını gösterir
 ✅ 390px: seçilen oyuncuların adları görünür, sahne maç başlatmaz
-✅ Oynarken yeniden oynatma zamanı sıfırlar ve sıfırdan devam eder | 413 → 14
+✅ Oynarken yeniden oynatma zamanı sıfırlar ve sıfırdan devam eder | 414 → 13
 ✅ Arka sekmede animasyon durur ve kendiliğinden devam etmez
 ✅ Sistem azaltılmış hareketi son kareyi sabitler ve oynatmayı kapatır
 ✅ Azaltılmış harekette sürgüyle seçilen kare de sabit kalır
@@ -7900,7 +8075,7 @@ Exit: 0
 
 Geliş sahnesi Chromium: 38/38 geçti.
 ```
-## 166. Optional match broadcast, audio and direct paths E2E (dev fixture)
+## 177. Optional match broadcast, audio and direct paths E2E (dev fixture)
 Exit: 0
 
 ```text
@@ -7963,7 +8138,7 @@ Exit: 0
 
 MAÇ ÖNÜ YAYINI CHROMIUM: 56/56
 ```
-## 167. Match walkout timeline, audio and motion controls E2E (dev fixture)
+## 178. Match walkout timeline, audio and motion controls E2E (dev fixture)
 Exit: 0
 
 ```text
@@ -8071,7 +8246,7 @@ Exit: 0
 
 SAHAYA ÇIKIŞ CHROMIUM: 101/101
 ```
-## 168. Live stadium, event scenes and trophy ceremony E2E (dev fixture)
+## 179. Live stadium, event scenes and trophy ceremony E2E (dev fixture)
 Exit: 0
 
 ```text
@@ -8150,14 +8325,14 @@ Exit: 0
 
 CANLI MAÇ SAHNELERİ BROWSER: 72/72
 ```
-## 169. Themed animations and motion accessibility E2E (320px and 390px)
+## 180. Themed animations and motion accessibility E2E (320px and 390px)
 Exit: 0
 
 ```text
 ✅ Antrenmandaki üç figür gerçek kadro listesindeki oyuncularla eşleşir
 ✅ Bacaklar ve kollar ayrı hareket katmanlarına sahip
 ✅ Antrenman figürü seçili çalışmada gerçekten hareket ediyor
-✅ Durdur figürleri ve uzuv animasyonlarını dondurur | {"beforePause":{"actor":{"transform":"matrix(1, 0, 0, 1, 49.9329, -19.205)","matrix":[1,0,0,1,49.9329,-19.205],"css":"paused","play":"paused","time":533.3180000006221},"leg":{"transform":"matrix(0.991423, 0.130692, -0.130692, 0.991423, 0, 0)","matrix":[0.991423,0.130692,-0.130692,0.991423,0,0],"css":"paused","play":"paused","time":533.3180000006221}},"afterPause":{"actor":{"transform":"matrix(1, 0, 0, 1, 49.9329, -19.205)","matrix":[1,0,0,1,49.9329,-19.205],"css":"paused","play":"paused","time":533.3180000006221},"leg":{"transform":"matrix(0.991423, 0.130692, -0.130692, 0.991423, 0, 0)","matrix":[0.991423,0.130692,-0.130692,0.991423,0,0],"css":"paused","play":"paused","time":533.3180000006221}}}
+✅ Durdur figürleri ve uzuv animasyonlarını dondurur | {"beforePause":{"actor":{"transform":"matrix(1, 0, 0, 1, 51.7725, -19.9125)","matrix":[1,0,0,1,51.7725,-19.9125],"css":"paused","play":"paused","time":550.0260000006017},"leg":{"transform":"matrix(0.989521, 0.144391, -0.144391, 0.989521, 0, 0)","matrix":[0.989521,0.144391,-0.144391,0.989521,0,0],"css":"paused","play":"paused","time":550.0260000006017}},"afterPause":{"actor":{"transform":"matrix(1, 0, 0, 1, 51.7725, -19.9125)","matrix":[1,0,0,1,51.7725,-19.9125],"css":"paused","play":"paused","time":550.0260000006017},"leg":{"transform":"matrix(0.989521, 0.144391, -0.144391, 0.989521, 0, 0)","matrix":[0.989521,0.144391,-0.144391,0.989521,0,0],"css":"paused","play":"paused","time":550.0260000006017}}}
 ✅ Antrenman duraklatıldığı yerden devam eder
 ✅ Beş gerçek antrenman odağı kendi ekipmanını gösterir
 ✅ İki oyunculuk pas çalışması olmayan üçüncü oyuncuya pas uydurmaz
@@ -8235,7 +8410,7 @@ Exit: 0
 
 ANIMATION-SCENES-BROWSER: 78/78
 ```
-## 170. Market filters and live tactic flow E2E (390px)
+## 181. Market filters and live tactic flow E2E (390px)
 Exit: 0
 
 ```text
@@ -8253,7 +8428,7 @@ Exit: 0
 
 E2E-V099: 11/11 geçti (390px)
 ```
-## 171. Market filters and live tactic flow E2E (320px)
+## 182. Market filters and live tactic flow E2E (320px)
 Exit: 0
 
 ```text
@@ -8271,7 +8446,7 @@ Exit: 0
 
 E2E-V099: 11/11 geçti (320px)
 ```
-## 172. Injury treatment and return E2E (320px home, 390px away)
+## 183. Injury treatment and return E2E (320px home, 390px away)
 Exit: 0
 
 ```text
@@ -8290,7 +8465,7 @@ Exit: 0
 
 INJURY-DECISION-BROWSER: 12/12
 ```
-## 173. Live scorebug, feed, accessible Phaser pitch and action E2E (v0.9.12)
+## 184. Live scorebug, feed, accessible Phaser pitch and action E2E (v0.9.12)
 Exit: 0
 
 ```text
@@ -8343,7 +8518,7 @@ Exit: 0
 
 E2E-LIVE-V0913: 24/24 geçti
 ```
-## 174. Deterministic Phaser motion and pause E2E
+## 185. Deterministic Phaser motion and pause E2E
 Exit: 0
 
 ```text
@@ -8353,7 +8528,7 @@ Exit: 0
 ✅ Asenkron React açılışı duraklatılmışken iki takımı da çizer | {"red":1184,"blue":1225}
 ✅ React sahası temizlenince kontrollü saha açık kalır
 ✅ Kayıtlı bölge mevcut taşıyıcıyla çakışınca yeniden solma başlamaz ve işaret bir kez çözülür | çözüm=1, solma=null, taşıyıcı=home:home-8
-✅ Aynı gerçek sahibi hareket ederken top bütün ara karelerde yanında kalır | kare=20, x=74.6 → 245.4
+✅ Aynı gerçek sahibi hareket ederken top bütün ara karelerde yanında kalır | kare=15, x=74.6 → 245.4
 ✅ Top deseni taşıyıcıyla sahada hareket ettiği karelerde döner
 ✅ Top sahibi ve hareket hedefi güncel motor verisinden çizilir
 ✅ Yeni sahibin konumuna nötr geçiş görünmez karede yapılır; uydurma pas çizilmez | kare=8, ilk yeni taşıyıcı=3, opaklık=0
@@ -8361,7 +8536,7 @@ Exit: 0
 ✅ Maç duraklatılınca top ve oyuncu animasyonları gerçekten donar
 ✅ Duraklatılmış maçta top deseninin dönüşü de donar
 ✅ Devam edilince donmuş hareket kaldığı yerden sürer
-✅ 1× ve 4× taşıyıcı/top hareketi seçilen hıza uyumlu | 1× ilerleme=0.04 süre=550ms; 4× süre=77ms x=74.6
+✅ 1× ve 4× taşıyıcı/top hareketi seçilen hıza uyumlu | 1× ilerleme=0.06 süre=550ms; 4× süre=77ms x=74.6
 ✅ 1× → 4× (hareket ortası): taşıyıcı hız değişiminde yeniden başlamaz, top ve duraklama senkrondur | ölçek=7.14, durdu=true
 ✅ 4× → 1× (ilk kare öncesi): taşıyıcı hız değişiminde yeniden başlamaz, top ve duraklama senkrondur | ölçek=0.14, durdu=true
 ✅ 4× top değişiminde deplasman sahibi doğru yönde izlenir; sıçrama görünmez | kare=5, ilk taşıyıcı=2
@@ -8375,28 +8550,28 @@ Exit: 0
 ✅ Değişiklikte yeni oyuncu (0,0) yerine kendi yuvasında belirir
 ✅ Değişen oyuncu sahadan çıkınca eski sahiplik veya yeni oyuncuya uydurma sahiplik kalmaz
 ✅ Yeni oyuncu ancak motor onu bildirince top sahibi olur
-✅ Kayıtlı rotaya ilgisiz başlangıç yalnız sıfır opaklıkta taşınır; sonra kayıtlı iz başlar | ilk yer değiştirme=2, kare=22
+✅ Kayıtlı rotaya ilgisiz başlangıç yalnız sıfır opaklıkta taşınır; sonra kayıtlı iz başlar | ilk yer değiştirme=2, kare=19
 ✅ Önceki olay rotasında daha sonraki motor sahibi sahip olarak vurgulanmaz
 ✅ Gol bandı, ağ ve yayın çözümü kayıtlı yolun sonundan önce gelmez
-✅ Testte verilen yüksek top işareti yalnız rota bölümlerinde havalanır | [{"progress":0,"lift":0,"rebasing":true},{"progress":0,"lift":0,"rebasing":true},{"progress":0,"lift":0,"rebasing":true},{"progress":0,"lift":0,"rebasing":true},{"progress":0,"lift":0,"rebasing":true},{"progress":0,"lift":0,"rebasing":false},{"progress":0.02,"lift":3,"rebasing":false},{"progress":0.07,"lift":11,"rebasing":false},{"progress":0.15,"lift":20.6,"rebasing":false},{"progress":0.25,"lift":25,"rebasing":false},{"progress":0.36,"lift":19.5,"rebasing":false},{"progress":0.44,"lift":8.6,"rebasing":false},{"progress":0.5,"lift":0.3,"rebasing":false},{"progress":0.5,"lift":0,"rebasing":false},{"progress":0.51,"lift":2.1,"rebasing":false},{"progress":0.56,"lift":9.3,"rebasing":false},{"progress":0.63,"lift":18.4,"rebasing":false},{"progress":0.72,"lift":24.6,"rebasing":false},{"progress":0.81,"lift":23.1,"rebasing":false},{"progress":0.9,"lift":15.1,"rebasing":false},{"progress":0.99,"lift":2.3,"rebasing":false},{"progress":1,"lift":0,"rebasing":false}]
+✅ Testte verilen yüksek top işareti yalnız rota bölümlerinde havalanır | [{"progress":0,"lift":0,"rebasing":true},{"progress":0,"lift":0,"rebasing":true},{"progress":0,"lift":0,"rebasing":true},{"progress":0,"lift":0,"rebasing":true},{"progress":0,"lift":0,"rebasing":false},{"progress":0.06,"lift":9.1,"rebasing":false},{"progress":0.17,"lift":21.9,"rebasing":false},{"progress":0.29,"lift":24.3,"rebasing":false},{"progress":0.39,"lift":15.7,"rebasing":false},{"progress":0.47,"lift":4.8,"rebasing":false},{"progress":0.5,"lift":0.1,"rebasing":false},{"progress":0.5,"lift":0,"rebasing":false},{"progress":0.53,"lift":4.5,"rebasing":false},{"progress":0.6,"lift":15,"rebasing":false},{"progress":0.7,"lift":23.7,"rebasing":false},{"progress":0.8,"lift":23.7,"rebasing":false},{"progress":0.9,"lift":14.5,"rebasing":false},{"progress":0.97,"lift":4.4,"rebasing":false},{"progress":1,"lift":0,"rebasing":false}]
 ✅ Kale ağı top ulaşmadan tepki vermez
 ✅ Metin olayı devam eden top yolunu kesmez; replik motor verisini değiştirmez
 ✅ Top kaleye ulaşınca doğru ev sahibi kale ağında tepki oluşur
 ✅ Olay bitince top arada güncellenen en son gerçek sahibine döner | {"x":245.44000000000003,"y":217.32}
 ✅ Deplasman golünde ağ efekti diğer kalede görünür
 ✅ Sonraki pozisyonda pas izi yeniden görünür | opacity=1.00
-✅ 1×: geri pasın gerçek izi topla ilerler ve kayıtlı bölgede tamamlanır | bölüm=288ms, ara kare=8
-✅ 2×: geri pasın gerçek izi topla ilerler ve kayıtlı bölgede tamamlanır | bölüm=169ms, ara kare=5
-✅ 4×: geri pasın gerçek izi topla ilerler ve kayıtlı bölgede tamamlanır | bölüm=150ms, ara kare=4
-✅ 1× → 4×: hız değişimi pası yeniden başlatmadan kalan hareketi ayarlar | ilerleme=0.03, süre=288→150ms, ölçek=1.92, durdu=true, kareler=0.00,0.00,0.00,0.00,0.00,0.00,0.03
-✅ 4× → 1×: hız değişimi pası yeniden başlatmadan kalan hareketi ayarlar | ilerleme=0.11, süre=150→288ms, ölçek=0.52, durdu=true, kareler=0.00,0.00,0.00,0.00,0.11
+✅ 1×: geri pasın gerçek izi topla ilerler ve kayıtlı bölgede tamamlanır | bölüm=288ms, ara kare=7
+✅ 2×: geri pasın gerçek izi topla ilerler ve kayıtlı bölgede tamamlanır | bölüm=169ms, ara kare=4
+✅ 4×: geri pasın gerçek izi topla ilerler ve kayıtlı bölgede tamamlanır | bölüm=150ms, ara kare=3
+✅ 1× → 4×: hız değişimi pası yeniden başlatmadan kalan hareketi ayarlar | ilerleme=0.06, süre=288→150ms, ölçek=1.92, durdu=true, kareler=0.00,0.00,0.00,0.00,0.00,0.00,0.06
+✅ 4× → 1×: hız değişimi pası yeniden başlatmadan kalan hareketi ayarlar | ilerleme=0.15, süre=150→288ms, ölçek=0.52, durdu=true, kareler=0.00,0.00,0.00,0.00,0.15
 ✅ Kare gözlemcisi anlık azaltılmış harekette sahte ara kare üretmez | kareler=1.00
 ✅ 1× → 4×: rota başlangıcı hız ve duraklatmaya uyar, golü erkenden çözmez | ölçek=4.50, durdu=true
 ✅ 4× → 1×: rota başlangıcı hız ve duraklatmaya uyar, golü erkenden çözmez | ölçek=0.22, durdu=true
 ✅ Pres işareti yalnız kayıtlı tek bölgede, geri pastan farklı biçimde oluşur
 ✅ Sonraki olay başlayınca önceki presin bölge ve etiket işaretleri taşınmaz
 ✅ Gol işareti ve ağ top kayıtlı son bölgeye varmadan oluşmaz
-✅ Duraklatma gol izini ve topu dondurur, gol bandını erkenden göstermez | {"trail":[0.08921280465937191,0.08921280465937191],"ball":[{"x":74.56,"y":314.86719040693083},{"x":74.56,"y":314.86719040693083}]}
+✅ Duraklatma gol izini ve topu dondurur, gol bandını erkenden göstermez | {"trail":[0.10756585215957741,0.10756585215957741],"ball":[{"x":74.56,"y":307.73504932397094},{"x":74.56,"y":307.73504932397094}]}
 ✅ Devamda gol izi kaldığı yerden tamamlanır, gol bandı ve ağ gerçek son bölgede görünür
 ✅ Gol dışı olay bandı, iz ve top duraklatılınca aynı karede kalır
 ✅ Az hareket seçeneğinde olay bandı ve bölge vurgusu statiktir
@@ -8416,19 +8591,19 @@ Exit: 0
 
 PITCH-MOTION-BROWSER: 66/66
 ```
-## 175. Phaser possession animation and motion controls E2E
+## 186. Phaser possession animation and motion controls E2E
 Exit: 0
 
 ```text
 ✅ 1×: gerçek Phaser karelerinde üç eylem ve kayıtlı oyuncular sırayı korur | kare=25, sıra=0→1→2
-✅ 1×: pas gerçekten topla ilerler; taşıma aynı oyuncunun hemen önünde kalır | pas karesi=3, taşıma karesi=5; uçuş=0.00/1.00,0.08/1.00,0.17/1.00,0.17/1.00,0.33/1.00
-✅ 2×: gerçek Phaser karelerinde üç eylem ve kayıtlı oyuncular sırayı korur | kare=17, sıra=0→1→2
-✅ 2×: pas gerçekten topla ilerler; taşıma aynı oyuncunun hemen önünde kalır | pas karesi=3, taşıma karesi=3; uçuş=0.00/1.00,0.15/1.00,0.17/1.00,0.17/1.00
+✅ 1×: pas gerçekten topla ilerler; taşıma aynı oyuncunun hemen önünde kalır | pas karesi=3, taşıma karesi=5; uçuş=0.00/1.00,0.11/1.00,0.17/1.00,0.17/1.00,0.32/1.00
+✅ 2×: gerçek Phaser karelerinde üç eylem ve kayıtlı oyuncular sırayı korur | kare=16, sıra=0→1→2
+✅ 2×: pas gerçekten topla ilerler; taşıma aynı oyuncunun hemen önünde kalır | pas karesi=2, taşıma karesi=3; uçuş=0.00/1.00,0.17/1.00,0.17/1.00
 ✅ 4×: gerçek Phaser karelerinde üç eylem ve kayıtlı oyuncular sırayı korur | kare=16, sıra=0→1→2
 ✅ 4×: pas gerçekten topla ilerler; taşıma aynı oyuncunun hemen önünde kalır | pas karesi=2, taşıma karesi=3; uçuş=0.00/1.00,0.17/1.00,0.17/1.00
 ✅ Deplasmanda gerçek zincir ters hücum yönünde ve top aynı taşıyıcının önündedir | taşıma karesi=5
-✅ 1× → 4×: pas ortasında duraklatma ve hız değişimi konumu korur, devamda bir kez tamamlanır | kare=10, ilerleme=0.25, ölçek=2, durdu=true, hızlandı=true, ilerledi=true, çözüm=1; pause=false/true, ilerleme=0.250/0.250/0.250, top=[{"x":160,"y":254.5616},{"x":160,"y":254.5616}]; kareler=0.00,0.00,0.00,0.00,0.00,0.00,0.25,0.50,0.50,1.00
-✅ 4× → 1×: pas ortasında duraklatma ve hız değişimi konumu korur, devamda bir kez tamamlanır | kare=9, ilerleme=0.50, ölçek=0.5, durdu=true, hızlandı=true, ilerledi=true, çözüm=1; pause=false/true, ilerleme=0.500/0.500/0.500, top=[{"x":160,"y":288.9696},{"x":160,"y":288.9696}]; kareler=0.00,0.00,0.00,0.00,0.00,0.50,0.50,0.90,1.00
+✅ 1× → 4×: pas ortasında duraklatma ve hız değişimi konumu korur, devamda bir kez tamamlanır | kare=10, ilerleme=0.42, ölçek=2, durdu=true, hızlandı=true, ilerledi=true, çözüm=1; pause=false/true, ilerleme=0.416/0.416/0.416, top=[{"x":160,"y":277.36787083047943},{"x":160,"y":277.36787083047943}]; kareler=0.00,0.00,0.00,0.00,0.00,0.00,0.42,0.50,0.50,1.00
+✅ 4× → 1×: pas ortasında duraklatma ve hız değişimi konumu korur, devamda bir kez tamamlanır | kare=9, ilerleme=0.50, ölçek=0.5, durdu=true, hızlandı=true, ilerledi=true, çözüm=1; pause=false/true, ilerleme=0.500/0.500/0.500, top=[{"x":160,"y":288.9696},{"x":160,"y":288.9696}]; kareler=0.00,0.00,0.00,0.00,0.00,0.50,0.50,0.97,1.00
 ✅ Azaltılmış harekette zincir oynatılmaz; kayıtlı son bölge statik ve işaret çözülmüş kalır
 ✅ Hareket ortasında azaltılmış hareket açılması zinciri güvenle durdurur ve yayını kilitlemez
 ✅ Zincirli gerçek gol işaretinde bant, ağ ve çözüm son pas bitmeden görünmez
@@ -8443,7 +8618,7 @@ Exit: 0
 
 POSSESSION-ANIMATION-BROWSER: 20/20
 ```
-## 176. Real live possession, interruptions and recovery E2E
+## 187. Real live possession, interruptions and recovery E2E
 Exit: 0
 
 ```text
@@ -8453,7 +8628,7 @@ Exit: 0
 ✅ silent: gerçek skor korunur, zincir için ses veya kutlama uydurulmaz
 ✅ silent: oyuncu konumlarının temsili olduğu görünür ve ekran taşmaz
 ✅ silent: zincir bitmeden sonraki motor adımı ilerlemez | []
-✅ silent: gerçek Phaser kareleri kaydedilmiş oyuncuları ve tüm eylemleri sırayla gösterir | sıra=0→1→2→3→4→5, kare=81
+✅ silent: gerçek Phaser kareleri kaydedilmiş oyuncuları ve tüm eylemleri sırayla gösterir | sıra=0→1→2→3→4→5, kare=72
 ✅ 390px 1× event: gerçek motor zinciri Phaser'a bir kez ulaşır ve duraklatılır | seed=82000, eylem=4, sıra=1
 ✅ event: günlük ve kayıt yalnız gerçek motor olaylarını içerir; zincir kayıt şemasına eklenmez
 ✅ event: Phaser'a gerçek aktör ve bölgeler aynı sırada, yalnız bir kez teslim edilir
@@ -8466,14 +8641,14 @@ Exit: 0
 ✅ silent: gerçek skor korunur, zincir için ses veya kutlama uydurulmaz
 ✅ silent: oyuncu konumlarının temsili olduğu görünür ve ekran taşmaz
 ✅ StrictMode silent: zincir bitmeden sonraki motor adımı ilerlemez | []
-✅ silent: gerçek Phaser kareleri kaydedilmiş oyuncuları ve tüm eylemleri sırayla gösterir | sıra=0→1→2→3→4→5, kare=66
+✅ silent: gerçek Phaser kareleri kaydedilmiş oyuncuları ve tüm eylemleri sırayla gösterir | sıra=0→1→2→3→4→5, kare=61
 ✅ 390px 1× event: gerçek motor zinciri Phaser'a bir kez ulaşır ve duraklatılır | seed=82000, eylem=4, sıra=1
 ✅ event: günlük ve kayıt yalnız gerçek motor olaylarını içerir; zincir kayıt şemasına eklenmez
 ✅ event: Phaser'a gerçek aktör ve bölgeler aynı sırada, yalnız bir kez teslim edilir
 ✅ event: gerçek skor korunur, zincir için ses veya kutlama uydurulmaz
 ✅ event: oyuncu konumlarının temsili olduğu görünür ve ekran taşmaz
 ✅ event: zincir bitmeden sonraki motor adımı ilerlemez | []
-✅ event: gerçek Phaser kareleri kaydedilmiş oyuncuları ve tüm eylemleri sırayla gösterir | sıra=0→1→2→3, kare=45
+✅ event: gerçek Phaser kareleri kaydedilmiş oyuncuları ve tüm eylemleri sırayla gösterir | sıra=0→1→2→3, kare=44
 ✅ 320px 1× silent: gerçek motor zinciri Phaser'a bir kez ulaşır ve duraklatılır | seed=82000, eylem=6, sıra=1
 ✅ silent: günlük ve kayıt yalnız gerçek motor olaylarını içerir; zincir kayıt şemasına eklenmez
 ✅ silent: Phaser'a gerçek aktör ve bölgeler aynı sırada, yalnız bir kez teslim edilir
@@ -8521,19 +8696,19 @@ Exit: 0
 
 POSSESSION-LIVE-BROWSER: 71/71
 ```
-## 177. Production offline possession and checkpoint E2E
+## 188. Production offline possession and checkpoint E2E
 Exit: 0
 
 ```text
 ✅ Üretim sürümünde normal hareket ve gerçek v8 maç kaydı açıktır
-✅ Ağ kapalıyken üretim Phaser sahası gerçek maçın pas/taşıma zincirini alır ve duraklar | adım=1, eylem=1, tür=info
+✅ Ağ kapalıyken üretim Phaser sahası gerçek maçın pas/taşıma zincirini alır ve duraklar | adım=3, eylem=1, tür=info
 ✅ Çevrimdışı gerçek adım mevcut IndexedDB şemasında saklanır
 ✅ Çevrimdışı yenileme aynı hash ve duraklamayı korur; eski pas zinciri tekrarlanmaz
 ✅ Üretim/çevrimdışı pas kontrolünde yakalanmamış tarayıcı hatası yok
 
 POSSESSION-PRODUCTION-BROWSER: 5/5
 ```
-## 178. Recorded highlight playback E2E (phase 1)
+## 189. Recorded highlight playback E2E (phase 1)
 Exit: 0
 
 ```text
@@ -8543,7 +8718,7 @@ Exit: 0
 ✅ Tek olayın kayıtlı rotası ve topu gerçekten oynar
 ✅ Olay vurgusu yalnız kayıtlı rota üzerindeki hareketli topu izler
 ✅ Tek olay duraklatılınca top ve rota aynı karede kalır
-✅ Duraklatma yayın çerçevesini ve top vurgusunu da dondurur | commit={"progress":0.138,"point":"translate(27.418264614031635 74.0871844116996)","ring":"4.0562645073131645","focus":{"time":199.99100000224422,"state":"paused","pending":true,"css":"paused"}}, çerçeve={"before":{"time":216.69100000224438,"state":"paused","pending":false},"after":{"time":216.69100000224438,"state":"paused","pending":false},"css":"paused"}, halka=4.0562645073131645 → 4.0562645073131645
+✅ Duraklatma yayın çerçevesini ve top vurgusunu da dondurur | commit={"progress":0.137,"point":"translate(27.41466875141768 74.09101999848781)","ring":"4.0556939041327364","focus":{"time":200.03800000054463,"state":"paused","pending":true,"css":"paused"}}, çerçeve={"before":{"time":216.7380000005448,"state":"paused","pending":false},"after":{"time":216.7380000005448,"state":"paused","pending":false},"css":"paused"}, halka=4.0556939041327364 → 4.0556939041327364
 ✅ Tek olay yeniden başa sarmadan kaldığı yerden devam eder
 ✅ Son olay duraklatma sonrası kalan süresini kullanır | 577 ms
 ✅ Tek olay bitince ekran açık kalır ve son kare görünür
@@ -8568,7 +8743,7 @@ Exit: 0
 
 AŞAMA 1 KISA TARAYICI: 28/28
 ```
-## 179. Recorded live match presentation E2E (phase 1)
+## 190. Recorded live match presentation E2E (phase 1)
 Exit: 0
 
 ```text
@@ -8598,7 +8773,7 @@ Exit: 0
 
 AŞAMA 1 CANLI TARAYICI: 23/23
 ```
-## 180. Ordered broadcast, checkpoints and fallback E2E (phase 2)
+## 191. Ordered broadcast, checkpoints and fallback E2E (phase 2)
 Exit: 0
 
 ```text
@@ -8661,9 +8836,9 @@ Exit: 0
 ✅ Kurtarış sonrası yenilemede gol kuyruğu ve eski skor korunur | bekleyen=2/2
 ✅ Kalan gerçek gol ve skoru kendi sırasında, tek gol sesiyle sunulur | sahneler=[{"step":15,"sequence":2,"kind":"goal","text":"GOL! Kornerde Serkan Kabadayı skoru değiştirdi. Asist: Reha Okur. Bu golle maçın kilidi açıldı."}], sesler=[{"kind":"goal","sequence":"2"}], hash=6ef26017/6ef26017, adım=15/15, ihlal=[]
 ✅ Yavaş gerçek kurtarış tamamlanmadan aynı adımdaki sonraki olay ve gol gösterilmez | seed=1006, rota=R-D/C-D/R-D/R-M/C-M/R-M/R-A, {"step":15,"pending":2,"sequence":1,"resolved":0,"slowed":true,"lifecycle":[]}
-✅ Kurtarış rotasından sonra gerçek kuyruk kayıt sırasıyla devam eder | {"target":1,"violations":[],"lifecycle":[{"action":"resolve","sequence":1,"time":6253.79999999702,"progress":1,"size":[227.328125,313.34375]},{"action":"resolve","sequence":2,"time":6368.79999999702,"progress":1,"size":[227.328125,313.34375]},{"action":"resolve","sequence":3,"time":6739.5,"progress":1,"size":[227.328125,313.34375]}]}
+✅ Kurtarış rotasından sonra gerçek kuyruk kayıt sırasıyla devam eder | {"target":1,"violations":[],"lifecycle":[{"action":"resolve","sequence":1,"time":6001.5999999996275,"progress":1,"size":[227.328125,313.34375]},{"action":"resolve","sequence":2,"time":6089.700000000186,"progress":1,"size":[227.328125,313.34375]},{"action":"resolve","sequence":3,"time":6344.5,"progress":1,"size":[227.328125,313.34375]}]}
 ✅ 4× gerçek geri pas yavaş sahada bitmeden sonraki motor adımı başlamaz | seed=80000, hedef adım=9, {"step":9,"sequence":1,"resolved":0,"slowed":true,"lifecycle":[]}
-✅ Gerçek rota tamamlanınca yayın beklemeden devam eder; saha yedeğe düşmez | {"target":1,"violations":[],"lifecycle":[{"action":"resolve","sequence":1,"time":3439.300000000745,"progress":1,"size":[210.46875,290.15625]}]}
+✅ Gerçek rota tamamlanınca yayın beklemeden devam eder; saha yedeğe düşmez | {"target":1,"violations":[],"lifecycle":[{"action":"resolve","sequence":1,"time":3624.2000000001863,"progress":1,"size":[210.46875,290.15625]}]}
 ✅ Çözümlenmeyen gol dışı saha işareti sonraki motor adımını bekletir | seed=80000, adım=9/9
 ✅ Duraklatma saha zaman aşımını da durdurur
 ✅ Çözülemeyen gol dışı işaret zaman aşımında yedeğe geçer ve kariyeri kilitlemez
@@ -8698,7 +8873,7 @@ Exit: 0
 
 MAÇ SUNUMU AŞAMA 2 CHROMIUM: 93/93
 ```
-## 181. Genuine current-rules possession, live cues, analysis, quick result and archive E2E (phase 3)
+## 192. Genuine current-rules possession, live cues, analysis, quick result and archive E2E (phase 3)
 Exit: 0
 
 ```text
@@ -8743,7 +8918,7 @@ Exit: 0
 
 AŞAMA 3 TARAYICI: 38/38
 ```
-## 182. PWA offline shell + cached bundles E2E (v0.9.12)
+## 193. PWA offline shell + cached bundles E2E (v0.9.12)
 Exit: 0
 
 ```text

@@ -23,10 +23,10 @@ export default defineConfig({
   },
   build: {
     target: "es2020",
-    chunkSizeWarningLimit: 1400,
+    // Büyük chunk uyarısı bütçe betiğiyle (tools/qa-bundle-budget.mjs) ölçülür; Phaser chunk'ı canlı maçta yüklenir.
+    chunkSizeWarningLimit: 1600,
     rollupOptions: {
       output: {
-        manualChunks: { phaser: ["phaser"] },
       },
     },
   },

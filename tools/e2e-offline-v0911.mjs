@@ -1,6 +1,10 @@
 // HM26 v0.9.12 — PWA shell and hashed assets remain usable after going offline.
 import { chromium } from 'playwright';
-const browser = await chromium.launch();
+// Ortam Chromium'u HM26_CHROMIUM ile verilebilir (diğer üretim testleriyle aynı desen).
+const executablePath = process.env.HM26_CHROMIUM;
+const browser = await chromium.launch(executablePath
+  ? { executablePath, headless: true, args: ['--no-sandbox', '--single-process', '--no-zygote', '--disable-dev-shm-usage'] }
+  : {});
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'tr' });
 const page = await context.newPage();
 let failures = 0;
@@ -48,7 +52,7 @@ try {
     const cache = await caches.open(names.find((n) => n.startsWith('hm26-')) || names[0]);
     const root = await cache.match('/');
     const appJs = await cache.keys().then((keys) => keys.some((r) => new URL(r.url).pathname.startsWith('/assets/index-') && /\.js$/.test(r.url)));
-    const phaser = await cache.keys().then((keys) => keys.some((r) => new URL(r.url).pathname.startsWith('/assets/phaser-') && /\.js$/.test(r.url)));
+    const phaser = await cache.keys().then((keys) => keys.some((r) => new URL(r.url).pathname.match(/^\/assets\/(phaser|PhaserPitch)-/) && /\.js$/.test(r.url)));
     return { cacheCount: names.length, missing: [!root && 'app shell /', !appJs && 'hashed app JS', !phaser && 'lazy Phaser JS'].filter(Boolean) };
   });
   check('O4 Offline cache contains app shell + app/Phaser bundles', missingAssets.missing.length === 0, JSON.stringify(missingAssets));

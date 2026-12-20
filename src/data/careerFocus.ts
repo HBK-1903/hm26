@@ -1,9 +1,9 @@
 // HM26 — İlk maç rehberi (P1.1) ve kariyer odak kartları (P2.1).
 // Saf görünüm modeli: yalnız mevcut kariyer durumundan türetilir; motor veya kayıt şeması değişmez.
-import type { Career } from '../types';
+import type { Career, TacticPlan } from '../types';
 
 export type FirstMatchStepId = 'squad' | 'tactics' | 'training';
-export interface FirstMatchStep { id: FirstMatchStepId; label: string; hint: string; done: boolean }
+export interface FirstMatchStep { id: FirstMatchStepId; label: string; hint: string; done: boolean; /** Tamamlanınca gerçek veriden kısa özet (yoksa ipucu gösterilir). */ summary?: string }
 export interface FirstMatchPlan { visible: boolean; steps: FirstMatchStep[]; doneCount: number }
 
 /**
@@ -11,15 +11,29 @@ export interface FirstMatchPlan { visible: boolean; steps: FirstMatchStep[]; don
  * kadro ve taktik ekranı açılınca işaretlenir, antrenman odağı kaydedilince tamamlanır.
  * Rehber kapatılınca veya ilk lig maçı oynanınca görünmez.
  */
-export function firstMatchPlan(input: { career: Career; leagueMatchesPlayed: number }): FirstMatchPlan {
+export function firstMatchPlan(input: { career: Career; leagueMatchesPlayed: number; squad?: { total: number; unavailable: number }; planLabel?: string | null }): FirstMatchPlan {
   const ob = input.career.onboarding ?? {};
   const visible = !input.career.jobSearch && !ob.dismissed && input.leagueMatchesPlayed === 0;
+  // Özetler yalnız tamamlanan adımda ve gerçek veriyle gösterilir; veri yoksa ipucu kalır.
+  const squadSummary = input.squad && input.squad.total > 0
+    ? `${input.squad.total - input.squad.unavailable}/${input.squad.total} oyuncu uygun${input.squad.unavailable > 0 ? `, ${input.squad.unavailable} sakat veya cezalı` : ''}.`
+    : undefined;
   const steps: FirstMatchStep[] = [
-    { id: 'squad', label: 'Kadroyu incele', hint: 'Form, sakatlık ve maaş yükünü gözden geçir.', done: !!ob.squadReviewed },
-    { id: 'tactics', label: 'Taktik planını gözden geçir', hint: 'Diziliş ve planı tahtada kontrol et; değiştirmek zorunda değilsin.', done: !!ob.tacticsReviewed },
-    { id: 'training', label: 'Antrenman odağını seç', hint: 'Haftalık gelişim odağını belirle.', done: !!input.career.trainingFocus },
+    { id: 'squad', label: 'Kadroyu incele', hint: 'Form, sakatlık ve maaş yükünü gözden geçir.', done: !!ob.squadReviewed, summary: ob.squadReviewed ? squadSummary : undefined },
+    { id: 'tactics', label: 'Taktik planını gözden geçir', hint: 'Diziliş ve planı tahtada kontrol et; değiştirmek zorunda değilsin.', done: !!ob.tacticsReviewed, summary: ob.tacticsReviewed && input.planLabel ? `Plan: ${input.planLabel}. Değiştirmek istersen tahtadan yapabilirsin.` : undefined },
+    { id: 'training', label: 'Antrenman odağını seç', hint: 'Haftalık gelişim odağını belirle.', done: !!input.career.trainingFocus, summary: input.career.trainingFocus ? `Odak: ${input.career.trainingFocus}. Bunu istediğin zaman değiştirebilirsin.` : undefined },
   ];
   return { visible, steps, doneCount: steps.filter((step) => step.done).length };
+}
+
+/**
+ * İlk lig maçı öncesi geri alınabilir son taktik değişikliği. Yalnız kaydedildiği oyun gününde ve
+ * henüz lig maçı oynanmamışken geçerlidir; gün ilerleyince veya maç oynanınca null döner.
+ */
+export function firstPlanTacticUndo(input: { career: Career; leagueMatchesPlayed: number }): { idx: number; prev: TacticPlan; day: number } | null {
+  const undo = input.career.onboarding?.tacticUndo;
+  if (!undo || input.career.jobSearch || input.leagueMatchesPlayed > 0) return null;
+  return undo.day === input.career.day ? undo : null;
 }
 
 export interface FocusCard { id: 'week' | 'month' | 'season'; title: string; body: string; tone: 'info' | 'warn' | 'ok' }

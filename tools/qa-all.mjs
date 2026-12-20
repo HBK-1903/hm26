@@ -3,7 +3,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, writeFileSync } from 'node:fs';
 import { qaChildStatus, qaFailureAnnotation } from './qa-child-status.mjs';
-import { checkQaPreviewBuild, startQaPreview, stopQaPreview } from './qa-preview.mjs';
+import { checkQaPreviewBuild, readQaPreviewLogTail, startQaPreview, stopQaPreview } from './qa-preview.mjs';
 
 const root = process.cwd();
 const reportPath = `${root}/QA-AUTOMATION-LATEST.md`;
@@ -24,7 +24,9 @@ function run(name, command, args, timeout = 300_000, extraEnv = {}) {
   // A signal-terminated or timed-out child has no exit status; it must never
   // be reported as a successful QA stage.
   const { code, error } = qaChildStatus(res);
-  rows.push({ name, code, stdout, stderr, error });
+  // Önizleme sunucusu çalışıyorsa ve aşama başarısızsa, sunucunun son log satırları da rapora girer.
+  const previewTail = code !== 0 && previewProcess ? readQaPreviewLogTail(root) : '';
+  rows.push({ name, code, stdout, stderr: previewTail ? `${stderr}\n--- önizleme sunucusu logu (son satırlar) ---\n${previewTail}`.trim() : stderr, error });
   console.log(`[${code === 0 ? 'PASS' : 'FAIL'}] ${name} (exit ${code})`);
   return code === 0;
 }
@@ -51,6 +53,7 @@ try {
   run('QA runner exit, signal and timeout handling', process.execPath, ['tools/qa-child-status.test.mjs'], 60_000);
   run('Browser save readiness handles delay and stale data', process.execPath, ['tools/qa-browser-save.test.mjs'], 60_000);
   const buildReady = run('Production build + TypeScript + offline manifest', 'npm', ['run', 'build'], 300_000);
+  if (buildReady) run('Bundle budget: cold-start JS/CSS, entry, lazy Phaser and Wizard split', 'npm', ['run', 'qa:bundle-budget'], 60_000);
   run('QA preview server startup and cleanup', process.execPath, ['tools/qa-preview.test.mjs'], 60_000);
   run('PWA headers, manifest, icons and update lifecycle', 'npm', ['run', 'qa:pwa'], 120_000);
   run('Content-derived service-worker build identity', 'npm', ['run', 'qa:sw-manifest'], 60_000);
@@ -77,6 +80,9 @@ try {
   run('Project-local security skill installation checks (not an audit)', 'npm', ['run', 'qa:security-skill'], 60_000);
   run('Security skill finding and coverage validator unit tests (not an audit)', 'npm', ['run', 'qa:security-skill:validators'], 60_000);
   run('Agency development role installation checks (not independent agents)', 'npm', ['run', 'qa:agency-roles'], 60_000);
+  run('Backup reminder rules: threshold, season change and shown-once marker', 'npm', ['run', 'qa:backup-reminder'], 60_000);
+  run('First match plan summary from real squad and plan data', 'npm', ['run', 'qa:first-plan-summary'], 60_000);
+  run('First match plan tactic undo rules (day, league match, job search)', 'npm', ['run', 'qa:tactic-undo'], 60_000);
 
   const core = [
     ['Core integrity / serialization QA (11 tests)', ['tsx', 'tools/qa.ts']],
@@ -205,6 +211,15 @@ try {
   else {
     const ui = [
       ['Delayed career save readiness E2E', 'tools/e2e-career-save-readiness.mjs'],
+      ['Cold start keeps Phaser out of the splash and screen navigation E2E', 'tools/e2e-cold-start.mjs'],
+      ['Cold start on mid-range emulation (CPU 4x, 12 Mbps; informational timings) E2E', 'tools/e2e-cold-start.mjs', { HM26_PROFILE: 'midrange' }],
+      ['Offline first-open shell and hashed bundles E2E', 'tools/e2e-offline-v0911.mjs'],
+      ['Quick result to read-only match report E2E', 'tools/e2e-quick-report.mjs'],
+      ['First career plan summary from real squad and tactics review E2E', 'tools/e2e-first-plan-summary.mjs'],
+      ['First career plan tactic undo from Merkez E2E', 'tools/e2e-tactic-undo.mjs'],
+      ['Backup reminder card and export-cleared marker E2E', 'tools/e2e-backup-reminder.mjs'],
+      ['Critical inbox card E2E', 'tools/e2e-critical-inbox.mjs'],
+      ['Wage ceiling card E2E', 'tools/e2e-wage-ceiling-card.mjs'],
       ['New career advanced world settings and save E2E', 'tools/e2e-career-world.mjs'],
       ['Embedded asset rendering E2E', 'tools/e2e-assets.mjs'],
       ['Icon system E2E', 'tools/e2e-icons.mjs'],

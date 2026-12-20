@@ -318,7 +318,8 @@ export interface Career {
   /** Dalga 1 (v0.5): haftalık antrenman odağı */
   trainingFocus?: { area: 'Teknik' | 'Hücum' | 'Defans' | 'Fizik' | 'Zekâ'; intensity: 'hafif' | 'normal' | 'yogun'; sinceDay: number };
   /** İlk maç rehberi durumu (isteğe bağlı; eski kayıtlarda yok). Yalnız gösterim/ilerleme için kullanılır. */
-  onboarding?: { squadReviewed?: boolean; tacticsReviewed?: boolean; dismissed?: boolean };
+  /** İlk Maç Planı rehberi. tacticUndo: ilk lig maçı öncesi son taktik değişikliğinin önceki hali (yalnız o oyun gününde geri alınabilir). */
+  onboarding?: { squadReviewed?: boolean; tacticsReviewed?: boolean; dismissed?: boolean; tacticUndo?: { idx: number; prev: TacticPlan; day: number } };
   /** P2.2: yalnız bir sonraki maça ait rakip önerisi kararı; eski kayıtlarda yok */
   matchSuggestion?: MatchSuggestionDecision;
   /** Dalga 1 (v0.5): aktif ültimatom — 3 resmi maçta en az `need` puan */

@@ -1,6 +1,6 @@
 // HM26 — UI/UX §5.12 Maç Hazırlığı kontrol listesi
 import React, { useEffect, useRef, useState } from 'react';
-import { type DemoFixture, Screen } from '../types';
+import { type DemoFixture, type MatchSuggestionDecision, type TacticPlan, Screen } from '../types';
 import { MatchSession } from '../engine/session';
 import { restoreLiveCheckpoint, validLiveCheckpoint, type LiveMatchCheckpoint } from '../engine/liveCheckpoint';
 import { useGame, dayToDate } from '../store/game';
@@ -12,6 +12,7 @@ import { Crest } from '../components/assets/Crest';
 import { GameIcon } from '../components/icons';
 import { clubById, clubByIdSafe } from '../data/clubs';
 import { GAME_PLANS } from '../data/meta';
+import { GAME_PLAN_LABELS } from '../data/tacticLabels';
 import { DemoMatchResult } from '../store/game';
 import { LiveMatch } from './LiveMatch';
 import { MatchHighlights } from '../components/match/MatchHighlights';
@@ -26,7 +27,8 @@ import { headToHead } from '../engine/teamInsights';
 import { goalMinuteProfile } from '../engine/matchEvents';
 import { COMP_LABEL } from '../data/newsroom';
 import { opponentScout } from '../engine/scout';
-import { buildMatchSuggestion, wingIndex, suggestionDecision, sameFixtureKey } from '../engine/matchSuggestion';
+import { buildMatchSuggestion, wingIndex, suggestionDecision, sameFixtureKey, applyMatchSuggestion } from '../engine/matchSuggestion';
+import { MatchReport } from './MatchReport';
 import { rotationAdvice } from '../engine/squadInsights';
 import { autoLineup } from '../engine/profiles';
 import { boardToEngine } from '../engine/lineupOrder';
@@ -46,13 +48,16 @@ export const MatchPrep: React.FC<{ go: (s: Screen) => void; onEndDay?: () => voi
   const [resumeBusy, setResumeBusy] = useState(false);
   const [activeTacticIdx, setActiveTacticIdx] = useState(0);   // P2 (SPEC Böl.I/7): 5 plan slotu seçilebilir
   const [quick, setQuick] = useState<DemoMatchResult | null>(null);
+  // Hızlı sonucun kendi karar bağlamı: sonuç işlendikten sonra Merkez'deki plan/öneri değişebilir, bu yüzden oynamadan önce alınır.
+  const [quickSnapshot, setQuickSnapshot] = useState<{ fixture: DemoFixture; plan: TacticPlan | null; suggestion: MatchSuggestionDecision | null } | null>(null);
+  const [quickReport, setQuickReport] = useState(false);
   const [quickHighlights, setQuickHighlights] = useState(false);
   const [quickAwardOpen, setQuickAwardOpen] = useState(false);
   const [arrivalOpen, setArrivalOpen] = useState(false);
   const [broadcastOpen, setBroadcastOpen] = useState(false);
   const [broadcastAction, setBroadcastAction] = useState<ActionOrigin | null>(null);
   const [tacticsDesk, setTacticsDesk] = useState<'lineup' | 'setpieces' | null>(null);
-  const closeQuick = () => { setQuick(null); setQuickHighlights(false); setQuickAwardOpen(false); go('hub'); };
+  const closeQuick = () => { setQuick(null); setQuickSnapshot(null); setQuickReport(false); setQuickHighlights(false); setQuickAwardOpen(false); go('hub'); };
   const quickRef = useFocusTrap<HTMLDivElement>(!!quick, { lockBody: true, onEscape: closeQuick });
   // "Kaydet ve Günü Bitir": maç commit edilip LiveMatch kapandıktan SONRA gün ilerletilir.
   // Aynı event içinde çağırsak advanceDay fikstürü oynanmamış görüp engel dönerdi;
@@ -79,6 +84,8 @@ export const MatchPrep: React.FC<{ go: (s: Screen) => void; onEndDay?: () => voi
   if (endDayPending && !started) return <div className="matchday-page flex items-center justify-center p-4 text-secondary text-sm" role="status" data-testid="matchday-finalizing">Sonuç kaydedildi, gün ilerletiliyor…</div>;
   // A quick result stays accessible even if it was the final fixture and nextFixture is now null.
   if (quick) {
+    // Salt okunur rapor: sonuç zaten sezona işlendi; burada yeniden kaydedilmez, yalnızca karar-kanıt-sonuç gösterilir.
+    if (quickReport && quickSnapshot) return <MatchReport result={quick} fixture={quickSnapshot.fixture} plan={quickSnapshot.plan} suggestion={quickSnapshot.suggestion} committed onDone={() => setQuickReport(false)} onBackToMatch={() => setQuickReport(false)} />;
     const quickHome = clubById(quick.homeId);
     const quickAway = clubById(quick.awayId);
     const award = selectMatchAward(quick, g.clubOfPlayer, g.playerOf);
@@ -98,8 +105,10 @@ export const MatchPrep: React.FC<{ go: (s: Screen) => void; onEndDay?: () => voi
           <div className="matchday-quick__body">
             <p className="matchday-quick__committed">✓ Sonuç sezona ve tabloya işlendi <span>·</span> xG {quick.xgHome.toFixed(2)} – {quick.xgAway.toFixed(2)}</p>
             <p className="text-secondary text-sm leading-relaxed">{quick.insights[0]}</p>
+            {quickSnapshot?.plan && <p className="text-secondary text-[12.5px] leading-relaxed" data-testid="quick-lesson">Ne öğrendim: {GAME_PLAN_LABELS[quickSnapshot.plan.plan]} · {quickSnapshot.plan.formation} planıyla {quick.hg}–{quick.ag} (xG {quick.xgHome.toFixed(2)}–{quick.xgAway.toFixed(2)}). Bu tek maçta birlikte görülen bir veri; planın sonucu nedenlediğini göstermez.</p>}
             {award && !quickAwardOpen && <Btn variant="secondary" testId="quick-open-award" className="w-full" onClick={() => setQuickAwardOpen(true)}>Maçın Adamı Törenini İzle</Btn>}
             {award && quickAwardOpen && <div className="text-left"><MatchAwardCeremony award={award} reducedMotion={g.career.settings.reduceMotion} onClose={() => setQuickAwardOpen(false)} /></div>}
+            {quickSnapshot && <Btn variant="secondary" testId="quick-open-report" className="w-full" onClick={() => setQuickReport(true)}>Maç raporu ve karar değerlendirmesi</Btn>}
             {!quickHighlights && <Btn variant="secondary" testId="quick-open-highlights" className="w-full" onClick={() => setQuickHighlights(true)}>Öne Çıkan Anları İzle</Btn>}
             {quickHighlights && <div className="text-left"><MatchHighlights home={quickHome} away={quickAway} homeGoals={quick.hg} awayGoals={quick.ag} events={quick.events ?? []} reduceMotion={g.career.settings.reduceMotion} /></div>}
             <Btn variant="amber" className="w-full" onClick={closeQuick}>Ana Merkez'e Dön</Btn>
@@ -562,8 +571,12 @@ export const MatchPrep: React.FC<{ go: (s: Screen) => void; onEndDay?: () => voi
           <div className="matchday-prep__footer-actions">
             <Btn variant="secondary" className="matchday-prep__quick" disabled={!isMatchday} onClick={() => {
               if (!isMatchday) return;
+              const base = g.tactics[activeTacticIdx] ?? g.tactics[0] ?? null;
+              const snapshot = { fixture: { ...next }, plan: base ? applyMatchSuggestion(base, g.career.matchSuggestion, next) : null, suggestion: g.career.matchSuggestion && sameFixtureKey(g.career.matchSuggestion, next) ? g.career.matchSuggestion : null };
               const result = g.playLeagueMatch({ ...next }, undefined, activeTacticIdx);
               g.applyRiskOutcome(Object.entries(result.playerRows ?? {}).filter(([, row]) => row.min > 0).map(([id]) => id));
+              setQuickSnapshot(snapshot);
+              setQuickReport(false);
               setQuick(result);
             }}>Simüle Et (hızlı sonuç)</Btn>
             <Btn variant="amber" className="matchday-prep__start" disabled={!isMatchday} onClick={startFresh}>
