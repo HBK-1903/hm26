@@ -2079,3 +2079,10 @@ Kullanıcı seçimi: bulut yedekleme yapılmadı; yalnızca mevcut dosya dışa/
 - Hedefli E2E: `e2e-live-resume` 74/74; `e2e-live-v0911` 24/24; `e2e-phase1-live` 23/23; `e2e-substitution-continuity` 51/51; `e2e-quick-sub-band` 12/12; `e2e-pause-restore` 5/5; `e2e-matchday-iphone` 138/138; `e2e-live-moments` 72/72; `e2e-injury-decision` 12/12; `e2e-phase2-broadcast` 93/93; `e2e-possession-live` 71/71; `e2e-offline-live` 28/28; `e2e-ai-manager` 31/31; `e2e-broadcast-scenes` 48/48.
 - Yedekler (repo dışı): `/tmp/LiveMatch.before-controls.tsx`, `/tmp/LiveMatchParts.before-controls.tsx`.
 - Bilinen sınırlar: Commit/push yapılmadı. Tam QA (`qa:all`) çalıştırılmadı. Gerçek iOS cihazı test edilmedi. <%55 kondisyon senaryosu test verisiyle doğrulandı; doğal oyun akışında gözlemlenmedi.
+
+### Tur 105 — CI kapısı L5: bilinçli SVG simgeler (kullanıcı onayı: "Bilinçli SVG listesine ekle")
+
+- CI (`Build and QA` #34, `npm run qa:all`) L5 sembol PNG envanterinde başarısız oldu: bu dalda eklenen 17 satır içi SVG simgesinin (press, cool, speak, crowd, swap, alert, pause, play, back, external, heat, scene, timer, up, down, cardY, cardR) PNG karşılığı yoktu ve kapı yalnızca 6 bilinen boşluğa izin veriyordu.
+- Değişiklik: `tools/qa9-logopack.ts` içindeki `KNOWN_GAP` listesine bu 17 simge eklendi, gerekçe yorumuyla. Kapı kriteri başka hiçbir şekilde gevşetilmedi; bilinmeyen yeni eksikler hâlâ hata verir.
+- Yerel kontrol: `npx tsx tools/qa9-logopack.ts` → çıkış 0, ❌ yok, L5 ✅.
+- Kullanıcı kararı: bu kapı değişikliği onaylı ("Bilinçli SVG listesine ekle").
