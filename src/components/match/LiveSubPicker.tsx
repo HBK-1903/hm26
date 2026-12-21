@@ -1,5 +1,5 @@
 // HM26 — Canlı maç alt değişiklik seçici (LiveMatch.tsx'ten taşındı; davranış değişmedi).
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { Player } from '../../types';
 import type { MatchStats } from '../../engine/engine';
 import type { SubstitutionDecision } from '../../engine/substitutionAi';
@@ -15,7 +15,9 @@ export const SubPickerFlow: React.FC<{
   pending: readonly { outId: string; inId: string }[]; riskIds: ReadonlySet<string>; ruleset?: MatchRuleset;
   canSubstitute: boolean; unavailableNotice?: string; suggestionsEnabled: boolean; suggestion: SubstitutionDecision | null; playerRows: MatchStats['playerRows'];
   onConfirm: (outId: string, inId: string) => string | null; onCancel: () => void;
-}> = ({ slots, bench, subsLeft, windowsLeft, pending, riskIds, ruleset, canSubstitute, unavailableNotice, suggestionsEnabled, suggestion, playerRows, onConfirm, onCancel }) => {
+  /** Hızlı değişiklik bandından açıldığında öneri çifti önceden seçili gelir; onay yine ayrı bir dokunuş ister. */
+  preselectSuggestion?: boolean;
+}> = ({ slots, bench, subsLeft, windowsLeft, pending, riskIds, ruleset, canSubstitute, unavailableNotice, suggestionsEnabled, suggestion, playerRows, onConfirm, onCancel, preselectSuggestion = false }) => {
   const [outId, setOutId] = useState<string | null>(null);
   const [inId, setInId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -32,9 +34,33 @@ export const SubPickerFlow: React.FC<{
   const selectedOutgoing = slots.find((slot) => slot.player.id === outId);
   const applySuggestion = () => { if (recOut && recIn) { setOutId(recOut.player.id); setInId(recIn.id); setError(null); } };
   const validSelection = !!outId && !!inId && !reservedOut.has(outId) && !reservedIn.has(inId);
+  // Yalnız açılışta bir kez: bant tıklamasında öneri seçili gelir. Kullanıcı sonradan seçimi değiştirebilir.
+  useEffect(() => {
+    if (preselectSuggestion && suggestionsEnabled && canSubstitute && recOut && recIn) { setOutId(recOut.player.id); setInId(recIn.id); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Kondisyon çubuğu: renk yalnız tonla değil, yüzde metniyle de okunur.
+  const fitnessBar = (value: number) => (
+    <span className="block h-1 rounded-full bg-elevated overflow-hidden mt-1" aria-hidden="true">
+      <span className={`block h-full rounded-full ${value < 55 ? 'bg-danger' : value < 70 ? 'bg-warn' : 'bg-ok'}`} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
+    </span>
+  );
+  // Uyum etiketi: önerideki mantıkla aynı (Doğal / Yakın / Uyumsuz); yalnız bir çıkan oyuncu seçiliyken anlamlıdır.
+  const fitLabelFor = (player: Player): 'Doğal' | 'Yakın' | 'Uyumsuz' | null => {
+    if (!selectedOutgoing) return null;
+    if (player.group === selectedOutgoing.slotGroup) return 'Doğal';
+    return Array.isArray(player.secondary) && player.secondary.includes(selectedOutgoing.slotGroup as Player['group']) ? 'Yakın' : 'Uyumsuz';
+  };
   return (
     <div className="m26-in">
       <div className="text-[11px] text-muted" data-testid="sub-availability">Kullanılabilir değişiklik hakkı: <b className="text-primary">{subsLeft}</b> · Uygulanmayı bekleyen: <b className="text-primary">{pending.length}</b> · Kalan durak: <b className="text-primary">{windowsLeft}</b>{windowsLeft === 0 && canSubstitute ? ' · Bu anda değişiklik yapılabilir.' : ''}</div>
+      {hasMatchFlowV8(ruleset) && (
+        <div className="mt-2 grid grid-cols-2 gap-2" aria-hidden="true" data-testid="sub-ifab-meters">
+          <div><div className="text-[9.5px] font-bold text-muted uppercase tracking-wider">Hak · {subsLeft}/5</div><div className="mt-1 flex gap-1">{[0, 1, 2, 3, 4].map((i) => <span key={i} className={`h-2 flex-1 rounded-full ${i < subsLeft ? 'bg-amber' : 'bg-elevated'}`} />)}</div></div>
+          <div><div className="text-[9.5px] font-bold text-muted uppercase tracking-wider">Durak · {windowsLeft}/3</div><div className="mt-1 flex gap-1">{[0, 1, 2].map((i) => <span key={i} className={`h-2 flex-1 rounded-full ${i < windowsLeft ? 'bg-info' : 'bg-elevated'}`} />)}</div></div>
+        </div>
+      )}
+      <p className="mt-1 text-[10px] text-muted">Aynı durakta birden fazla değişiklik tek durak sayılır.</p>
       {unavailableNotice && <p role="status" className="mt-2 rounded-lg border border-warn/40 bg-warn/10 p-2 text-[11px] text-primary">{unavailableNotice}</p>}
       {pending.length > 0 && <div role="status" className="mt-2 rounded-lg border border-info/40 bg-info/10 p-2 text-[11px] text-primary">
         <b>Sıradaki değişiklikler</b> · Henüz sahaya uygulanmadı; aynı durakta işlenecek.
@@ -62,6 +88,7 @@ export const SubPickerFlow: React.FC<{
               className={`text-left rounded-lg px-2.5 py-2 min-h-[56px] text-[11px] border disabled:opacity-50 ${outId === s.player.id ? 'bg-amber/15 border-amber text-primary font-bold' : 'bg-surface border-line text-primary'}`}>
               <span className="block font-bold">#{shirtNumber} · {s.player.name}</span>
               <span className="block text-muted text-[9.5px]">{positionDetails} · Maç notu {rating(s).toFixed(1)} / 10 · Kondisyon %{Math.round(s.liveFitness)} {s.injured ? '· Sakat' : ''} {s.yellows ? '· Sarı kart' : ''} {reserved ? '· Sırada' : ''}</span>
+              {fitnessBar(s.liveFitness)}
             </button>;
           })}
         </div>
@@ -77,11 +104,13 @@ export const SubPickerFlow: React.FC<{
             const positionDetails = selectedOutgoing
               ? matchPositionDetails(p, selectedOutgoing.slotGroup)
               : `Doğal mevki: ${positionLabel(p.group)}`;
+            const fit = fitLabelFor(p);
             return <button type="button" key={p.id} data-sub-in-id={p.id} aria-pressed={inId === p.id} disabled={reserved}
-              aria-label={`${p.kitNumber ? `Forma numarası ${p.kitNumber}, ` : ''}${p.name}, ${positionDetails}, genel puan ${p.ratings.gen}, oyuna giriş kondisyonu yüzde ${Math.round(entryFitness)}${approvedInjury ? ', sakatlık riski, iğne onaylı' : ''}${riskLimit ? ', giriş kondisyonu en fazla yüzde 50' : ''}${reserved ? ', değişikliği sırada' : ''}`} onClick={() => { setInId(p.id); setError(null); }}
+              aria-label={`${p.kitNumber ? `Forma numarası ${p.kitNumber}, ` : ''}${p.name}, ${positionDetails}, genel puan ${p.ratings.gen}, oyuna giriş kondisyonu yüzde ${Math.round(entryFitness)}${approvedInjury ? ', sakatlık riski, iğne onaylı' : ''}${riskLimit ? ', giriş kondisyonu en fazla yüzde 50' : ''}${fit ? `, mevki uyumu ${fit}` : ''}${reserved ? ', değişikliği sırada' : ''}`} onClick={() => { setInId(p.id); setError(null); }}
               className={`text-left rounded-lg px-2.5 py-2 min-h-[56px] text-[11px] border disabled:opacity-50 ${inId === p.id ? 'bg-info/15 border-info text-primary font-bold' : 'bg-surface border-line text-primary'}`}>
               <span className="block font-bold">{p.kitNumber ? `#${p.kitNumber} · ` : ''}{p.name}</span>
-              <span className="block text-muted text-[9.5px]">{positionDetails} · GEN {p.ratings.gen} · Kondisyon %{Math.round(entryFitness)} {approvedInjury ? '· İğne onaylı' : ''} {reserved ? '· Sırada' : ''}</span>
+              <span className="block text-muted text-[9.5px]">{positionDetails} · GEN {p.ratings.gen} · Kondisyon %{Math.round(entryFitness)} {approvedInjury ? '· İğne onaylı' : ''} {reserved ? '· Sırada' : ''}{fit ? ` · Uyum: ${fit}` : ''}</span>
+              {fitnessBar(entryFitness)}
             </button>;
           })}
         </div>

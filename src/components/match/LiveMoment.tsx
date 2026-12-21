@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useId, useMemo } from 'react';
 import type { Club } from '../../types';
 import type { MatchMoment } from '../../engine/liveMoments';
 import { avatarParts, extendPalettes, playerFaceFromSeed, playerFaceSeed } from '../assets/kit';
@@ -72,6 +72,8 @@ export const LiveMoment: React.FC<{
   onSkip: (keyboard: boolean) => void;
   onFocusChange: (focused: boolean) => void;
 }> = ({ moment, sceneKey, home, away, paused, reducedMotion, embedded = false, onSkip, onFocusChange }) => {
+  // Gradyan kimlikleri örnek başına benzersiz; iki sahne aynı anda açıksa referanslar karışmaz.
+  const gid = useId().replace(/:/g, '');
   const colors = pitchTeamColors(home, away);
   const side = moment.side;
   const club = side === 'home' ? home : side === 'away' ? away : null;
@@ -93,7 +95,13 @@ export const LiveMoment: React.FC<{
     role="region" aria-label={`${heading} canlandırması${moment.kind === 'fulltime' ? `, ${resultLabel}` : `, ${moment.minute}. dakika`}`}
     onFocusCapture={() => onFocusChange(true)} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) onFocusChange(false); }}>
     <svg key={sceneKey} viewBox="0 0 360 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
-      <rect width="360" height="200" fill="#9fbeb1" />
+      <defs>
+        <linearGradient id={`${gid}-sky`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#c9e0d3" /><stop offset="1" stopColor="#86a99a" /></linearGradient>
+        <linearGradient id={`${gid}-beam`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff4cf" stopOpacity=".5" /><stop offset="1" stopColor="#fff4cf" stopOpacity="0" /></linearGradient>
+      </defs>
+      <rect width="360" height="200" fill={`url(#${gid}-sky)`} />
+      <path d="M-8 0h64L118 112H14Z" fill={`url(#${gid}-beam)`} />
+      <path d="M368 0h-64L242 112h104Z" fill={`url(#${gid}-beam)`} />
       <path d="M0 29Q180-3 360 29v70H0Z" fill="#557f6f" />
       <path d="M0 36Q180 7 360 36M0 55Q180 28 360 55M0 76Q180 56 360 76" fill="none" stroke="#bbd0bc" strokeWidth="4" opacity=".65" />
       <Crowd color={club?.color1 ?? home.color1} trim={club?.color2 ?? home.color2} />
@@ -103,7 +111,7 @@ export const LiveMoment: React.FC<{
       <path d="M0 165H360" stroke="#e9efdf" strokeWidth="2" opacity=".8" />
       {(moment.kind === 'save' || moment.kind === 'penalty') && <g opacity=".65"><path d="M62 100V61h236v39M62 74h236M62 87h236M98 61v39M134 61v39M170 61v39M206 61v39M242 61v39M278 61v39" fill="none" stroke="#eef2df" strokeWidth="1.5" />
         {moment.kind === 'save' && <><circle cx="252" cy="102" r="11" fill="#faf8e9" stroke="#325247" strokeWidth="2" /><path d="M249 96l6 1 2 5-4 4-6-2Z" fill="#536e60" /></>}</g>}
-      {moment.kind === 'sub' && <g><path d="M39 112h282" stroke="#e8efdd" strokeWidth="3" /><rect x="151" y="95" width="58" height="32" rx="4" fill="#1c352f" stroke="#d2dbcb" strokeWidth="2" /><text x="167" y="117" fill="#f59683" fontSize="22" fontWeight="800">↓</text><text x="184" y="117" fill="#a6e5a3" fontSize="22" fontWeight="800">↑</text></g>}
+      {moment.kind === 'sub' && <g><path d="M39 112h282" stroke="#e8efdd" strokeWidth="3" /><rect x="151" y="95" width="58" height="32" rx="4" fill="#1c352f" stroke="#d2dbcb" strokeWidth="2" /><path data-testid="moment-sub-out" d="M168 101v18M162 113l6 6 6-6" fill="none" stroke="#f59683" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /><path data-testid="moment-sub-in" d="M190 119v-18M184 107l6-6 6 6" fill="none" stroke="#a6e5a3" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></g>}
       {moment.kind === 'goal' && <MomentPlayer actor={moment.actor} x={180} kit={kit} pose="goal" label="Golü atan" />}
       {moment.kind === 'save' && <MomentPlayer actor={moment.actor} x={180} kit={kit} pose="save" label="Kurtaran" />}
       {moment.kind === 'sub' && <><MomentPlayer actor={moment.outgoing} x={105} kit={kit} pose="sub" label="Çıkan" /><MomentPlayer actor={moment.incoming} x={255} kit={kit} pose="sub" label="Giren" /></>}
@@ -146,7 +154,7 @@ export const LiveMoment: React.FC<{
           && <MomentPlayer actor={setPiece.shooter} x={253} kit={kit} pose={setPiece.outcome === 'goal' ? 'goal' : 'sub'} label="Vuruşu yapan" />}
       </g>}
     </svg>
-    <button type="button" className="live-moment__skip" data-testid="moment-skip" aria-label="Bu sahneyi atla" onClick={(event) => onSkip(event.detail === 0)}>×</button>
+    <button type="button" className="live-moment__skip" data-testid="moment-skip" aria-label="Bu sahneyi atla" onClick={(event) => onSkip(event.detail === 0)}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" /></svg></button>
     <div className="live-moment__caption">
       <div><b>{heading}</b><span>{moment.kind === 'fulltime' ? resultLabel : `${moment.minute}′ · ${club?.short ?? 'TAKIM BİLİNMİYOR'}`}</span></div>
       {moment.kind === 'sub' ? <p><span>ÇIKAN · {moment.outgoing?.name ?? 'Oyuncu bilgisi yok'}</span><span>GİREN · {moment.incoming?.name ?? 'Oyuncu bilgisi yok'}</span></p>

@@ -98,7 +98,12 @@ const pack = JSON.parse(readFileSync(path.join(ROOT, 'assets-inbox/spec/kulup-lo
   const brand = ['HM26_Lacivert.webp', 'HM26_Seffaf.webp', 'icon.webp', 'icon-monochrome.webp', 'icon-transparent.webp'];
   const brandBad = brand.filter((f) => !existsSync(path.join(ROOT, `public/assets/brand/${f}`)));
   // Eksik çekirdek 6 (more chevron search star starF info) bilinçli SVG fallback — 0.9.8 kabul kriteri
-  const KNOWN_GAP = ['more', 'chevron', 'search', 'star', 'starF', 'info'];
+  // Bilinçli SVG simgeler (satır içi S(...) tanımları; PNG karşılığı yok). Kullanıcı onayıyla
+  // Tur 105'te eklendi: Faz 3 (press/cool/speak/crowd/swap/alert) ve Faz 6/maç ekranı simge
+  // değişikliği (pause/play/back/external/heat/scene/timer/up/down/cardY/cardR).
+  const KNOWN_GAP = ['more', 'chevron', 'search', 'star', 'starF', 'info',
+    'press', 'cool', 'speak', 'crowd', 'swap', 'alert',
+    'pause', 'play', 'back', 'external', 'heat', 'scene', 'timer', 'up', 'down', 'cardY', 'cardR'];
   const unexpected = missingCore.filter((k) => !KNOWN_GAP.includes(k));
   // sahipsiz (orphan) PNG'ler gelecek modül yüzeyleri için envanter — bilgilendirme, hata değil
   ok('L5 sembol PNG envanteri bütün (ivory+dark+marka), beklenmeyen boşluk yok',

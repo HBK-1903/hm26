@@ -7,7 +7,7 @@
 .live-moment--save > svg { animation-duration:2.1s; }
 .live-moment--sub > svg { animation-duration:2.8s; }
 @keyframes moment-camera { 0% { transform:scale(1.08); } 100% { transform:scale(1); } }
-.live-moment__skip { position:absolute; z-index:2; top:2px; right:2px; display:grid; place-items:center; width:44px; height:44px; padding:0; border:0; border-radius:9px; background:#0d211ccf; color:#fff5df; font:700 23px/1 system-ui,sans-serif; cursor:pointer; }
+.live-moment__skip { position:absolute; z-index:2; top:2px; right:2px; display:grid; place-items:center; width:44px; height:44px; padding:0; border:0; border-radius:9px; background:#0d211ccf; color:#fff5df; cursor:pointer; }
 .live-moment__skip:focus-visible { outline:3px solid #ffdc8d; outline-offset:-4px; }
 .live-moment__caption { position:absolute; z-index:1; bottom:0; left:0; right:0; padding:clamp(4px,1.4vw,9px) clamp(6px,1.8vw,12px); background:linear-gradient(90deg,#0b201bee,#17392deb); border-top:1px solid #e9ce8c8a; text-shadow:0 1px 2px #0008; }
 .live-moment__caption > div { display:flex; justify-content:space-between; gap:5px; align-items:center; font:900 11px/1.15 system-ui,sans-serif; letter-spacing:.05em; }
