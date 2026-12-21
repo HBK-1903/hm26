@@ -194,9 +194,10 @@
 .live-stage__tools button > i { color:#f3cf7d; font-size:.5rem; font-style:normal; }
 .live-pitch-space { flex:1; min-height:0; display:flex; align-items:center; justify-content:center; }
 .live-pitch-frame { position:relative; flex:none; height:min(100%, calc(137.5vw - 33px)); width:auto; max-width:100%; aspect-ratio:8 / 11; overflow:hidden; border:1px solid #78947a; border-radius:15px; box-shadow:0 14px 38px rgba(0,0,0,.34); background:#245438; }
+.live-pitch__team-legend { max-width:calc(100% - 1rem); }
 .live-pitch__team-name { display:block; max-width:clamp(56px, 28vw, 122px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .live-pitch-paused { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(3,15,8,.3); pointer-events:none; }
-.live-pitch-paused span { padding:8px 13px; border:1px solid #e3c584; border-radius:8px; background:#152a1f; color:#fff2cd; font:900 .625rem/1 system-ui,sans-serif; letter-spacing:.1em; }
+.live-pitch-paused > span { padding:8px 13px; border:1px solid #e3c584; border-radius:8px; background:#152a1f; color:#fff2cd; font:900 .625rem/1 system-ui,sans-serif; letter-spacing:.1em; }
 /* A stable band height prevents longer text or a new reaction from resizing
    the Phaser pitch and cancelling an in-flight recorded route. */
 .live-stage__event { flex:none; display:flex; align-items:center; gap:10px; height:clamp(80px, 15vh, 120px); min-height:57px; max-width:600px; width:100%; margin:8px auto 0; padding:7px 9px 7px 12px; border:1px solid #52675a; border-radius:10px; background:#10251c; color:#f3f1e4; }
@@ -333,12 +334,12 @@
 }
 @media (max-width: 480px) {
   .live-stage__tools button { min-width:44px; padding:0 6px; }
-  .live-stage__tools button span { display:none; }
+  .live-stage__tools button > span:not([aria-hidden="true"]) { display:none; }
   .live-momentum strong { overflow:hidden; text-overflow:ellipsis; }
 }
 @media (max-height: 560px) and (min-width: 560px) and (max-width: 760px) {
   .live-stage__tools button { min-width:44px; padding:0 6px; }
-  .live-stage__tools button span { display:none; }
+  .live-stage__tools button > span:not([aria-hidden="true"]) { display:none; }
   .live-momentum strong { overflow:hidden; text-overflow:ellipsis; }
 }
 @media (max-width: 360px) {

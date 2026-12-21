@@ -16,19 +16,19 @@
   --m26-control-state-duration: 160ms;
   --m26-control-ease: cubic-bezier(.2,.7,.25,1);
   /* Spor Gazetesi: one set of channels drives both solid and translucent colors. */
-  --c-base-rgb: 250 245 234;
-  --c-surface-rgb: 244 234 211;
-  --c-elevated-rgb: 237 225 200;
-  --c-line-rgb: 227 217 194;
+  --c-base-rgb: 236 228 209;
+  --c-surface-rgb: 253 249 238;
+  --c-elevated-rgb: 238 227 204;
+  --c-line-rgb: 190 174 140;
   --c-primary-rgb: 29 43 35;
   --c-secondary-rgb: 51 82 74;
-  --c-muted-rgb: 76 91 71;
-  --c-accent-rgb: 123 76 45;
-  --c-ok-rgb: 47 93 58;
-  --c-warn-rgb: 123 76 45;
-  --c-danger-rgb: 150 50 47;
-  --c-info-rgb: 54 87 110;
-  --c-special-rgb: 92 77 138;
+  --c-muted-rgb: 88 88 80;
+  --c-accent-rgb: 130 68 30;
+  --c-ok-rgb: 34 110 62;
+  --c-warn-rgb: 146 86 0;
+  --c-danger-rgb: 168 36 36;
+  --c-info-rgb: 30 90 140;
+  --c-special-rgb: 100 62 150;
 
   /* Direct CSS/SVG/inline styles use these aliases; Tailwind uses the channels. */
   --c-base: rgb(var(--c-base-rgb));
@@ -51,14 +51,14 @@ html.m26-dark {
   --c-base-rgb: 9 21 33;
   --c-surface-rgb: 18 34 56;
   --c-elevated-rgb: 24 44 67;
-  --c-line-rgb: 36 56 79;
+  --c-line-rgb: 44 68 94;
   --c-primary-rgb: 243 241 234;
   --c-secondary-rgb: 184 198 210;
   --c-muted-rgb: 154 171 187;
   --c-accent-rgb: 214 163 75;
   --c-ok-rgb: 88 185 135;
-  --c-warn-rgb: 231 183 92;
-  --c-danger-rgb: 244 136 138;
+  --c-warn-rgb: 255 128 72;
+  --c-danger-rgb: 248 104 110;
   --c-info-rgb: 141 182 228;
   --c-special-rgb: 189 164 229;
 }

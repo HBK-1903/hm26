@@ -10,7 +10,26 @@ import './matchHighlights.css';
 const LABELS: Record<HighlightKind, string> = {
   goal: 'GOL', chance: 'POZİSYON', save: 'KURTARIŞ', card: 'KART', sub: 'DEĞİŞİKLİK', injury: 'SAKATLIK', var: 'VAR',
 };
-const SYMBOLS: Record<HighlightKind, string> = { goal: '●', chance: '◆', save: '◈', card: '▣', sub: '↔', injury: '+', var: '▧' };
+/** Vector marks replace the earlier Unicode glyphs, which vary by platform font. */
+const HighlightIcon: React.FC<{ kind: HighlightKind }> = ({ kind }) => {
+  const shared = { viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': true, focusable: 'false', className: 'highlights__icon' } as const;
+  switch (kind) {
+    case 'goal': return <svg {...shared}><circle cx="8" cy="8" r="6" fill="currentColor" /></svg>;
+    case 'chance': return <svg {...shared}><path d="M8 1.8 14.2 8 8 14.2 1.8 8Z" fill="currentColor" /></svg>;
+    case 'save': return <svg {...shared}><path d="M8 1.8 14.2 8 8 14.2 1.8 8Z" fill="none" stroke="currentColor" strokeWidth="1.6" /><circle cx="8" cy="8" r="2.2" fill="currentColor" /></svg>;
+    case 'card': return <svg {...shared}><rect x="3.5" y="1.5" width="9" height="13" rx="1.5" fill="currentColor" /></svg>;
+    case 'sub': return <svg {...shared}><path d="M2.5 5.5h10.5M10 2.5l3 3-3 3M13.5 10.5H3M6 7.5l-3 3 3 3" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+    case 'injury': return <svg {...shared}><path d="M8 2.5v11M2.5 8h11" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" /></svg>;
+    case 'var': return <svg {...shared}><rect x="1.8" y="2.8" width="12.4" height="10.4" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M5 11.2 11 4.8M3.8 8.6l4.6 4.6M8.2 4.3l3.5 3.5" stroke="currentColor" strokeWidth="1.1" /></svg>;
+  }
+};
+const ControlIcon: React.FC<{ name: 'prev' | 'next' | 'play' | 'pause' }> = ({ name }) => {
+  const shared = { viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': true, focusable: 'false', className: 'highlights__icon' } as const;
+  if (name === 'prev') return <svg {...shared}><path d="M10 3.5 5.5 8l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+  if (name === 'next') return <svg {...shared}><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+  if (name === 'play') return <svg {...shared}><path d="M4.5 2.8v10.4L13 8Z" fill="currentColor" /></svg>;
+  return <svg {...shared}><rect x="3.5" y="2.5" width="3" height="11" rx="0.8" fill="currentColor" /><rect x="9.5" y="2.5" width="3" height="11" rx="0.8" fill="currentColor" /></svg>;
+};
 const TONES: Record<HighlightKind, string> = {
   goal: '#f5d271', chance: '#ffba82', save: '#82d9ff', card: '#f5d26b', sub: '#c5dcff', injury: '#ffb7a0', var: '#e8bdf5',
 };
@@ -172,15 +191,15 @@ export const MatchHighlights: React.FC<{
         {!coordinates && <div className="highlights__missing" data-testid="highlight-no-position">Bu anın konum kaydı yok.</div>}
       </div>
       <div className="highlights__controls" role="group" aria-label="Özet oynatma kontrolleri">
-        <button type="button" data-testid="highlight-previous" disabled={index === 0} onClick={() => goTo(index - 1)} aria-label="Önceki olay">‹ <span>Önceki</span></button>
-        <button type="button" data-testid="highlight-play" className="highlights__play" disabled={last < 0} onClick={togglePlay} aria-label={playing ? 'Özeti duraklat' : playback === 'complete' ? 'Özeti baştan oynat' : playback === 'paused' ? 'Özete devam et' : 'Özeti oynat'}>{playing ? 'Ⅱ Duraklat' : playback === 'complete' ? '▶ Baştan' : playback === 'paused' ? '▶ Devam' : '▶ Oynat'}</button>
-        <button type="button" data-testid="highlight-next" disabled={index >= last} onClick={() => goTo(index + 1)} aria-label="Sonraki olay"><span>Sonraki</span> ›</button>
+        <button type="button" data-testid="highlight-previous" disabled={index === 0} onClick={() => goTo(index - 1)} aria-label="Önceki olay"><ControlIcon name="prev" /><span>Önceki</span></button>
+        <button type="button" data-testid="highlight-play" className="highlights__play" disabled={last < 0} onClick={togglePlay} aria-label={playing ? 'Özeti duraklat' : playback === 'complete' ? 'Özeti baştan oynat' : playback === 'paused' ? 'Özete devam et' : 'Özeti oynat'}>{playing ? <><ControlIcon name="pause" />Duraklat</> : playback === 'complete' ? <><ControlIcon name="play" />Baştan</> : playback === 'paused' ? <><ControlIcon name="play" />Devam</> : <><ControlIcon name="play" />Oynat</>}</button>
+        <button type="button" data-testid="highlight-next" disabled={index >= last} onClick={() => goTo(index + 1)} aria-label="Sonraki olay"><span>Sonraki</span><ControlIcon name="next" /></button>
       </div>
       <div className="highlights__timeline-label"><span>MAÇIN ANLARI</span><span>{index + 1} / {reel.moments.length}</span></div>
       <div className="highlights__timeline" role="group" aria-label="Öne çıkan olaylar">
         {reel.moments.map((moment, i) => <button type="button" key={i} data-testid="highlight-timeline-item" aria-pressed={i === index}
           aria-label={`${moment.minute}. dakika ${LABELS[moment.kind]}${moment.side ? ` ${moment.side === 'home' ? home.short : away.short}` : ''}`}
-          onClick={() => goTo(i)}><b>{SYMBOLS[moment.kind]}</b><span>{moment.minute}′</span></button>)}
+          onClick={() => goTo(i)}><b><HighlightIcon kind={moment.kind} /></b><span>{moment.minute}′</span></button>)}
       </div>
       <p className="highlights__note">Topun çizimi yalnızca kaydedilen bölgeler arasındaki temsili rotadır. Oynatma sen başlatmadıkça ilerlemez; maçın sonucunu değiştirmez.</p>
     </>}

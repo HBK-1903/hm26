@@ -55,7 +55,9 @@ export const LiveAtmosphere: React.FC<{
       {activeReaction && (eventKind === 'goal' || eventKind === 'save' || eventKind === 'card') && <div
         className={`live-atmosphere__mark live-atmosphere__mark--${eventKind}${eventKind === 'card' ? ` live-atmosphere__mark--${cardTone}` : ''}`}
         data-testid="live-reaction-mark" data-kind={eventKind} data-card-tone={eventKind === 'card' ? cardTone : undefined} aria-hidden="true">
-        {eventKind === 'goal' ? '●' : eventKind === 'save' ? '◈' : '▮'}
+        {eventKind === 'goal' ? <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6" fill="currentColor" /></svg>
+          : eventKind === 'save' ? <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8 1.5 14.5 8 8 14.5 1.5 8Z" fill="currentColor" /></svg>
+            : <svg viewBox="0 0 16 16" width="12" height="14" aria-hidden="true" focusable="false"><rect x="2.5" y="1.5" width="11" height="13" rx="1.5" fill="currentColor" /></svg>}
       </div>}
       <div className="live-atmosphere__heading"><div><span>CANLI YAYIN</span><strong>KULÜBE & TRİBÜN</strong></div><Crest club={club} size={29} /></div>
       <div className="live-atmosphere__crowd" aria-hidden="true">{Array.from({ length: 20 }, (_, index) => <i key={index} style={{ '--fan-index': index } as React.CSSProperties}><b /></i>)}</div>

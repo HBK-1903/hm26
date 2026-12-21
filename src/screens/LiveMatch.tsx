@@ -50,6 +50,7 @@ import { COMP_LABEL } from '../data/newsroom';
 import { positionLabel } from '../data/positionLabels';
 import { gamePlanLabel, TRI_STATE_LABELS } from '../data/tacticLabels';
 import { SubPickerFlow } from '../components/match/LiveSubPicker';
+import { LiveSpeedControls, LiveMetricsStrip, FullTimeBanner, TeamTalkSheet, TouchlineControls } from '../components/match/LiveMatchParts';
 import { XgTimeline, LiveShotMap } from '../components/match/LiveMatchCharts';
 import { LiveEventFeed } from '../components/match/LiveEventFeed';
 import { matchPositionDetails } from '../components/match/matchPositionDetails';
@@ -83,13 +84,9 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   // flags, stop safely and require an explicit resume.
   const restoredPicker = !!(savedView?.showSubPicker || savedView?.showTacticPicker);
   const restoredDecision = !!(savedView?.showTeamTalk || savedView?.decision || recoveredDecision);
-  const [paused, setPaused] = useState(!!(savedView?.paused || savedView?.activeTab === 'subs' || restoredPicker || restoredDecision));
-  // v1 does not record why a restored decision was paused. Treat the saved
-  // pause conservatively, and also retain a later manual/background pause
-  // while automatic decision sheets and nested pickers are dismissed.
-  const mustExplicitlyResume = useRef(!!savedView?.paused);
-  const pausedBeforePanel = useRef(!!(savedView?.paused || restoredPicker || restoredDecision));
-  const pausedBeforePicker = useRef(restoredPicker || !!savedView?.paused);
+  // The stored lock (K3): a manual pause, a hidden page, or a restored overlay (K1). Overlays and
+  // loop errors are derived below, so closing an overlay never resumes a lock.
+  const [userPaused, setUserPaused] = useState(!!(savedView?.paused || restoredPicker || restoredDecision));
   const [activeTab, setActiveTab] = useState<ConsoleTab>(savedView?.activeTab ?? 'pitch');
   const [pitchView, setPitchView] = useState<'pitch' | 'atmosphere'>(savedView?.pitchView ?? 'pitch');
   const [reaction, setReaction] = useState<{ cue: LiveReaction; sequence: number } | null>(null);
@@ -119,6 +116,8 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   const [injuryError, setInjuryError] = useState<{ message: string; canDismiss: boolean } | null>(null);
   const [showSubPicker, setShowSubPicker] = useState(savedView?.showSubPicker ?? false);
   const [showTacticPicker, setShowTacticPicker] = useState(savedView?.showTacticPicker ?? false);
+  // Hızlı Değişiklik bandı açtığında masa önerilen çiftle başlar; diğer açılışlar boş başlar.
+  const [quickPreselect, setQuickPreselect] = useState(false);
   // Akış: canlı maç → kullanıcı isteğiyle röportaj → maç sonu analizi.
   const [phase, setPhase] = useState<'live' | 'interview' | 'report'>(savedView?.phase ?? 'live');
   const interviewChoiceRef = useRef<InterviewOption | null>(savedView?.interviewChoice ?? null);
@@ -139,6 +138,10 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   const resultHandedOff = useRef(false);
   // Maç döngüsü beklenmedik bir hatayla donarsa kullanıcıyı ekranda kilitlememek için kurtarma durumu
   const [loopError, setLoopError] = useState<unknown>(null);
+  // Single pause rule: the lock, or any open decision, desk, picker, substitution tab, or loop error.
+  // A function, not an aliased const, so TypeScript does not narrow activeTab from `paused`.
+  const overlayOpen = (): boolean => activeTab === 'subs' || showTeamTalk || !!decision || showSubPicker || showTacticPicker;
+  const paused = userPaused || overlayOpen() || loopError !== null;
   const lastDecisionShown = useRef(savedView?.lastDecisionShown ?? '');
   const lastAudioSequence = useRef(0);
   const lastDecisionSequence = useRef<number | null>(null);
@@ -497,10 +500,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   useEffect(() => {
     const onVisibility = () => {
       if (!document.hidden) return;
-      mustExplicitlyResume.current = true;
-      pausedBeforePanel.current = true;
-      pausedBeforePicker.current = true;
-      setPaused(true);
+      setUserPaused(true);
     };
     document.addEventListener('visibilitychange', onVisibility);
     return () => document.removeEventListener('visibilitychange', onVisibility);
@@ -595,7 +595,6 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
         if (session.done) { setTerminalPending(fresh.length > 0); finalizeFromSession(); }
       } catch (err) {
         console.error('[hm26] canlı maç adımı hatası:', err);
-        setPaused(true);
         setLoopError(err);
       }
     }, Math.max(0, duration * (1 - dwellProgress.current)));
@@ -695,18 +694,18 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
       const key = `${source.minute}:${source.kind}:${source.text}`;
       if (needsDecision && (sequence > 0 || lastDecisionShown.current !== key)) {
         lastDecisionShown.current = key;
-        setInjuryError(null); setPaused(true); setDecision(source); return;
+        setInjuryError(null); setDecision(source); return;
       }
       if (!done && currentEvent.kind === 'half' && currentEvent.minute === 45 && !teamTalkPromptShown.current) {
         teamTalkPromptShown.current = true; legacyHalfPending.current = false;
-        setPaused(true); setShowTeamTalk(true); return;
+        setShowTeamTalk(true); return;
       }
     }
     // Legacy v1 checkpoints could already contain a whole half-time batch.
     // Prompt only while the engine still accepts the actual team-talk command.
     if (!done && clockMinute <= 46 && legacyHalfPending.current && !teamTalkPromptShown.current) {
       legacyHalfPending.current = false; teamTalkPromptShown.current = true;
-      setPaused(true); setShowTeamTalk(true);
+      setShowTeamTalk(true);
     }
   }, [activeCue, currentEvent, rawCurrentEvent, paused, done, terminalPending, decision, showTeamTalk, showSubPicker, showTacticPicker,
     activeTab, checkpointReady, checkpointError, loopError, clockMinute, mySide, session]);
@@ -781,7 +780,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
         </div>
         <div className="absolute bottom-1 right-2 rounded bg-[#102219]/85 px-1.5 py-1 text-[8px] font-bold text-[#fff8e5] pointer-events-none">ŞEMATİK · KONUMLAR TEMSİLİ</div>
         <LiveWeather weather={stadium.weather} paused={visualPaused} reducedMotion={reducedMotion} />
-        {paused && (!done || terminalPending) && <div className="live-pitch-paused"><span>Ⅱ &nbsp; DURAKLATILDI</span></div>}
+        {paused && (!done || terminalPending) && <div className="live-pitch-paused"><span><GameIcon id="pause" className="inline-block w-3 h-3 align-[-1px] mr-1.5" />DURAKLATILDI</span></div>}
       </div>
     </div>
   );
@@ -824,29 +823,24 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
     setCrowdShoutUsed(true); audio.pulseCrowd(1);
     setEventsShown((ev) => [...ev, { minute: session.getMinute(), side: mySide, kind: 'info', text: 'Tribünü ateşledin — stadyum atmosferi yükseldi.' }]);
   };
-  // Closing an automatic decision cannot resume under another modal or undo
-  // a pause made by the manager / a background transition.
-  const pauseAfterDecision = (anotherDecision: boolean) =>
-    activeTab === 'subs' || showSubPicker || showTacticPicker || anotherDecision || mustExplicitlyResume.current;
   const nextRevealedInjury = (excluded?: DemoMatchEvent | null) => done ? null : recoverRevealedInjury(
     eventsShown, matchEventsToDemo(session.getEvents()), session.getInjuriesAwaitingDecision(mySide), mySide, excluded,
   );
   const closeDecision = () => {
     const next = nextRevealedInjury(decision);
     setActiveMoment(null); setMomentFocused(false);
-    setInjuryError(null); setDecision(next); setPaused(pauseAfterDecision(showTeamTalk || !!next));
+    setInjuryError(null); setDecision(next);
   };
   const togglePlayback = () => {
     if (document.hidden || decision || showTeamTalk || showSubPicker || showTacticPicker || activeTab === 'subs') return;
-    mustExplicitlyResume.current = !paused;
-    setPaused((value) => !value);
+    setUserPaused((value) => !value);
   };
   const resolveTeamTalk = (choice: TeamTalkChoice) => {
     if (!session.applyTeamTalk(mySide, choice)) return;
     const text = choice === 'fight' ? 'Devre arası: hırslı konuşma seçildi; baskı ve son bölge etkinliği yükseldi.' : choice === 'calm' ? 'Devre arası: sakin konuşma seçildi; pas ve oyun kurma desteği yükseldi.' : 'Devre arası: menajer sessiz kaldı.';
     const next = decision ?? nextRevealedInjury();
     setEventsShown((ev) => [...ev, { minute: 45, side: mySide, kind: 'info', text }]);
-    setShowTeamTalk(false); setDecision(next); setPaused(pauseAfterDecision(!!next)); setTick((v) => v + 1);
+    setShowTeamTalk(false); setDecision(next); setTick((v) => v + 1);
   };
   const waitForInjuryReturn = () => {
     if (!decision?.playerId) return;
@@ -860,7 +854,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
     const next = nextRevealedInjury();
     setActiveMoment(null); setMomentFocused(false);
     setEventsShown((ev) => [...ev, { minute: session.getMinute(), side: decision.side, kind: 'info', playerId: decision.playerId, text: 'Tedavi kararı: iki maç dakikası 10 kişi beklenecek.' }]);
-    setInjuryError(null); setDecision(next); setPaused(pauseAfterDecision(showTeamTalk || !!next)); setTick((v) => v + 1);
+    setInjuryError(null); setDecision(next); setTick((v) => v + 1);
   };
   const tiredAny = !done && clockMinute >= 60 && session.getSlots(mySide).some((s) => s.slotGroup !== 'GK' && s.liveFitness < 62);
   const pendingSubs = session.getPendingSubstitutions(mySide);
@@ -868,32 +862,45 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   const riskIds = new Set(session.getSimulationInput().riskIds ?? []);
   const ruleset = session.getSimulationInput().ruleset;
   const canSubstitute = session.canOfferSubstitution(mySide);
+  // Hızlı Değişiklik bandı: kondisyon <%55, bekleyen sakatlık veya sarı kart riski (bir sarı).
+  const quickSubReasons: string[] = (() => {
+    if (done || !canSubstitute) return [];
+    const slots = session.getSlots(mySide);
+    const reasons: string[] = [];
+    if (slots.some((s) => !s.injured && s.slotGroup !== 'GK' && s.liveFitness < 55)) reasons.push('kondisyon');
+    if (session.getInjuriesAwaitingDecision(mySide).length > 0) reasons.push('sakatlık');
+    if (slots.some((s) => !s.injured && s.yellows === 1)) reasons.push('sarı kart riski');
+    return reasons;
+  })();
+  const openQuickSub = () => { setQuickPreselect(true); setShowSubPicker(true); };
   const historicalSubNotice = !done && !canSubstitute && session.canQueueSub(mySide)
     ? 'Eski maç kuralları korunuyor; bu anda değişiklik güvenle uygulanamayacağı için onay kapalı.' : undefined;
   const suggestionsEnabled = g.career.settings.suggestions !== false;
   const subSuggestion = suggestionsEnabled && (activeTab === 'subs' || showSubPicker) && canSubstitute ? session.getSubstitutionSuggestion(mySide) : null;
-  const Controls = (
-    <div className="flex flex-col gap-1.5">
-      {tiredAny && canSubstitute && <button onClick={() => { pausedBeforePicker.current = paused; setPaused(true); setShowSubPicker(true); }} className="w-full min-h-[44px] bg-[#523f1e] border border-[#d3a64b] text-[#f7d782] rounded-xl px-3 text-[11.5px] font-bold text-left">⚠ Kondisyon düşük (dk {clockMinute}) — değişikliği değerlendir</button>}
-      <div className="grid grid-cols-2 gap-1.5">
-        <Btn variant="secondary" className="!min-h-[44px] !px-2 !text-[11px]" onClick={() => { pausedBeforePicker.current = paused; setPaused(true); setShowSubPicker(true); }} disabled={!canSubstitute} aria-label="Oyuncu değişikliği">⇄ Değişiklik · {availableSubs} hak</Btn>
-        <Btn variant="secondary" className="!min-h-[44px] !px-2 !text-[11px]" onClick={() => { pausedBeforePicker.current = paused; setPaused(true); setShowTacticPicker(true); }} disabled={done}>Plan değiştir</Btn>
-      </div>
-      <div className="grid grid-cols-2 gap-1.5">
-        <button onClick={() => triggerShout('pump')} disabled={done || managerSuspendedAtStart || touchline.pumpCooldown > 0} className="min-h-[44px] rounded-xl border border-[#9e6b2b] bg-[#463519] text-[#ffe09b] text-[10px] font-bold disabled:opacity-45" aria-label="Yüksek pres talimatı">⚡ {touchline.pumpActive ? `Yüksek pres ${touchline.pumpRemaining}′` : 'Yüklenin'}{touchline.pumpCooldown > 0 ? ` · ${touchline.pumpCooldown}′` : ' · 15′'}</button>
-        <button onClick={() => triggerShout('cool')} disabled={done || managerSuspendedAtStart || touchline.coolCooldown > 0} className="min-h-[44px] rounded-xl border border-[#4a7083] bg-[#203d49] text-[#c5eaff] text-[10px] font-bold disabled:opacity-45" aria-label="Tempoyu düşür talimatı">◌ {touchline.coolActive ? `Kontrollü oyun ${touchline.coolRemaining}′` : 'Tempoyu düşür'}{touchline.coolCooldown > 0 ? ` · ${touchline.coolCooldown}′` : ' · 15′'}</button>
-        <button onClick={triggerProtest} disabled={done || managerSuspendedAtStart || !touchline.protestAvailable} className="min-h-[44px] rounded-xl border border-[#815b42] bg-[#392a22] text-[#ffceb0] text-[10px] font-bold disabled:opacity-45" aria-label="Aleyhte hakem kararına itiraz">🗣 {managerSuspendedAtStart ? 'Menajer cezalı' : touchline.protestCooldown ? `İtiraz · ${touchline.protestCooldown}′` : touchline.protestAvailable ? 'İtiraz et' : 'Karar bekleniyor'}</button>
-        <button onClick={triggerCrowd} disabled={done || mySide !== 'home' || crowdShoutUsed} className="min-h-[44px] rounded-xl border border-[#586d8a] bg-[#233449] text-[#d5e7ff] text-[10px] font-bold disabled:opacity-45" aria-label="Tribünü ateşle">🔥 {mySide !== 'home' ? 'Ev sahibi komutu' : crowdShoutUsed ? 'Tribün ateşlendi' : 'Tribünü ateşle'}</button>
-      </div>
-      <div className="grid grid-cols-4 gap-1" aria-label="Hızlı zihniyet seçimi">
-        {([['protect', 'Skoru koru'], ['balanced', 'Dengeli'], ['attack', 'Hücum'], ['allin', 'Tam hücum']] as const).map(([key, label]) => <button key={key} onClick={() => quickMentality(key)} disabled={done || managerSuspendedAtStart} className="min-h-[44px] rounded-lg border border-line bg-surface text-primary text-[10px] font-bold disabled:opacity-45">{label}</button>)}
-      </div>
-      <button type="button" role="switch" aria-checked={hapticsSupported && hapticsEnabled} aria-label="Maç haptikleri" disabled={!hapticsSupported} onClick={() => setHapticsEnabled((enabled) => { const next = !enabled; try { localStorage.setItem('m26_match_haptics', next ? 'on' : 'off'); } catch { /* storage optional */ } return next; })} className="min-h-[44px] rounded-xl border border-line bg-surface px-3 text-left text-[10px] text-primary disabled:opacity-70">📳 Haptikler {hapticsSupported ? (hapticsEnabled ? 'Açık' : 'Kapalı') : 'bu tarayıcıda desteklenmiyor'}{hapticsSupported && reducedMotion ? ' · Azaltılmış hareket ayarı titreşimi engelliyor' : ''}</button>
-      {projectedDiscipline.managerYellowCards > 0 && <div className="text-[10px] text-warn px-1">Menajer kartı: 🟨 {projectedDiscipline.managerYellowCards}/2 — ikinci sarı sonraki maç tribünü demek.</div>}
-      {managerSuspendedAtStart && <div className="text-[10px] text-warn px-1">Menajer tribünde: kenar komutları devre dışı.</div>}
-    </div>
+  // Değişiklik masası ve Hızlı Değişiklik çekmecesi aynı ortak veriyi kullanır; yalnızca onay ve kapanış davranışı farklıdır.
+  const subPickerShared = {
+    slots: session.getSlots(mySide),
+    bench: session.getBench(mySide),
+    subsLeft: availableSubs,
+    windowsLeft: session.windowsLeft(mySide),
+    pending: pendingSubs,
+    riskIds: riskIds,
+    ruleset: ruleset,
+    canSubstitute: canSubstitute,
+    unavailableNotice: historicalSubNotice,
+    suggestionsEnabled: suggestionsEnabled,
+    suggestion: subSuggestion,
+    playerRows: liveStats.playerRows,
+  };
+  // v0.10 · Faz 3: kenar komutları. Talimat metinleri ve aria-label'lar testlerle sözleşmeli, değiştirilmedi.
+  const activeTacticName = session.getTactic(mySide)?.name;
+  const edgeBar = (remaining: number, total: number) => (
+    <span className="block h-1 rounded-full bg-elevated overflow-hidden mt-1" aria-hidden="true">
+      <span className="block h-full rounded-full bg-current" style={{ width: `${Math.max(0, Math.min(100, (remaining / total) * 100))}%` }} />
+    </span>
   );
-
+  // Kenar Talimatı içeriğinin prop paketi; bileşen LiveMatchParts.tsx içindedir.
+  const touchlineControlProps = { quickSubReasons, openQuickSub, availableSubs, canSubstitute, done, touchline, triggerShout, managerSuspendedAtStart, edgeBar, triggerProtest, mySide, triggerCrowd, crowdShoutUsed, activeTacticName, quickMentality, projectedDiscipline, hapticsSupported, hapticsEnabled, setHapticsEnabled, reducedMotion, setShowSubPicker, setShowTacticPicker };
   const shotLog = session.getShotsLog();
   const observations = activeTab === 'analysis' ? buildLiveObservations({
     events: session.getCoreEvents(), side: mySide, second: session.getElapsedSeconds(),
@@ -929,18 +936,12 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   const decisionMoment = decision && activeCue && matchesDecision(activeCue.raw) && activeMoment?.key === `cue-${activeCue.sequence}`
     && (activeMoment.value.kind === 'var' || activeMoment.value.kind === 'card' || activeMoment.value.kind === 'injury') ? activeMoment : null;
   const closeConsole = () => {
-    if (activeTab === 'subs' && !blockingMatch) setPaused(pausedBeforePanel.current || mustExplicitlyResume.current);
     setActiveTab('pitch');
   };
   const openConsole = (tab: ConsoleTab) => {
-    if (activeTab === 'subs' && tab !== 'subs' && !blockingMatch) setPaused(pausedBeforePanel.current || mustExplicitlyResume.current);
-    if (tab === 'subs' && activeTab !== 'subs') { pausedBeforePanel.current = paused; setPaused(true); }
     if (tab === 'pitch') setPitchView('pitch');
     setActiveTab(tab);
   };
-  // A restored nested picker may sit above the substitution desk or half-time.
-  // Closing it must not let play advance behind another still-open decision.
-  const restorePickerPause = () => setPaused(activeTab === 'subs' || showTeamTalk || !!decision || pausedBeforePicker.current || mustExplicitlyResume.current);
   const subRejected = 'Değişiklik alınamadı: hak, durak veya oyuncu uygunluğunu kontrol et.';
   const confirmLiveSub = (outId: string, inId: string): string | null => {
     if (!session.canOfferSubstitution(mySide) || !session.queueSub(mySide, outId, inId)) return subRejected;
@@ -951,7 +952,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   };
   const confirmPickerSub = (outId: string, inId: string): string | null => {
     if (!session.canOfferSubstitution(mySide) || !session.queueSub(mySide, outId, inId)) return subRejected;
-    setShowSubPicker(false);
+    setShowSubPicker(false); setQuickPreselect(false);
     setTick((v) => v + 1);
     if (decision?.kind === 'injury') {
       if (outId === decision.playerId) {
@@ -960,12 +961,9 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
         const next = nextRevealedInjury();
         setActiveMoment(null); setMomentFocused(false);
         setInjuryError(null); setDecision(next);
-        setPaused(!!next || activeTab === 'subs' || showTeamTalk || pausedBeforePicker.current || mustExplicitlyResume.current);
-      } else {
-        // A different exchange is valid, but does not treat the injury.
-        setPaused(true);
       }
-    } else restorePickerPause();
+      // Otherwise a different exchange is valid but does not treat the injury; the decision stays open, so play stays paused.
+    }
     return null;
   };
 
@@ -980,7 +978,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
         <div className="live-score__identity">
           <button type="button" className="live-score__exit" aria-label="Maçtan ayrıl" onClick={() => {
             if (window.confirm('Maçın son güvenli noktasına daha sonra dönebilirsin. Kaydedilemeyen son değişiklikler kaybolabilir. Maç ekranından ayrılmak istiyor musun?')) onExit();
-          }}><span aria-hidden="true">←</span><span>Çıkış</span></button>
+          }}><GameIcon id="back" className="inline-block w-4 h-4 align-[-3px]" /><span>Çıkış</span></button>
           <div className="live-score__brand"><strong>HM<span>26</span></strong><small>MAÇ GÜNÜ <i>/</i> CANLI</small></div>
         </div>
         <div className="live-score__fixture">
@@ -995,30 +993,25 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
         </div>
         <div className="live-score__playback">
           <span className="live-score__live"><i />{done ? terminalPending ? 'SON OLAYLAR' : 'SON DÜDÜK' : paused ? 'DURAKLATILDI' : 'CANLI'}</span>
-          {(!done || terminalPending) && <div className="live-score__speeds" role="group" aria-label="Maç oynatma hızı">
-            {(['x1', 'x2', 'x4'] as const).map((v) => <button type="button" key={v} onClick={() => setSpeed(v)} aria-pressed={speed === v} aria-label={`${v.slice(1)} kat hız`} className={speed === v ? 'is-active' : ''}>{v.slice(1)}×</button>)}
-            <button type="button" onClick={togglePlayback} aria-label={paused ? 'Maça devam et' : 'Maçı duraklat'} className="live-score__pause">{paused ? '▶' : 'Ⅱ'}</button>
-          </div>}
+          {(!done || terminalPending) && <LiveSpeedControls speed={speed} paused={paused} onSpeed={setSpeed} onTogglePlayback={togglePlayback} />}
         </div>
       </header>
       {checkpointNotice}
       {initialBroadcast.status === 'ambiguous' && <div role="status" className="px-3 py-1 text-[10px] text-secondary">Yeniden açılan son adımın yayın sırası kesinleştirilemedi; motorun tüm olayları maç sonu raporunda korunur.</div>}
-      <div className="live-match__metrics" aria-label="Canlı maç istatistikleri">
-        {([['BEKLENEN GOL (xG)', liveStats.xgH.toFixed(2), liveStats.xgA.toFixed(2)], ['ŞUT', liveStats.shotsH, liveStats.shotsA], ['İSABETLİ ŞUT', liveStats.onH, liveStats.onA], ['KORNER', liveStats.cornersH, liveStats.cornersA]] as const).map(([label, hVal, aVal]) => <div key={label} title={label === 'BEKLENEN GOL (xG)' ? 'Beklenen gol (xG)' : undefined}><span>{label}</span><strong className="num">{hVal} <i>—</i> {aVal}</strong></div>)}
-      </div>
+      <LiveMetricsStrip stats={liveStats} />
       {loopError !== null && (
-        <div role="alert" className="px-3 py-2.5 bg-[#3a1d1d] border-b border-[#ef6b6b]/60 shrink-0">
-          <p className="text-[#ffd9d9] text-[11px] font-bold mb-2">Maç akışı beklenmedik bir sorun nedeniyle durdu. Maç kaybolmadan buradan bitirebilirsin.</p>
+        <div role="alert" className="px-3 py-2.5 bg-danger/15 border-b border-danger/60 shrink-0">
+          <p className="text-danger text-[11px] font-bold mb-2">Maç akışı beklenmedik bir sorun nedeniyle durdu. Maç kaybolmadan buradan bitirebilirsin.</p>
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => { setLoopError(null); mustExplicitlyResume.current = false; setPaused(false); setTick((p) => p + 1); }} className="min-h-touch rounded-lg bg-[#2c3d33] text-[#e8f0e9] text-[11px] font-bold">Tekrar Dene</button>
-            <button type="button" onClick={recoverMatch} className="min-h-touch rounded-lg bg-[#b78b3d] text-[#14100a] text-[11px] font-black">Maçı Güvenli Bitir</button>
+            <button type="button" onClick={() => { setLoopError(null); setUserPaused(false); setTick((p) => p + 1); }} className="min-h-touch rounded-lg bg-elevated text-primary text-[11px] font-bold">Tekrar Dene</button>
+            <button type="button" onClick={recoverMatch} className="min-h-touch rounded-lg bg-accent text-on-accent text-[11px] font-black">Maçı Güvenli Bitir</button>
           </div>
         </div>
       )}
       {lastGoal && <div role="status" aria-live="polite" className="live-match__goal">
-        <b>⚽ GOL · {lastGoal.minute}′</b><span>{scorerName ?? lastGoal.text}{assisterName ? ` · Asist: ${assisterName}` : ''}</span>
+        <b><GameIcon id="ball" className="inline-block w-3.5 h-3.5 align-[-2px] mr-1" />GOL · {lastGoal.minute}′</b><span>{scorerName ?? lastGoal.text}{assisterName ? ` · Asist: ${assisterName}` : ''}</span>
       </div>}
-      {!done && tiredAny && canSubstitute && <button type="button" className="live-match__fitness-alert" onClick={() => openConsole('subs')}>⚠ Kondisyon düşüyor <span>· Değişikliği değerlendir ↗</span></button>}
+      {!done && tiredAny && canSubstitute && <button type="button" className="live-match__fitness-alert" onClick={() => openConsole('subs')}><GameIcon id="alert" className="inline-block w-3.5 h-3.5 align-[-2px] mr-1" />Kondisyon düşüyor <span>· Değişikliği değerlendir <GameIcon id="external" className="inline-block w-3 h-3 align-[-1px]" /></span></button>}
 
       <main className="live-workspace">
         <aside className="live-side live-side--left" aria-label="Maç bilgileri">
@@ -1038,8 +1031,8 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
               <div className="live-momentum__track"><i style={{ width: `${momentum}%`, background: pitchColors.home.fill }} /><i style={{ width: `${100 - momentum}%`, background: pitchColors.away.fill }} /></div>
             </div>
             <div className="live-stage__tools">
-              <button type="button" onClick={() => setHeatEnabled((value) => !value)} aria-label={heatEnabled ? 'Isı Haritası Açık' : 'Isı Haritası'} aria-pressed={heatEnabled} className={heatEnabled ? 'is-active' : ''}>◉ <span>Isı</span></button>
-              <button type="button" onClick={() => setPitchView('atmosphere')} aria-label="Kulübe & Tribün" aria-pressed={pitchView === 'atmosphere'}>♧ <span>Tribün</span>{reaction && <i aria-label="Yeni tepki">●</i>}</button>
+              <button type="button" onClick={() => setHeatEnabled((value) => !value)} aria-label={heatEnabled ? 'Isı Haritası Açık' : 'Isı Haritası'} aria-pressed={heatEnabled} className={heatEnabled ? 'is-active' : ''}><GameIcon id="heat" className="inline-block w-3.5 h-3.5 align-[-2px]" /> <span>Isı</span></button>
+              <button type="button" onClick={() => setPitchView('atmosphere')} aria-label="Kulübe & Tribün" aria-pressed={pitchView === 'atmosphere'}><GameIcon id="crowd" className="inline-block w-3.5 h-3.5 align-[-2px]" /> <span>Tribün</span>{reaction && <i aria-label="Yeni tepki" className="inline-block w-1.5 h-1.5 rounded-full bg-current" />}</button>
               <button ref={momentToggleRef} type="button" data-testid="moment-toggle" aria-label={momentsEnabled ? 'Maç sahnelerini kapat' : 'Maç sahnelerini aç'} aria-pressed={momentsEnabled}
                 title={momentsEnabled ? 'Maç sahnelerini kapat' : 'Maç sahnelerini aç'} className={momentsEnabled ? 'is-active' : ''}
                 onClick={() => {
@@ -1047,7 +1040,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
                   setMomentsEnabled(next);
                   try { localStorage.setItem('m26_match_moments', next ? 'on' : 'off'); } catch { /* optional preference */ }
                   if (!next) { setActiveMoment(null); setMomentFocused(false); }
-                }}>✦ <span>Sahne</span></button>
+                }}><GameIcon id="scene" className="inline-block w-3.5 h-3.5 align-[-2px]" /> <span>Sahne</span></button>
             </div>
           </div>
           <div className="live-pitch-space">{Pitch}</div>
@@ -1061,7 +1054,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
               <p>{currentEvent?.text ?? 'İlk maç gelişmesi bekleniyor.'}</p>
               {touchlineLine && <p className="live-stage__reaction" data-testid="live-touchline-line" aria-label={`Oyuncu tepkisi, canlandırma: ${touchlineLine}`}>Oyuncu · canlandırma: “{touchlineLine}”</p>}
             </div>
-            <button type="button" onClick={() => openConsole('feed')} aria-label="Maç günlüğünü aç">↗</button>
+            <button type="button" onClick={() => openConsole('feed')} aria-label="Maç günlüğünü aç"><GameIcon id="external" className="inline-block w-3.5 h-3.5 align-[-2px]" /></button>
           </div>
         </section>
         <aside className="live-side live-side--right" aria-label="Teknik alan özeti">
@@ -1069,8 +1062,8 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
           <div className="live-side__plan"><span>SAHADAKİ PLAN</span><strong>{currentPlan?.name ?? '—'}</strong><b className="num">{currentPlan?.formation ?? '—'}</b></div>
           <div className="live-side__facts"><div><span>KULLANILABİLİR DEĞİŞİKLİK{pendingSubs.length ? ` · ${pendingSubs.length} SIRADA` : ''}</span><b className="num">{availableSubs} <small>/ 5</small></b></div><div><span>ORT. KONDİSYON</span><b className="num">%{ownFitness}</b></div></div>
           {tiredAny && <p className="live-side__warning">Kondisyon düşüyor. Oyuncu değişikliğini değerlendirebilirsin.</p>}
-          <button type="button" className="live-side__action" disabled={!canSubstitute} onClick={() => openConsole('subs')}>Değişiklik yap <span>↗</span></button>
-          <button type="button" className="live-side__action live-side__action--quiet" disabled={done} onClick={() => setShowTouchline(true)}>Kenardan talimat ver <span>↗</span></button>
+          <button type="button" className="live-side__action" disabled={!canSubstitute} onClick={() => openConsole('subs')}>Değişiklik yap <span><GameIcon id="external" className="inline-block w-3 h-3 align-[-1px]" /></span></button>
+          <button type="button" className="live-side__action live-side__action--quiet" disabled={done} onClick={() => setShowTouchline(true)}>Kenardan talimat ver <span><GameIcon id="external" className="inline-block w-3 h-3 align-[-1px]" /></span></button>
           <p className="live-side__note">Maç ilerlemesi güvenli noktalarda kaydedilir. Son düdükten sonra ne zaman devam edeceğine sen karar verirsin.</p>
         </aside>
       </main>
@@ -1100,7 +1093,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
                       <div className="min-w-0">
                         <div className="text-[11px] font-bold text-primary break-words"><span className="num text-amber">#{slot.player.kitNumber ?? index + 1}</span> {slot.player.name} <span className="text-muted font-normal">{slot.player.id === temporaryKeeper ? '· Geçici kaleci' : ''}{slot.sentOff ? ' · Kırmızı kart' : slot.injured ? ' · Tedavi kenarında' : ''}</span></div>
                         <div className="text-[9px] text-muted" title={positionDetails}>{positionDetails}</div>
-                        <div className="text-[9px] text-muted">Şut {row?.shots ?? 0} · Gol {row?.g ?? 0} · Asist {row?.a ?? 0}{slot.yellows ? ' · 🟨' : ''}{row?.red ? ' · 🟥' : ''}</div>
+                        <div className="text-[9px] text-muted">Şut {row?.shots ?? 0} · Gol {row?.g ?? 0} · Asist {row?.a ?? 0}{slot.yellows ? <>{' · '}<span role="img" aria-label="sarı kart" className="inline-block w-2.5 h-3 align-[-1px]"><GameIcon id="cardY" /></span></> : null}{row?.red ? <>{' · '}<span role="img" aria-label="kırmızı kart" className="inline-block w-2.5 h-3 align-[-1px]"><GameIcon id="cardR" /></span></> : null}</div>
                       </div>
                       <b className={`num text-center text-[13px] ${rating >= 7 ? 'text-amber' : rating < 5.8 ? 'text-danger' : 'text-primary'}`} aria-label={`Maç notu ${rating.toFixed(1)} / 10`} title="Maç notu · 0–10">{rating.toFixed(1)}</b>
                       <div><div className="flex justify-between text-[8px] text-muted"><span>Kondisyon</span><b className="num text-primary">{Math.round(slot.liveFitness)}%</b></div><div className="h-1.5 rounded-full bg-[#26342b] overflow-hidden"><div className={`h-full ${slot.liveFitness < 50 ? 'bg-[#d87b58]' : 'bg-[#6eab75]'}`} style={{ width: `${Math.max(0, Math.min(100, slot.liveFitness))}%` }} /></div></div>
@@ -1113,7 +1106,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
 
           {activeTab === 'subs' && <div className="p-3">
             <div className="mb-2"><h2 className="text-primary font-black text-sm">Oyuncu Değişikliği</h2><p className="text-muted text-[10px]">Motor onaylanan değişiklikleri uygun ilk durakta uygular.</p></div>
-            <SubPickerFlow slots={session.getSlots(mySide)} bench={session.getBench(mySide)} subsLeft={availableSubs} windowsLeft={session.windowsLeft(mySide)} pending={pendingSubs} riskIds={riskIds} ruleset={ruleset} canSubstitute={canSubstitute} unavailableNotice={historicalSubNotice} suggestionsEnabled={suggestionsEnabled} suggestion={subSuggestion} playerRows={liveStats.playerRows} onConfirm={confirmLiveSub} onCancel={closeConsole} />
+            <SubPickerFlow {...subPickerShared} onConfirm={confirmLiveSub} onCancel={closeConsole} />
           </div>}
 
           {activeTab === 'analysis' && <div className="p-3 space-y-3">
@@ -1133,7 +1126,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
                 const c = shotChannels(side);
                 return <div key={side} className="mb-2 last:mb-0">
                   <div className="flex justify-between gap-2 text-[9px] text-secondary"><span title={club.name} className="max-w-[40%] truncate">{club.name}</span><span>Sol {c.leftPct}% · Merkez {c.centerPct}% · Sağ {c.rightPct}% <span className="text-muted">({c.total} şut)</span></span></div>
-                  <div className="h-2 rounded-full overflow-hidden bg-[#26342b] flex mt-1"><div className="bg-[#6c9f72]" style={{ width: `${c.leftPct}%` }} /><div className="bg-[#d6b463]" style={{ width: `${c.centerPct}%` }} /><div className="bg-[#789fc1]" style={{ width: `${c.rightPct}%` }} /></div>
+                  <div className="h-2 rounded-full overflow-hidden bg-elevated flex mt-1"><div className="bg-ok" style={{ width: `${c.leftPct}%` }} /><div className="bg-accent" style={{ width: `${c.centerPct}%` }} /><div className="bg-info" style={{ width: `${c.rightPct}%` }} /></div>
                 </div>;
               })}
             </div>
@@ -1147,7 +1140,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
                 const wingPct = total ? Math.round(wide / total * 100) : 0;
                 return <div key={side} className="mb-2 last:mb-0">
                   <div className="flex justify-between gap-2 text-[9px] text-secondary"><span title={club.name} className="max-w-[40%] truncate">{club.name}</span><span>Kanat {wingPct}% · Merkez {100 - wingPct}% <span className="text-muted">({total} hücum)</span></span></div>
-                  <div className="h-2 rounded-full overflow-hidden bg-[#26342b] flex mt-1"><div style={{ width: `${wingPct}%`, background: club.color1 }} /><div style={{ width: `${100 - wingPct}%`, background: club.color2 }} /></div>
+                  <div className="h-2 rounded-full overflow-hidden bg-elevated flex mt-1"><div style={{ width: `${wingPct}%`, background: club.color1 }} /><div style={{ width: `${100 - wingPct}%`, background: club.color2 }} /></div>
                 </div>;
               })}
             </div>
@@ -1176,7 +1169,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
                   <span role="cell" title={club.name} className="min-w-0 flex items-center gap-1 text-primary"><Crest club={club} size={16} /><span className="truncate">{club.name}</span></span>
                   <span role="cell" className="num text-center text-muted">{row.p}</span><span role="cell" className="num text-center text-muted">{row.gf}:{row.ga}</span>
                   <span role="cell" className="num text-center text-muted">{row.w}-{row.d}-{row.l}</span><b role="cell" className="num text-center text-primary">{row.pts}</b>
-                  <span role="cell" aria-label={movement > 0 ? `${movement} sıra yükseldi` : movement < 0 ? `${Math.abs(movement)} sıra geriledi` : 'Sırası değişmedi'} className={`text-right text-[9px] ${movement > 0 ? 'text-ok' : movement < 0 ? 'text-danger' : 'text-muted'}`}>{movement > 0 ? `▲${movement}` : movement < 0 ? `▼${Math.abs(movement)}` : '—'}</span>
+                  <span role="cell" aria-label={movement > 0 ? `${movement} sıra yükseldi` : movement < 0 ? `${Math.abs(movement)} sıra geriledi` : 'Sırası değişmedi'} className={`text-right text-[9px] ${movement > 0 ? 'text-ok' : movement < 0 ? 'text-danger' : 'text-muted'}`}>{movement > 0 ? <><GameIcon id="up" className="inline-block w-2.5 h-2.5 align-[-1px] mr-0.5" />{movement}</> : movement < 0 ? <><GameIcon id="down" className="inline-block w-2.5 h-2.5 align-[-1px] mr-0.5" />{Math.abs(movement)}</> : '—'}</span>
                 </div>;
               })}
             </div>
@@ -1199,7 +1192,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
         </div>
       </MatchDrawer>
 
-      {done && !terminalPending && <div className="live-finish"><div><b>SON DÜDÜK</b><span>Maç tamamlandı. İncelemeye devam edebilir ya da röportaja geçebilirsin.</span></div><Btn variant="amber" onClick={() => { if (!finResult) finalizeFromSession(); setPhase('interview'); }}>Maç Sonu Röportajına Geç →</Btn></div>}
+      {done && !terminalPending && <FullTimeBanner onInterview={() => { if (!finResult) finalizeFromSession(); setPhase('interview'); }} />}
       <nav className="match-console live-console" aria-label="Maç günü araçları">
         <div className="live-console__tabs" role="tablist" aria-label="Maç konsolu sekmeleri">
           {LIVE_CONSOLE_TABS.map((tab, index) => <button type="button" key={tab.id} id={`match-tab-${tab.id}`} role="tab" aria-selected={activeTab === tab.id && (tab.id !== 'pitch' || pitchView === 'pitch')} aria-controls={activeTab === tab.id ? `match-panel-${tab.id}` : undefined} aria-haspopup={tab.id === 'pitch' ? undefined : 'dialog'} tabIndex={activeTab === tab.id ? 0 : -1} aria-label={tab.label} title={tab.label} onClick={() => openConsole(tab.id)} onKeyDown={(event) => {
@@ -1211,27 +1204,18 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
       </nav>
 
       <MatchDrawer open={showTouchline} onClose={() => setShowTouchline(false)} title="Kenar Talimatı">
-        <div><p className="text-secondary text-[12px] leading-relaxed mb-3">Zihniyet ve saha kenarı komutları burada. Oyun açıkken devam eder; duraklattıysan komutlar kararını değiştirmez.</p>{Controls}<Btn variant="secondary" className="w-full mt-3" onClick={() => setShowTouchline(false)}>Kapat</Btn></div>
+        <div><p className="text-secondary text-[12px] leading-relaxed mb-3">Zihniyet ve saha kenarı komutları burada. Oyun açıkken devam eder; duraklattıysan komutlar kararını değiştirmez.</p><TouchlineControls {...touchlineControlProps} /><Btn variant="secondary" className="w-full mt-3" onClick={() => setShowTouchline(false)}>Kapat</Btn></div>
       </MatchDrawer>
-      <Sheet open={showTeamTalk} onClose={() => resolveTeamTalk('quiet')} title="Devre Arası · Soyunma Odası">
-        <div className={reducedMotion ? '' : 'm26-in'}>
-          <div className="rounded-xl border border-line bg-surface p-3 mb-3 text-[11px] text-secondary">{halfScore ? `İlk yarı ${halfScore.home}–${halfScore.away} bitti.` : 'İlk yarı sona erdi.'} Seçimini ikinci yarı boyunca bir kez uygularız; sessiz kalmak da geçerli bir seçim.</div>
-          <div className="space-y-2">
-            <button onClick={() => resolveTeamTalk('fight')} className="w-full min-h-[56px] rounded-xl border border-[#9f6b45] bg-[#422e25] px-3 py-2 text-left text-[#ffe2bd]"><b className="block text-[12px]">🔥 Hırs ver</b><span className="text-[10px] opacity-85">Baskı, geçiş ve son bölge etkinliği artar; daha riskli oyun.</span></button>
-            <button onClick={() => resolveTeamTalk('calm')} className="w-full min-h-[56px] rounded-xl border border-[#557a81] bg-[#20373b] px-3 py-2 text-left text-[#d6f4f1]"><b className="block text-[12px]">🧠 Sakinleştir</b><span className="text-[10px] opacity-85">Oyun kurma ve orta saha pas akışı desteklenir.</span></button>
-            <button onClick={() => resolveTeamTalk('quiet')} className="w-full min-h-[48px] rounded-xl border border-line bg-surface px-3 text-left text-primary text-[11px]">Sessiz kal — ek taktik etkisi yok</button>
-          </div>
-        </div>
-      </Sheet>
+      <TeamTalkSheet open={showTeamTalk} halfScore={halfScore} reducedMotion={reducedMotion} onChoose={resolveTeamTalk} onClose={() => resolveTeamTalk('quiet')} />
       {/* Maç sonu: mevcut rapor ve sonuç akışı */}
-      <MatchDrawer open={showTacticPicker} onClose={() => { setShowTacticPicker(false); restorePickerPause(); }} title="Plan Geçişi">
+      <MatchDrawer open={showTacticPicker} onClose={() => { setShowTacticPicker(false); }} title="Plan Geçişi">
         <div className="m26-in space-y-2">
-          {g.tactics.map((t) => <button key={t.id} onClick={() => { session.queueTactic(mySide, t); setShowTacticPicker(false); setShowTouchline(false); restorePickerPause(); setTick((v) => v + 1); }} className="w-full text-left rounded-xl bg-surface border border-line p-3 min-h-[48px] hover:border-amber/50 transition-colors"><div className="text-primary font-bold text-[13px]">{t.name}</div><div className="text-muted text-[11px] mt-0.5">{t.formation} · {gamePlanLabel(t.plan)} · Pres {TRI_STATE_LABELS[t.press]}</div></button>)}
-          <Btn variant="secondary" className="w-full" onClick={() => { setShowTacticPicker(false); restorePickerPause(); }}>Devam Et</Btn>
+          {g.tactics.map((t) => <button key={t.id} onClick={() => { session.queueTactic(mySide, t); setShowTacticPicker(false); setShowTouchline(false); setTick((v) => v + 1); }} className="w-full text-left rounded-xl bg-surface border border-line p-3 min-h-[48px] hover:border-amber/50 transition-colors"><div className="text-primary font-bold text-[13px]">{t.name}</div><div className="text-muted text-[11px] mt-0.5">{t.formation} · {gamePlanLabel(t.plan)} · Pres {TRI_STATE_LABELS[t.press]}</div></button>)}
+          <Btn variant="secondary" className="w-full" onClick={() => { setShowTacticPicker(false); }}>Devam Et</Btn>
         </div>
       </MatchDrawer>
-      <MatchDrawer open={showSubPicker} onClose={() => { setShowSubPicker(false); restorePickerPause(); }} title="Oyuncu Değişikliği">
-        <SubPickerFlow slots={session.getSlots(mySide)} bench={session.getBench(mySide)} subsLeft={availableSubs} windowsLeft={session.windowsLeft(mySide)} pending={pendingSubs} riskIds={riskIds} ruleset={ruleset} canSubstitute={canSubstitute} unavailableNotice={historicalSubNotice} suggestionsEnabled={suggestionsEnabled} suggestion={subSuggestion} playerRows={liveStats.playerRows} onConfirm={confirmPickerSub} onCancel={() => { setShowSubPicker(false); restorePickerPause(); }} />
+      <MatchDrawer open={showSubPicker} onClose={() => { setShowSubPicker(false); setQuickPreselect(false); }} title="Oyuncu Değişikliği">
+        <SubPickerFlow {...subPickerShared} preselectSuggestion={quickPreselect} onConfirm={confirmPickerSub} onCancel={() => { setShowSubPicker(false); }} />
       </MatchDrawer>
       <Sheet open={!!decision && !showSubPicker} dismissible={decision?.kind !== 'injury' || done}
         onClose={closeDecision}
@@ -1245,13 +1229,13 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
             <p className="text-primary/95 text-[12px] leading-snug mt-1.5">{done ? 'Maç motoru tamamlandı; bu kayıtlı gelişmeyi inceleyip yayına devam edebilirsin.' : decision.kind === 'injury' ? 'Maç saati durdu. Devam etmek için tedaviyi beklemeyi veya sakat oyuncuyu değiştirmeyi seç. Beklersen takım iki maç dakikası 10 kişi kalır; oyuncu daha düşük kondisyonla döner.' : decision.kind === 'card' ? 'Kart ve dizilişini gözden geçir. Değişiklik hakkı IFAB sınırları içinde korunur.' : decision.kind === 'var' ? 'Motor kararı önceden vermiştir; bu inceleme sunum katmanıdır ve skoru tekrar hesaplamaz.' : 'Kritik pozisyon: oyuncu/saha düzenini gözden geçir.'}</p>
           </div>
           {decision.kind === 'injury' && !done ? <div className="grid grid-cols-1 gap-2 mt-3">
-            <Btn variant="amber" disabled={!decision.playerId} onClick={waitForInjuryReturn}>⏱ Dönüşünü bekle · 2′ 10 kişi</Btn>
-            <Btn variant="secondary" disabled={!canSubstitute} onClick={() => { setInjuryError(null); pausedBeforePicker.current = mustExplicitlyResume.current; setShowSubPicker(true); }}>Oyuncuyu hemen değiştir · {availableSubs} hak</Btn>
+            <Btn variant="amber" disabled={!decision.playerId} onClick={waitForInjuryReturn}><GameIcon id="timer" className="inline-block w-3.5 h-3.5 align-[-2px] mr-1" />Dönüşünü bekle · 2′ 10 kişi</Btn>
+            <Btn variant="secondary" disabled={!canSubstitute} onClick={() => { setInjuryError(null); setShowSubPicker(true); }}>Oyuncuyu hemen değiştir · {availableSubs} hak</Btn>
             {historicalSubNotice && <p role="status" className="rounded-lg border border-warn/40 bg-warn/10 p-2 text-[11px] text-primary">{historicalSubNotice}</p>}
             {(injuryError || !decision.playerId) && <p role="alert" className="rounded-lg border border-danger/40 bg-danger/10 p-2 text-[11px] text-primary">{injuryError?.message ?? 'Bu eski bildirimde oyuncu bilgisi yok; tedavi komutu verilemiyor. Bildirimi kapatıp kadroyu kontrol edebilirsin.'}</p>}
             {(injuryError?.canDismiss || !decision.playerId) && <Btn variant="secondary" onClick={closeDecision}>Bildirimi kapat · komut verme</Btn>}
           </div> : <div className={`grid ${done ? 'grid-cols-1' : 'grid-cols-2'} gap-2 mt-4`}>
-            {!done && <Btn variant="secondary" onClick={() => { setActiveMoment(null); setMomentFocused(false); setDecision(nextRevealedInjury(decision)); pausedBeforePicker.current = mustExplicitlyResume.current; setShowSubPicker(true); }}>Oyuncu Değişikliği ({availableSubs}/5)</Btn>}
+            {!done && <Btn variant="secondary" onClick={() => { setActiveMoment(null); setMomentFocused(false); setDecision(nextRevealedInjury(decision)); setShowSubPicker(true); }}>Oyuncu Değişikliği ({availableSubs}/5)</Btn>}
             <Btn variant="amber" onClick={closeDecision}>Devam Et</Btn>
           </div>}
         </div>}

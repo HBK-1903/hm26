@@ -218,6 +218,44 @@ function Shell() {
       }
       throw new Error(`No real ${kind} found`);
     },
+    // Real-engine seed for the Hızlı Değişiklik band. The match runs deterministically
+    // until the user's side has a low-fitness outfield player (kondisyon) or a player
+    // on one yellow card (sarı kart riski), with no pending injury decision. The engine
+    // state is never mutated; the checkpoint is a normal paused, decision-free view.
+    // testFatigue (kondisyon only): copies of the user's outfield squad start at fitness 45,
+    // so the starting lineup begins below the 55 band threshold. The copies go into the
+    // engine input that the checkpoint stores, so replay stays deterministic. g.squads and
+    // the threshold are never changed.
+    seedQuickSub: async (reason: 'kondisyon' | 'sarı kart riski', opts: { testFatigue?: boolean } = {}) => {
+      const fixture = g.nextFixture;
+      if (!fixture || fixture.day !== g.career.day) throw new Error('No match today');
+      const home = clubById(fixture.homeId), away = clubById(fixture.awayId);
+      const side = fixture.homeId === g.career.clubId ? 'home' : 'away';
+      const fatigued = opts.testFatigue === true && reason === 'kondisyon';
+      const userSquad = fatigued ? g.squads[g.career.clubId].map((p) => (p.group === 'GK' ? p : { ...p, fitness: 45 })) : g.squads[g.career.clubId];
+      const matches = (session: MatchSession) => session.getInjuriesAwaitingDecision(side).length === 0
+        && session.getSlots(side).some((slot) => !slot.injured && (reason === 'kondisyon' ? slot.slotGroup !== 'GK' && slot.liveFitness < 55 : slot.yellows === 1));
+      for (let seed = 61000; seed < 61500; seed++) {
+        const session = new MatchSession(buildEngineInput({ homeClub: home, awayClub: away,
+          homeSquad: side === 'home' ? userSquad : g.squads[home.id], awaySquad: side === 'away' ? userSquad : g.squads[away.id],
+          homeTactic: side === 'home' ? g.tactics[0] : aiDefaultTactic(home, away), awayTactic: side === 'away' ? g.tactics[0] : undefined,
+          seed, settings: g.career.settings, derby: home.derby === away.id, userSide: side,
+          challengeClubId: g.career.clubId, challengePoints: g.career.manager.challengePoints, riskIds: g.riskPlayIds ?? [] }));
+        while (!session.done) {
+          session.step();
+          if (session.done || !matches(session)) continue;
+          const events = matchEventsToDemo(session.getEvents());
+          const view: LiveMatchViewState = { events, speed: 'x4', paused: true, activeTab: 'pitch', pitchView: 'pitch', heatEnabled: false, heatTeam: 'all', heatSamples: [],
+            showTouchline: false, showTeamTalk: false, teamTalkPromptShown: events.some((event) => event.kind === 'half' && event.minute === 45), crowdShoutUsed: false,
+            decision: null, lastDecisionShown: '', showSubPicker: false, showTacticPicker: false,
+            coachFired: [], phase: 'live', interviewChoice: null, managerSuspendedAtStart: false, managerCards: 0 };
+          const cp = makeLiveCheckpoint(session, fixture, g.seasonNo, 0, view);
+          if (!await g.saveLiveCheckpoint(cp)) throw new Error('Could not save quick-sub view');
+          return { seed, step: cp.step, reason };
+        }
+      }
+      throw new Error(`No ${reason} state found`);
+    },
     // Short stage-1 checks: restore a deterministic real match after a selected
     // contradictory shot or at full time, without waiting for real-time play.
     seedPhase1: async (stage: 'off-target' | 'woodwork' | 'batch' | 'finished') => {

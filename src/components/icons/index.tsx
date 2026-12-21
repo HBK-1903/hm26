@@ -45,6 +45,26 @@ export const IChev = () => S(<path d="M9 5l7 7-7 7" />);
 export const ISearch = () => S(<><circle cx="11" cy="11" r="6.5" /><path d="M16 16l5 5" /></>);
 export const IStar = () => S(<path d="m12 3 2.78 5.63L21 9.54l-4.5 4.39L17.56 20 12 17.07 6.44 20l1.06-6.07L3 9.54l6.22-.91Z" />);
 export const IStarF = () => S(<path d="m12 3 2.78 5.63L21 9.54l-4.5 4.39L17.56 20 12 17.07 6.44 20l1.06-6.07L3 9.54l6.22-.91Z" />, true);
+// ── Maç kenar komutları (v0.10 · Faz 3): emoji yerine aynı çizgi ailesi ──
+export const IPress = () => S(<path d="M6 11l6-6 6 6M6 19l6-6 6 6" />, false, 1.7); // Yüksek pres
+export const ICool = () => S(<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9" />, false, 1.7); // Tempoyu düşür
+export const ISpeak = () => S(<path d="M4 5h16v11H9l-5 4V5zM8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01" />, false, 1.7); // İtiraz / konuşma
+export const ICrowd = () => S(<path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM15.5 10a2.5 2.5 0 1 0 0-5M3 20a6 6 0 0 1 12 0M15 14.5a5 5 0 0 1 6 5.5" />, false, 1.7); // Tribün
+export const ISwap = () => S(<path d="M4 8h13l-3-3M20 16H7l3 3" />, false, 1.7); // Oyuncu değişikliği
+export const IAlert = () => S(<path d="M12 4 2.5 20h19L12 4zM12 10v4.5M12 17.2h.01" />, false, 1.7); // Uyarı
+// Maç ekranı simgeleri (önceki Unicode glifler yerine; platform yazı tipine bağlı değil).
+export const IPause = () => S(<path d="M9 5v14M15 5v14" />, false, 2.6); // Duraklat
+export const IPlay = () => S(<path d="M7 5l12 7-12 7Z" />, true, 1.2); // Oynat
+export const IBack = () => S(<path d="M20 12H4M10 6l-6 6 6 6" />, false, 1.7); // Geri
+export const IExternal = () => S(<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6" />, false, 1.7); // İlgili eylem
+export const IHeat = () => S(<path d="M12 3c2 3 5 5 5 9a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-8Z" />, false, 1.7); // Isı haritası
+export const IScene = () => S(<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z" />, false, 1.7); // Sahne
+export const ITimer = () => S(<><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2M9 2h6" /></>, false, 1.7); // Süre
+export const IUp = () => S(<path d="M6 15l6-6 6 6" />, false, 2.2); // Sıra yükseldi
+export const IDown = () => S(<path d="M6 9l6 6 6-6" />, false, 2.2); // Sıra geriledi
+export const ICardY = () => S(<rect x="7" y="3.5" width="10" height="17" rx="1.5" fill="#f4cf61" stroke="#7a5a00" />, false, 1.2); // Sarı kart
+export const ICardR = () => S(<rect x="7" y="3.5" width="10" height="17" rx="1.5" fill="#e24c41" stroke="#7a1f19" />, false, 1.2); // Kırmızı kart
+
 export const IInfo = () => S(<><path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z" /><path d="M12 11v5" /><path d="M12 7h.01" /></>);
 
 export const ICONS: Record<string, React.FC> = {
@@ -54,6 +74,8 @@ export const ICONS: Record<string, React.FC> = {
   menu: IMenu, settings: ISettings, profile: IProfile, backup: IBackup, coin: ICoin,
   hair: IHair, eyes: IEyes, wardrobe: IWardrobe, palette: IPalette, check: ICheck, reset: IReset, arrow: IArrow,
   more: IMore, chevron: IChev, search: ISearch, star: IStar, starF: IStarF, info: IInfo,
+  press: IPress, cool: ICool, speak: ISpeak, crowd: ICrowd, swap: ISwap, alert: IAlert,
+  pause: IPause, play: IPlay, back: IBack, external: IExternal, heat: IHeat, scene: IScene, timer: ITimer, up: IUp, down: IDown, cardY: ICardY, cardR: ICardR,
 };
 
 // ── v0.9.8: Gömülü PNG semboller (assets-inbox paketi) — tema-adaptif çift renk ──

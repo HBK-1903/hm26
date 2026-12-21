@@ -60,3 +60,6 @@
 .highlights__story-close strong { color:#fff8e8; font-size:14px; font-weight:900; overflow-wrap:anywhere; }
 .highlights__story-note { margin:0; padding:0 12px 12px; color:#d0e0d2; font-size:10.5px; line-height:1.4; }
 @media(prefers-reduced-motion:reduce) { .highlights__story-tape { scroll-snap-type:none; } }
+/* Vector marks in controls and timeline; colour follows the surrounding text. */
+.highlights__icon { display:inline-block; flex:none; vertical-align:-2px; }
+.highlights__controls button { display:inline-flex; align-items:center; justify-content:center; gap:5px; }
