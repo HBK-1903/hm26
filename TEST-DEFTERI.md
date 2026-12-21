@@ -2086,3 +2086,11 @@ Kullanıcı seçimi: bulut yedekleme yapılmadı; yalnızca mevcut dosya dışa/
 - Değişiklik: `tools/qa9-logopack.ts` içindeki `KNOWN_GAP` listesine bu 17 simge eklendi, gerekçe yorumuyla. Kapı kriteri başka hiçbir şekilde gevşetilmedi; bilinmeyen yeni eksikler hâlâ hata verir.
 - Yerel kontrol: `npx tsx tools/qa9-logopack.ts` → çıkış 0, ❌ yok, L5 ✅.
 - Kullanıcı kararı: bu kapı değişikliği onaylı ("Bilinçli SVG listesine ekle").
+
+### Tur 105 — CI ikinci başarısızlık: rozet kontrastı (UI-WAVE9)
+
+- CI #34 (`70e386e`) ikinci kez kırmızı: `qa:ui:wave9` "Status text remains legible on translucent elevated badges" 6/7. Kontrol, durum metninin %15 karışımlı rozet zeminine karşı ≥4.5 olmasını istiyor.
+- Neden: Faz 1'de değiştirilen durum token'ları bu eşiği geçmiyordu: açık tema ok 4.00, warn 3.83, danger 4.42; koyu tema danger 4.03. Ana zemin kontrastı tek başına ölçülmüştü; rozet zemini ölçülmemişti.
+- Düzeltme (`src/index.css`, yalnızca RGB token değerleri, en küçük ayar): açık ok 34 110 62 → 31 100 56 (4.54); açık warn 146 86 0 → 128 76 0 (4.51); açık danger 168 36 36 → 165 35 35 (4.54); koyu danger 248 104 110 → 249 126 131 (4.50). Ana zemin kontrastı korundu (açık danger 5.79, koyu danger 7.31 — ikisi de ≥4.5).
+- Kontroller: `npm run qa:ui:wave9` 7/7; `npm run build` 0; `e2e-theme-visual` 43/43; `e2e-animation-scenes` 78/78; `e2e-live-v0911` 24/24; `e2e-matchday-iphone` 138/138.
+- Not: Bu bir kontrast düzeltmesi; tasarım kararı değil. Marj çok küçük (4.50–4.54); eşik 4.5 olduğu için geçiyor.

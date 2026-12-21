@@ -24,9 +24,9 @@
   --c-secondary-rgb: 51 82 74;
   --c-muted-rgb: 88 88 80;
   --c-accent-rgb: 130 68 30;
-  --c-ok-rgb: 34 110 62;
-  --c-warn-rgb: 146 86 0;
-  --c-danger-rgb: 168 36 36;
+  --c-ok-rgb: 31 100 56;
+  --c-warn-rgb: 128 76 0;
+  --c-danger-rgb: 165 35 35;
   --c-info-rgb: 30 90 140;
   --c-special-rgb: 100 62 150;
 
@@ -58,7 +58,7 @@ html.m26-dark {
   --c-accent-rgb: 214 163 75;
   --c-ok-rgb: 88 185 135;
   --c-warn-rgb: 255 128 72;
-  --c-danger-rgb: 248 104 110;
+  --c-danger-rgb: 249 126 131;
   --c-info-rgb: 141 182 228;
   --c-special-rgb: 189 164 229;
 }
