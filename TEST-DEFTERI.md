@@ -2162,3 +2162,17 @@ Kullanıcı seçimi: bulut yedekleme yapılmadı; yalnızca mevcut dosya dışa/
 - Birim: `qa:visual-helpers` 18/18 (4 yeni retina kontrolü); `qa:pitch:motion` 27/27; `qa:highlight-motion` 13/13.
 - Fikstür (`tools/pitch-motion-fixture.tsx`) kendi RESIZE oyununu kullanır ve kurucuya ölçek vermez; varsayılan 1 ile önceki davranışını korur.
 - `npm run build` 0 (commit öncesi).
+
+### Tur 111 — Sıfırlama sonrası yeniden doğrulama ve kanıt paketi (tam QA hariç)
+
+- Ortam: sandbox sıfırlandı; commit'ler ve `.arena/` kayboldu, çalışma ağacı korundu ve `2a92644` altında tek commit'e alındı. `npm ci` yeniden çalıştırıldı; Chromium `@sparticuz/chromium@131` ile `/tmp/chromium` yeniden kuruldu.
+- Derleme ve birim: `tsc --noEmit` 0; `npm run build` 0; `qa:visual-helpers` 18/18; `qa:pitch:motion` 27/27; `qa:highlight-motion` 13/13; `qa:pitch:possession` 13/13 (`POSSESSION-ANIMATION`); `qa:match-presentation:phase1` 27/27.
+- Hedefli E2E (Chromium): `e2e-animation-scenes` 78/78; `e2e-broadcast-scenes` 48/48; `e2e-live-moments` 72/72; `e2e-pitch-motion` 66/66; `e2e-possession-animation` 20/20; `e2e-possession-live` 71/71; `e2e-live-health` 14/14.
+- Kanıt paketi (`.arena/shots/final/`, commit'e eklenmez):
+  - `animation/`: kulübe ve tribün (`04-dugout-320`, `atmosphere-*-320`), highlight rotası (`06-highlights-dark-390`), finale.
+  - `broadcast/`: gerçek kart (`real-card-320`), sakatlık/sağlık (`real-injury-390`), VAR (`real-var-overturned-390`), korner ve penaltı.
+  - `moments/`: gol (`goal-390-dark`), kurtarış (`save-390`), değişiklik (`sub-390`), maç sonu.
+  - `pitch/`: token ve ŞEMATİK SAHA (`tokens-dpr2`), pas ve yön (`possession-dpr2-*`), DPR 1 ve DPR 2 karşılaştırması (canvas iç çözünürlüğü 604 ↔ 302).
+- Denetim: `liveAtmosphere.css` içindeki `.live-atmosphere__crowd i` kuralları yeni `Fan` DOM'una (`<i class="live-atmosphere__fan">`) uyuyor; `.live-atmosphere__person`, `__person--stands` ve `aria-label^="YEDEK:"` seçicileri de doğrulandı.
+- `volley`: ayrı bir çizim yolu yok; şut/kurtarış ile aynı yakınlaştırma ve darbe akışını kullanıyor (`pitchScene.ts` `slowMotionCue`). Bilinçli tasarım.
+- Geçici betikler silindi. Kod değişikliği bu turda yok.
