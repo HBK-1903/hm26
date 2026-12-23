@@ -54,7 +54,7 @@ try {
       const expected = await visit('full');
       const originalSnapshot = await page.evaluate(() => window.__rankingSnapshot());
       const prefix = `${width}px/${theme}`;
-      const goalTitle = '⚽ Gol Kralı';
+      const goalTitle = 'Gol Kralı';
       const goalButton = button(page, goalTitle);
       const preview = await previewRows(page, goalTitle).allTextContents();
       check(`${prefix}: gol önizlemesi ilk 10 kayıtla sınırlı ve doğru`, equalRows(preview, expected.statsGoals.slice(0, 10)) && expected.statsGoals.length > 15);
@@ -93,23 +93,23 @@ try {
       const reopened = await open(page, goalTitle);
       await close(reopened);
       check(`${prefix}: kapat düğmesi yeniden açılan pencereyi kapatır`, await reopened.count() === 0);
-      await verifyRanking(page, prefix, '🎯 Asist Kralı', expected.statsAssists);
-      await verifyRanking(page, prefix, '⭐ Maç Puanı (min. 3 maç)', expected.statsRatings);
+      await verifyRanking(page, prefix, 'Asist Kralı', expected.statsAssists);
+      await verifyRanking(page, prefix, 'Maç Puanı (min. 3 maç)', expected.statsRatings);
       check(`${prefix}: iki maçlık oyuncu reyting sıralamasına girmez`, !expected.statsRatings.includes(expected.excludedUnderThree));
-      for (const title of ['🧤 Gol Yememe (Kaleciler)', '🧤 Kurtarış Yüzdesi (Kaleciler)']) {
+      for (const title of ['Gol Yememe (Kaleciler)', 'Kurtarış Yüzdesi (Kaleciler)']) {
         const d = await open(page, title);
         check(`${prefix}: ${title} kayıtları açılır`, await d.locator('ol > li').count() > 0);
         await close(d);
       }
       await page.getByRole('tab', { name: 'Karakter' }).click();
-      check(`${prefix}: karakter listesi önizlemesi 5 kayıt`, await previewRows(page, '🔥 En Hırçınlar').count() === 5);
-      await verifyRanking(page, prefix, '🔥 En Hırçınlar', expected.hotheads);
-      await verifyRanking(page, prefix, '🕊️ Centilmenler (0 kart, min. 5 maç)', expected.gentlemen);
+      check(`${prefix}: karakter listesi önizlemesi 5 kayıt`, await previewRows(page, 'En Hırçınlar').count() === 5);
+      await verifyRanking(page, prefix, 'En Hırçınlar', expected.hotheads);
+      await verifyRanking(page, prefix, 'Centilmenler (0 kart, min. 5 maç)', expected.gentlemen);
       await page.getByRole('tab', { name: 'Ödüller' }).click();
-      check(`${prefix}: ödüller sekmesi çalışmaya devam eder`, await page.getByText('🏆 Kupa Vitrini').isVisible());
+      check(`${prefix}: ödüller sekmesi çalışmaya devam eder`, await page.getByText('Kupa Vitrini', { exact: true }).isVisible());
       await page.getByRole('tab', { name: 'Lig Analizi' }).click();
-      await verifyRanking(page, prefix, '⚖️ xPTS Adalet Tablosu', expected.leagueClubs);
-      await verifyRanking(page, prefix, '🕊️ Fair Play Ligi', expected.fairPlay);
+      await verifyRanking(page, prefix, 'xPTS Adalet Tablosu', expected.leagueClubs);
+      await verifyRanking(page, prefix, 'Fair Play Ligi', expected.fairPlay);
       const injuryList = page.getByTestId('injury-list');
       check(`${prefix}: sakatlık önizlemesinde sadece 5 oyuncu`, await injuryList.locator('> li').count() === 5 && expected.injuries.length === 8);
       const injuryCardFits = await injuryList.evaluate((el) => {
@@ -121,7 +121,7 @@ try {
       check(`${prefix}: analiz kartları kırpılmadan kaydırılır`, injuryCardFits && injuryLast.y >= 0 && injuryLast.y + injuryLast.height <= (width === 320 ? 720 : 844) + 1);
       await verifyRanking(page, prefix, 'Sakatlık geçmişi (maçtan çıkışlar)', expected.injuries);
       check(`${prefix}: hakem önizlemesinde sadece 6 profil`, await page.getByTestId('referee-profile-card').locator('[data-referee]').count() === 6 && expected.referees.length === 8);
-      await verifyRanking(page, prefix, '📋 Hakem Profilleri', expected.referees);
+      await verifyRanking(page, prefix, 'Hakem Profilleri', expected.referees);
       await page.getByTestId('archive-highlight-open').first().click();
       const highlight = page.getByRole('dialog');
       await highlight.waitFor({ state: 'visible' });
@@ -181,7 +181,7 @@ try {
       await close(largeDialog, 30000);
       // Sheet cleanup restores focus asynchronously. Finish that transition
       // before changing screens, including after the long-list stress case.
-      await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === '⚽ Gol Kralı sıralamasının tümünü gör', null, { timeout: 30000 });
+      await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Gol Kralı sıralamasının tümünü gör', null, { timeout: 30000 });
       check(`${prefix}: kalabalık liste kapanınca odak açan düğmeye döner`, await goalButton.evaluate((el) => document.activeElement === el));
       await page.getByRole('button', { name: 'Test: Müsabakalar' }).click({ timeout: 30000 });
       await page.getByRole('button', { name: 'Krallıklar', exact: true }).click({ timeout: 30000 });
@@ -199,16 +199,16 @@ try {
       check(`${prefix}: az veride tüm kayıtlar önizlemede`, equalRows(await previewRows(page, goalTitle).allTextContents(), small.statsGoals) && small.statsGoals.length === 2);
       await verifyRanking(page, prefix, goalTitle, small.statsGoals);
       await page.getByRole('tab', { name: 'Lig Analizi' }).click();
-      const oldXpts = await open(page, '⚖️ xPTS Adalet Tablosu');
+      const oldXpts = await open(page, 'xPTS Adalet Tablosu');
       check(`${prefix}: eski xG kaynağında arşiv sınırı açıklanır`, (await oldXpts.innerText()).includes('Eski kayıtlarda yalnızca arşivlenen maçlar kullanılır.'));
       await close(oldXpts);
-      check(`${prefix}: eski raporda sakatlık ve hakem uydurulmaz`, await button(page, 'Sakatlık geçmişi (maçtan çıkışlar)').count() === 0 && await button(page, '📋 Hakem Profilleri').count() === 0);
+      check(`${prefix}: eski raporda sakatlık ve hakem uydurulmaz`, await button(page, 'Sakatlık geçmişi (maçtan çıkışlar)').count() === 0 && await button(page, 'Hakem Profilleri').count() === 0);
 
       for (const scenario of ['empty', 'legacy']) {
         const fixture = await visit(scenario);
         check(`${prefix}: ${scenario} kayıtla krallıklar dürüst boş durum`, await page.getByText('Henüz istatistik birikmedi').isVisible() && await goalButton.count() === 0 && (scenario !== 'legacy' || fixture.version === 2));
         await page.getByRole('tab', { name: 'Lig Analizi' }).click();
-        check(`${prefix}: ${scenario} analizde boş durum ve düğmesiz listeler`, await button(page, '⚖️ xPTS Adalet Tablosu').count() === 0 && await button(page, '🕊️ Fair Play Ligi').count() === 0);
+        check(`${prefix}: ${scenario} analizde boş durum ve düğmesiz listeler`, await button(page, 'xPTS Adalet Tablosu').count() === 0 && await button(page, 'Fair Play Ligi').count() === 0);
         await page.getByRole('button', { name: 'Test: Müsabakalar' }).click();
         await page.getByRole('button', { name: 'Krallıklar', exact: true }).click();
         check(`${prefix}: ${scenario} lig krallıklarında veri uydurulmaz`, await page.getByText('Sezon istatistikleri henüz oluşmadı. İlk resmi maçları oynayın.').isVisible() && await button(page, compGoals).count() === 0);

@@ -5,6 +5,7 @@ import { makeHighlightReel, type HighlightKind } from '../../engine/highlights';
 import { Crest } from '../assets/Crest';
 import { useReducedMotion } from '../useReducedMotion';
 import { pointOnHighlightPath, type HighlightPoint } from './highlightMotion';
+import { pitchArrowHead } from '../assets/pitchPresentation';
 import './matchHighlights.css';
 
 const LABELS: Record<HighlightKind, string> = {
@@ -64,12 +65,23 @@ const HighlightRoute: React.FC<{ path: HighlightPoint[]; color: string; kind: Hi
   const points = path.map((point) => `${point.x},${point.y}`).join(' ');
   const focus = !reduced && path.length > 1 && shown < 1 ? Math.sin(Math.PI * shown) : 0;
   return <g className="highlights__route" data-testid="highlights-route" data-points={points} data-progress={shown.toFixed(3)}>
+    {path.length > 1 && <polyline className="highlights__route-shadow" points={points} fill="none" stroke="#0b241b" strokeWidth="3.2" strokeLinejoin="round" strokeLinecap="round" opacity=".55" transform="translate(.35 .6)" />}
     {path.length > 1 && <polyline points={points} fill="none" stroke="#0b241b" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" opacity=".65" />}
     {path.length > 1 && <polyline className="highlights__route-line" points={points} fill="none" stroke={color} strokeWidth="1.3" strokeLinejoin="round" strokeLinecap="round" pathLength="100" strokeDasharray="100" strokeDashoffset={100 * (1 - shown)} />}
     {focus > 0 && marker && <circle data-testid="highlight-focus-ring" cx={marker.x} cy={marker.y} r={2.8 + focus * (kind === 'goal' ? 3 : 2)}
       fill="none" stroke={TONES[kind]} strokeWidth="1.1" opacity={0.55 * focus} />}
+    {/* Direction: one small arrow per recorded segment, at its midpoint. The geometry itself is unchanged. */}
+    {path.length > 1 && path.slice(1).map((point, i) => {
+      const from = path[i];
+      const mid = { x: (from.x + point.x) / 2, y: (from.y + point.y) / 2 };
+      const arrow = pitchArrowHead({ x: from.x + (mid.x - from.x) * 0.7, y: from.y + (mid.y - from.y) * 0.7 }, mid, 2.1);
+      return arrow.length ? <polygon key={`arrow-${i}`} className="highlights__route-arrow" points={arrow.map((q) => `${q.x},${q.y}`).join(' ')} fill={color} stroke="#0b241b" strokeWidth=".35" opacity=".9" /> : null;
+    })}
+    {path.length > 1 && shown >= 0.999 && <circle className="highlights__route-end" cx={path[path.length - 1].x} cy={path[path.length - 1].y} r="3" fill="none" stroke={TONES[kind]} strokeWidth="1" />}
+    {path.length > 1 && <circle className="highlights__route-start" cx={path[0].x} cy={path[0].y} r="3.4" fill="none" stroke={color} strokeWidth=".7" opacity=".65" />}
     {path.map((point, i) => <circle key={i} cx={point.x} cy={point.y} r={i === path.length - 1 ? 2.5 : 1.25} fill={i === path.length - 1 ? '#fff' : color} stroke="#123927" strokeWidth=".65" />)}
     {marker && <g className="highlights__route-ball" data-testid="highlight-ball" data-x={marker.x.toFixed(3)} data-y={marker.y.toFixed(3)} transform={`translate(${marker.x} ${marker.y})`}>
+      <ellipse cx=".4" cy="1.3" rx="2" ry=".6" fill="#03100b" opacity=".45" />
       <circle r="2.4" fill="#fff8e8" stroke="#182e23" strokeWidth=".6" /><path d="M-1-1 1-.9 1 .7 0 1.3 -1 .5Z" fill="#294238" />
     </g>}
   </g>;

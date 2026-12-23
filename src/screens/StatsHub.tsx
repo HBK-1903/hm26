@@ -35,9 +35,9 @@ const EmptyBox: React.FC<{ icon: string; title: string; note: string }> = ({ ico
 
 interface RankRow { playerId: string; clubId: string; label: string; value: number; sub?: string }
 
-const RankTable: React.FC<{ title: string; rows: RankRow[]; mine?: string | null; max?: number }> = ({ title, rows, mine, max = 10 }) => (
+const RankTable: React.FC<{ title: string; icon?: React.ReactNode; rows: RankRow[]; mine?: string | null; max?: number }> = ({ title, icon, rows, mine, max = 10 }) => (
   <ExpandableRanking
-    title={title} rows={rows} previewLimit={max} unit="oyuncu"
+    title={title} icon={icon} rows={rows} previewLimit={max} unit="oyuncu"
     rowKey={(row) => row.playerId}
     detailNote="Lig, kupa ve diğer maçlardaki birikmiş kayıtlar birlikte gösterilir."
     empty={<div className="px-4 py-3 text-muted text-[12px]">Henüz sıralama verisi yok.</div>}
@@ -166,11 +166,11 @@ export const StatsHub: React.FC = () => {
             {noDataYet
               ? <EmptyBox icon="chart" title="Henüz istatistik birikmedi" note="Lig maçları oynandıkça gol, asist ve maç puanları burada canlı krallık tablolarına dönüşür. Şu an gösterilecek gerçek veri yok." />
               : <>
-                {topScorers.length ? <RankTable title="⚽ Gol Kralı" rows={topScorers} mine={null} /> : null}
-                {topAssists.length ? <RankTable title="🎯 Asist Kralı" rows={topAssists} /> : null}
-                {topRating.length ? <RankTable title="⭐ Maç Puanı (min. 3 maç)" rows={topRating} /> : null}
-                {gkSheets.length ? <RankTable title="🧤 Gol Yememe (Kaleciler)" rows={gkSheets} /> : null}
-                {gkSaves.length ? <RankTable title="🧤 Kurtarış Yüzdesi (Kaleciler)" rows={gkSaves} /> : null}
+                {topScorers.length ? <RankTable title="Gol Kralı" icon={<GameIcon id="ball" className="w-full h-full" />} rows={topScorers} mine={null} /> : null}
+                {topAssists.length ? <RankTable title="Asist Kralı" icon={<GameIcon id="pass" className="w-full h-full" />} rows={topAssists} /> : null}
+                {topRating.length ? <RankTable title="Maç Puanı (min. 3 maç)" icon={<GameIcon id="star" className="w-full h-full" />} rows={topRating} /> : null}
+                {gkSheets.length ? <RankTable title="Gol Yememe (Kaleciler)" icon={<GameIcon id="shield" className="w-full h-full" />} rows={gkSheets} /> : null}
+                {gkSaves.length ? <RankTable title="Kurtarış Yüzdesi (Kaleciler)" icon={<GameIcon id="shield" className="w-full h-full" />} rows={gkSaves} /> : null}
                 <p className="text-muted text-[11px] leading-snug">Sonuç odaklı yapay zekâ maçlarında seçilen ilk 11 sayılır; oyuncu değişikliği ve maç puanı üretilmez. Puan ve kaleci ayrıntıları raporlanan maçlardan gelir. Eksik geçmiş nedeniyle eski yapay zekâ maç sayıları geriye dönük düzeltilemez; eski puan toplamları yaklaşık olabilir.</p>
                 {!topScorers.length && !topAssists.length && !topRating.length && <EmptyBox icon="chart" title="Sezon yeni başladı" note="İlk maçlar oynanınca krallık tabloları burada belirecek." />}
               </>}
@@ -234,7 +234,7 @@ export const StatsHub: React.FC = () => {
             {/* Dalga 6: son maçlar form şeridi + gol dağılımı */}
             <Card className="!p-0 overflow-hidden">
               <div data-testid="team-form">
-              <div className="px-4 py-2.5 border-b border-line font-display font-bold text-[13px]">📈 Son Maçlar & Gol Dağılımı</div>
+              <div className="px-4 py-2.5 border-b border-line font-display font-bold text-[13px] flex items-center gap-2"><GameIcon id="chart" className="w-4 h-4 shrink-0" />Son Maçlar & Gol Dağılımı</div>
               {myStrip.length === 0 ? (
                 <div className="px-4 py-3 text-muted text-[12px]">Form şeridi oynanan maçlarla dolar; şu an gerçek veri yok.</div>
               ) : (
@@ -284,7 +284,7 @@ export const StatsHub: React.FC = () => {
             {/* Maç maç xG vs gerçek gol trendi — yalnız gerçek arşiv, az veride yargı yok */}
             <Card className="!p-0 overflow-hidden">
               <div data-testid="xg-trend-card">
-                <div className="px-4 py-2.5 border-b border-line font-display font-bold text-[13px]">📉 xG Trendi (maç maç)</div>
+                <div className="px-4 py-2.5 border-b border-line font-display font-bold text-[13px] flex items-center gap-2"><GameIcon id="chart" className="w-4 h-4 shrink-0" />xG Trendi (maç maç)</div>
                 {myXgTrend.length < 2 ? (
                   <div className="px-4 py-3 text-muted text-[12px]">En az iki maç oynanınca beklenen gol ile gerçek gol çizgisi burada belirir.</div>
                 ) : (
@@ -399,7 +399,7 @@ export const StatsHub: React.FC = () => {
                       </div>
                     </div>
                     {firstGoal.leadCollapses > 0 && (
-                      <p className="text-[10.5px] text-warn leading-snug">⚠️ Öne geçtiğin {firstGoal.leadCollapses} maçta galibiyeti koruyamadın (beraberlik veya mağlubiyet).</p>
+                      <p className="text-[10.5px] text-warn leading-snug flex items-start gap-1.5"><GameIcon id="alert" className="w-3.5 h-3.5 shrink-0 mt-px" /><span>Öne geçtiğin {firstGoal.leadCollapses} maçta galibiyeti koruyamadın (beraberlik veya mağlubiyet).</span></p>
                     )}
                     <div className="flex items-center justify-between bg-base rounded-lg px-3 py-2 text-[11px]" data-testid="var-stats">
                       <span className="text-secondary">VAR kayıtları</span>
@@ -454,7 +454,7 @@ export const StatsHub: React.FC = () => {
 
             {/* v4: hakem profilleri */}
             <ExpandableRanking
-              title="📋 Hakem Profilleri" rows={refereeProfiles} previewLimit={6} unit="hakem"
+              title="Hakem Profilleri" icon={<GameIcon id="whistle" className="w-full h-full" />} rows={refereeProfiles} previewLimit={6} unit="hakem"
               testId="referee-profile-card" rowKey={(rf) => rf.label}
               detailNote="Yalnızca hakem bilgisi içeren kayıtlı maçlar kullanılır."
               empty={<div className="px-4 py-3 text-muted text-[12px]">Hakem etiketi taşıyan maç raporu birikince profiller burada belirir.</div>}
@@ -473,7 +473,7 @@ export const StatsHub: React.FC = () => {
             />
 
             <ExpandableRanking
-              title="⚖️ xPTS Adalet Tablosu" rows={xptsRows.length ? leagueClubs : []} previewLimit={leagueClubs.length} unit="takım"
+              title="xPTS Adalet Tablosu" icon={<GameIcon id="chart" className="w-full h-full" />} rows={xptsRows.length ? leagueClubs : []} previewLimit={leagueClubs.length} unit="takım"
               rowKey={(club) => club.id}
               description={<>Maçların xG’lerinden Poisson modeliyle hesaplanan <b>beklenen puan</b> ile gerçek puan farkı.
                 {xptsSource === 'league'
@@ -504,7 +504,7 @@ export const StatsHub: React.FC = () => {
             />
 
             <ExpandableRanking
-              title="🕊️ Fair Play Ligi" rows={fairPlayRows} previewLimit={fairPlayRows.length} unit="takım"
+              title="Fair Play Ligi" icon={<GameIcon id="check" className="w-full h-full" />} rows={fairPlayRows} previewLimit={fairPlayRows.length} unit="takım"
               rowKey={(row) => row.clubId}
               description="Düşük puan centilmenlik demek: sarı kart 1, kırmızı kart 3, faul 0.25 puan. Sıralama maç başına puanla yapılır."
               detailNote="Yalnızca arşive kaydedilmiş lig maçlarının verileri yer alır."
@@ -533,10 +533,10 @@ export const StatsHub: React.FC = () => {
               ? <EmptyBox icon="shield" title="Takım karakteri okunamıyor" note="Kart ve fair-play verileri maçlar oynandıkça birikir; yeterli örneklem olunca hırçın/centilmen listeleri burada görünür." />
               : <>
                 {hotheads.length
-                  ? <RankTable title="🔥 En Hırçınlar" rows={hotheads} max={5} />
+                  ? <RankTable title="En Hırçınlar" icon={<GameIcon id="alert" className="w-full h-full" />} rows={hotheads} max={5} />
                   : <EmptyBox icon="whistle" title="Kart özeti yok" note="Bu sezon henüz kart görülmüş değil — disiplinli bir lig başlangıcı." />}
                 {gentlemen.length
-                  ? <RankTable title="🕊️ Centilmenler (0 kart, min. 5 maç)" rows={gentlemen} max={5} />
+                  ? <RankTable title="Centilmenler (0 kart, min. 5 maç)" icon={<GameIcon id="check" className="w-full h-full" />} rows={gentlemen} max={5} />
                   : <EmptyBox icon="whistle" title="Centilmen eşiği dolmadı" note="En az 5 maç ve sıfır kart şartını henüz sağlayan oyuncu yok." />}
               </>}
           </>
@@ -546,12 +546,12 @@ export const StatsHub: React.FC = () => {
           <>
             {/* Kupalar — gerçek vitrin verisi */}
             <Card className="!p-0 overflow-hidden">
-              <div className="px-4 py-2.5 border-b border-line font-display font-bold text-[13px]">🏆 Kupa Vitrini</div>
+              <div className="px-4 py-2.5 border-b border-line font-display font-bold text-[13px] flex items-center gap-2"><GameIcon id="trophy" className="w-4 h-4 shrink-0" />Kupa Vitrini</div>
               {trophies.length === 0
                 ? <div className="px-4 py-3 text-muted text-[12px]">Vitrin henüz boş — ilk kupayı kazandığında burada tarihiyle birlikte sergilenecek.</div>
                 : trophies.slice().reverse().map((t, i) => (
                   <div key={i} className="flex items-center gap-3 px-4 py-2.5 border-b border-line/40 last:border-0">
-                    <span className="text-[18px]">{t.type === 'lig' ? '🏆' : t.type === 'kupa' ? '🥇' : '⬆️'}</span>
+                    <span className="w-[18px] h-[18px] shrink-0 text-amber"><GameIcon id={t.type === 'lig' ? 'trophy' : t.type === 'kupa' ? 'starF' : 'up'} className="w-full h-full" /></span>
                     <div className="flex-1 min-w-0">
                       <div className="text-[12.5px] font-semibold truncate">{t.title}</div>
                       <div className="text-[10.5px] text-muted num">{t.season}</div>
@@ -565,10 +565,10 @@ export const StatsHub: React.FC = () => {
               ? (['scorer', 'assist', 'mvp', 'young'] as const).map((k) => {
                 const list = awards[k];
                 if (!list.length) return null;
-                const title = k === 'scorer' ? '⚽ Gol Kralı' : k === 'assist' ? '🎯 Asist Kralı' : k === 'mvp' ? '🌟 Yılın Oyuncusu' : '🌱 Yılın Genci';
+                const meta = k === 'scorer' ? { title: 'Gol Kralı', icon: 'ball' } : k === 'assist' ? { title: 'Asist Kralı', icon: 'pass' } : k === 'mvp' ? { title: 'Yılın Oyuncusu', icon: 'star' } : { title: 'Yılın Genci', icon: 'sprout' };
                 return (
                   <Card key={k} className="!p-0 overflow-hidden">
-                    <div className="px-4 py-2.5 border-b border-line font-display font-bold text-[13px]">{title} <span className="text-muted font-normal">· {g.seasonFinale?.season}</span></div>
+                    <div className="px-4 py-2.5 border-b border-line font-display font-bold text-[13px] flex items-center gap-2"><GameIcon id={meta.icon} className="w-4 h-4 shrink-0" />{meta.title} <span className="text-muted font-normal">· {g.seasonFinale?.season}</span></div>
                     {list.map((r, i) => (
                       <div key={r.playerId} className="flex items-center gap-2.5 px-4 py-2 border-b border-line/40 last:border-0">
                         <span className="w-6 text-center text-[13px]">{medal(i)}</span>

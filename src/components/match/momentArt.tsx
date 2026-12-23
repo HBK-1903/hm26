@@ -1,0 +1,275 @@
+import React, { useMemo } from 'react';
+import { avatarParts, extendPalettes, playerFaceFromSeed, playerFaceSeed } from '../assets/kit';
+
+// Broadcast illustration kit for LiveMoment. Everything is drawn in code (SVG):
+// stands, pitch perspective, figures, referee, medic, VAR screen, sub board, ball.
+// Every <defs> id is prefixed by the caller's `id` (from useId), so two scenes mounted
+// together never reference each other's paint. Illustrative only: no tracked positions.
+
+export type ArtKit = { fill: string; outline: string };
+export type ArtActor = { id: string; name: string } | null;
+export type FigurePose = 'goal' | 'save' | 'sub' | 'cheer' | 'slump' | 'fold' | 'card' | 'medic';
+
+const DEFAULT_SKIN = '#c58f6c';
+const BOOT = '#161d1a';
+const SHORTS_DARK = '#1b2a25';
+
+/** Deterministic avatar for a known player; `null` for an unknown actor (neutral silhouette). */
+export function useArtPortrait(actor: ArtActor): { skin: string; face: string } | null {
+  const actorId = actor?.id;
+  return useMemo(() => {
+    if (!actorId) return null;
+    const face = playerFaceFromSeed(playerFaceSeed(actorId)), layers = avatarParts(face);
+    return { skin: extendPalettes().skin[face.skin], face: layers.hairBack + layers.head + layers.beard + layers.eyes + layers.features + layers.mouth + layers.hair };
+  }, [actorId]);
+}
+
+/** Shared paint for one scene: sky, stand tiers, grass, shading, net, ball, contact shadow, screen. */
+export const MomentDefs: React.FC<{ id: string }> = ({ id }) => <defs>
+  <linearGradient id={`${id}-sky`} x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stopColor="#10261f" /><stop offset=".55" stopColor="#24503f" /><stop offset="1" stopColor="#4d7d68" />
+  </linearGradient>
+  <radialGradient id={`${id}-glow`}><stop offset="0" stopColor="#fff4cf" stopOpacity=".9" /><stop offset="1" stopColor="#fff4cf" stopOpacity="0" /></radialGradient>
+  <linearGradient id={`${id}-stand`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#081712" /><stop offset="1" stopColor="#1b3a2f" /></linearGradient>
+  <linearGradient id={`${id}-grass`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3b7a4c" /><stop offset="1" stopColor="#5aa365" /></linearGradient>
+  <linearGradient id={`${id}-shade`} x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#ffffff" stopOpacity=".22" /><stop offset=".5" stopColor="#000000" stopOpacity="0" /><stop offset="1" stopColor="#000000" stopOpacity=".34" /></linearGradient>
+  <radialGradient id={`${id}-contact`}><stop offset="0" stopColor="#031009" stopOpacity=".62" /><stop offset="1" stopColor="#031009" stopOpacity="0" /></radialGradient>
+  <radialGradient id={`${id}-ball`} cx=".35" cy=".3" r=".8"><stop offset="0" stopColor="#ffffff" /><stop offset="1" stopColor="#b9c6bd" /></radialGradient>
+  <pattern id={`${id}-seats`} width="7" height="6" patternUnits="userSpaceOnUse"><rect width="5" height="3.4" rx="1" fill="#2b5244" /></pattern>
+  <pattern id={`${id}-net`} width="7" height="7" patternUnits="userSpaceOnUse"><path d="M0 0H7M0 0V7" stroke="#eef5e6" strokeOpacity=".55" strokeWidth=".6" fill="none" /></pattern>
+  <linearGradient id={`${id}-screen`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#24634f" /><stop offset="1" stopColor="#0f3a2e" /></linearGradient>
+  <pattern id={`${id}-scan`} width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="2" fill="#000" fillOpacity=".22" /></pattern>
+</defs>;
+
+/** Stadium: floodlights, two-tier stand with silhouettes and scarves, ad board, perspective pitch. */
+export const MomentStadium: React.FC<{ id: string; home: ArtKit; away: ArtKit }> = ({ id, home, away }) => <g aria-hidden="true">
+  <rect width="360" height="200" fill={`url(#${id}-sky)`} />
+  {[62, 298].map((x) => <g key={x}>
+    <path d={`M${x - 2} 4h4v22h-4Z`} fill="#1b2d28" />
+    <rect x={x - 12} y="0" width="24" height="7" rx="1.5" fill="#2e4a41" stroke="#c9d4bd" strokeWidth=".6" />
+    <circle className="live-moment__light" cx={x} cy="3.5" r="22" fill={`url(#${id}-glow)`} opacity=".7" />
+  </g>)}
+  <rect y="22" width="360" height="42" fill={`url(#${id}-stand)`} />
+  <rect y="22" width="360" height="42" fill={`url(#${id}-seats)`} opacity=".5" />
+  {Array.from({ length: 24 }, (_, i) => {
+    const x = 6 + i * 15, body = i % 5 === 0 ? home.fill : i % 7 === 3 ? away.fill : '#10291f';
+    return <g key={`back-${i}`} opacity=".6">
+      <circle cx={x} cy={37} r="2.8" fill={body === '#10291f' ? '#21463a' : body} />
+      <path d={`M${x - 5.5} 46Q${x} 39 ${x + 5.5} 46V52H${x - 5.5}Z`} fill={body} />
+    </g>;
+  })}
+  {Array.from({ length: 22 }, (_, i) => {
+    const x = 2 + i * 17, scarf = i % 3 === 0 ? home.outline : i % 4 === 1 ? away.outline : null;
+    const body = i % 4 === 0 ? home.fill : i % 6 === 2 ? away.fill : '#0a1d17';
+    return <g key={`front-${i}`}>
+      <circle cx={x + 6} cy={63} r="3.6" fill={i % 4 ? '#7a5540' : '#a06d52'} />
+      <path d={`M${x} 76Q${x + 6} 66 ${x + 12} 76V84H${x}Z`} fill={body} />
+      {scarf && <path className="live-moment__scarf" d={`M${x + 2} 68q4 3 8 0`} stroke={scarf} strokeWidth="2" fill="none" strokeLinecap="round" />}
+    </g>;
+  })}
+  <rect y="84" width="360" height="9" fill="#e7ecdb" opacity=".94" />
+  {Array.from({ length: 12 }, (_, i) => <rect key={i} x={i * 30} y="84" width="30" height="9" fill={i % 2 ? home.fill : away.fill} opacity=".8" />)}
+  <rect y="93" width="360" height="4" fill="#0b1b15" />
+  <rect y="97" width="360" height="103" fill={`url(#${id}-grass)`} />
+  {[0, 1, 2, 3, 4, 5].map((i) => <path key={i} d={`M0 ${97 + i * 18} H360 V${106 + i * 18} H0Z`} fill="#ffffff" opacity={i % 2 ? .05 : 0} />)}
+  <path d="M0 97H360" stroke="#eef4e2" strokeWidth="1.6" opacity=".9" />
+  <path d="M92 118H268M92 118L40 200M268 118L320 200" stroke="#eef5e4" strokeWidth="1.6" opacity=".8" fill="none" />
+  <path d="M150 124h60M130 104h100" stroke="#eef5e4" strokeWidth="1" opacity=".42" fill="none" />
+  <rect y="190" width="360" height="10" fill="#2e5d3c" opacity=".7" />
+</g>;
+
+/** Goal with a net, drawn in the distance behind a figure. */
+export const MomentGoal: React.FC<{ id: string; x: number; y: number; w: number; h: number }> = ({ id, x, y, w, h }) => <g aria-hidden="true">
+  <rect x={x} y={y} width={w} height={h} fill={`url(#${id}-net)`} opacity=".92" />
+  <path d={`M${x} ${y + h}V${y}H${x + w}V${y + h}`} fill="none" stroke="#f7f4e6" strokeWidth="2.6" strokeLinejoin="round" />
+  <path d={`M${x - 3} ${y}H${x + w + 3}`} stroke="#f7f4e6" strokeWidth="1" opacity=".5" />
+</g>;
+
+const ARMS: Record<FigurePose, { l: [number, number][]; r: [number, number][] }> = {
+  sub: { l: [[-17, -76], [-23, -57], [-21, -39]], r: [[17, -76], [23, -57], [21, -39]] },
+  slump: { l: [[-17, -76], [-22, -57], [-24, -41]], r: [[17, -76], [22, -57], [24, -41]] },
+  goal: { l: [[-17, -76], [-29, -97], [-34, -112]], r: [[17, -76], [29, -97], [34, -112]] },
+  cheer: { l: [[-17, -76], [-27, -95], [-31, -107]], r: [[17, -76], [27, -95], [31, -107]] },
+  save: { l: [[-17, -76], [-33, -70], [-45, -69]], r: [[17, -76], [27, -99], [33, -112]] },
+  fold: { l: [[-17, -76], [-21, -58], [-3, -61]], r: [[17, -76], [21, -58], [3, -60]] },
+  card: { l: [[-17, -76], [-23, -57], [-21, -39]], r: [[17, -76], [27, -99], [31, -117]] },
+  medic: { l: [[-17, -76], [-24, -57], [-22, -42]], r: [[17, -76], [22, -57], [24, -41]] },
+};
+
+const pathThrough = (points: [number, number][]) => `M${points.map((p) => p.join(' ')).join('L')}`;
+
+/** Head: the deterministic avatar when the actor is known, otherwise a neutral head. */
+export const FigureHead: React.FC<{ portrait: { face: string } | null; skin: string }> = ({ portrait, skin }) => portrait
+  ? <g transform="translate(-32 -119) scale(.5)" dangerouslySetInnerHTML={{ __html: portrait.face }} />
+  : <g>
+    <ellipse cx="0" cy="-99" rx="12.5" ry="14" fill={skin} />
+    <path d="M-12.5-101q12.5-10 25 0" fill="#33403a" opacity=".7" />
+  </g>;
+
+/**
+ * Full figure body in a kit: shoulders, sleeves, shorts, socks, boots, hands.
+ * The `pose` picks arm angles; the head is the avatar or a neutral head.
+ */
+export const FigureBody: React.FC<{ id: string; kit: ArtKit; pose: FigurePose; actor?: ArtActor; head?: React.ReactNode; skin?: string }> = ({ id, kit, pose, actor = null, head, skin: skinOverride }) => {
+  const portrait = useArtPortrait(actor);
+  const skin = skinOverride ?? portrait?.skin ?? DEFAULT_SKIN;
+  const arms = ARMS[pose];
+  const handFill = pose === 'save' ? '#e7ecdc' : skin;
+  // Each arm pivots at its shoulder. The motion class is the only difference from a static pose.
+  const armMotion = (side: 'l' | 'r'): string | null => {
+    if (pose === 'card') return side === 'r' ? 'live-moment__arm-raise' : null;
+    if (pose === 'goal' || pose === 'cheer') return `live-moment__cheer live-moment__cheer--${side}`;
+    if (pose === 'save') return `live-moment__reach live-moment__reach--${side}`;
+    return null;
+  };
+  const armGroup = (side: 'l' | 'r') => {
+    const a = arms[side];
+    const parts = <g>
+      <path d={pathThrough(a.slice(0, 2))} stroke={SHORTS_DARK} strokeWidth="13" strokeLinecap="round" fill="none" opacity=".35" />
+      <path d={pathThrough(a.slice(0, 2))} stroke={kit.fill} strokeWidth="10" strokeLinecap="round" fill="none" />
+      <path d={`M${a[1].join(' ')}L${a[2].join(' ')}`} stroke={kit.outline} strokeWidth="7" strokeLinecap="round" fill="none" />
+      <path d={`M${a[1].join(' ')}L${a[2].join(' ')}`} stroke={pose === 'save' ? '#e7ecdc' : skin} strokeWidth="5" strokeLinecap="round" fill="none" />
+      <circle cx={a[2][0]} cy={a[2][1]} r={pose === 'save' ? 7 : 4.4} fill={handFill} stroke={pose === 'save' ? '#6e8b7b' : 'none'} strokeWidth="1.5" />
+    </g>;
+    const motion = armMotion(side);
+    if (!motion) return <g key={side}>{parts}</g>;
+    const [px, py] = side === 'l' ? [-17, -76] : [17, -76];
+    return <g key={side} transform={`translate(${px} ${py})`}><g className={motion}><g transform={`translate(${-px} ${-py})`}>{parts}</g></g></g>;
+  };
+  return <g>
+    <ellipse rx="26" ry="4.6" fill={`url(#${id}-contact)`} />
+    <path d="M-9-40L-9-9M9-40L9-9" stroke={skin} strokeWidth="7" strokeLinecap="round" />
+    <path d="M-10-17h8M2-17h8" stroke={kit.outline} strokeWidth="8" />
+    <ellipse cx="-10" cy="-4" rx="8" ry="4" fill={BOOT} /><ellipse cx="10" cy="-4" rx="8" ry="4" fill={BOOT} />
+    <path d="M-7-6.5h5M3-6.5h5" stroke="#f6f2e2" strokeWidth="1" opacity=".45" />
+    <path d="M-19-58H19L21-34H2L0-41L-2-34H-21Z" fill={kit.fill} stroke={SHORTS_DARK} strokeWidth="1.4" />
+    <path d="M-19-58H19L21-34H2L0-41L-2-34H-21Z" fill={`url(#${id}-shade)`} />
+    <path d="M-20-37H-2M2-37H20" stroke={kit.outline} strokeWidth="2.4" />
+    <path d="M-17-79Q0-88 17-79L21-75L17-52H-17L-21-75Z" fill={kit.fill} stroke={SHORTS_DARK} strokeWidth="1.4" strokeLinejoin="round" />
+    <path d="M-17-79Q0-88 17-79L21-75L17-52H-17L-21-75Z" fill={`url(#${id}-shade)`} />
+    <path d="M-7-82Q0-72 7-82" fill="none" stroke={kit.outline} strokeWidth="3" strokeLinecap="round" />
+    <path d="M-17-53H17" stroke={kit.outline} strokeWidth="3.2" />
+    <rect x="-4.5" y="-89" width="9" height="10" rx="2" fill={skin} />
+    {armGroup('l')}
+    {armGroup('r')}
+    {head ?? <FigureHead portrait={portrait} skin={skin} />}
+  </g>;
+};
+
+/** Player on the moment stage. The testid, data attributes and pose class are the test contract. */
+export const MomentPlayer: React.FC<{ id: string; actor: ArtActor; x: number; kit: ArtKit; pose: FigurePose; label: string }> = ({ id, actor, x, kit, pose, label }) => <g className={`live-moment__player live-moment__player--${pose}`} transform={`translate(${x} 178)`}
+  data-testid="moment-player" data-player-id={actor?.id} data-role={label} data-kit-color={kit.fill} data-kit-trim={kit.outline}>
+  <title>{actor ? `${label}: ${actor.name}` : `${label}: kimlik gösterilmiyor`}</title>
+  <FigureBody id={id} kit={kit} pose={pose} actor={actor} />
+</g>;
+
+/** Referee: dark kit with a contrast trim, whistle lanyard and a raised card (yellow or red). */
+export const RefereeArt: React.FC<{ id: string; x: number; color: 'red' | 'yellow' }> = ({ id, x, color }) => {
+  const kit = { fill: '#242b2e', outline: '#eee5bf' };
+  const card = color === 'red' ? { fill: '#f0584b', edge: '#8e1f16' } : { fill: '#f7d64f', edge: '#a77a12' };
+  return <g data-testid="moment-referee" data-color={color} transform={`translate(${x} 178)`}>
+    <FigureBody id={id} kit={kit} pose="card" skin="#b47a58" head={<g>
+      <path d="M-11.5-101q1-16 11.5-16t11.5 16" fill="#1c1e1f" />
+      <ellipse cx="0" cy="-99" rx="12" ry="13.5" fill="#b47a58" />
+      <path d="M-5.5-92.5q5.5 4 11 0" fill="none" stroke="#7b4f36" strokeWidth="1.3" strokeLinecap="round" />
+    </g>} />
+    <path d="M-5-83Q0-72 5-83" fill="none" stroke="#d6cfae" strokeWidth="1" />
+    <circle cx="-3" cy="-77" r="2.3" fill="#e4c354" stroke="#8e7420" strokeWidth=".6" />
+    <g transform="translate(22 -140) rotate(-8)">
+      <g className="live-moment__card">
+        <rect x="0" y="0" width="17" height="24" rx="2.4" fill={card.fill} stroke={card.edge} strokeWidth="1.3" />
+        <path d="M3 4h4" stroke="#ffffff" strokeOpacity=".6" strokeWidth="1.3" strokeLinecap="round" />
+        <rect className="live-moment__shine" x="0" y="0" width="3" height="24" fill="#ffffff" opacity="0" />
+      </g>
+    </g>
+  </g>;
+};
+
+/** Medic: white kit with a green cross patch, cap and a medical bag at the feet. */
+export const MedicArt: React.FC<{ id: string; x: number }> = ({ id, x }) => {
+  const kit = { fill: '#ece9dd', outline: '#2d8a76' };
+  return <g data-testid="moment-medical" transform={`translate(${x} 178)`}>
+    <g className="live-moment__breathe"><FigureBody id={id} kit={kit} pose="medic" skin="#c08c69" head={<g>
+      <ellipse cx="0" cy="-99" rx="12" ry="13.5" fill="#c08c69" />
+      <path d="M-12-104q12-12 24 0v4H-12Z" fill="#f7f7f0" stroke="#2d8a76" strokeWidth="1" />
+      <path d="M-2.5-109h5M0-111.5v5" stroke="#2d8a76" strokeWidth="1.6" />
+    </g>} /></g>
+    <path d="M-5-70h10M0-75v10" stroke="#2d8a76" strokeWidth="2.4" strokeLinecap="round" />
+    <path d="M14-30v-7q0-9 9-9h14q9 0 9 9v7" fill="none" stroke="#17423a" strokeWidth="2.6" strokeLinecap="round" />
+    <rect x="12" y="-30" width="34" height="24" rx="4" fill="#24605a" stroke="#0f2a26" strokeWidth="1.3" />
+    <path className="live-moment__cross" d="M29-25v12M23-19h12" stroke="#f3f7ee" strokeWidth="3.2" strokeLinecap="round" />
+  </g>;
+};
+
+/** VAR broadcast monitor: bezel, scanlines, corner marks and a tilted decision stamp. */
+export const VarScreenArt: React.FC<{ id: string; confirmed: boolean }> = ({ id, confirmed }) => <g data-testid="moment-var-monitor">
+  <rect x="0" y="0" width="360" height="200" fill="#07161b" opacity=".8" />
+  <path d="M150 141h60l22 36H128Z" fill="#2a4540" stroke="#a8b8a8" strokeWidth="1.5" />
+  <rect x="66" y="18" width="228" height="128" rx="10" fill="#0d1d22" stroke="#c9b77a" strokeWidth="2.6" />
+  <rect x="76" y="28" width="208" height="108" rx="4" fill={`url(#${id}-screen)`} />
+  <rect x="76" y="28" width="208" height="108" rx="4" fill={`url(#${id}-scan)`} />
+  <rect className="live-moment__sweep" x="76" y="28" width="208" height="2" fill="#bff5e0" opacity=".75" />
+  <path d="M90 115H270M90 80H270" stroke="#d8efe2" strokeWidth="1" opacity=".3" />
+  <path d="M180 34V130" stroke="#d8efe2" strokeWidth="1" opacity=".3" />
+  <path d="M82 34h11M82 34v11M278 34h-11M278 34v11M82 130h11M82 130v-11M278 130h-11M278 130v-11" stroke="#f1d88f" strokeWidth="2" fill="none" />
+  <g className="live-moment__stamp">
+    <rect x="110" y="58" width="140" height="48" rx="6" fill="#0c1f25d9" stroke="#e8d79d" strokeWidth="1.8" transform="rotate(-3 180 82)" />
+    <text x="180" y="80" textAnchor="middle" fill="#f4e4b4" fontSize="17" fontWeight="900" letterSpacing="4" transform="rotate(-3 180 82)">VAR</text>
+    <rect x="96" y="110" width="168" height="18" rx="3" fill={confirmed ? '#1f6b49' : '#7a2c22'} stroke={confirmed ? '#a9ecc9' : '#ffd3b9'} strokeWidth="1.2" transform="rotate(-3 180 119)" />
+    <text x="180" y="122.5" textAnchor="middle" fill={confirmed ? '#e6fbef' : '#ffe9dc'} fontSize="10.5" fontWeight="900" letterSpacing=".6" transform="rotate(-3 180 119)">{confirmed ? 'GOL ONAYLANDI' : 'GOL İPTAL'}</text>
+  </g>
+  <circle className="live-moment__lamp" cx="270" cy="36" r="2.6" fill={confirmed ? '#8fe7b4' : '#ff8f7a'} />
+</g>;
+
+/** Electronic fourth-official board: red OUT row, green IN row, lamps and arrows. */
+export const SubBoardArt: React.FC = () => <g>
+  <rect x="140" y="48" width="80" height="66" rx="7" fill="#0a1311" stroke="#3a4a44" strokeWidth="1.6" />
+  <g className="live-moment__sub-out"><rect x="146" y="54" width="68" height="23" rx="3" fill="#2a0f0c" />
+  <g className="live-moment__sub-in"><rect x="146" y="82" width="68" height="23" rx="3" fill="#0b2216" />
+  <circle className="live-moment__lamp live-moment__lamp--out" cx="153" cy="65.5" r="3.2" fill="#ff6b5e" />
+  <path data-testid="moment-sub-out" d="M174 58v11M169 65l5 5 5-5" fill="none" stroke="#ff8a7a" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+  <text x="184" y="66" fill="#ffb6aa" fontSize="7.5" fontWeight="900" letterSpacing=".6">ÇIKAN</text></g>
+  <circle className="live-moment__lamp live-moment__lamp--in" cx="153" cy="93.5" r="3.2" fill="#7ef0a2" />
+  <path data-testid="moment-sub-in" d="M174 102V91M169 95l5-5 5 5" fill="none" stroke="#8ff3b1" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+  <text x="184" y="98" fill="#bff5cf" fontSize="7.5" fontWeight="900" letterSpacing=".6">GİREN</text></g>
+</g>;
+
+/** Football: white body, dark centre pentagon and seams, with a soft contact shadow. */
+export const BallArt: React.FC<{ id: string; x: number; y: number; r?: number }> = ({ id, x, y, r = 6.5 }) => <g transform={`translate(${x} ${y})`} aria-hidden="true">
+  <ellipse cx="0" cy={r * 0.95} rx={r * 1.05} ry={r * 0.34} fill={`url(#${id}-contact)`} />
+  <circle r={r} fill={`url(#${id}-ball)`} stroke="#2a3a33" strokeWidth=".8" />
+  <path d={`M0 ${-r * 0.42}L${r * 0.4} ${-r * 0.13}L${r * 0.25} ${r * 0.34}H${-r * 0.25}L${-r * 0.4} ${-r * 0.13}Z`} fill="#1d2a25" />
+  {[0, 72, 144, 216, 288].map((a) => {
+    const rad = (a - 90) * Math.PI / 180;
+    return <path key={a} d={`M0 ${-r * 0.42}L${(Math.cos(rad) * r * 0.95).toFixed(2)} ${(Math.sin(rad) * r * 0.95).toFixed(2)}`} stroke="#2a3a33" strokeWidth=".6" opacity=".7" />;
+  })}
+</g>;
+
+/** Corner flag: pole plus a flag that waves via CSS (disabled under reduced motion). */
+export const CornerFlagArt: React.FC<{ x: number; y: number; color: string }> = ({ x, y, color }) => <g aria-hidden="true">
+  <path d={`M${x} ${y}V${y - 64}`} stroke="#f7eed4" strokeWidth="2.6" strokeLinecap="round" />
+  <g className="live-moment__flag" style={{ transformOrigin: `${x}px ${y - 64}px` }}>
+    <path d={`M${x} ${y - 64}L${x + 24} ${y - 57}L${x} ${y - 50}Z`} fill={color} stroke="#fff0c8" strokeWidth="1.2" strokeLinejoin="round" />
+  </g>
+  <circle cx={x} cy={y - 64} r="2" fill="#f7eed4" />
+</g>;
+
+/** Full-time bench: the pose carries the outcome, never a trophy or a claimed celebration. */
+export const FullTimeBench: React.FC<{ id: string; outcome: 'win' | 'draw' | 'loss'; kit: ArtKit }> = ({ id, outcome, kit }) => {
+  const pose: FigurePose = outcome === 'win' ? 'cheer' : outcome === 'loss' ? 'slump' : 'fold';
+  return <g data-testid="moment-bench" data-outcome={outcome}>
+    {[0, 1, 2].map((index) => {
+      const personKit = index === 1 ? { fill: '#3a5262', outline: '#dfe7d3' } : kit;
+      return <g key={index} className="live-moment__bench-person" transform={`translate(${105 + index * 75} 178) scale(.92)`}>
+        <FigureBody id={id} kit={personKit} pose={pose} skin={index === 1 ? '#a8745a' : DEFAULT_SKIN} />
+      </g>;
+    })}
+  </g>;
+};
+
+/** Defensive wall for a free kick: three defenders, no test ids (not a tracked player). */
+export const WallArt: React.FC<{ id: string; kit: ArtKit }> = ({ id, kit }) => <g aria-hidden="true">
+  {[0, 1, 2].map((i) => <g key={i} transform={`translate(${158 + i * 22} 150) scale(.46)`}>
+    <FigureBody id={id} kit={kit} pose="sub" />
+  </g>)}
+</g>;

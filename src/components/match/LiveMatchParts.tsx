@@ -18,9 +18,36 @@ export const LiveSpeedControls: React.FC<{
             </div>
 );
 
-export const LiveMetricsStrip: React.FC<{ stats: MatchStats }> = ({ stats }) => (
+/** Score digit: a short pop when the value changes (the key remounts it); still under reduced motion. */
+export const ScoreDigit: React.FC<{ value: number; color: string; reducedMotion: boolean }> = ({ value, color, reducedMotion }) => (
+  <span className={`live-score__digit${reducedMotion ? '' : ' is-bumped'}`} data-testid="live-score-digit" data-value={value} style={{ ['--team' as string]: color }}>{value}</span>
+);
+
+/** Live/paused marker: a breathing dot while live, a still one when paused. Text is screen-reader only. */
+export const LiveStatusDot: React.FC<{ paused: boolean }> = ({ paused }) => (
+  <span className={`live-status-dot ${paused ? 'is-paused' : 'is-live'}`} data-testid="live-status-dot" data-state={paused ? 'paused' : 'live'} aria-hidden="true">
+    <span className="sr-only">{paused ? 'Duraklatıldı' : 'Canlı'}</span>
+  </span>
+);
+
+/** Two-colour share bar: proportional to the two values, 50/50 when both are zero. */
+export const metricShares = (home: number, away: number): [number, number] => {
+  const h = Math.max(0, home), a = Math.max(0, away), total = h + a;
+  if (total <= 0) return [50, 50];
+  const share = Math.round((h / total) * 100);
+  return [share, 100 - share];
+};
+const MetricBar: React.FC<{ home: number; away: number; colors?: { home: string; away: string } }> = ({ home, away, colors }) => {
+  const [homeShare, awayShare] = metricShares(home, away);
+  return <b className="live-match__bar" aria-hidden="true">
+    <i style={{ width: `${homeShare}%`, background: colors?.home ?? '#f29b4b' }} />
+    <i style={{ width: `${awayShare}%`, background: colors?.away ?? '#65b8da' }} />
+  </b>;
+};
+
+export const LiveMetricsStrip: React.FC<{ stats: MatchStats; colors?: { home: string; away: string } }> = ({ stats, colors }) => (
         <div className="live-match__metrics" aria-label="Canlı maç istatistikleri">
-          {([['BEKLENEN GOL (xG)', stats.xgH.toFixed(2), stats.xgA.toFixed(2)], ['ŞUT', stats.shotsH, stats.shotsA], ['İSABETLİ ŞUT', stats.onH, stats.onA], ['KORNER', stats.cornersH, stats.cornersA]] as const).map(([label, hVal, aVal]) => <div key={label} title={label === 'BEKLENEN GOL (xG)' ? 'Beklenen gol (xG)' : undefined}><span>{label}</span><strong className="num">{hVal} <i>—</i> {aVal}</strong></div>)}
+          {([['BEKLENEN GOL (xG)', stats.xgH.toFixed(2), stats.xgA.toFixed(2)], ['ŞUT', stats.shotsH, stats.shotsA], ['İSABETLİ ŞUT', stats.onH, stats.onA], ['KORNER', stats.cornersH, stats.cornersA]] as const).map(([label, hVal, aVal]) => <div key={label} title={label === 'BEKLENEN GOL (xG)' ? 'Beklenen gol (xG)' : undefined}><span>{label}</span><strong className="num">{hVal} <i>—</i> {aVal}</strong><MetricBar home={Number(hVal)} away={Number(aVal)} colors={colors} /></div>)}
         </div>
 
 );

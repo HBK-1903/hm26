@@ -51,6 +51,9 @@ export const ICool = () => S(<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9" /
 export const ISpeak = () => S(<path d="M4 5h16v11H9l-5 4V5zM8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01" />, false, 1.7); // İtiraz / konuşma
 export const ICrowd = () => S(<path d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM15.5 10a2.5 2.5 0 1 0 0-5M3 20a6 6 0 0 1 12 0M15 14.5a5 5 0 0 1 6 5.5" />, false, 1.7); // Tribün
 export const ISwap = () => S(<path d="M4 8h13l-3-3M20 16H7l3 3" />, false, 1.7); // Oyuncu değişikliği
+// Kupa ve pas ikonları: StatsHub ödül/vitrin satırlarında emoji yerine (Unicode simge yerine çizgi aile).
+export const ITrophy = () => S(<path d="M8 4h8v4a4 4 0 0 1-8 0V4zM8 6H5a3 3 0 0 0 3 3M16 6h3a3 3 0 0 1-3 3M12 12v4M9 20h6M10 16h4" />, false, 1.7);
+export const IPass = () => S(<path d="M4 12h14M13 6l6 6-6 6" />, false, 1.8);
 export const IAlert = () => S(<path d="M12 4 2.5 20h19L12 4zM12 10v4.5M12 17.2h.01" />, false, 1.7); // Uyarı
 // Maç ekranı simgeleri (önceki Unicode glifler yerine; platform yazı tipine bağlı değil).
 export const IPause = () => S(<path d="M9 5v14M15 5v14" />, false, 2.6); // Duraklat
@@ -76,6 +79,7 @@ export const ICONS: Record<string, React.FC> = {
   more: IMore, chevron: IChev, search: ISearch, star: IStar, starF: IStarF, info: IInfo,
   press: IPress, cool: ICool, speak: ISpeak, crowd: ICrowd, swap: ISwap, alert: IAlert,
   pause: IPause, play: IPlay, back: IBack, external: IExternal, heat: IHeat, scene: IScene, timer: ITimer, up: IUp, down: IDown, cardY: ICardY, cardR: ICardR,
+  trophy: ITrophy, pass: IPass,
 };
 
 // ── v0.9.8: Gömülü PNG semboller (assets-inbox paketi) — tema-adaptif çift renk ──

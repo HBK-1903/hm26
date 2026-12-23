@@ -157,3 +157,89 @@ export function pitchPossessionPhaseMs(stepMs: number, phase: 'align' | 'flight'
 export function pitchBadgeMs(stepMs: number): number {
   return clamp(Math.round(Number.isFinite(stepMs) ? stepMs : 260), 160, 620);
 }
+
+/** Condition band for the on-pitch ring: ≥75 healthy, 55–74 watch, <55 tired.
+ * Non-finite input is treated as tired so a missing value never looks healthy. */
+export function pitchFitnessBand(fitness: number): 'healthy' | 'watch' | 'tired' {
+  if (!Number.isFinite(fitness)) return 'tired';
+  if (fitness >= 75) return 'healthy';
+  if (fitness >= 55) return 'watch';
+  return 'tired';
+}
+
+/** Samples a gently bowed path through the recorded points. The bow is a
+ * presentation curve between real recorded points; it adds no new positions. */
+export function pitchCurveSamples(points: PitchPoint[], perSegment = 8, bow = 0.1): PitchPoint[] {
+  if (points.length < 2) return points.slice();
+  const out: PitchPoint[] = [];
+  for (let i = 0; i < points.length - 1; i++) {
+    const a = points[i], b = points[i + 1];
+    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
+    // Control point offset perpendicular to the segment, always to the same side.
+    const cx = (a.x + b.x) / 2 - (dy / (len || 1)) * len * bow;
+    const cy = (a.y + b.y) / 2 + (dx / (len || 1)) * len * bow;
+    for (let s = 0; s < perSegment; s++) {
+      const t = s / perSegment, u = 1 - t;
+      out.push({ x: u * u * a.x + 2 * u * t * cx + t * t * b.x, y: u * u * a.y + 2 * u * t * cy + t * t * b.y });
+    }
+  }
+  out.push({ ...points[points.length - 1] });
+  return out;
+}
+
+/** Triangle for a direction marker at `tip`, pointing from `from` to `tip`. */
+export function pitchArrowHead(from: PitchPoint, tip: PitchPoint, size: number): PitchPoint[] {
+  const len = Math.hypot(tip.x - from.x, tip.y - from.y);
+  if (len < 0.5) return [];
+  const ux = (tip.x - from.x) / len, uy = (tip.y - from.y) / len;
+  const bx = tip.x - ux * size, by = tip.y - uy * size;
+  return [
+    { x: tip.x, y: tip.y },
+    { x: bx - uy * size * 0.55, y: by + ux * size * 0.55 },
+    { x: bx + uy * size * 0.55, y: by - ux * size * 0.55 },
+  ];
+}
+
+/**
+ * Presentation of an injured player who still holds a lineup slot (not replaced).
+ * The engine keeps them out of play; the pitch only shows them faded in their
+ * lineup position with a medical cross, so they are never a ball carrier or actor.
+ */
+export function pitchInjuryPresentation(player: { injured?: boolean; sentOff?: boolean }): { drawn: boolean; alpha: number; badge: boolean } {
+  if (player.sentOff) return { drawn: false, alpha: 0, badge: false };
+  if (player.injured) return { drawn: true, alpha: 0.42, badge: true };
+  return { drawn: true, alpha: 1, badge: false };
+}
+
+/**
+ * Backing-store scale for the Phaser pitch. The scene keeps logical CSS units
+ * and the camera zooms by this factor, so retina screens get a sharp canvas.
+ * Capped at 2 to bound GPU/canvas cost; invalid or sub-1 values fall back to 1.
+ */
+export function pitchRenderScale(raw: unknown): number {
+  const value = typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : 1;
+  return Math.min(2, Math.max(1, value));
+}
+
+/**
+ * Ground tone for the schematic pitch. Weather is a read-only presentation input
+ * (the engine's `Weather` value); it only tints the turf and never changes motion
+ * or any recorded fact. Rain/wind/heat particles stay in the stadium overlay.
+ */
+export interface PitchGroundTone { base: number; sheen: number; sheenAlpha: number; wet: boolean; worn: boolean }
+export function pitchGroundTone(weather?: string): PitchGroundTone {
+  switch (weather) {
+    case 'yagmur': return { base: 0x235a46, sheen: 0xbfe3ff, sheenAlpha: 0.07, wet: true, worn: false };
+    case 'sicak': return { base: 0x3a7a3f, sheen: 0xffd27a, sheenAlpha: 0.08, wet: false, worn: false };
+    case 'kotuZemin': return { base: 0x3d5e33, sheen: 0xc8b070, sheenAlpha: 0.05, wet: false, worn: true };
+    case 'rüzgar': return { base: 0x2d6a46, sheen: 0xe2ecd9, sheenAlpha: 0.03, wet: false, worn: false };
+    default: return { base: 0x2f7047, sheen: 0xfff1c0, sheenAlpha: 0.06, wet: false, worn: false };
+  }
+}
+
+/** Deterministic specks so the grain is stable across resizes and tests. */
+export function pitchGrainSpecks(seed: number, count: number, w: number, h: number): { x: number; y: number; s: number; a: number; light: boolean }[] {
+  let state = seed >>> 0;
+  const next = () => { state = (state + 0x6d2b79f5) >>> 0; let t = state; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  return Array.from({ length: count }, () => ({ x: next() * w, y: next() * h, s: 0.6 + next() * 1.4, a: 0.025 + next() * 0.05, light: next() > 0.5 }));
+}

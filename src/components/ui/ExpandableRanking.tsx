@@ -3,6 +3,8 @@ import { Card, Sheet } from './kit';
 
 type ExpandableRankingProps<T> = {
   title: string;
+  /** Decorative glyph shown before the title; the accessible name stays the plain title. */
+  icon?: React.ReactNode;
   rows: readonly T[];
   previewLimit: number;
   unit: string;
@@ -20,7 +22,7 @@ type ExpandableRankingProps<T> = {
 
 /** A short overview plus the complete, scrollable ranking from the same data. */
 export function ExpandableRanking<T>({
-  title, rows, previewLimit, unit, rowKey, renderRow, empty, description, detailNote,
+  title, icon, rows, previewLimit, unit, rowKey, renderRow, empty, description, detailNote,
   embedded = false, testId, listTestId, listClassName = '',
   rowClassName = 'border-b border-line/40 last:border-0',
 }: ExpandableRankingProps<T>) {
@@ -39,10 +41,10 @@ export function ExpandableRanking<T>({
           aria-label={`${title} sıralamasının tümünü gör`}
           className={`${headerClass} w-full min-h-touch flex items-center justify-between gap-3 text-left rounded-t-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-amber`}
         >
-          <span className={titleClass}>{title}</span>
+          <span className={`inline-flex items-center gap-1.5 ${titleClass}`}>{icon ? <span aria-hidden="true" className="inline-flex w-4 h-4 shrink-0">{icon}</span> : null}{title}</span>
           <span className="shrink-0 text-[11px] font-bold text-amber whitespace-nowrap">Tümünü gör <span className="num">({rows.length})</span> <span aria-hidden="true">›</span></span>
         </button>
-      ) : <div className={headerClass}><span className={titleClass}>{title}</span></div>}
+      ) : <div className={headerClass}><span className={`inline-flex items-center gap-1.5 ${titleClass}`}>{icon ? <span aria-hidden="true" className="inline-flex w-4 h-4 shrink-0">{icon}</span> : null}{title}</span></div>}
       {description && <div className="px-4 py-2 text-[10.5px] text-muted leading-snug border-b border-line/40">{description}</div>}
       {rows.length ? (
         <ol className={listClassName} data-testid={listTestId}>

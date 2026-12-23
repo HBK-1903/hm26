@@ -103,7 +103,9 @@ const pack = JSON.parse(readFileSync(path.join(ROOT, 'assets-inbox/spec/kulup-lo
   // değişikliği (pause/play/back/external/heat/scene/timer/up/down/cardY/cardR).
   const KNOWN_GAP = ['more', 'chevron', 'search', 'star', 'starF', 'info',
     'press', 'cool', 'speak', 'crowd', 'swap', 'alert',
-    'pause', 'play', 'back', 'external', 'heat', 'scene', 'timer', 'up', 'down', 'cardY', 'cardR'];
+    'pause', 'play', 'back', 'external', 'heat', 'scene', 'timer', 'up', 'down', 'cardY', 'cardR',
+    // Tur 112 (c556eff): İstatistik ekranı emoji→SVG simge değişikliği; bilinçli SVG, PNG karşılığı yok.
+    'trophy', 'pass'];
   const unexpected = missingCore.filter((k) => !KNOWN_GAP.includes(k));
   // sahipsiz (orphan) PNG'ler gelecek modül yüzeyleri için envanter — bilgilendirme, hata değil
   ok('L5 sembol PNG envanteri bütün (ivory+dark+marka), beklenmeyen boşluk yok',

@@ -4,7 +4,8 @@ import Phaser from 'phaser';
 import { ZoneId, ZONE_XY } from '../../engine/zones';
 import { toStadiumPoint } from '../../engine/pitch-ai';
 import { validPossessionTrace, type PossessionAction, type PossessionTrace } from '../../engine/possessionTrace';
-import { pitchBadgeMs, pitchCarriedBallPosition, pitchFormationSlots, pitchPlayerTarget, pitchPossessionActorPosition, pitchPossessionPhaseMs, pitchPossessionSegmentMs, pitchRepositionMs, pitchRouteSegmentMs, pitchTeamColors, pitchTransitionMs } from './pitchPresentation';
+import { drawPitchSurface } from './pitchFieldArt';
+import { pitchGroundTone, pitchArrowHead, pitchBadgeMs, pitchCarriedBallPosition, pitchCurveSamples, pitchFitnessBand, pitchFormationSlots, pitchInjuryPresentation, pitchPlayerTarget, pitchRenderScale, pitchPossessionActorPosition, pitchPossessionPhaseMs, pitchPossessionSegmentMs, pitchRepositionMs, pitchRouteSegmentMs, pitchTeamColors, pitchTransitionMs } from './pitchPresentation';
 import type { MatchAnimationType } from '../../engine/engine';
 import type { PositionGroup } from '../../types';
 
@@ -45,6 +46,17 @@ type CueLook = { kind: string; label: string; color: number };
 type BallCarrier = { key: string; side: 'home' | 'away'; sprite: Phaser.GameObjects.Container };
 type PossessionFocus = { side: 'home' | 'away'; action: PossessionAction; index: number; phase: 'align' | 'flight' };
 
+/** Team colour as a Phaser number; invalid or missing colours fall back to the given tone. */
+function teamHex(dots: TeamDots | null, fallback: number): number {
+  const hex = dots?.color1;
+  return hex && /^#[\da-f]{6}$/i.test(hex) ? parseInt(hex.slice(1), 16) : fallback;
+}
+
+/** A backpass is a calm, low-key route, not an attacking one. */
+function trailTone(look: CueLook | null, fallback: number): number {
+  return look?.kind === 'backpass' ? 0x9fbab2 : look?.color ?? fallback;
+}
+
 /** Symbolic broadcast graphics, not unrecorded actions or shot coordinates. */
 function cueLook(event: PitchEvent, signal: PitchEvent['signal']): CueLook | null {
   if (signal === 'press') return { kind: 'press', label: 'PRESLE KAZANIM', color: 0x98eaaa };
@@ -68,6 +80,8 @@ function cueLook(event: PitchEvent, signal: PitchEvent['signal']): CueLook | nul
 
 export interface PitchPresentationState {
   home?: TeamDots; away?: TeamDots; runtime?: PitchRuntime;
+  /** Read-only engine weather; tints the turf only (rain/wind overlays live in LiveStadium). */
+  weather?: string;
   heatPoints: HeatPoint[]; heatEnabled: boolean; heatTeam: 'all' | 'home' | 'away';
   paused: boolean; completed: boolean; reduceMotion: boolean; stepMs: number;
 }
@@ -75,6 +89,7 @@ export interface PitchPresentationState {
 /** Phaser is presentation-only; the match session remains the source of truth. */
 export class PitchScene extends Phaser.Scene {
   private field!: Phaser.GameObjects.Graphics;
+  private schematicLabel!: Phaser.GameObjects.Text;
   private heatOverlay!: Phaser.GameObjects.Graphics;
   private heatPoints: HeatPoint[] = [];
   private heatEnabled = false;
@@ -83,6 +98,8 @@ export class PitchScene extends Phaser.Scene {
   private ball!: Phaser.GameObjects.Arc;
   private ballDetail!: Phaser.GameObjects.Container;
   private ballRotation = 0;
+  /** Direction of the last real ball movement; shot streaks trail behind it. */
+  private ballHeading = 0;
   private ballPlaced = false;
   private shadow!: Phaser.GameObjects.Ellipse;
   private dotLayer!: Phaser.GameObjects.Container;
@@ -103,6 +120,8 @@ export class PitchScene extends Phaser.Scene {
   private cinematic = false;
   private presentationPaused = false;
   private completed = false;
+  private weather: string | undefined;
+  private surfaceKey = '';
   private reduceMotion = false;
   private stepMs = 260;
   private cueObjects = new Set<Phaser.GameObjects.GameObject>();
@@ -122,10 +141,24 @@ export class PitchScene extends Phaser.Scene {
   private lastPresentedPossessionActions = 0;
   private pendingCueSequence: number | undefined;
 
+  // pixelScale is the device-pixel ratio (capped). Logical units stay CSS px; the camera zooms by this factor.
+  private readonly pixelScale: number;
   constructor(
     private readonly onReady?: (scene: PitchScene) => void,
     private readonly onCueResolved?: (sequence: number) => void,
-  ) { super('pitch'); }
+    pixelScale: number = 1,
+  ) { super('pitch'); this.pixelScale = pitchRenderScale(pixelScale); }
+
+  // Logical (CSS px) width of the pitch; scale.width is in device pixels.
+  private logicalWidth() { return this.scale.width / this.pixelScale; }
+  private logicalHeight() { return this.scale.height / this.pixelScale; }
+
+  // Zoom the camera by the device-pixel ratio and keep the logical pitch centred.
+  private applyCameraBase() {
+    const cam = this.cameras.main;
+    cam.setZoom(this.pixelScale);
+    cam.setScroll(this.logicalWidth() / 2 - this.scale.width / 2, this.logicalHeight() / 2 - this.scale.height / 2);
+  }
 
   getPresentedPossessionActionCount() { return this.lastPresentedPossessionActions; }
 
@@ -137,6 +170,8 @@ export class PitchScene extends Phaser.Scene {
 
   create() {
     this.field = this.add.graphics().setDepth(0);
+    // Honest micro label: the pitch is an illustrative schematic, not tracked player data.
+    this.schematicLabel = this.add.text(0, 0, 'ŞEMATİK SAHA', { fontFamily: 'system-ui, sans-serif', fontSize: '7px', fontStyle: '800', color: '#e5f0dc' }).setAlpha(0.72).setDepth(0.7).setResolution(this.pixelScale);
     this.heatOverlay = this.add.graphics().setDepth(0.6);
     this.trail = this.add.graphics().setDepth(1);
     this.dotLayer = this.add.container(0, 0).setDepth(2);
@@ -152,8 +187,10 @@ export class PitchScene extends Phaser.Scene {
     this.setBall(centre.x, centre.y);
     this.game.events.on('posevent', (ev: PitchEvent) => this.processEvent(ev));
     this.game.events.on('pitchstate', (state: PitchPresentationState, initial = false) => this.applyPresentation(state, initial));
+    this.applyCameraBase();
     this.scale.on(Phaser.Scale.Events.RESIZE, () => {
       // Old tweens use pixel coordinates from the old size; never drag them across the resized pitch.
+      this.applyCameraBase();
       this.clearAnimatedCues();
       this.drawField(); this.drawHeatmap(); this.drawPlayers(true); this.moveBallToRuntime(0);
     });
@@ -200,6 +237,9 @@ export class PitchScene extends Phaser.Scene {
     this.stepMs = state.stepMs;
     this.homeDots = state.home ?? null;
     this.awayDots = state.away ?? null;
+    // Turf tint and team colour accents depend only on presentation inputs; redraw the static surface when they change.
+    const surfaceKey = `${state.weather ?? ''}|${state.home?.color1 ?? ''}|${state.away?.color1 ?? ''}`;
+    if (surfaceKey !== this.surfaceKey) { this.surfaceKey = surfaceKey; this.weather = state.weather; this.drawField(); }
     const raw = state.runtime;
     const validOwner = raw?.owner === 'home' || raw?.owner === 'away';
     // An omitted or incomplete snapshot must not keep an old player as owner.
@@ -292,43 +332,19 @@ export class PitchScene extends Phaser.Scene {
     this.routeSegmentMs = 0;
     this.tweens.killTweensOf([this.trail, this.cameras.main]);
     this.trail.clear().setAlpha(1);
-    this.cameras.main.setZoom(1);
+    this.applyCameraBase();
     this.cameras.main.shakeEffect.reset();
     for (const object of this.cueObjects) { this.tweens.killTweensOf(object); object.destroy(); }
     this.cueObjects.clear();
   }
 
-  private dims() { return { w: this.scale.width, h: this.scale.height, m: Math.max(12, this.scale.width * 0.055) }; }
+  private dims() { const w = this.logicalWidth(); return { w, h: this.logicalHeight(), m: Math.max(12, w * 0.055) }; }
   private drawField() {
     if (!this.field) return;
-    const { w, h, m } = this.dims();
-    this.field.clear().fillStyle(0x204e34, 1).fillRect(0, 0, w, h);
-    const bandH = (h - m * 2) / 10;
-    for (let i = 0; i < 10; i++) this.field.fillStyle(i % 2 ? 0x2b6842 : 0x2f7047, 0.84).fillRect(m, m + i * bandH, w - m * 2, bandH);
-    // Stadium-like soft end lighting and slightly dark touchline vignette.
-    this.field.fillStyle(0xcbe8c8, 0.045).fillRect(m, m, w - m * 2, h * 0.13);
-    this.field.fillStyle(0x07170d, 0.13).fillRect(0, 0, m, h);
-    this.field.fillStyle(0x07170d, 0.13).fillRect(w - m, 0, m, h);
-    const chalk = 0xe5f0dc;
-    this.field.lineStyle(1.35, chalk, 0.88).strokeRect(m, m, w - m * 2, h - m * 2);
-    this.field.lineStyle(1.15, chalk, 0.78).lineBetween(m, h / 2, w - m, h / 2);
-    this.field.strokeCircle(w / 2, h / 2, Math.min(w, h) * 0.105);
-    this.field.fillStyle(chalk, 0.88).fillCircle(w / 2, h / 2, 1.6);
-    const boxW = (w - m * 2) * 0.58, boxH = (h - m * 2) * 0.16;
-    const smallW = (w - m * 2) * 0.34, smallH = (h - m * 2) * 0.065;
-    this.field.lineStyle(1.1, chalk, 0.8).strokeRect((w - boxW) / 2, m, boxW, boxH);
-    this.field.strokeRect((w - boxW) / 2, h - m - boxH, boxW, boxH);
-    this.field.strokeRect((w - smallW) / 2, m, smallW, smallH);
-    this.field.strokeRect((w - smallW) / 2, h - m - smallH, smallW, smallH);
-    this.field.fillStyle(chalk, 0.9).fillCircle(w / 2, m + boxH * 0.68, 1.5);
-    this.field.fillStyle(chalk, 0.9).fillCircle(w / 2, h - m - boxH * 0.68, 1.5);
-    this.field.lineStyle(1.1, 0xddebd4, 0.9).strokeRect(w / 2 - w * 0.12, m - 5, w * 0.24, 5);
-    this.field.strokeRect(w / 2 - w * 0.12, h - m, w * 0.24, 5);
-    // Penalty arcs are approximated with a partial circle to avoid an external asset dependency.
-    this.field.lineStyle(1.0, chalk, 0.7).beginPath();
-    this.field.arc(w / 2, m + boxH * 0.68, boxH * 0.35, 0.18 * Math.PI, 0.82 * Math.PI, false);
-    this.field.strokePath();
-    this.field.beginPath().arc(w / 2, h - m - boxH * 0.68, boxH * 0.35, 1.18 * Math.PI, 1.82 * Math.PI, false).strokePath();
+    const d = this.dims();
+    const { w, h, m } = d;
+    if (this.schematicLabel) this.schematicLabel.setPosition(m + 4, h - m + 6).setScale(Phaser.Math.Clamp(w / 300, 1, 1.4));
+    drawPitchSurface(this.field, d, { tone: pitchGroundTone(this.weather), homeColor: this.homeDots ? Phaser.Display.Color.HexStringToColor(this.homeDots.color1).color : undefined, awayColor: this.awayDots ? Phaser.Display.Color.HexStringToColor(this.awayDots.color1).color : undefined });
   }
 
   private drawHeatmap() {
@@ -356,10 +372,13 @@ export class PitchScene extends Phaser.Scene {
 
   private drawFitnessRing(ring: Phaser.GameObjects.Graphics, fitness: number) {
     const value = Number.isFinite(fitness) ? Phaser.Math.Clamp(fitness, 0, 100) / 100 : 0;
-    const tone = value >= 0.7 ? 0x9be36b : value >= 0.5 ? 0xf7cd4b : 0xf04438;
+    const band = pitchFitnessBand(fitness);
+    const tone = band === 'healthy' ? 0x9be36b : band === 'watch' ? 0xf7cd4b : 0xf04438;
     ring.clear();
     ring.lineStyle(1.5, 0x0b1a14, 0.5);
     ring.strokeCircle(0, 0, 10.4);
+    // Below 55 the ring gets an outer warning halo, so the state is not colour-only.
+    if (band === 'tired') { ring.lineStyle(1, 0xf04438, 0.5); ring.strokeCircle(0, 0, 12.6); }
     if (value > 0) {
       ring.lineStyle(1.9, tone, 0.95);
       ring.beginPath();
@@ -368,21 +387,40 @@ export class PitchScene extends Phaser.Scene {
     }
   }
 
-  private makePlayerSprite(p: PitchPlayer, color: number, outline: number, numberColor: string) {
+  private makePlayerSprite(p: PitchPlayer, color: number, outline: number, numberColor: string, side: 'home' | 'away') {
     const c = this.add.container(0, 0);
-    const pressAura = this.add.circle(0, 0, 14, 0xf08b39, 0.10).setStrokeStyle(1.2, 0xffb45e, 0.65).setVisible(false);
+    // Contact shadow: the token sits on the grass, so it reads above the turf.
+    const shadow = this.add.ellipse(0, 7.6, 15, 4.4, 0x03100b, 0.34);
+    // Pressing arc faces the opponent's goal: home attacks down the pitch, away up.
+    const facing = side === 'home' ? Math.PI / 2 : -Math.PI / 2;
+    const pressAura = this.add.graphics().setVisible(false);
+    pressAura.lineStyle(2.2, 0xffb45e, 0.8).beginPath().arc(0, 0, 14.5, facing - 0.95, facing + 0.95, false).strokePath();
+    pressAura.lineStyle(1, 0xffb45e, 0.35).beginPath().arc(0, 0, 16.5, facing - 0.95, facing + 0.95, false).strokePath();
     const halo = this.add.circle(0, 0, 10, 0xf4ce58, 0).setStrokeStyle(1.7, 0xffe98a, 0);
-    // The goalkeeper is a diamond, so the keeper is identifiable without colour alone.
-    const disc = p.group === 'GK'
+    const keeper = p.group === 'GK';
+    // The goalkeeper is a diamond inside a white diamond, so the keeper is identifiable without colour alone.
+    const keeperRing = keeper ? this.add.rectangle(0, 0, 13.6, 13.6, 0xffffff, 0).setAngle(45).setStrokeStyle(1.2, 0xffffff, 0.92) : null;
+    const disc = keeper
       ? this.add.rectangle(0, 0, 9.6, 9.6, color, 0.98).setAngle(45).setStrokeStyle(1.35, outline, 0.96)
       : this.add.circle(0, 0, 7.2, color, 0.98).setStrokeStyle(1.35, outline, 0.96);
+    // Inner shirt band: a thin trim in the second club colour keeps the token legible on the turf.
+    const band = keeper ? null : this.add.circle(0, 0, 4.9, color, 0).setStrokeStyle(0.9, outline, 0.55);
     // Fitness ring: a track plus an arc whose sweep is the player's fitness (0–100).
     const ring = this.add.graphics();
     this.drawFitnessRing(ring, p.fitness);
-    const fatigueMark = this.add.circle(-5.7, -5.6, 2, 0x85d9ed, 0).setStrokeStyle(0.7, 0xe2fbff, 0.9);
-    const label = this.add.text(0, 0.1, String(p.kitNumber ?? ''), { fontFamily: 'system-ui, sans-serif', fontSize: '8px', fontStyle: '700', color: numberColor, stroke: numberColor === '#182c24' ? '#fff5df' : '#14231b', strokeThickness: 1.8 }).setOrigin(0.5);
-    const card = this.add.rectangle(5.8, -5.3, 4, 5.5, p.red ? 0xf04438 : p.yellow ? 0xf7cd4b : 0x000000, p.red || p.yellow ? 1 : 0).setOrigin(0.5);
-    c.add([pressAura, halo, disc, ring, label, card, fatigueMark]);
+    // Tired (<55) warning: a small red triangle, so the state is not colour-only.
+    const fatigueMark = this.add.triangle(-6.2, -6.2, 0, -3.6, 3.4, 2.8, -3.4, 2.8, 0xf04438, 0).setStrokeStyle(0.8, 0x0b1a14, 0.95);
+    const label = this.add.text(0, 0.1, String(p.kitNumber ?? ''), { fontFamily: 'system-ui, sans-serif', fontSize: '8px', fontStyle: '700', color: numberColor, stroke: numberColor === '#182c24' ? '#fff5df' : '#14231b', strokeThickness: 1.8 }).setOrigin(0.5).setResolution(this.pixelScale);
+    const card = this.add.rectangle(5.8, -5.3, 4, 5.5, p.red ? 0xf04438 : p.yellow ? 0xf7cd4b : 0x000000, p.red || p.yellow ? 1 : 0)
+      .setOrigin(0.5).setStrokeStyle(0.7, 0x0b1a14, p.red || p.yellow ? 0.95 : 0);
+    // Injury mini-badge: red medical cross with a dark rim, bottom-right, shown only for injured players.
+    const injuryBadge = this.add.container(6.8, 6.4).setVisible(false);
+    injuryBadge.add([
+      this.add.circle(0, 0, 5.4, 0xb42318, 1).setStrokeStyle(1.2, 0x0b1a14, 0.95),
+      this.add.rectangle(0, 0, 6.2, 2.0, 0xffffff, 1),
+      this.add.rectangle(0, 0, 2.0, 6.2, 0xffffff, 1),
+    ]);
+    c.add([shadow, pressAura, halo, ...(keeperRing ? [keeperRing] : []), disc, ...(band ? [band] : []), ring, label, card, fatigueMark, injuryBadge]);
     c.setData('playerId', p.id);
     c.setData('disc', disc);
     c.setData('ring', ring);
@@ -392,6 +430,8 @@ export class PitchScene extends Phaser.Scene {
     c.setData('fatigueMark', fatigueMark);
     c.setData('label', label);
     c.setData('card', card);
+    c.setData('injuryBadge', injuryBadge);
+    c.setData('bodyParts', [shadow, disc, ...(band ? [band] : []), ...(keeperRing ? [keeperRing] : []), ring, label, fatigueMark]);
     return c;
   }
 
@@ -420,19 +460,27 @@ export class PitchScene extends Phaser.Scene {
       const primary = Phaser.Display.Color.HexStringToColor(swatch.fill).color;
       const secondary = Phaser.Display.Color.HexStringToColor(swatch.outline).color;
       team.players.slice(0, 11).forEach((p, i) => {
-        if (p.sentOff || p.injured) return;
+        // Injured players who still hold a lineup slot are drawn faded in that slot, never as actors.
+        const presentation = pitchInjuryPresentation(p);
+        if (!presentation.drawn) return;
         wanted.add(p.id);
         let sprite = this.spriteById.get(p.id);
         const isNew = !sprite;
-        if (!sprite) { sprite = this.makePlayerSprite(p, primary, secondary, swatch.number); this.spriteById.set(p.id, sprite); this.dotLayer.add(sprite); }
+        if (!sprite) { sprite = this.makePlayerSprite(p, primary, secondary, swatch.number, team.side); this.spriteById.set(p.id, sprite); this.dotLayer.add(sprite); }
         // The match-day field is no longer capped at phone width. Scale the
         // presentation markers (not engine positions) with its actual canvas.
-        sprite.setScale(Phaser.Math.Clamp(this.scale.width / 300, 1, 1.55));
+        sprite.setScale(Phaser.Math.Clamp(this.logicalWidth() / 300, 1, 1.55));
         const slot = formation[i] ?? { x: 50, y: 50 };
         const base = toStadiumPoint(team.side, slot);
-        const onBall = team.side === this.runtime.owner && p.id === holderId;
-        const actionActor = focus ? team.side === focus.side && (p.id === focus.action.fromId || p.id === focus.action.toId)
-          : this.cueActors.includes(p.id) || (!this.cinematic && this.runtime.activeIds.includes(p.id));
+        const onBall = !p.injured && team.side === this.runtime.owner && p.id === holderId;
+        const actionActor = !p.injured && (focus ? team.side === focus.side && (p.id === focus.action.fromId || p.id === focus.action.toId)
+          : this.cueActors.includes(p.id) || (!this.cinematic && this.runtime.activeIds.includes(p.id)));
+        // Fade only the token body; the medical cross stays fully opaque so it reads on the turf.
+        for (const part of (sprite.getData('bodyParts') as Phaser.GameObjects.Components.Alpha[] | undefined) ?? []) {
+          part.setAlpha(presentation.alpha);
+        }
+        (sprite.getData('injuryBadge') as Phaser.GameObjects.Container | undefined)?.setVisible(presentation.badge);
+        sprite.setData('injured', presentation.badge);
         let position = pitchPlayerTarget(p.group, team.side, visualOwner === team.side, base, ballPoint, onBall, actionActor && team.side === visualOwner);
         if (focus && team.side === focus.side && actionActor) {
           const { action, phase, index } = focus;
@@ -479,10 +527,10 @@ export class PitchScene extends Phaser.Scene {
           this.drawFitnessRing(sprite.getData('ring') as Phaser.GameObjects.Graphics, p.fitness);
           sprite.setData('ringFitness', p.fitness);
         }
-        const fatigueMark = sprite.getData('fatigueMark') as Phaser.GameObjects.Arc;
-        fatigueMark?.setAlpha(p.fitness < 50 ? 0.95 : 0).setFillStyle(p.fitness < 50 ? 0x54c5e5 : 0x85d9ed);
+        const fatigueMark = sprite.getData('fatigueMark') as Phaser.GameObjects.Triangle | undefined;
+        fatigueMark?.setAlpha(pitchFitnessBand(p.fitness) === 'tired' ? 1 : 0);
 
-        const pressAura = sprite.getData('pressAura') as Phaser.GameObjects.Arc;
+        const pressAura = sprite.getData('pressAura') as Phaser.GameObjects.Graphics;
         const pressActive = !!team.pressing && visualOwner !== team.side && ['ST', 'WG', 'AM'].includes(p.group);
         const pressMode = pressActive ? (this.reduceMotion ? 'static' : 'animated') : 'off';
         if (pressAura && sprite.getData('pressMode') !== pressMode) {
@@ -500,13 +548,15 @@ export class PitchScene extends Phaser.Scene {
           const receiver = !!focus && team.side === focus.side && p.id === focus.action.toId && !passer;
           const mode = passer ? 'passer' : receiver ? 'receiver' : ownerFocus ? 'owner' : actionActor ? 'actor' : 'off';
           const warm = passer || ownerFocus;
-          const focusMode = `${mode}:${this.reduceMotion ? 'static' : 'animated'}`;
+          // The breathing halo runs only while the match is live; pause and full time hold it still.
+          const live = !this.reduceMotion && !this.presentationPaused && !this.completed;
+          const focusMode = `${mode}:${live ? 'animated' : 'static'}`;
           if (sprite.getData('focusMode') !== focusMode) {
             this.tweens.killTweensOf(halo);
             halo.setScale(1).setAlpha(1);
             halo.setStrokeStyle(1.8, warm ? 0xffe98a : 0xbde8ff, warm ? 0.95 : actionActor ? 0.78 : 0);
             halo.setFillStyle(warm ? 0xf7c94b : 0x70c8ef, warm ? 0.12 : actionActor ? 0.09 : 0);
-            if (mode !== 'off' && !this.reduceMotion) this.tweens.add({ targets: halo, scale: warm ? 1.3 : 1.18, alpha: 0.72, duration: 700, yoyo: true, repeat: -1 });
+            if (mode !== 'off' && live) this.tweens.add({ targets: halo, scale: warm ? 1.3 : 1.18, alpha: 0.72, duration: 700, yoyo: true, repeat: -1 });
             sprite.setData('focusMode', focusMode);
           }
         }
@@ -536,12 +586,16 @@ export class PitchScene extends Phaser.Scene {
       this.ballRotation += Math.hypot(x - this.ballGround.x, y - this.ballGround.y) / 4;
     } else if (this.reduceMotion) this.ballRotation = 0;
     this.ballPlaced = true;
+    if (Math.hypot(x - this.ballGround.x, y - this.ballGround.y) > 0.5) this.ballHeading = Math.atan2(y - this.ballGround.y, x - this.ballGround.x);
     this.ballGround = { x, y };
     const lift = Phaser.Math.Clamp(z, 0, 36);
     this.ballLift = lift;
-    const scale = (1 + lift / 100) * Phaser.Math.Clamp(this.scale.width / 300, 1, 1.55);
-    this.shadow.setPosition(x, y).setScale(0.8 + lift / 45, 0.8 + lift / 80).setAlpha(Math.max(0.10, 0.38 - lift / 105) * this.ballOpacity);
-    this.ball.setPosition(x, y - lift).setScale(scale).setAlpha(this.ballOpacity);
+    const scale = (1 + lift / 100) * Phaser.Math.Clamp(this.logicalWidth() / 300, 1, 1.55);
+    // Airborne: the ground shadow stays on the turf and shrinks/fades; the ball grows and brightens.
+    const shadowScale = Phaser.Math.Clamp(1 - lift / 90, 0.55, 1);
+    this.shadow.setPosition(x, y).setScale(shadowScale, shadowScale * 0.9).setAlpha(Math.max(0.08, 0.38 - lift / 110) * this.ballOpacity);
+    this.ball.setPosition(x, y - lift).setScale(scale).setAlpha(this.ballOpacity)
+      .setStrokeStyle(1.2 + lift / 30, lift > 0 ? 0xffffff : 0x17221a, lift > 0 ? Math.min(0.9, 0.5 + lift / 60) : 0.9);
     this.ballDetail.setPosition(x, y - lift).setScale(scale).setRotation(this.ballRotation).setAlpha(this.ballOpacity);
   }
 
@@ -690,12 +744,32 @@ export class PitchScene extends Phaser.Scene {
     const { w, h, m } = this.dims();
     const top = side === 'home';
     const goalY = top ? m - 5 : h - m;
+    const dir = top ? -1 : 1;
     const left = w / 2 - w * 0.12, right = w / 2 + w * 0.12;
     const net = this.trackCue(this.add.graphics().setDepth(3.2).setData('cueKind', 'goal-net').setData('goalSide', side).setData('goalY', goalY));
-    net.lineStyle(0.8, 0xfff1c7, 0.8);
-    for (let x = left + 6; x < right; x += 8) net.lineBetween(x, goalY, x, goalY + 5);
-    net.lineBetween(left, goalY + 2.5, right, goalY + 2.5);
-    this.tweens.add({ targets: net, y: top ? -2 : 2, alpha: 0, duration: Phaser.Math.Clamp(this.stepMs * 2.5, 500, 1000), ease: 'Sine.out', onComplete: () => net.destroy() });
+    // Ripple: the strands swing with a decaying sine wave, then settle back.
+    const draw = (t: number) => {
+      const amp = 3.2 * (1 - t);
+      net.clear().lineStyle(0.8, 0xfff1c7, 0.8);
+      for (let x = left + 6; x < right; x += 8) {
+        net.beginPath().moveTo(x, goalY);
+        for (let k = 1; k <= 5; k++) net.lineTo(x + Math.sin(t * Math.PI * 6 + k * 0.9) * amp * (k / 5), goalY + dir * k);
+        net.strokePath();
+      }
+      net.lineBetween(left, goalY + dir * 2.5 + Math.sin(t * Math.PI * 6) * amp * 0.3, right, goalY + dir * 2.5);
+    };
+    draw(0);
+    const wave = { t: 0 };
+    this.tweens.add({ targets: wave, t: 1, duration: Phaser.Math.Clamp(this.stepMs * 3, 600, 1100), ease: 'Sine.out', onUpdate: () => draw(wave.t),
+      onComplete: () => this.tweens.add({ targets: net, alpha: 0, duration: 260, onComplete: () => net.destroy() }) });
+    // LED strip wave in the scoring side's colour, sweeping along the top margin.
+    const color = teamHex(side === 'home' ? this.homeDots : this.awayDots, 0xf6c653);
+    const sweep = this.trackCue(this.add.rectangle(m, m * 0.28, 8, 2.2, color, 0.95).setDepth(3.3).setData('cueKind', 'led-wave'));
+    this.tweens.add({ targets: sweep, x: w - m, alpha: 0, duration: 720, ease: 'Sine.out', onComplete: () => sweep.destroy() });
+    // Brief, restrained camera push-in; reduced motion never reaches this method.
+    const cam = this.cameras.main;
+    cam.zoomTo(this.pixelScale * 1.035, 220, 'Sine.easeOut');
+    this.time.delayedCall(260, () => cam.zoomTo(this.pixelScale, 420, 'Sine.easeInOut'));
   }
 
   /** One compact on-pitch caption; the accessible event text remains in the feed. */
@@ -705,7 +779,7 @@ export class PitchScene extends Phaser.Scene {
     const { w, h } = this.dims();
     const text = this.add.text(4, 0, look.label, {
       fontFamily: 'system-ui, sans-serif', fontSize: '10px', fontStyle: '900', color: '#fff9ed',
-    }).setOrigin(0.5);
+    }).setOrigin(0.5).setResolution(this.pixelScale);
     const width = Math.min(w - 20, text.width + 32);
     const plate = this.add.rectangle(0, 0, width, 22, 0x102820, 0.94).setStrokeStyle(1.2, look.color, 0.95);
     const dot = this.add.circle(-width / 2 + 9, 0, 2.6, look.color, 1);
@@ -729,18 +803,21 @@ export class PitchScene extends Phaser.Scene {
     this.trailProgress = Phaser.Math.Clamp(progress, 0, 1);
     this.trail.clear().setAlpha(1);
     if (points.length > 1) {
-      this.trail.lineStyle(1.2, color, 0.28).beginPath().moveTo(points[0].x, points[0].y);
-      points.slice(1).forEach((point) => this.trail.lineTo(point.x, point.y));
+      // Bowed presentation curve through the recorded zone centres only.
+      const samples = pitchCurveSamples(points, 8, 0.1);
+      const position = this.trailProgress * (samples.length - 1);
+      const segment = Math.min(samples.length - 2, Math.floor(position));
+      const t = position - segment;
+      const head = { x: samples[segment].x + (samples[segment + 1].x - samples[segment].x) * t, y: samples[segment].y + (samples[segment + 1].y - samples[segment].y) * t };
+      this.trail.lineStyle(3.4, color, 0.16).beginPath().moveTo(samples[0].x, samples[0].y);
+      samples.slice(1).forEach((point) => this.trail.lineTo(point.x, point.y));
       this.trail.strokePath();
-      const position = this.trailProgress * (points.length - 1);
-      const segment = Math.min(points.length - 1, Math.floor(position));
-      this.trail.lineStyle(2.5, color, 0.88).beginPath().moveTo(points[0].x, points[0].y);
-      for (let i = 1; i <= segment; i++) this.trail.lineTo(points[i].x, points[i].y);
-      if (segment < points.length - 1) {
-        const from = points[segment], to = points[segment + 1], t = position - segment;
-        this.trail.lineTo(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t);
-      }
+      this.trail.lineStyle(2.4, color, 0.88).beginPath().moveTo(samples[0].x, samples[0].y);
+      for (let i = 1; i <= segment; i++) this.trail.lineTo(samples[i].x, samples[i].y);
+      this.trail.lineTo(head.x, head.y);
       this.trail.strokePath();
+      const arrow = pitchArrowHead(samples[Math.max(0, segment - 1)], head, 5.5);
+      if (arrow.length) this.trail.fillStyle(color, 0.92).fillPoints(arrow, true);
     }
     this.trail.fillStyle(color, 0.7);
     points.forEach((point) => this.trail.fillCircle(point.x, point.y, 1.7));
@@ -780,15 +857,76 @@ export class PitchScene extends Phaser.Scene {
           alpha: 0, duration: Math.min(400, duration), ease: 'Cubic.out', onComplete: () => dust.destroy() });
       }
     }
-    if (look.kind === 'woodwork') this.cameras.main.shake(120, 0.002);
+    if (look.kind === 'press') {
+      const second = this.trackCue(this.add.circle(point.x, point.y, 7, look.color, 0).setStrokeStyle(1.2, look.color, 0.7).setDepth(5).setData('cueKind', 'arrival-press-2'));
+      this.tweens.add({ targets: second, scale: 0.9, alpha: 0, delay: 110, duration, ease: 'Cubic.out', onComplete: () => second.destroy() });
+    }
+    if (look.kind === 'woodwork') {
+      // Post ping: a short white flash on the frame, plus the camera nudge below.
+      const flash = this.trackCue(this.add.circle(point.x, point.y, 4, 0xffffff, 0.95).setDepth(5.4).setData('cueKind', 'woodwork-flash'));
+      this.tweens.add({ targets: flash, scale: 2.4, alpha: 0, duration: 200, ease: 'Quad.out', onComplete: () => flash.destroy() });
+      this.cameras.main.shake(120, 0.002);
+    }
+    if (look.kind === 'chance' || look.kind === 'goal' || look.kind === 'woodwork') this.drawStrikeStreak(point, look.color);
+  }
+
+  /** Tapering speed streak behind a shot, along the ball's last movement direction. */
+  private drawStrikeStreak(point: Point, color: number) {
+    const back = this.ballHeading + Math.PI;
+    const streak = this.trackCue(this.add.graphics().setDepth(4.7).setData('cueKind', 'strike-streak'));
+    for (const [length, width, alpha] of [[20, 2.8, 0.55], [13, 1.8, 0.4], [7, 1.0, 0.25]]) {
+      streak.lineStyle(width, color, alpha).lineBetween(point.x, point.y, point.x + Math.cos(back) * length, point.y + Math.sin(back) * length);
+    }
+    this.tweens.add({ targets: streak, alpha: 0, duration: 260, ease: 'Sine.out', onComplete: () => streak.destroy() });
   }
 
   /** Only the active pass is drawn: older and future links do not clutter the pitch. */
-  private drawPossessionTrail(from: Point, to: Point, color: number) {
+  private drawPossessionTrail(from: Point, to: Point, color: number, calm = false) {
     this.trail.clear().setAlpha(1);
     if (Math.hypot(to.x - from.x, to.y - from.y) < 1) return;
-    this.trail.lineStyle(4, color, 0.17).lineBetween(from.x, from.y, to.x, to.y);
-    this.trail.lineStyle(1.6, color, 0.78).lineBetween(from.x, from.y, to.x, to.y);
+    const samples = pitchCurveSamples([from, to], 10, calm ? 0.05 : 0.12);
+    this.trail.lineStyle(4, color, calm ? 0.1 : 0.17).beginPath().moveTo(samples[0].x, samples[0].y);
+    samples.slice(1).forEach((point) => this.trail.lineTo(point.x, point.y));
+    this.trail.strokePath();
+    this.trail.lineStyle(1.6, color, calm ? 0.5 : 0.78).beginPath().moveTo(samples[0].x, samples[0].y);
+    samples.slice(1).forEach((point) => this.trail.lineTo(point.x, point.y));
+    this.trail.strokePath();
+    const arrow = pitchArrowHead(samples[samples.length - 3], to, 6);
+    if (arrow.length) this.trail.fillStyle(color, calm ? 0.5 : 0.86).fillPoints(arrow, true);
+  }
+
+  /** On a recorded save the nearest goalkeeper dips toward the shot's arrival point.
+   * Only the disc moves, as presentation; the engine position is unchanged. */
+  private keeperReaction(point: Point, reduced: boolean) {
+    if (reduced) return;
+    let best: { sprite: Phaser.GameObjects.Container; dist: number } | null = null;
+    for (const team of [this.homeDots, this.awayDots]) {
+      if (!team) continue;
+      for (const p of team.players.slice(0, 11)) {
+        if (p.group !== 'GK' || p.sentOff || p.injured) continue;
+        const sprite = this.spriteById.get(p.id);
+        if (!sprite?.active) continue;
+        const dist = Math.hypot(sprite.x - point.x, sprite.y - point.y);
+        if (!best || dist < best.dist) best = { sprite, dist };
+      }
+    }
+    if (!best) return;
+    const { sprite } = best as { sprite: Phaser.GameObjects.Container };
+    if (!sprite.getData('disc')) return;
+    const shift = Phaser.Math.Clamp((point.x - sprite.x) / Math.max(0.1, sprite.scaleX), -9, 9);
+    // The whole token leans toward the ball together; contact shadow and halos stay put.
+    const body = sprite.list.filter((child) => child !== sprite.list[0] && child !== sprite.getData('halodot') && child !== sprite.getData('pressAura'));
+    const duration = Phaser.Math.Clamp(this.stepMs * 0.7, 140, 320);
+    this.tweens.killTweensOf(body);
+    this.tweens.add({ targets: body, x: `+=${shift}`, duration, yoyo: true, ease: 'Sine.out' });
+    // Impact ring at the save point, then a short exit spit away from the keeper.
+    const impact = this.trackCue(this.add.circle(point.x, point.y, 3, 0xfff6dd, 0.9).setStrokeStyle(1.4, 0xfff6dd, 0.9).setDepth(5.2).setData('cueKind', 'keeper-impact'));
+    this.tweens.add({ targets: impact, scale: 3.2, alpha: 0, duration: duration + 120, ease: 'Cubic.out', onComplete: () => impact.destroy() });
+    const outward = point.x >= sprite.x ? 1 : -1;
+    for (let i = 0; i < 3; i++) {
+      const spit = this.trackCue(this.add.circle(point.x, point.y, 1.5 - i * 0.3, 0xffffff, 0.8 - i * 0.2).setDepth(4.9).setData('cueKind', 'keeper-spit'));
+      this.tweens.add({ targets: spit, x: point.x + outward * (10 + i * 4), y: point.y - 3 + i * 2, alpha: 0, delay: i * 40, duration: duration + 80, ease: 'Sine.out', onComplete: () => spit.destroy() });
+    }
   }
 
   /** Animate the engine's successful actor-to-actor actions, not a guessed
@@ -798,7 +936,7 @@ export class PitchScene extends Phaser.Scene {
     this.possessionBackpass = trace.actions.length === 1 && trace.actions[0].intent === 'backpass';
     this.routePointCount = trace.path.length;
     this.routeSegmentMs = pitchPossessionSegmentMs(this.stepMs, this.possessionBackpass);
-    const color = look?.color ?? 0xf5f4e7;
+    const color = trailTone(look, 0xf5f4e7);
     const actorBall = (id: string): Point | null => {
       const sprite = this.spriteById.get(id);
       if (!sprite?.active) return null;
@@ -814,6 +952,7 @@ export class PitchScene extends Phaser.Scene {
       const last = { ...this.ballGround };
       this.trailProgress = 1;
       this.drawArrival(last, look, false);
+      if (ev.kind === 'save') this.keeperReaction(last, this.reduceMotion);
       this.fadeRecordedTrail(trailVersion, false);
       if (ev.kind === 'goal' && !this.reduceMotion && !this.completed) this.drawGoalNet(trace.side);
       if (goalOnArrival) this.drawCueBadge(look, false);
@@ -876,7 +1015,7 @@ export class PitchScene extends Phaser.Scene {
             if (!point) return;
             this.setBall(point.x, point.y);
             this.trailProgress = (index + eased) / trace.actions.length;
-            if (!carry) this.drawPossessionTrail(start, point, color);
+            if (!carry) this.drawPossessionTrail(start, point, color, this.possessionBackpass);
           };
           const half = (target: 0.5 | 1) => {
             this.possessionFlightPart = 0.5;
@@ -957,8 +1096,8 @@ export class PitchScene extends Phaser.Scene {
     const slowMotionCue = ev.kind === 'goal' || ev.kind === 'save' || ev.actionType === 'shot' || ev.actionType === 'volley' || ev.actionType === 'woodwork';
     if (slowMotionCue && !reduced) {
       const cam = this.cameras.main;
-      this.tweens.killTweensOf(cam); cam.setZoom(1);
-      this.tweens.add({ targets: cam, zoom: 1.05, duration: Phaser.Math.Clamp(this.stepMs * 0.55, 90, 280), yoyo: true, ease: 'Sine.inOut' });
+      this.tweens.killTweensOf(cam); cam.setZoom(this.pixelScale);
+      this.tweens.add({ targets: cam, zoom: this.pixelScale * 1.05, duration: Phaser.Math.Clamp(this.stepMs * 0.55, 90, 280), yoyo: true, ease: 'Sine.inOut' });
     }
     if (!reduced && (ev.actionType === 'brawl' || ev.brawl)) this.cameras.main.shake(140, 0.002);
     // A restart does not record the existence or positions of a defensive wall.
@@ -970,7 +1109,7 @@ export class PitchScene extends Phaser.Scene {
     }
     const last = pts[pts.length - 1];
     const possession = !reduced ? this.playablePossession(ev) : null;
-    const trailColor = look?.color ?? 0xf4f3e8;
+    const trailColor = trailTone(look, 0xf4f3e8);
     const trailVersion = ++this.trailVersion;
     this.tweens.killTweensOf(this.trail);
     this.drawRecordedTrail(pts, trailColor, reduced ? 1 : 0);
@@ -1000,6 +1139,7 @@ export class PitchScene extends Phaser.Scene {
       if (index >= pts.length) {
         this.drawRecordedTrail(pts, trailColor, 1);
         this.drawArrival(last, look, false);
+        if (ev.kind === 'save') this.keeperReaction(last, this.reduceMotion);
         this.fadeRecordedTrail(trailVersion, false);
         // The net is a symbolic reaction to a recorded goal, not a ball coordinate.
         if (ev.kind === 'goal' && (ev.side === 'home' || ev.side === 'away') && !this.reduceMotion && !this.completed) this.drawGoalNet(ev.side);

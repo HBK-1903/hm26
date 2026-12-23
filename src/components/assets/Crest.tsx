@@ -12,6 +12,7 @@ function shapeFor(id: string): (typeof SHAPES)[number] {
 export const Crest: React.FC<{ club: Club | null | undefined; size?: number; className?: string; variant?: 'compact' | 'full' }> = ({ club, size = 40, className, variant = 'compact' }) => {
   // Görseller statik listeden bilinir; yüklenemezse (bozuk kayıt vb.) prosedürel çizime düşer
   const [imgFailed, setImgFailed] = React.useState(false);
+  const uid = React.useId().replace(/[^a-zA-Z0-9]/g, '');
   React.useEffect(() => { setImgFailed(false); }, [club?.id, variant]);
   const hasPng = !!club?.id && (variant === 'full' ? CREST_FULL[club.id] : CREST_COMPACT[club.id]);
   // FIX P0: kayıpta bulunamayan kulüp (ör. serbest oyuncu clubId:"free") çökmez — yer tutucu çizer
@@ -51,18 +52,25 @@ export const Crest: React.FC<{ club: Club | null | undefined; size?: number; cla
   const clipId = `crest-${club.id}-${size}`;
   return (
     <svg viewBox="0 0 64 64" width={size} height={size} className={`shrink-0 ${className ?? ''}`} aria-label={`${club.name} arması`} role="img">
-      <defs><clipPath id={clipId}>
+      <defs>
+        {/* Bevel: a top gloss and a soft inner shadow at the lower edge, clipped to the badge shape. */}
+        <linearGradient id={`${uid}-hi`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffffff" stopOpacity="0.42" /><stop offset="0.5" stopColor="#ffffff" stopOpacity="0" /></linearGradient>
+        <linearGradient id={`${uid}-lo`} x1="0" y1="0" x2="0" y2="1"><stop offset="0.62" stopColor="#000000" stopOpacity="0" /><stop offset="1" stopColor="#000000" stopOpacity="0.34" /></linearGradient>
+      <clipPath id={clipId}>
         {shape === 'shield' && <path d="M32 3 L57 10 v22 c0 14-11 24-25 29 C18 56 7 46 7 32 V10 Z" />}
         {shape === 'diamond' && <path d="M32 2 L62 32 L32 62 L2 32 Z" />}
         {shape === 'circle' && <circle cx="32" cy="32" r="29" />}
         {shape === 'hex' && <path d="M32 3 L57 17 V47 L32 61 L7 47 V17 Z" />}
-      </clipPath></defs>
+      </clipPath>
+      </defs>
       <g clipPath={`url(#${clipId})`}>
         <rect width="64" height="64" fill={c1} />
         <rect y="32" width="64" height="32" fill={c2} opacity="0.92" />
         <rect x="28" width="8" height="64" fill={c2} opacity="0.55" />
         <circle cx="32" cy="30" r="13" fill="none" stroke={txt} strokeWidth="2.4" opacity="0.9" />
         <circle cx="32" cy="30" r="3.2" fill={txt} />
+        <rect width="64" height="64" fill={`url(#${uid}-hi)`} />
+        <rect width="64" height="64" fill={`url(#${uid}-lo)`} />
       </g>
       {shape === 'shield' && <path d="M32 3 L57 10 v22 c0 14-11 24-25 29 C18 56 7 46 7 32 V10 Z" fill="none" stroke={outline} strokeWidth="2.4" opacity="0.92" />}
       {shape === 'diamond' && <path d="M32 2 L62 32 L32 62 L2 32 Z" fill="none" stroke={outline} strokeWidth="2.4" opacity="0.92" />}

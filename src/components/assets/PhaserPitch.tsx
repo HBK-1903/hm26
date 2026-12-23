@@ -5,6 +5,7 @@ import Phaser from 'phaser';
 
 import type { PitchEvent, PitchPlayer, TeamDots, HeatPoint, PitchRuntime, PitchPresentationState } from './pitchScene';
 import { PitchScene } from './pitchScene';
+import { pitchRenderScale } from './pitchPresentation';
 
 export { PitchScene };
 export type { PitchEvent, PitchPlayer, TeamDots, HeatPoint, PitchRuntime, PitchPresentationState };
@@ -17,12 +18,12 @@ const eventKey = (event: PitchEvent | null) => event
 export const PhaserPitch: React.FC<{
   event: PitchEvent | null; homeDots?: TeamDots; awayDots?: TeamDots; runtime?: PitchRuntime;
   heatPoints?: HeatPoint[]; heatEnabled?: boolean; heatTeam?: 'all' | 'home' | 'away';
-  momentum?: number; className?: string; paused?: boolean; completed?: boolean; reduceMotion?: boolean; stepMs?: number;
+  momentum?: number; className?: string; paused?: boolean; completed?: boolean; reduceMotion?: boolean; stepMs?: number; weather?: string;
   onReady?: (available: boolean) => void;
   onEventPresented?: (sequence: number) => void;
   onEventResolved?: (sequence: number) => void;
   playOnReady?: boolean;
-}> = ({ event, homeDots, awayDots, runtime, heatPoints = EMPTY_HEAT, heatEnabled = false, heatTeam = 'all', className, paused = false, completed = false, reduceMotion = false, stepMs = 260, onReady, onEventPresented, onEventResolved, playOnReady = false }) => {
+}> = ({ event, homeDots, awayDots, runtime, heatPoints = EMPTY_HEAT, heatEnabled = false, heatTeam = 'all', className, paused = false, completed = false, reduceMotion = false, stepMs = 260, weather, onReady, onEventPresented, onEventResolved, playOnReady = false }) => {
   const ref = useRef<HTMLDivElement>(null);
   const gameRef = useRef<Phaser.Game | null>(null);
   const readyRef = useRef(false);
@@ -32,13 +33,13 @@ export const PhaserPitch: React.FC<{
   const latestPresented = useRef(onEventPresented);
   const latestResolved = useRef(onEventResolved);
   const latestPlayOnReady = useRef(playOnReady);
-  const latestState = useRef<PitchPresentationState>({ home: homeDots, away: awayDots, runtime, heatPoints, heatEnabled, heatTeam, paused, completed, reduceMotion, stepMs });
+  const latestState = useRef<PitchPresentationState>({ home: homeDots, away: awayDots, runtime, heatPoints, heatEnabled, heatTeam, paused, completed, reduceMotion, stepMs, weather });
   latestEvent.current = event;
   latestReady.current = onReady;
   latestPresented.current = onEventPresented;
   latestResolved.current = onEventResolved;
   latestPlayOnReady.current = playOnReady;
-  latestState.current = { home: homeDots, away: awayDots, runtime, heatPoints, heatEnabled, heatTeam, paused, completed, reduceMotion, stepMs };
+  latestState.current = { home: homeDots, away: awayDots, runtime, heatPoints, heatEnabled, heatTeam, paused, completed, reduceMotion, stepMs, weather };
   const present = (game: Phaser.Game, cue: PitchEvent) => {
     lastEventKey.current = eventKey(cue);
     game.events.emit('posevent', cue);
@@ -58,11 +59,14 @@ export const PhaserPitch: React.FC<{
     let alive = true;
     let game: Phaser.Game | null = null;
     let observer: ResizeObserver | null = null;
+    const pixelScale = pitchRenderScale(typeof window === 'undefined' ? 1 : window.devicePixelRatio);
     const syncSize = (current: Phaser.Game) => {
       if (!alive || !readyRef.current) return;
       const { width, height } = parent.getBoundingClientRect();
       const w = Math.round(width), h = Math.round(height);
-      if (w > 0 && h > 0 && (current.scale.width !== w || current.scale.height !== h)) current.scale.setParentSize(w, h);
+      // The backing store is CSS size × pixelScale; the canvas displays at CSS size (zoom = 1 / pixelScale).
+      const bw = Math.round(w * pixelScale), bh = Math.round(h * pixelScale);
+      if (w > 0 && h > 0 && (current.scale.width !== bw || current.scale.height !== bh)) current.scale.resize(bw, bh);
     };
     // React StrictMode immediately mounts, cleans up and mounts effects again.
     // Phaser's destroy is deferred to a later game frame, so constructing the
@@ -87,13 +91,13 @@ export const PhaserPitch: React.FC<{
         if (!alive) return;
         if (ref.current) ref.current.dataset.resolvedSequence = String(sequence);
         latestResolved.current?.(sequence);
-      });
+      }, pixelScale);
       try {
         game = new Phaser.Game({
           type: Phaser.AUTO,
-          width: 320, height: 440, parent, transparent: true,
+          width: 320 * pixelScale, height: 440 * pixelScale, parent, transparent: true,
           scene: [scene], fps: { target: 60, smoothStep: true },
-          scale: { mode: Phaser.Scale.RESIZE, autoCenter: Phaser.Scale.CENTER_BOTH, width: 320, height: 440 },
+          scale: { mode: Phaser.Scale.NONE, autoCenter: Phaser.Scale.CENTER_BOTH, zoom: 1 / pixelScale },
           render: { antialias: true, roundPixels: false },
         });
         gameRef.current = game;
@@ -120,7 +124,7 @@ export const PhaserPitch: React.FC<{
   }, []);
   useEffect(() => {
     if (readyRef.current) gameRef.current?.events.emit('pitchstate', latestState.current, false);
-  }, [homeDots, awayDots, runtime, heatPoints, heatEnabled, heatTeam, paused, completed, reduceMotion, stepMs]);
+  }, [homeDots, awayDots, runtime, heatPoints, heatEnabled, heatTeam, paused, completed, reduceMotion, stepMs, weather]);
   useEffect(() => {
     if (!event || !readyRef.current || latestState.current.completed) return;
     const game = gameRef.current;

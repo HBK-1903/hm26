@@ -258,8 +258,12 @@ try {
     const changedTeam = { ...originalHome, players: originalHome.players.map((player) => player.id === 'home-6' ? { ...player, [flag]: true } : player) };
     await update({ home: changedTeam });
     const unavailable = await snapshot();
+    // Injured players keep their lineup slot as a faded, medically marked token (never carrier or actor);
+    // sent-off players are not drawn at all.
     check(`${flag === 'injured' ? 'Sakat' : 'Oyundan atılmış'} oyuncuya top ve sahip vurgusu bağlanmaz`,
-      !unavailable.carrierKey && !unavailable.sprites['home-6'] && unavailable.count === 21);
+      !unavailable.carrierKey && (flag === 'injured'
+        ? !!unavailable.sprites['home-6'] && unavailable.count === 22
+        : !unavailable.sprites['home-6'] && unavailable.count === 21));
     await update({ home: originalHome });
   }
   const duplicateTeam = { ...originalHome, players: originalHome.players.map((player, index) => index === 7 ? { ...player, id: 'home-6' } : player) };
