@@ -162,6 +162,7 @@
     "qa:broadcast-scenes": "tsx tools/qa-broadcast-scenes.ts",
     "qa:broadcast-scenes:browser": "node tools/e2e-broadcast-scenes.mjs",
     "qa:live-moments": "tsx tools/qa-live-moments.ts",
+    "qa:visual-helpers": "tsx tools/qa-visual-helpers.ts",
     "qa:live-moments:browser": "node tools/e2e-live-moments.mjs",
     "qa:arrival-timeline": "tsx tools/qa-arrival-timeline.ts",
     "qa:arrival:browser": "node tools/e2e-arrival-scene.mjs",

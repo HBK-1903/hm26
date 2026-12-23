@@ -2094,3 +2094,71 @@ Kullanıcı seçimi: bulut yedekleme yapılmadı; yalnızca mevcut dosya dışa/
 - Düzeltme (`src/index.css`, yalnızca RGB token değerleri, en küçük ayar): açık ok 34 110 62 → 31 100 56 (4.54); açık warn 146 86 0 → 128 76 0 (4.51); açık danger 168 36 36 → 165 35 35 (4.54); koyu danger 248 104 110 → 249 126 131 (4.50). Ana zemin kontrastı korundu (açık danger 5.79, koyu danger 7.31 — ikisi de ≥4.5).
 - Kontroller: `npm run qa:ui:wave9` 7/7; `npm run build` 0; `e2e-theme-visual` 43/43; `e2e-animation-scenes` 78/78; `e2e-live-v0911` 24/24; `e2e-matchday-iphone` 138/138.
 - Not: Bu bir kontrast düzeltmesi; tasarım kararı değil. Marj çok küçük (4.50–4.54); eşik 4.5 olduğu için geçiyor.
+
+### Tur 106 — Görsel, karakter ve animasyon yenileme: Bölüm 1 ve 2 (ara inceleme)
+
+- Kapsam: `LiveMoment` (yeni `momentArt.tsx`, `liveMoment.css` ek animasyonlar) ve `LiveAtmosphere` (kol siluetleri, üç katmanlı tribün, rozet glifleri, `liveAtmosphere.css`). Motor, kayıt şeması ve `pitchScene`/`MatchHighlights` değişmedi.
+- Plan sunulmadan başlanan uygulama, kullanıcıya bildirildi; kullanıcı "önce incele" dedi. Değişiklikler commit edilmedi.
+- Bölüm 3A/3B (Phaser saha) ve 3C (`MatchHighlights`) henüz uygulanmadı.
+- Ortam: Chromium `@sparticuz/chromium@131` (`/tmp/chromium-pkg`, depo dışı) ile; Playwright CDN'ine erişim yok. Çalıştırmadan önce `LD_LIBRARY_PATH=/tmp/al23x/lib:/tmp/al2x/lib:/tmp` ve `HM26_CHROMIUM=/tmp/chromium` ayarlandı. Emülasyon, fiziksel cihaz değil.
+- Kontroller: `node_modules/.bin/tsc --noEmit` 0; `npm run build` 0 (tsc + vite + SW manifest).
+- Hedefli E2E: `e2e-live-moments` 72/72; `e2e-animation-scenes` 78/78; `e2e-broadcast-scenes` 48/48.
+- Ekran görüntüleri (depo dışına taşınmaz, `.arena/` kökü ignore değil; commit'e eklenmeyecek): `.arena/shots/live-moments/` (goal-390-dark, save-390, sub-390, fulltime-atmosphere-390, fulltime-win-320 vb.), `.arena/shots/broadcast/` (real-card-320, real-injury-390, real-var-confirmed-390, art-penalty-save-844 vb.). Saha token'ı ekran görüntüsü henüz alınmadı (3A).
+- Görsel gözlem: gol sahnesinde yeni figür, forma ve avatar yüzü görünür; kulübe/tribünde üç katman ve yeni kollar görünür. Kol manşeti ve tribün ölçüleri 320 px'de sıkışık; ayrıca bakılmalı.
+
+### Tur 106 — Bölüm 3A/3B/3C: saha token'ları, pas/şut görselleri, özet rotası
+
+- Kullanıcı kararı: önce Bölüm 1–2 incelemesi ("önce incele"), Phaser kapsamı "3A + 3B tam". Bu tur 3A/3B/3C'yi uyguladı.
+- `src/components/assets/pitchPresentation.ts`: `pitchFitnessBand` (≥75 sağlıklı, 55–74 dikkat, <55 yorgun; eksik değer yorgun), `pitchCurveSamples` (kayıtlı noktalar arasında hafif eğri, yeni konum eklemez), `pitchArrowHead` (yön oku).
+- `src/components/assets/pitchScene.ts`: oyuncu belirtecine temas gölgesi, iç şerit halkası, kaleci için beyaz çift çerçeve; pres yayı (ev sahibi aşağı, deplasman yukarı, `Graphics` yay); kondisyon halkası 3 bant ve <55 için dış uyarı halkası; pas izi kavisli, yön oklu; geri pas sakin tonda (`trailTone`); kayıtlı kurtarışta en yakın kalecinin disk'i (yalnız görsel) hedef noktaya doğru kayar ve geri döner (`keeperReaction`). Motor konumu değişmedi.
+- `src/components/match/MatchHighlights.tsx`: kayıtlı segmentlerin ortasına yön okları, başlangıç halkası, rota gölgesi ve top gölgesi. `data-points`, `data-progress` ve top konumu değişmedi (test kontratı).
+- Değiştirilmeyen / zaten var olan: topa göre oyuncu kayması (`calculateRolePosition`), top gölgesinin yükseklikle ayrışması, şut/kurtarış kamera zoom'u, gol ağı, GOL/KURTARIŞ/PRESLE KAZANIM rozetleri, darbe halkaları.
+- Yapılmadı: (a) sakatlık mikro rozeti: sakat oyuncular sahada çizilmediği için bu, mevcut sunum kuralının değişmesini gerektirir; (b) Phaser retina çözünürlüğü: Phaser 3.90 yapılandırmada `resolution` seçeneğini okumuyor, deneme geri alındı; (c) "kısa saha mikro etiketi": kodda karşılığı yok, anlam kararı gerekiyor; (d) `volley`: motor tipinde kullanılmıyor, yalnızca koşullu kodda geçiyor.
+- Kontroller: `tsc --noEmit` 0 (yardımcılar ve Phaser değişikliği sonrası tekrarlandı).
+- Yeni hedefli birim testi: `qa:visual-helpers` 11/11 (`tools/qa-visual-helpers.ts`).
+- Hedefli tsx: `qa:pitch:motion` 27/27; `qa:highlight-motion` 13/13; `qa:pitch:possession` 13/13; `qa:match-presentation:phase1` 27/27.
+- Hedefli E2E (Chromium, emülasyon): `e2e-pitch-motion` 66/66; `e2e-possession-animation` 20/20; `e2e-possession-live` 71/71; `e2e-animation-scenes` 78/78 (ekran görüntüsü açık çalıştırma da 78/78; `.arena/shots/animation/`).
+- Ekran görüntüleri: `.arena/shots/animation/06-highlights-dark-390.png` (rota okları ve top gölgesi). Saha token'ı ve oyuncu kafası ekran görüntüsü henüz yok; `e2e-pitch-motion` ekran görüntüsü desteklemiyor.
+- `npm run build` 0 (commit öncesi son kontrol).
+
+### Tur 107 — Görsel devrim: reset sonrası doğrulama ve ŞEMATİK SAHA etiketi
+
+- Ortam: sandbox sıfırlanmış, `df11615` yok (HEAD `d2bcf90`). `npm ci` yeniden çalıştırıldı. Chromium `/tmp/chromium` yeniden çıkarıldı (`@sparticuz/chromium@131`), `LD_LIBRARY_PATH=/tmp/al23x/lib:/tmp/al2x/lib:/tmp`, `HM26_CHROMIUM=/tmp/chromium`.
+- Değişiklik: `pitchScene.ts` `schematicLabel` — saha üzerinde "ŞEMATİK SAHA" etiketi (`create()` ve `drawField()`); temsili konum olduğunu belirtir.
+- Kontroller: `npm run build` 0.
+- Hedefli: `qa:visual-helpers` 11/11; `qa:pitch:motion` 27/27; `qa:highlight-motion` 13/13.
+- Hedefli E2E: `e2e-pitch-motion` 66/66; `e2e-possession-live` 71/71; `e2e-possession-animation` 20/20; `e2e-animation-scenes` 78/78 (`HM26_SCREENSHOTS=.arena/shots/animation`); `e2e-live-moments` 72/72 (ekran görüntüsü açık, `.arena/shots/moments/`); `e2e-broadcast-scenes` 48/48.
+- Ekran görüntüleri (`.arena/`, commit'e eklenmez): `.arena/shots/pitch/pitch-tokens-390.png` (token, kondisyon halkası, ŞEMATİK SAHA etiketi); `.arena/shots/pitch/pitch-event-03-390.png` (pas izi ve yön; serbest vuruş sahnesi); `.arena/shots/moments/goal-390-dark.png` (gol); `.arena/shots/moments/save-390.png` (kurtarış); `.arena/shots/moments/sub-390.png` (ÇIKAN/GİREN tabelası); `.arena/shots/animation/04-dugout-320.png` (kulübe).
+- Eksik kanıt: hakem+kart, sağlık ekibi ve VAR yayın ekranı için ayrı ekran görüntüsü bu turda alınmadı. Hedefli testler bu sahneleri doğrular ancak görsel kanıt eksik.
+- Yapılmadı (kullanıcı kararı bekliyor): (a) sakatlık mikro rozeti: sakat oyuncu sahada çizilmediği için motor sunum kuralı değişir; (b) Phaser retina: 3.90.0 `resolution` seçeneğini okumaz.
+- Yalnızca `.arena/` ve geçici betik kaldırıldı (`tools/.tmp-pitch-shot.mjs` silindi).
+
+### Tur 108 — Sakatlık mikro rozeti (seçenek i), retina araştırması, ŞEMATİK SAHA onayı
+
+- Kullanıcı kararları: (1) "i" — sakat oyuncu sahada soluk token ve kırmızı artı rozetiyle gösterilir; (2) retina için alternatifler araştırılsın; (3) "ŞEMATİK SAHA" etiketi onaylandı.
+- Motor kuralı değişmedi: `isActiveOnPitch` (`src/engine/profiles.ts`) ve simülasyon dokunulmadı. Sakat oyuncu yalnızca sunumda çizilir; top sahibi, pas/şut aktörü, kurtarış oyuncusu olamaz. Kırmızı çıkan oyuncu hâlâ sahada çizilmez.
+- `pitchPresentation.ts`: `pitchInjuryPresentation` (sakat: çizilir, gövde opaklığı 0.42, rozet açık; sağlam: tam; oyundan atılan: çizilmez).
+- `pitchScene.ts`: `makePlayerSprite` içinde `injuryBadge` (kırmızı daire + beyaz artı, sağ alt) ve `bodyParts`; `drawPlayers` sakat oyuncuyu kadro slotunda (`formation[i]`) çizer. Konum uydurulmaz; kadro dizilişinden gelir. Soluklaştırma yalnızca gövde parçalarına uygulanır, rozet tam opak kalır.
+- `tools/qa-visual-helpers.ts`: 3 yeni kontrol (sakat/sağlam/oyundan atılan). Sonuç 14/14.
+- `tools/e2e-pitch-motion.mjs`: eski sözleşme ("sakat oyuncu sahada çizilmez, sayı 21") güncellendi. Yeni sözleşme: sakat oyuncu sprite olarak kalır, top/aktör bağlanmaz, sayı 22; oyundan atılan için eski kural korunur. Bu, kasıtlı davranış değişikliğidir.
+- Görsel kanıt: `.arena/shots/pitch/injury-token-hi.png` (DPR 4 ekran görüntüsü; soluk kırmızı-kahve token ve sağ alt kırmızı artı rozeti görünür). Fikstürde sakat token kısmen başka bir tokenın üstünde kalıyor; bu fikstür dizilişinden kaynaklanıyor, motor davranışı değil.
+- Retina araştırması (karar bekliyor, uygulanmadı): Phaser 3.90'da `resolution` yok; `scale.zoom = MAX_ZOOM` DPR'a bakmaz, parent boyutuna bakar. Topluluk çözümleri: (a) oyun boyutunu CSS × DPR yapıp `scale.zoom = 1/dpr` kullanmak; tüm sahne koordinatları 2× ölçeklenir ve test kontratları etkilenir. (b) Kamera zoom'u DPR ile yapılırsa `getWorldPoint` ve `worldView` tutarsızlık riski (Phaser issue #7351). (c) Mevcut 1× ile bırakmak. Kaynaklar: Phaser issue #3198, Phaser issue #7351.
+- Kontroller: `tsc --noEmit` 0; `npm run build` 0; `qa:visual-helpers` 14/14; `qa:pitch:motion` 27/27; `qa:highlight-motion` 13/13; `e2e-pitch-motion` 66/66; `e2e-possession-live` 71/71; `e2e-live-health` 14/14; `e2e-animation-scenes` 78/78.
+
+### Tur 109 — Eksik sahne kanıtları: hakem+kart, sağlık, VAR
+
+- Kaynak: `e2e-broadcast-scenes` gerçek motor koşusu (`HM26_SCREENSHOTS=.arena/shots/moments-b`), 48/48, 0 ❌.
+- Ekran görüntüleri (`.arena/`, commit'e eklenmez): `real-card-320.png` (hakem, sarı kart, "SARI KART" rozeti); `real-injury-390.png` (sağlık ekibi, sakat oyuncu, tedavi/değişiklik seçenekleri); `real-var-overturned-390.png` (VAR yayın ekranı, "GOL İPTAL", karar damgası).
+- Bu turda kod değişmedi.
+
+### Tur 110 — Retina (seçenek a): CSS × DPR oyun boyutu, kamera zoom'u
+
+- Kullanıcı kararı: "A" — retina için (a) yolu uygulandı.
+- Değişiklik: `PhaserPitch.tsx` oyun boyutu `320·k × 440·k`, `scale.mode = NONE`, `zoom = 1/k`; `syncSize` `scale.resize(w·k, h·k)` kullanır; `k = pitchRenderScale(devicePixelRatio)` (1–2 arası sınır).
+- `pitchScene.ts`: kurucuya isteğe bağlı `pixelScale` (varsayılan 1; fikstür etkilenmez). Mantıksal birim CSS px kalır; kamera `zoom = k` ve `centerOn` ile ortalanır (`applyCameraBase`). `dims()` ve token ölçeği mantıksal genişliği (`logicalWidth`) kullanır. Vuruş anı zoom'u (1.05) `k` tabanına göre çalışır. Yazılar (`ŞEMATİK SAHA`, oyuncu numarası, kart/rozet metni) `setResolution(k)` ile keskin çizilir.
+- `pitchPresentation.ts`: `pitchRenderScale` (NaN/undefined/≤0 → 1; üst sınır 2).
+- Doğrulama DPR 2 (geçici betik, silindi): canvas iç çözünürlüğü 604×832, CSS 302×416 (= 2×). Ekran görüntüsü `.arena/shots/pitch/retina-dpr2.png`: yazılar keskin, düzen bozulmadı, hata 0.
+- Regresyon DPR 1 (üretim yolu): `e2e-possession-live` 71/71; `e2e-animation-scenes` 78/78; `e2e-live-health` 14/14; `e2e-broadcast-scenes` 48/48; `e2e-live-moments` 72/72.
+- Birim: `qa:visual-helpers` 18/18 (4 yeni retina kontrolü); `qa:pitch:motion` 27/27; `qa:highlight-motion` 13/13.
+- Fikstür (`tools/pitch-motion-fixture.tsx`) kendi RESIZE oyununu kullanır ve kurucuya ölçek vermez; varsayılan 1 ile önceki davranışını korur.
+- `npm run build` 0 (commit öncesi).

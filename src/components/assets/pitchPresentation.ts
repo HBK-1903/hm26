@@ -157,3 +157,66 @@ export function pitchPossessionPhaseMs(stepMs: number, phase: 'align' | 'flight'
 export function pitchBadgeMs(stepMs: number): number {
   return clamp(Math.round(Number.isFinite(stepMs) ? stepMs : 260), 160, 620);
 }
+
+/** Condition band for the on-pitch ring: ≥75 healthy, 55–74 watch, <55 tired.
+ * Non-finite input is treated as tired so a missing value never looks healthy. */
+export function pitchFitnessBand(fitness: number): 'healthy' | 'watch' | 'tired' {
+  if (!Number.isFinite(fitness)) return 'tired';
+  if (fitness >= 75) return 'healthy';
+  if (fitness >= 55) return 'watch';
+  return 'tired';
+}
+
+/** Samples a gently bowed path through the recorded points. The bow is a
+ * presentation curve between real recorded points; it adds no new positions. */
+export function pitchCurveSamples(points: PitchPoint[], perSegment = 8, bow = 0.1): PitchPoint[] {
+  if (points.length < 2) return points.slice();
+  const out: PitchPoint[] = [];
+  for (let i = 0; i < points.length - 1; i++) {
+    const a = points[i], b = points[i + 1];
+    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
+    // Control point offset perpendicular to the segment, always to the same side.
+    const cx = (a.x + b.x) / 2 - (dy / (len || 1)) * len * bow;
+    const cy = (a.y + b.y) / 2 + (dx / (len || 1)) * len * bow;
+    for (let s = 0; s < perSegment; s++) {
+      const t = s / perSegment, u = 1 - t;
+      out.push({ x: u * u * a.x + 2 * u * t * cx + t * t * b.x, y: u * u * a.y + 2 * u * t * cy + t * t * b.y });
+    }
+  }
+  out.push({ ...points[points.length - 1] });
+  return out;
+}
+
+/** Triangle for a direction marker at `tip`, pointing from `from` to `tip`. */
+export function pitchArrowHead(from: PitchPoint, tip: PitchPoint, size: number): PitchPoint[] {
+  const len = Math.hypot(tip.x - from.x, tip.y - from.y);
+  if (len < 0.5) return [];
+  const ux = (tip.x - from.x) / len, uy = (tip.y - from.y) / len;
+  const bx = tip.x - ux * size, by = tip.y - uy * size;
+  return [
+    { x: tip.x, y: tip.y },
+    { x: bx - uy * size * 0.55, y: by + ux * size * 0.55 },
+    { x: bx + uy * size * 0.55, y: by - ux * size * 0.55 },
+  ];
+}
+
+/**
+ * Presentation of an injured player who still holds a lineup slot (not replaced).
+ * The engine keeps them out of play; the pitch only shows them faded in their
+ * lineup position with a medical cross, so they are never a ball carrier or actor.
+ */
+export function pitchInjuryPresentation(player: { injured?: boolean; sentOff?: boolean }): { drawn: boolean; alpha: number; badge: boolean } {
+  if (player.sentOff) return { drawn: false, alpha: 0, badge: false };
+  if (player.injured) return { drawn: true, alpha: 0.42, badge: true };
+  return { drawn: true, alpha: 1, badge: false };
+}
+
+/**
+ * Backing-store scale for the Phaser pitch. The scene keeps logical CSS units
+ * and the camera zooms by this factor, so retina screens get a sharp canvas.
+ * Capped at 2 to bound GPU/canvas cost; invalid or sub-1 values fall back to 1.
+ */
+export function pitchRenderScale(raw: unknown): number {
+  const value = typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : 1;
+  return Math.min(2, Math.max(1, value));
+}
