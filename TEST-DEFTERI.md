@@ -2248,3 +2248,16 @@ Kullanıcı seçimi: bulut yedekleme yapılmadı; yalnızca mevcut dosya dışa/
 - Hedefli: `qa:pitch:possession` 13/13; `qa:ui:wave9` 7/7; `npm run build` 0 (CSS düzeltmesi sonrası).
 - Commit base durumu: `6060d37` repoda ve uzak dallarda yok. `arena/6d2a5b81-hm26` uzak dal başı `b7e3bf8` (CI #34), PR #34 ile `d2bcf90`'a merge edildi. Bu dal `d2bcf90`'dan açılmış.
 - Kanıt dosyaları (commit dışı, `.arena/`): `.arena/shots/final/v2/*`, `.arena/shots/final/pitch/injury-dpr2-after.png`, `.arena/shots/final/live/*`.
+
+## Tur 117 — Maç motoru v9: possession terminali ve sunum (Faz 1–4)
+
+Dal: `arena/ba34613e-hm26` (taban `main` `3c7693d`). Commit öncesi yerel koşular; bu kayıt yeni bir tam `qa:all` koşusu değildir.
+
+- **Faz 1 (motor terminali):** `src/engine/possessionTrace.ts`, `src/engine/core/simulation.ts` (RNG eklenmedi, `shotFacts` okunur). `tools/qa-possession-terminal.ts` 13/13. `tools/qa-engine-determinism.ts` 288/288 (temel `tools/engine-determinism-baseline.json`). `tsc --noEmit` 0.
+- **Faz 2 (sunum konumu):** `src/engine/pitch-ai.ts` (`calculateRolePosition` seçenekleri, `spacePresentationTargets`), `src/components/assets/pitchPresentation.ts`, `src/components/assets/pitchScene.ts`. `tools/qa-pitch-presentation.ts` 7/7 (yeni). `tools/qa-pitch-v0912.ts` 6/6. `tools/qa-pitch-motion.ts` 27/27.
+- **Faz 3 (terminal işaretleri):** `pitchTerminalCue` (`pitchPresentation.ts`); `drawTerminalCue` (`pitchScene.ts`): savunma halkası, blok patlaması, faul işareti; azaltılmış harekette durağan işaret. `tools/e2e-possession-terminal.mjs` 9/9 (yeni, Chromium + Phaser fikstürü).
+- **Faz 4:** `docs/MATCH-ENGINE-V9-PLAN.md`.
+
+Tarayıcı regresyonu (Chromium `@sparticuz/chromium@131` ikilisi, `LD_LIBRARY_PATH` ile `al2`/`al23` kütüphaneleri): `e2e-pitch-motion` 66/66; `e2e-possession-animation` 20/20; `e2e-possession-live` 71/71; `e2e-animation-scenes` 78/78. `npm run build` 0 (SW precache 258).
+
+Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekranda ayırt edilmesi zor olabilir (`.arena/shots/v9-terminal/block-cue.png` yalnızca genel sahneyi gösterir). Gerçek cihaz kontrolü yapılmadı. Tam `qa:all` bu turda koşulmadı.
