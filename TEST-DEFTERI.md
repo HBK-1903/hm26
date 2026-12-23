@@ -2176,3 +2176,21 @@ Kullanıcı seçimi: bulut yedekleme yapılmadı; yalnızca mevcut dosya dışa/
 - Denetim: `liveAtmosphere.css` içindeki `.live-atmosphere__crowd i` kuralları yeni `Fan` DOM'una (`<i class="live-atmosphere__fan">`) uyuyor; `.live-atmosphere__person`, `__person--stands` ve `aria-label^="YEDEK:"` seçicileri de doğrulandı.
 - `volley`: ayrı bir çizim yolu yok; şut/kurtarış ile aynı yakınlaştırma ve darbe akışını kullanıyor (`pitchScene.ts` `slowMotionCue`). Bilinçli tasarım.
 - Geçici betikler silindi. Kod değişikliği bu turda yok.
+
+### Tur 112 — Kalan işler: İstatistik ekranı simgeleri, rozet kontrast marjı, LiveMatch s1/s2 kaydı
+
+- Kullanıcı onayı: "ONAYLAIYORUM KALANLARI YAP"; tam QA istenmedi.
+- LiveMatch s1/s2 dilimleri: kullanıcı "Şimdi uygula" dedi (ask_user). Kod Tur 105'te uygulanmıştı ve bu turda doğrulandı: `LiveMatchParts.tsx` içinde `LiveSpeedControls`, `LiveMetricsStrip`, `FullTimeBanner`, `TeamTalkSheet`, `TouchlineControls`; `LiveMatch.tsx` hepsini render eder (1289 → 1245 satır). Bu turda kod değişmedi.
+- s1/s2 hedefli E2E: `e2e-live-resume` 74/74; `e2e-quick-sub-band` 12/12.
+- İstatistik ekranı (`src/screens/StatsHub.tsx`): sıralama ve bölüm başlıklarındaki emoji (⚽ 🎯 ⭐ 🧤 🔥 🕊️ ⚖️ 📋 📈 📉 🏆 🥇 ⬆️ ⚠️ 🌟 🌱) SVG ikonlarla değiştirildi (`GameIcon`: ball, pass, star, shield, whistle, chart, alert, check, trophy, starF, up, sprout). Erişilebilir adlar düz metin olarak kaldı.
+- `src/components/ui/ExpandableRanking.tsx`: isteğe bağlı `icon` (aria-hidden); başlık düz metin kalır.
+- `src/components/icons/index.tsx`: `ITrophy`, `IPass` eklendi (`trophy`, `pass` kimlikleri).
+- Testler: `tools/e2e-ranking.mjs` ve `tools/e2e-roster-league.mjs` başlık metinleri düz metne çevrildi (emoji öneki kaldırıldı).
+- Kapsam dışı: StatsHub dışındaki metin içi semboller (ör. durum/uyarı metinleri) bu turda taranmadı ve değiştirilmedi.
+- Rozet kontrastı (`src/index.css`, yalnızca RGB token değerleri): önceki ölçümde yüzde 15 durum tonu üstünde marj ≥4.71 kaydedildi; bu turda oran yeniden hesaplanmadı (token değerleri `index.css` ile eşleşti).
+  - Açık tema: muted 88,88,80→86,86,78 (4.73); ok 31,100,56→30,97,54 (4.74); warn 128,76,0→123,73,0 (4.76); danger 165,35,35→160,34,34 (4.72); info 30,90,140→29,88,137 (4.72).
+  - Koyu tema: muted 154,171,187→158,175,190 (4.73); ok 88,185,135→99,190,143 (4.74); warn 255,128,72→255,135,82 (4.71); danger 249,126,131→249,136,140 (4.71).
+- Kontroller: `tsc --noEmit` 0; `npm run build` 0; `qa:ui:wave9` 7/7; `qa:wave3:ui` PASS; `qa:wave6:ui` PASS; `qa:cwave:ui` PASS.
+- Hedefli E2E: `e2e-ranking` 126/126; `e2e-roster-league` 184/184. `qa:wave6:ui` PASS; `qa:cwave:ui` PASS. (`e2e-animation-scenes` 78/78 kontrast düzeltmesi sonrası önceki turda kaydedildi.)
+- Ekran görüntüsü (düzeltme sonrası): `.arena/shots/final/ranking/istatistik-kurtaris-390-after.png` ve `istatistik-dark-390-after.png` (390 px, koyu). "Kurtarış Yüzdesi (Kaleciler)" başlığı kalkan simgesi + düz metin olarak görünür; glif kutusu yok. Öncesi: `istatistik-dark-390.png`.
+- Tam `qa:all` çalıştırılmadı.

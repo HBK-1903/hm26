@@ -22,12 +22,12 @@
   --c-line-rgb: 190 174 140;
   --c-primary-rgb: 29 43 35;
   --c-secondary-rgb: 51 82 74;
-  --c-muted-rgb: 88 88 80;
+  --c-muted-rgb: 86 86 78;
   --c-accent-rgb: 130 68 30;
-  --c-ok-rgb: 31 100 56;
-  --c-warn-rgb: 128 76 0;
-  --c-danger-rgb: 165 35 35;
-  --c-info-rgb: 30 90 140;
+  --c-ok-rgb: 30 97 54;
+  --c-warn-rgb: 123 73 0;
+  --c-danger-rgb: 160 34 34;
+  --c-info-rgb: 29 88 137;
   --c-special-rgb: 100 62 150;
 
   /* Direct CSS/SVG/inline styles use these aliases; Tailwind uses the channels. */
@@ -54,11 +54,11 @@ html.m26-dark {
   --c-line-rgb: 44 68 94;
   --c-primary-rgb: 243 241 234;
   --c-secondary-rgb: 184 198 210;
-  --c-muted-rgb: 154 171 187;
+  --c-muted-rgb: 158 175 190;
   --c-accent-rgb: 214 163 75;
-  --c-ok-rgb: 88 185 135;
-  --c-warn-rgb: 255 128 72;
-  --c-danger-rgb: 249 126 131;
+  --c-ok-rgb: 99 190 143;
+  --c-warn-rgb: 255 135 82;
+  --c-danger-rgb: 249 136 140;
   --c-info-rgb: 141 182 228;
   --c-special-rgb: 189 164 229;
 }

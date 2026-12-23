@@ -218,7 +218,7 @@ try {
       const ratingId = await page.evaluate(() => window.__ratingPlayer);
       const playerName = data.squad.find((p) => p.id === ratingId).name;
       await page.getByRole('button', { name: 'Test: İstatistik', exact: true }).click();
-      check(`${prefix}: 12 toplam ama 2 puanlı maç, min 3 reyting sıralamasına girmez`, await page.getByText('⭐ Maç Puanı (min. 3 maç)', { exact: true }).count() === 0);
+      check(`${prefix}: 12 toplam ama 2 puanlı maç, min 3 reyting sıralamasına girmez`, await page.getByText('Maç Puanı (min. 3 maç)', { exact: true }).count() === 0);
       await page.getByRole('button', { name: 'Test: Kadro', exact: true }).click();
       await page.getByRole('textbox', { name: 'Kadroda oyuncu ara' }).fill(playerName);
       await page.getByRole('button').filter({ hasText: playerName }).first().click();
@@ -228,7 +228,7 @@ try {
       check(`${prefix}: oyuncu profilinde 12 maç ve doğru 7.0 ortalama gösterilir`, (await season.innerText()).includes('12') && (await season.innerText()).includes('7.0') && !(await season.innerText()).includes('1.2'));
       await visit('ratings3');
       await page.getByRole('button', { name: 'Test: İstatistik', exact: true }).click();
-      check(`${prefix}: üçüncü puanlı maç reyting sıralamasını açar ve 7 gösterir`, await page.getByText('⭐ Maç Puanı (min. 3 maç)', { exact: true }).count() === 1 && await page.getByText(/3 puanlı maç/).count() === 1);
+      check(`${prefix}: üçüncü puanlı maç reyting sıralamasını açar ve 7 gösterir`, await page.getByText('Maç Puanı (min. 3 maç)', { exact: true }).count() === 1 && await page.getByText(/3 puanlı maç/).count() === 1);
       await page.getByRole('button', { name: 'Test: Müsabaka', exact: true }).click();
       await page.getByRole('button', { name: 'Krallıklar', exact: true }).click();
       const ratingCard = page.getByText('Ortalama Reyting (min 3 maç)', { exact: true }).locator('..').locator('..');
