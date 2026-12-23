@@ -2194,3 +2194,11 @@ Kullanıcı seçimi: bulut yedekleme yapılmadı; yalnızca mevcut dosya dışa/
 - Hedefli E2E: `e2e-ranking` 126/126; `e2e-roster-league` 184/184. `qa:wave6:ui` PASS; `qa:cwave:ui` PASS. (`e2e-animation-scenes` 78/78 kontrast düzeltmesi sonrası önceki turda kaydedildi.)
 - Ekran görüntüsü (düzeltme sonrası): `.arena/shots/final/ranking/istatistik-kurtaris-390-after.png` ve `istatistik-dark-390-after.png` (390 px, koyu). "Kurtarış Yüzdesi (Kaleciler)" başlığı kalkan simgesi + düz metin olarak görünür; glif kutusu yok. Öncesi: `istatistik-dark-390.png`.
 - Tam `qa:all` çalıştırılmadı.
+
+### Tur 113 — Açık sorunlar: retina pointer, 2x sakatlık rozeti, sandbox onarımı
+
+- Sandbox sıfırlanmış: `node_modules` ve `/tmp` Chromium'u yoktu. `npm ci` 0; Chromium 131 (`@sparticuz/chromium@131`) ve `swiftshader` `/tmp` altına yeniden çıkarıldı. Yerel dal işaretçisi `d2bcf90`'a dönmüştü; `arena/3eea3d75-hm26` `c556eff`'e (PR #35 başı) hizalandı. Kayıp dosya yoktu (`momentArt.tsx`, `qa-visual-helpers.ts` disk üzerinde aynıydı).
+- Retina pointer (`getWorldPoint`): `src/components/assets/` içinde `setInteractive`, `this.input` ve `getWorldPoint` kullanımı yok. Saha sahnesi pointer olayı almıyor; bu yol bu sürümde geçerli değil. Kod kanıtıyla kapatıldı.
+- Sakatlık rozeti 2x: DPR 2 ekran görüntüsünde (`.arena/shots/final/pitch/injury-dpr2.png`, düzeltme öncesi) rozet kırmızı nokta olarak seçilemiyordu. Rozet büyütüldü (`pitchScene.ts`): daire yarıçapı 4.6 → 5.4, kontur 1 → 1.2, artı kolları 5.4×1.7 → 6.2×2.0. Konum (6.8, 6.4) ve gövde alpha (0.42) değişmedi; motor ve sakatlık verisi değişmedi. Sonrası: `.arena/shots/final/pitch/injury-dpr2-after.png`.
+- Kontroller: `tsc --noEmit` 0; `npm run build` 0; `qa:visual-helpers` 18/18; `e2e-pitch-motion` 66/66 (sakat sözleşmesi dahil); `qa:pitch:motion` 27/27.
+- Açık: rozet kontrast marjı kararı kullanıcıdan bekleniyor; gerçek iPhone/Android retina testi yapılmadı.

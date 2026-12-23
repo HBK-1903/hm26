@@ -424,9 +424,9 @@ export class PitchScene extends Phaser.Scene {
     // Injury mini-badge: red medical cross with a dark rim, bottom-right, shown only for injured players.
     const injuryBadge = this.add.container(6.8, 6.4).setVisible(false);
     injuryBadge.add([
-      this.add.circle(0, 0, 4.6, 0xb42318, 1).setStrokeStyle(1, 0x0b1a14, 0.95),
-      this.add.rectangle(0, 0, 5.4, 1.7, 0xffffff, 1),
-      this.add.rectangle(0, 0, 1.7, 5.4, 0xffffff, 1),
+      this.add.circle(0, 0, 5.4, 0xb42318, 1).setStrokeStyle(1.2, 0x0b1a14, 0.95),
+      this.add.rectangle(0, 0, 6.2, 2.0, 0xffffff, 1),
+      this.add.rectangle(0, 0, 2.0, 6.2, 0xffffff, 1),
     ]);
     c.add([shadow, pressAura, halo, ...(keeperRing ? [keeperRing] : []), disc, ...(band ? [band] : []), ring, label, card, fatigueMark, injuryBadge]);
     c.setData('playerId', p.id);
