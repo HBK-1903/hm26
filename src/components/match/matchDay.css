@@ -343,7 +343,7 @@
   .live-momentum strong { overflow:hidden; text-overflow:ellipsis; }
 }
 @media (max-width: 360px) {
-  .live-score__exit { width:44px; justify-content:center; }
+  .live-score__exit { width:44px; min-width:44px; flex:0 0 44px; justify-content:center; }
   .live-score__exit span:nth-child(2) { display:none; }
   .live-score__identity { gap:4px; }
 }
@@ -386,3 +386,18 @@ html.m26-rm .match-drawer__panel { animation:none; }
   .live-stage__event > div:first-child span { font-size:.4375rem; letter-spacing:0; line-height:1.15; white-space:normal; }
   .live-stage__event .live-stage__reaction { font-size:.5625rem; line-height:1.25; }
 }
+
+/* Paket F: scoreboard and metric micro-interactions. Reduced motion (html.m26-rm) removes every animation. */
+.live-score__digit { display:inline-block; color:var(--team, currentColor); transform-origin:50% 70%; }
+.live-score__digit.is-bumped { animation:score-pop .55s cubic-bezier(.2,.9,.3,1.3) both; }
+@keyframes score-pop { 0% { transform:scale(1.35); } 60% { transform:scale(.96); } 100% { transform:scale(1); } }
+.live-status-dot { display:inline-block; width:7px; height:7px; border-radius:999px; margin-left:6px; vertical-align:middle; background:rgb(var(--c-ok-rgb)); box-shadow:0 0 0 0 rgb(var(--c-ok-rgb) / .5); }
+.live-status-dot.is-live { animation:live-dot 1.8s ease-in-out infinite; }
+.live-status-dot.is-paused { background:rgb(var(--c-warn-rgb)); animation:none; }
+@keyframes live-dot { 0%,100% { box-shadow:0 0 0 0 rgb(var(--c-ok-rgb) / .5); } 50% { box-shadow:0 0 0 5px rgb(var(--c-ok-rgb) / 0); } }
+.live-match__bar { display:flex; height:3px; margin-top:4px; border-radius:2px; overflow:hidden; background:rgb(var(--c-line-rgb) / .35); }
+.live-match__bar i { display:block; height:100%; transition:width .45s ease; }
+.live-sub__queued { animation:sub-queue-in .45s ease-out both; }
+@keyframes sub-queue-in { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:none; } }
+button[data-testid="sub-ai-suggestion"][data-preselected="true"] { box-shadow:0 0 0 2px rgb(var(--c-base-rgb)), 0 0 0 4px rgb(var(--c-warn-rgb)); }
+html.m26-rm .live-score__digit.is-bumped, html.m26-rm .live-status-dot, html.m26-rm .live-sub__queued, html.m26-rm .live-match__bar i { animation:none!important; transition:none!important; }

@@ -63,3 +63,8 @@
 /* Vector marks in controls and timeline; colour follows the surrounding text. */
 .highlights__icon { display:inline-block; flex:none; vertical-align:-2px; }
 .highlights__controls button { display:inline-flex; align-items:center; justify-content:center; gap:5px; }
+
+/* Paket F: the route's end point pulses once when a recorded route is fully drawn. */
+.highlights__route-end { transform-box:fill-box; transform-origin:center; animation:highlights-end 1.4s ease-out 2; }
+@keyframes highlights-end { from { transform:scale(1); opacity:.9; } to { transform:scale(3.2); opacity:0; } }
+.highlights[data-reduce-motion="true"] .highlights__route-end, html.m26-rm .highlights__route-end { animation:none; opacity:.5; }

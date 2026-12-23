@@ -62,7 +62,7 @@ export const SubPickerFlow: React.FC<{
       )}
       <p className="mt-1 text-[10px] text-muted">Aynı durakta birden fazla değişiklik tek durak sayılır.</p>
       {unavailableNotice && <p role="status" className="mt-2 rounded-lg border border-warn/40 bg-warn/10 p-2 text-[11px] text-primary">{unavailableNotice}</p>}
-      {pending.length > 0 && <div role="status" className="mt-2 rounded-lg border border-info/40 bg-info/10 p-2 text-[11px] text-primary">
+      {pending.length > 0 && <div role="status" className="live-sub__queued mt-2 rounded-lg border border-info/40 bg-info/10 p-2 text-[11px] text-primary">
         <b>Sıradaki değişiklikler</b> · Henüz sahaya uygulanmadı; aynı durakta işlenecek.
         <ul className="mt-1">{pending.map(({ outId: outgoing, inId: incoming }) => {
           const outgoingSlot = slots.find((slot) => slot.player.id === outgoing);
@@ -71,7 +71,7 @@ export const SubPickerFlow: React.FC<{
           return <li key={`${outgoing}-${incoming}`}><b>{outgoingSlot ? `#${outgoingSlot.player.kitNumber ?? outgoingIndex + 1} ${outgoingSlot.player.name}` : 'Oyuncu'}</b> → <b>{incomingPlayer ? `${incomingPlayer.kitNumber ? `#${incomingPlayer.kitNumber} ` : ''}${incomingPlayer.name}` : 'Yedek'}</b>{outgoingSlot && <small className="block text-muted">{matchPositionDetails(outgoingSlot.player, outgoingSlot.slotGroup)}{incomingPlayer ? ` · Doğal mevki: ${positionLabel(incomingPlayer.group)}` : ''}</small>}</li>;
         })}</ul>
       </div>}
-      {suggestionsEnabled && (suggestion && recOut && recIn ? <button type="button" data-testid="sub-ai-suggestion" data-out-player-id={recOut.player.id} data-in-player-id={recIn.id} onClick={applySuggestion} className="w-full min-h-[48px] mt-2 rounded-xl border border-[#6b7748] bg-[#27331e] text-left px-3 py-2 text-[11px] text-[#f4efcf]">
+      {suggestionsEnabled && (suggestion && recOut && recIn ? <button type="button" data-testid="sub-ai-suggestion" data-preselected={preselectSuggestion ? 'true' : 'false'} data-out-player-id={recOut.player.id} data-in-player-id={recIn.id} onClick={applySuggestion} className="w-full min-h-[48px] mt-2 rounded-xl border border-[#6b7748] bg-[#27331e] text-left px-3 py-2 text-[11px] text-[#f4efcf]">
         <b>Akıllı öneriyi seç:</b> {recOut.player.name} → {recIn.name}
         <span className="block mt-1 font-normal">{reasons[suggestion.reason]} · %{Math.round(recOut.liveFitness)} → %{Math.round(substitutionEntryFitness(recIn, riskIds, ruleset))} · {recommendationFit}: doğal mevki {positionLabel(recIn.group)}, maç görevi {positionLabel(recOut.slotGroup)}. Tahmini takım profili: hücum {delta(suggestion.attackChange)}, savunma {delta(suggestion.defenceChange)}.</span>
         <span className="block mt-1 font-normal">Bu bir karar desteğidir; değişiklik yalnızca onayla uygulanır.</span>

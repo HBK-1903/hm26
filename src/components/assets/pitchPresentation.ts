@@ -220,3 +220,26 @@ export function pitchRenderScale(raw: unknown): number {
   const value = typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : 1;
   return Math.min(2, Math.max(1, value));
 }
+
+/**
+ * Ground tone for the schematic pitch. Weather is a read-only presentation input
+ * (the engine's `Weather` value); it only tints the turf and never changes motion
+ * or any recorded fact. Rain/wind/heat particles stay in the stadium overlay.
+ */
+export interface PitchGroundTone { base: number; sheen: number; sheenAlpha: number; wet: boolean; worn: boolean }
+export function pitchGroundTone(weather?: string): PitchGroundTone {
+  switch (weather) {
+    case 'yagmur': return { base: 0x235a46, sheen: 0xbfe3ff, sheenAlpha: 0.07, wet: true, worn: false };
+    case 'sicak': return { base: 0x3a7a3f, sheen: 0xffd27a, sheenAlpha: 0.08, wet: false, worn: false };
+    case 'kotuZemin': return { base: 0x3d5e33, sheen: 0xc8b070, sheenAlpha: 0.05, wet: false, worn: true };
+    case 'rüzgar': return { base: 0x2d6a46, sheen: 0xe2ecd9, sheenAlpha: 0.03, wet: false, worn: false };
+    default: return { base: 0x2f7047, sheen: 0xfff1c0, sheenAlpha: 0.06, wet: false, worn: false };
+  }
+}
+
+/** Deterministic specks so the grain is stable across resizes and tests. */
+export function pitchGrainSpecks(seed: number, count: number, w: number, h: number): { x: number; y: number; s: number; a: number; light: boolean }[] {
+  let state = seed >>> 0;
+  const next = () => { state = (state + 0x6d2b79f5) >>> 0; let t = state; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  return Array.from({ length: count }, () => ({ x: next() * w, y: next() * h, s: 0.6 + next() * 1.4, a: 0.025 + next() * 0.05, light: next() > 0.5 }));
+}

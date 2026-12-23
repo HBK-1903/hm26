@@ -50,7 +50,7 @@ import { COMP_LABEL } from '../data/newsroom';
 import { positionLabel } from '../data/positionLabels';
 import { gamePlanLabel, TRI_STATE_LABELS } from '../data/tacticLabels';
 import { SubPickerFlow } from '../components/match/LiveSubPicker';
-import { LiveSpeedControls, LiveMetricsStrip, FullTimeBanner, TeamTalkSheet, TouchlineControls } from '../components/match/LiveMatchParts';
+import { LiveSpeedControls, LiveMetricsStrip, FullTimeBanner, TeamTalkSheet, TouchlineControls, ScoreDigit, LiveStatusDot } from '../components/match/LiveMatchParts';
 import { XgTimeline, LiveShotMap } from '../components/match/LiveMatchCharts';
 import { LiveEventFeed } from '../components/match/LiveEventFeed';
 import { matchPositionDetails } from '../components/match/matchPositionDetails';
@@ -771,7 +771,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
       <div className="live-pitch-frame" data-testid="matchday-pitch-frame">
         {pitchStalled ? <PitchFallback onReady={onPitchReady} /> :
           <Suspense fallback={<div className={`w-full h-full rounded-2xl bg-[#234d32] ${reducedMotion ? '' : 'animate-pulse'}`} />}>
-            <PhaserPitch event={pitchEvent} homeDots={homeDots} awayDots={awayDots} runtime={pitchRuntime} momentum={momentum} heatPoints={heatSamples} heatEnabled={heatEnabled} heatTeam={heatTeam}
+            <PhaserPitch event={pitchEvent} homeDots={homeDots} awayDots={awayDots} runtime={pitchRuntime} momentum={momentum} weather={stadium?.weather} heatPoints={heatSamples} heatEnabled={heatEnabled} heatTeam={heatTeam}
               paused={pitchPaused} completed={done && !terminalPending} reduceMotion={reducedMotion} stepMs={presentationDelayMs(speed)}
               onReady={onPitchReady} onEventPresented={onPitchPresented} onEventResolved={onPitchResolved} playOnReady={activePitchSequence > pitchDeliveredSequence.current} />
           </Suspense>}
@@ -979,11 +979,11 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
           <button type="button" className="live-score__exit" aria-label="Maçtan ayrıl" onClick={() => {
             if (window.confirm('Maçın son güvenli noktasına daha sonra dönebilirsin. Kaydedilemeyen son değişiklikler kaybolabilir. Maç ekranından ayrılmak istiyor musun?')) onExit();
           }}><GameIcon id="back" className="inline-block w-4 h-4 align-[-3px]" /><span>Çıkış</span></button>
-          <div className="live-score__brand"><strong>HM<span>26</span></strong><small>MAÇ GÜNÜ <i>/</i> CANLI</small></div>
+          <div className="live-score__brand"><strong>HM<span>26</span></strong><small>MAÇ GÜNÜ <i>/</i> CANLI</small></div><LiveStatusDot paused={paused} />
         </div>
         <div className="live-score__fixture">
           <div className="live-score__club live-score__club--home"><Crest club={home} size={32} /><span data-score-club="home"><b title={home.name}>{home.name}</b><small>{home.short}</small></span></div>
-          <div className="live-score__numbers num" aria-label={`Skor ${gh} - ${ga}`} aria-describedby="live-score-explanation">{gh}<span>:</span>{ga}</div>
+          <div className="live-score__numbers num" aria-label={`Skor ${gh} - ${ga}`} aria-describedby="live-score-explanation"><ScoreDigit key={gh} value={gh} color={home.color1} reducedMotion={reducedMotion} /><span>:</span><ScoreDigit key={ga} value={ga} color={away.color1} reducedMotion={reducedMotion} /></div>
           <span id="live-score-explanation" className="sr-only">Skor, kayıtlı gol sahada sunulduğunda güncellenir. Saat ve diğer istatistikler motorun tamamladığı son adımı gösterir.</span>
           <div className="live-score__club live-score__club--away"><span data-score-club="away"><b title={away.name}>{away.name}</b><small>{away.short}</small></span><Crest club={away} size={32} /></div>
           <div className="live-score__clock" role="timer" aria-label={`Maç dakikası ${clockMinute}, saniye ${clockSecond}`} aria-describedby="live-score-explanation">
@@ -998,7 +998,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
       </header>
       {checkpointNotice}
       {initialBroadcast.status === 'ambiguous' && <div role="status" className="px-3 py-1 text-[10px] text-secondary">Yeniden açılan son adımın yayın sırası kesinleştirilemedi; motorun tüm olayları maç sonu raporunda korunur.</div>}
-      <LiveMetricsStrip stats={liveStats} />
+      <LiveMetricsStrip stats={liveStats} colors={{ home: home.color1, away: away.color1 }} />
       {loopError !== null && (
         <div role="alert" className="px-3 py-2.5 bg-danger/15 border-b border-danger/60 shrink-0">
           <p className="text-danger text-[11px] font-bold mb-2">Maç akışı beklenmedik bir sorun nedeniyle durdu. Maç kaybolmadan buradan bitirebilirsin.</p>

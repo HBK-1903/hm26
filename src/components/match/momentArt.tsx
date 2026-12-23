@@ -47,7 +47,7 @@ export const MomentStadium: React.FC<{ id: string; home: ArtKit; away: ArtKit }>
   {[62, 298].map((x) => <g key={x}>
     <path d={`M${x - 2} 4h4v22h-4Z`} fill="#1b2d28" />
     <rect x={x - 12} y="0" width="24" height="7" rx="1.5" fill="#2e4a41" stroke="#c9d4bd" strokeWidth=".6" />
-    <circle cx={x} cy="3.5" r="22" fill={`url(#${id}-glow)`} opacity=".7" />
+    <circle className="live-moment__light" cx={x} cy="3.5" r="22" fill={`url(#${id}-glow)`} opacity=".7" />
   </g>)}
   <rect y="22" width="360" height="42" fill={`url(#${id}-stand)`} />
   <rect y="22" width="360" height="42" fill={`url(#${id}-seats)`} opacity=".5" />
@@ -64,7 +64,7 @@ export const MomentStadium: React.FC<{ id: string; home: ArtKit; away: ArtKit }>
     return <g key={`front-${i}`}>
       <circle cx={x + 6} cy={63} r="3.6" fill={i % 4 ? '#7a5540' : '#a06d52'} />
       <path d={`M${x} 76Q${x + 6} 66 ${x + 12} 76V84H${x}Z`} fill={body} />
-      {scarf && <path d={`M${x + 2} 68q4 3 8 0`} stroke={scarf} strokeWidth="2" fill="none" strokeLinecap="round" />}
+      {scarf && <path className="live-moment__scarf" d={`M${x + 2} 68q4 3 8 0`} stroke={scarf} strokeWidth="2" fill="none" strokeLinecap="round" />}
     </g>;
   })}
   <rect y="84" width="360" height="9" fill="#e7ecdb" opacity=".94" />
@@ -115,6 +115,27 @@ export const FigureBody: React.FC<{ id: string; kit: ArtKit; pose: FigurePose; a
   const skin = skinOverride ?? portrait?.skin ?? DEFAULT_SKIN;
   const arms = ARMS[pose];
   const handFill = pose === 'save' ? '#e7ecdc' : skin;
+  // Each arm pivots at its shoulder. The motion class is the only difference from a static pose.
+  const armMotion = (side: 'l' | 'r'): string | null => {
+    if (pose === 'card') return side === 'r' ? 'live-moment__arm-raise' : null;
+    if (pose === 'goal' || pose === 'cheer') return `live-moment__cheer live-moment__cheer--${side}`;
+    if (pose === 'save') return `live-moment__reach live-moment__reach--${side}`;
+    return null;
+  };
+  const armGroup = (side: 'l' | 'r') => {
+    const a = arms[side];
+    const parts = <g>
+      <path d={pathThrough(a.slice(0, 2))} stroke={SHORTS_DARK} strokeWidth="13" strokeLinecap="round" fill="none" opacity=".35" />
+      <path d={pathThrough(a.slice(0, 2))} stroke={kit.fill} strokeWidth="10" strokeLinecap="round" fill="none" />
+      <path d={`M${a[1].join(' ')}L${a[2].join(' ')}`} stroke={kit.outline} strokeWidth="7" strokeLinecap="round" fill="none" />
+      <path d={`M${a[1].join(' ')}L${a[2].join(' ')}`} stroke={pose === 'save' ? '#e7ecdc' : skin} strokeWidth="5" strokeLinecap="round" fill="none" />
+      <circle cx={a[2][0]} cy={a[2][1]} r={pose === 'save' ? 7 : 4.4} fill={handFill} stroke={pose === 'save' ? '#6e8b7b' : 'none'} strokeWidth="1.5" />
+    </g>;
+    const motion = armMotion(side);
+    if (!motion) return <g key={side}>{parts}</g>;
+    const [px, py] = side === 'l' ? [-17, -76] : [17, -76];
+    return <g key={side} transform={`translate(${px} ${py})`}><g className={motion}><g transform={`translate(${-px} ${-py})`}>{parts}</g></g></g>;
+  };
   return <g>
     <ellipse rx="26" ry="4.6" fill={`url(#${id}-contact)`} />
     <path d="M-9-40L-9-9M9-40L9-9" stroke={skin} strokeWidth="7" strokeLinecap="round" />
@@ -129,16 +150,8 @@ export const FigureBody: React.FC<{ id: string; kit: ArtKit; pose: FigurePose; a
     <path d="M-7-82Q0-72 7-82" fill="none" stroke={kit.outline} strokeWidth="3" strokeLinecap="round" />
     <path d="M-17-53H17" stroke={kit.outline} strokeWidth="3.2" />
     <rect x="-4.5" y="-89" width="9" height="10" rx="2" fill={skin} />
-    <path d={pathThrough(arms.l.slice(0, 2))} stroke={SHORTS_DARK} strokeWidth="13" strokeLinecap="round" fill="none" opacity=".35" />
-    <path d={pathThrough(arms.r.slice(0, 2))} stroke={SHORTS_DARK} strokeWidth="13" strokeLinecap="round" fill="none" opacity=".35" />
-    <path d={pathThrough(arms.l.slice(0, 2))} stroke={kit.fill} strokeWidth="10" strokeLinecap="round" fill="none" />
-    <path d={pathThrough(arms.r.slice(0, 2))} stroke={kit.fill} strokeWidth="10" strokeLinecap="round" fill="none" />
-    <path d={`M${arms.l[1].join(' ')}L${arms.l[2].join(' ')}`} stroke={kit.outline} strokeWidth="7" strokeLinecap="round" fill="none" />
-    <path d={`M${arms.r[1].join(' ')}L${arms.r[2].join(' ')}`} stroke={kit.outline} strokeWidth="7" strokeLinecap="round" fill="none" />
-    <path d={`M${arms.l[1].join(' ')}L${arms.l[2].join(' ')}`} stroke={pose === 'save' ? '#e7ecdc' : skin} strokeWidth="5" strokeLinecap="round" fill="none" />
-    <path d={`M${arms.r[1].join(' ')}L${arms.r[2].join(' ')}`} stroke={skin} strokeWidth="5" strokeLinecap="round" fill="none" />
-    <circle cx={arms.l[2][0]} cy={arms.l[2][1]} r={pose === 'save' ? 7 : 4.4} fill={handFill} stroke={pose === 'save' ? '#6e8b7b' : 'none'} strokeWidth="1.5" />
-    <circle cx={arms.r[2][0]} cy={arms.r[2][1]} r={pose === 'save' ? 7 : 4.4} fill={handFill} stroke={pose === 'save' ? '#6e8b7b' : 'none'} strokeWidth="1.5" />
+    {armGroup('l')}
+    {armGroup('r')}
     {head ?? <FigureHead portrait={portrait} skin={skin} />}
   </g>;
 };
@@ -166,6 +179,7 @@ export const RefereeArt: React.FC<{ id: string; x: number; color: 'red' | 'yello
       <g className="live-moment__card">
         <rect x="0" y="0" width="17" height="24" rx="2.4" fill={card.fill} stroke={card.edge} strokeWidth="1.3" />
         <path d="M3 4h4" stroke="#ffffff" strokeOpacity=".6" strokeWidth="1.3" strokeLinecap="round" />
+        <rect className="live-moment__shine" x="0" y="0" width="3" height="24" fill="#ffffff" opacity="0" />
       </g>
     </g>
   </g>;
@@ -175,15 +189,15 @@ export const RefereeArt: React.FC<{ id: string; x: number; color: 'red' | 'yello
 export const MedicArt: React.FC<{ id: string; x: number }> = ({ id, x }) => {
   const kit = { fill: '#ece9dd', outline: '#2d8a76' };
   return <g data-testid="moment-medical" transform={`translate(${x} 178)`}>
-    <FigureBody id={id} kit={kit} pose="medic" skin="#c08c69" head={<g>
+    <g className="live-moment__breathe"><FigureBody id={id} kit={kit} pose="medic" skin="#c08c69" head={<g>
       <ellipse cx="0" cy="-99" rx="12" ry="13.5" fill="#c08c69" />
       <path d="M-12-104q12-12 24 0v4H-12Z" fill="#f7f7f0" stroke="#2d8a76" strokeWidth="1" />
       <path d="M-2.5-109h5M0-111.5v5" stroke="#2d8a76" strokeWidth="1.6" />
-    </g>} />
+    </g>} /></g>
     <path d="M-5-70h10M0-75v10" stroke="#2d8a76" strokeWidth="2.4" strokeLinecap="round" />
     <path d="M14-30v-7q0-9 9-9h14q9 0 9 9v7" fill="none" stroke="#17423a" strokeWidth="2.6" strokeLinecap="round" />
     <rect x="12" y="-30" width="34" height="24" rx="4" fill="#24605a" stroke="#0f2a26" strokeWidth="1.3" />
-    <path d="M29-25v12M23-19h12" stroke="#f3f7ee" strokeWidth="3.2" strokeLinecap="round" />
+    <path className="live-moment__cross" d="M29-25v12M23-19h12" stroke="#f3f7ee" strokeWidth="3.2" strokeLinecap="round" />
   </g>;
 };
 
@@ -194,6 +208,7 @@ export const VarScreenArt: React.FC<{ id: string; confirmed: boolean }> = ({ id,
   <rect x="66" y="18" width="228" height="128" rx="10" fill="#0d1d22" stroke="#c9b77a" strokeWidth="2.6" />
   <rect x="76" y="28" width="208" height="108" rx="4" fill={`url(#${id}-screen)`} />
   <rect x="76" y="28" width="208" height="108" rx="4" fill={`url(#${id}-scan)`} />
+  <rect className="live-moment__sweep" x="76" y="28" width="208" height="2" fill="#bff5e0" opacity=".75" />
   <path d="M90 115H270M90 80H270" stroke="#d8efe2" strokeWidth="1" opacity=".3" />
   <path d="M180 34V130" stroke="#d8efe2" strokeWidth="1" opacity=".3" />
   <path d="M82 34h11M82 34v11M278 34h-11M278 34v11M82 130h11M82 130v-11M278 130h-11M278 130v-11" stroke="#f1d88f" strokeWidth="2" fill="none" />
@@ -209,14 +224,14 @@ export const VarScreenArt: React.FC<{ id: string; confirmed: boolean }> = ({ id,
 /** Electronic fourth-official board: red OUT row, green IN row, lamps and arrows. */
 export const SubBoardArt: React.FC = () => <g>
   <rect x="140" y="48" width="80" height="66" rx="7" fill="#0a1311" stroke="#3a4a44" strokeWidth="1.6" />
-  <rect x="146" y="54" width="68" height="23" rx="3" fill="#2a0f0c" />
-  <rect x="146" y="82" width="68" height="23" rx="3" fill="#0b2216" />
+  <g className="live-moment__sub-out"><rect x="146" y="54" width="68" height="23" rx="3" fill="#2a0f0c" />
+  <g className="live-moment__sub-in"><rect x="146" y="82" width="68" height="23" rx="3" fill="#0b2216" />
   <circle className="live-moment__lamp live-moment__lamp--out" cx="153" cy="65.5" r="3.2" fill="#ff6b5e" />
   <path data-testid="moment-sub-out" d="M174 58v11M169 65l5 5 5-5" fill="none" stroke="#ff8a7a" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-  <text x="184" y="66" fill="#ffb6aa" fontSize="7.5" fontWeight="900" letterSpacing=".6">ÇIKAN</text>
+  <text x="184" y="66" fill="#ffb6aa" fontSize="7.5" fontWeight="900" letterSpacing=".6">ÇIKAN</text></g>
   <circle className="live-moment__lamp live-moment__lamp--in" cx="153" cy="93.5" r="3.2" fill="#7ef0a2" />
   <path data-testid="moment-sub-in" d="M174 102V91M169 95l5-5 5 5" fill="none" stroke="#8ff3b1" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-  <text x="184" y="98" fill="#bff5cf" fontSize="7.5" fontWeight="900" letterSpacing=".6">GİREN</text>
+  <text x="184" y="98" fill="#bff5cf" fontSize="7.5" fontWeight="900" letterSpacing=".6">GİREN</text></g>
 </g>;
 
 /** Football: white body, dark centre pentagon and seams, with a soft contact shadow. */

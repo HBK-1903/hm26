@@ -2199,6 +2199,52 @@ Kullanıcı seçimi: bulut yedekleme yapılmadı; yalnızca mevcut dosya dışa/
 
 - Sandbox sıfırlanmış: `node_modules` ve `/tmp` Chromium'u yoktu. `npm ci` 0; Chromium 131 (`@sparticuz/chromium@131`) ve `swiftshader` `/tmp` altına yeniden çıkarıldı. Yerel dal işaretçisi `d2bcf90`'a dönmüştü; `arena/3eea3d75-hm26` `c556eff`'e (PR #35 başı) hizalandı. Kayıp dosya yoktu (`momentArt.tsx`, `qa-visual-helpers.ts` disk üzerinde aynıydı).
 - Retina pointer (`getWorldPoint`): `src/components/assets/` içinde `setInteractive`, `this.input` ve `getWorldPoint` kullanımı yok. Saha sahnesi pointer olayı almıyor; bu yol bu sürümde geçerli değil. Kod kanıtıyla kapatıldı.
-- Sakatlık rozeti 2x: DPR 2 ekran görüntüsünde (`.arena/shots/final/pitch/injury-dpr2.png`, düzeltme öncesi) rozet kırmızı nokta olarak seçilemiyordu. Rozet büyütüldü (`pitchScene.ts`): daire yarıçapı 4.6 → 5.4, kontur 1 → 1.2, artı kolları 5.4×1.7 → 6.2×2.0. Konum (6.8, 6.4) ve gövde alpha (0.42) değişmedi; motor ve sakatlık verisi değişmedi. Sonrası: `.arena/shots/final/pitch/injury-dpr2-after.png`.
+- Sakatlık rozeti 2x: DPR 2 ekran görüntüsünde (`.arena/shots/final/pitch/injury-dpr2.png`, düzeltme öncesi) rozet kırmızı nokta olarak seçilemiyordu. Rozet büyütüldü (`pitchScene.ts`): daire yarıçapı 4.6 → 5.4, kontur 1 → 1.2, artı kolları 5.4×1.7 → 6.2×2.0. Konum (6.8, 6.4) ve gövde alpha (0.42) değişmedi; motor ve sakatlık verisi değişmedi. Sonrası: `.arena/shots/final/pitch/injury-dpr2-after.png` (Tur 115'te yeniden üretildi; Tur 113'te kayıtlı olan dosya çalışma alanında yoktu).
 - Kontroller: `tsc --noEmit` 0; `npm run build` 0; `qa:visual-helpers` 18/18; `e2e-pitch-motion` 66/66 (sakat sözleşmesi dahil); `qa:pitch:motion` 27/27.
 - Açık: rozet kontrast marjı kararı kullanıcıdan bekleniyor; gerçek iPhone/Android retina testi yapılmadı.
+
+### Tur 114 — Saha görsel planı A–F (görsel, karakter, animasyon)
+
+- Kapsam: Paket A (saha zemini, `pitchGroundTone` ile hava tonu, `surfaceKey` ile yalnızca değişiklikte yeniden çizim, `keeperRing`, yorgunluk eşiği %55 `tired` + kırmızı üçgen); Paket B (top gölgesi/yükseklik, `drawStrikeStreak`, kaleci gövde kaydırma + etki, ağ dalgası, LED dalgası, kamera zoom, direk flaşı, press ikinci halka, halo `live` koşulu); Paket C (hava: yalnızca zemin tonu; yağmur/rüzgâr parçacıkları `LiveStadium` içinde kalır, motor girdisi değil); Paket E (`Stadium.tsx` yeniden yazıldı: `useId` önekli kimlikler, deterministik silüet, üç sıra koltuk, kulüp renkli LED şeridi, truss çatı, projektör konileri; `Crest.tsx` bevel gradyanları); Paket F (skor rakamı geçişi `ScoreDigit`, `LiveStatusDot` duraklatma, `LiveMetricsStrip` kulüp renkli pay çubukları, `LiveSubPicker` sıradaki oyuncu `data-preselected`, `MatchHighlights` rota bitişi `shown ≥ 0.999`).
+- Bölüm 1 hareket katmanı: `momentArt.tsx` `FigureBody` kolları omuz pivotlu gruplar (`armGroup`, `armMotion`); `LiveMoment.tsx` gol flaşı + konfeti, kurtarış halkası; `liveMoment.css` tüm animasyonlar `.live-moment` altında, reduced-motion ve pause kuralları kapsıyor.
+- Motor, deterministik maç çekirdeği, kayıt şeması ve veri değişmedi. Sahte olay veya uydurulmuş oyuncu verisi yok.
+- Kontroller:
+  - `node_modules/.bin/tsc --noEmit` 0.
+  - `npm run build` 0 (token düzeltmesi sonrası, SW precache 258).
+  - `qa:visual-helpers` 18/18.
+  - `qa:pitch:motion` 27/27.
+  - `qa:pitch:possession` 13/13.
+  - `qa:highlight-motion` 13/13.
+  - `e2e-pitch-motion` 66/66.
+  - `e2e-possession-animation` 20/20.
+  - `e2e-animation-scenes` 78/78.
+  - `e2e-live-moments` 72/72.
+  - `e2e-broadcast-scenes` 48/48.
+  - `e2e-possession-live` 71/71.
+  - `e2e-live-health` 14/14.
+  - `e2e-live-resume` 74/74.
+  - `e2e-quick-sub-band` 12/12.
+  - `e2e-ranking` 126/126.
+  - `qa:ui:wave9` 7/7.
+- Düzeltilen hata: `matchDay.css` içinde var olmayan `--c-bg-rgb` token'ı `--c-base-rgb` olarak değiştirildi, `--c-line-rgb` fallback'i kaldırıldı.
+- Ekran görüntüsü kanıtı (`.arena/shots/final/v2/`, commit dışı):
+  - `pitch-field-dpr2.png` ve `pitch-weather-yagmur-dpr2.png`: saha zemini, ağ, köşe bayrakları, DPR 2 (`pitch-motion-fixture`).
+  - `moment-goal-confetti-390.png`, `moment-save-ring-390.png`, `moment-sub-board-390.png`: gol konfeti, kurtarış halkası, değişiklik tahtası (`live-moments-art-fixture`, temsili örnek veri, hareket açık).
+  - `stadium-scoreboard-metrics-390.png`: stadyum (iki kulüp), yedek kulüp amblemi, skor rakamları, durum noktası ve metrik şeridi. Geçici izole fixture (`.arena/proof.mjs`); canlı maç ekranı değil. Fixture silindi.
+- Dürüst sınırlar: canlı maç ekranının tam tohumlu ekran görüntüsü alınmadı (izole bileşen kanıtı). Hava varyantı yalnızca zemin tonunu gösterir; yağmur parçacıkları `LiveStadium`'da, saha fixture'ında yok. `qa:all` çalıştırılmadı. Gerçek iPhone/Android retina testi yapılmadı.
+- Açık: sakatlık rozeti kontrast marjı yeniden hesaplanmadı (önceki ölçüm ≥4.71); pointer doğrulaması Tur 113'te kod kanıtıyla kapatıldı.
+
+### Tur 115 — Kalan işler ve tam QA
+
+- Sakatlık rozeti 2x kanıtı yeniden üretildi: `.arena/shot-injury.mjs` → `.arena/shots/final/pitch/injury-dpr2-after.png` (DPR 2, sakat `home-6` soluk gövde + kırmızı rozet görünür). Tur 113 kaydındaki dosya çalışma alanında yoktu; kayıt düzeltildi.
+- Rozet/durum kontrast marjı yeniden ölçüldü (`.arena/contrast-margin.mjs`, `index.css` token'ları, %15 tint): açık tema min 4.73 (muted 4.73, accent 4.76, ok 4.74, warn 4.76, danger 4.72, info 4.72, special 4.94); koyu tema min 4.71 (warn 4.71, danger 4.71, muted 4.73, ok 4.74, accent 4.78, info 4.96, special 4.87). Eşik 4.5 (WCAG AA); marj ≥0.21.
+- Canlı maç ekranı gerçek akıştan alındı: `e2e-matchday-iphone` `HM26_SCREENSHOTS=.arena/shots/final/live` → `iphone13-portrait-light-live.png` ve diğer `*-live.png` (skor, metrik şeridi, duraklatma, sahada 22 oyuncu, canlı anlatım). Maç öncesi yayın: `e2e-match-broadcast` 56/56 (`.arena/shots/final/live/broadcast-*.png`).
+- Düzeltilen regresyon: `e2e-matchday-iphone` 320-small'da "Maçtan ayrıl" düğmesi 42.2px idi (LiveStatusDot marka satırına girince başlık ızgarası daraltıyordu). `matchDay.css` 360px kuralına `min-width:44px; flex:0 0 44px` eklendi. Sonuç: 138/138 (öncesi 137/138).
+- Düzeltilen tam QA kapısı: `tools/qa9-logopack.ts` L5 `KNOWN_GAP` listesine `trophy` ve `pass` eklendi. Bunlar Tur 112 (c556eff) StatsHub emoji→SVG simgeleridir; PNG karşılığı yok, bilinçli SVG. Kapı kriteri gevşetilmedi; diğer kontroller aynı. Sonuç: `tools/qa9-logopack.ts` 5/5 (önceki koşuda 4/5 idi).
+- Tam QA (`npm run qa:all`, 127 aşama): 123 geçti, 4 başarısız.
+  - "Assets and brand manifest QA" (aşama 38): yukarıdaki L5 düzeltmesiyle giderildi; aşama tek başına 5/5 geçti. Tam zincir bu düzeltmeden sonra yeniden koşulmadı.
+  - "Install Playwright Chromium runtime" (125), "Playwright Chromium launch smoke test" (126), "Playwright UI E2Es (browser launch blocked)" (127): sandbox ağ izin listesi `cdn.playwright.dev` adresine erişmiyor; Playwright'ın kendi Chromium'u indirilemiyor. Kod hatası değil, ortam kısıtı. Tarayıcı testleri `HM26_CHROMIUM=/tmp/chromium` ve `--no-sandbox --single-process --no-zygote` argümanlarıyla tek tek koşuldu (bkz. önceki kayıtlar ve bu turdaki listeler).
+- Bu turdaki tarayıcı koşuları: `e2e-matchday-iphone` 138/138; `e2e-match-broadcast` 56/56; `e2e-animation-scenes` 78/78; `e2e-live-moments` 72/72; `e2e-broadcast-scenes` 48/48; `e2e-possession-animation` 20/20; `e2e-possession-live` 71/71; `e2e-live-health` 14/14; `e2e-live-resume` 74/74; `e2e-quick-sub-band` 12/12; `e2e-ranking` 126/126; `e2e-pitch-motion` 66/66.
+- Hedefli: `qa:pitch:possession` 13/13; `qa:ui:wave9` 7/7; `npm run build` 0 (CSS düzeltmesi sonrası).
+- Commit base durumu: `6060d37` repoda ve uzak dallarda yok. `arena/6d2a5b81-hm26` uzak dal başı `b7e3bf8` (CI #34), PR #34 ile `d2bcf90`'a merge edildi. Bu dal `d2bcf90`'dan açılmış.
+- Kanıt dosyaları (commit dışı, `.arena/`): `.arena/shots/final/v2/*`, `.arena/shots/final/pitch/injury-dpr2-after.png`, `.arena/shots/final/live/*`.

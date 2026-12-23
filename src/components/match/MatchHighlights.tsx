@@ -77,6 +77,7 @@ const HighlightRoute: React.FC<{ path: HighlightPoint[]; color: string; kind: Hi
       const arrow = pitchArrowHead({ x: from.x + (mid.x - from.x) * 0.7, y: from.y + (mid.y - from.y) * 0.7 }, mid, 2.1);
       return arrow.length ? <polygon key={`arrow-${i}`} className="highlights__route-arrow" points={arrow.map((q) => `${q.x},${q.y}`).join(' ')} fill={color} stroke="#0b241b" strokeWidth=".35" opacity=".9" /> : null;
     })}
+    {path.length > 1 && shown >= 0.999 && <circle className="highlights__route-end" cx={path[path.length - 1].x} cy={path[path.length - 1].y} r="3" fill="none" stroke={TONES[kind]} strokeWidth="1" />}
     {path.length > 1 && <circle className="highlights__route-start" cx={path[0].x} cy={path[0].y} r="3.4" fill="none" stroke={color} strokeWidth=".7" opacity=".65" />}
     {path.map((point, i) => <circle key={i} cx={point.x} cy={point.y} r={i === path.length - 1 ? 2.5 : 1.25} fill={i === path.length - 1 ? '#fff' : color} stroke="#123927" strokeWidth=".65" />)}
     {marker && <g className="highlights__route-ball" data-testid="highlight-ball" data-x={marker.x.toFixed(3)} data-y={marker.y.toFixed(3)} transform={`translate(${marker.x} ${marker.y})`}>

@@ -50,12 +50,17 @@ export const LiveMoment: React.FC<{
       {moment.kind === 'goal' && <g>
         <MomentGoal id={gid} x={128} y={92} w={104} h={26} />
         <path className="live-moment__net-wave" d="M128 110q26 9 52 0t52 0" fill="none" stroke="#fff4cf" strokeWidth="1.2" opacity=".6" />
+        {/* Floodlight flash and falling strips in the scorer's club colours. Presentation only; motion is removed by the CSS rules. */}
+        <rect className="live-moment__flash" width="360" height="200" fill="#fff4cf" opacity="0" />
+        {Array.from({ length: 12 }, (_, i) => <rect key={i} className="live-moment__confetti" x={14 + i * 28 + (i % 3) * 3} y={-6} width="4" height="8" rx="1"
+          fill={i % 2 ? kit.outline : kit.fill} style={{ animationDelay: `${(i % 6) * 0.14}s` }} />)}
       </g>}
       {moment.kind === 'goal' && <MomentPlayer id={gid} actor={moment.actor} x={180} kit={kit} pose="goal" label="Golü atan" />}
       {moment.kind === 'goal' && <BallArt id={gid} x={182} y={112} r={5} />}
       {moment.kind === 'save' && <g>
         <path d="M300 96Q272 104 240 116" fill="none" stroke="#f7f4e6" strokeWidth="1.4" strokeDasharray="3 4" opacity=".7" />
         <BallArt id={gid} x={236} y={118} r={6} />
+        <circle className="live-moment__save-ring" cx="236" cy="118" r="6" fill="none" stroke="#dff5ff" strokeWidth="1.6" />
       </g>}
       {moment.kind === 'save' && <MomentPlayer id={gid} actor={moment.actor} x={180} kit={kit} pose="save" label="Kurtaran" />}
       {moment.kind === 'sub' && <g>
