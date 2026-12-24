@@ -2261,3 +2261,17 @@ Dal: `arena/ba34613e-hm26` (taban `main` `3c7693d`). Commit öncesi yerel koşul
 Tarayıcı regresyonu (Chromium `@sparticuz/chromium@131` ikilisi, `LD_LIBRARY_PATH` ile `al2`/`al23` kütüphaneleri): `e2e-pitch-motion` 66/66; `e2e-possession-animation` 20/20; `e2e-possession-live` 71/71; `e2e-animation-scenes` 78/78. `npm run build` 0 (SW precache 258).
 
 Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekranda ayırt edilmesi zor olabilir (`.arena/shots/v9-terminal/block-cue.png` yalnızca genel sahneyi gösterir). Gerçek cihaz kontrolü yapılmadı. Tam `qa:all` bu turda koşulmadı.
+
+## Tur 118 — PR #36 CI kırmızısı: `qa:all` yerel koşusu ve zaman aşımı
+
+- **CI bulgusu:** "Supported Node, simulations and Chromium" işi `45m6s` sürdü; workflow `timeout-minutes: 45`. Log indirilemedi (GitHub log uç noktası EOF). Süre sınırı nedeniyle kesilme en olası neden. `timeout-minutes` 120'ye çıkarıldı (`.github/workflows/qa.yml`).
+- **Yerel `npm run qa:all`** (`CI=true`, sandbox'ta `@sparticuz/chromium@131` ikilisi Playwright'ın beklediği yollara bağlandı; sürüm farkı var): **190/195**, koşu bir saatten uzun sürdü. Başarısız beş aşama:
+  1. Save-before-update (SW güncelleme, `load` zaman aşımı)
+  2. Market potential (120 sn içinde son düdük yok)
+  3. Live reactions / atmosphere (CSS animasyon durumu, duraklatma/azaltılmış hareket)
+  4. Injury treatment (320/390px karar diyaloğu zaman aşımı)
+  5. Live scorebug (`e2e-live-v0911` 60 sn zaman aşımı)
+- **Ayrım:** aynı beş test `origin/main` (`3c7693d`) kopyasında, aynı sandbox ve aynı önizleme koşullarıyla yeniden koşuldu: **aynı hatalar**. Yani bu PR'ın değişikliğinden değil, mevcut testlerin zamanlamaya duyarlılığından ve sandbox hızından geliyor. (Main kopyası `git archive` ile geçici dizine alındı; dal değiştirilmedi, commit/push yapılmadı.)
+- Tam yerel çıktı: `.arena/qa-local/` (rapor ve günlük). `QA-AUTOMATION-LATEST.md` depoda geri alındı (PR'a alakasız değişiklik).
+
+**Sınırlar:** Playwright tarayıcı sürümü (Chrome 131) CI'daki (Chrome 156) değil. Beş başarısız test bu sandbox'ta main'de de başarısız; CI'da durum farklı olabilir. Bu tur PR #36 birleştirilmedi.

@@ -37,7 +37,7 @@ jobs:
   full-qa:
     name: Supported Node, simulations and Chromium
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 120
     env:
       CI: 'true'
       HM26_SCREENSHOTS: ${{ github.workspace }}/_shots/e2e
