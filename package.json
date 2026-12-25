@@ -59,6 +59,7 @@
     "qa:ai-manager:browser": "node tools/e2e-ai-manager.mjs",
     "qa:substitution-continuity": "tsx tools/qa-substitution-continuity.ts",
     "qa:substitution-continuity:browser": "node tools/e2e-substitution-continuity.mjs",
+    "qa:sub-decision": "tsx tools/qa-sub-decision.ts",
     "qa:splash:browser": "node tools/e2e-splash.mjs",
     "qa:slot-failures:browser": "node tools/e2e-slot-failures.mjs",
     "qa:layered-dialogs:browser": "node tools/e2e-layered-dialogs.mjs",
