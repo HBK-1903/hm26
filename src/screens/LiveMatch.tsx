@@ -50,6 +50,8 @@ import { COMP_LABEL } from '../data/newsroom';
 import { positionLabel } from '../data/positionLabels';
 import { gamePlanLabel, TRI_STATE_LABELS } from '../data/tacticLabels';
 import { SubPickerFlow } from '../components/match/LiveSubPicker';
+import { liveMatchRating } from '../components/match/subDecision';
+import { eventMarker } from '../components/match/eventMarker';
 import { LiveSpeedControls, LiveMetricsStrip, FullTimeBanner, TeamTalkSheet, TouchlineControls, ScoreDigit, LiveStatusDot } from '../components/match/LiveMatchParts';
 import { XgTimeline, LiveShotMap } from '../components/match/LiveMatchCharts';
 import { LiveEventFeed } from '../components/match/LiveEventFeed';
@@ -437,11 +439,8 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   }, [activeMoment, paused, momentFocused, checkpointReady, checkpointError, loopError, decision, showTeamTalk, showSubPicker, showTacticPicker, activeTab, phase]);
 
   const pitchRuntime: PitchRuntime = projection.ball;
-  const playerRating = (slot: any) => {
-    const row = liveStats.playerRows?.[slot.player.id];
-    const raw = (row?.rating ?? 6.2) - (slot.liveFitness < 40 ? 0.45 : slot.liveFitness < 55 ? 0.2 : 0) - (slot.yellows ? 0.15 : 0);
-    return Math.max(5, Math.min(10, Math.round(raw * 10) / 10));
-  };
+  // Karne ve Oyuncu Değişikliği masası aynı canlı maç notunu gösterir (tek hesap: subDecision.ts).
+  const playerRating = (slot: any) => liveMatchRating(slot, liveStats.playerRows);
   const buildDots = (side: 'home' | 'away'): TeamDots => {
     const teamTactic = session.getTactic(side);
     const c = clubById(side === 'home' ? fixture.homeId : fixture.awayId);
@@ -755,6 +754,8 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   }
 
   const pitchColors = pitchTeamColors(homeDots, awayDots);
+  const currentMarker = eventMarker(currentEvent);
+  const CurrentMarkerIcon = currentMarker ? ICONS[currentMarker.icon] : null;
   const scorerName = lastGoal?.scorerId ? g.playerOf(lastGoal.scorerId)?.name : null;
   const assisterName = lastGoal?.assisterId ? g.playerOf(lastGoal.assisterId)?.name : null;
 
@@ -873,6 +874,8 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
     return reasons;
   })();
   const openQuickSub = () => { setQuickPreselect(true); setShowSubPicker(true); };
+  // İptal, Kapat ve Escape aynı yoldan kapanır: bant ön-seçimi bir sonraki sıradan açılışa taşınmaz.
+  const closeSubPicker = () => { setShowSubPicker(false); setQuickPreselect(false); };
   const historicalSubNotice = !done && !canSubstitute && session.canQueueSub(mySide)
     ? 'Eski maç kuralları korunuyor; bu anda değişiklik güvenle uygulanamayacağı için onay kapalı.' : undefined;
   const suggestionsEnabled = g.career.settings.suggestions !== false;
@@ -983,7 +986,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
         </div>
         <div className="live-score__fixture">
           <div className="live-score__club live-score__club--home"><Crest club={home} size={32} /><span data-score-club="home"><b title={home.name}>{home.name}</b><small>{home.short}</small></span></div>
-          <div className="live-score__numbers num" aria-label={`Skor ${gh} - ${ga}`} aria-describedby="live-score-explanation"><ScoreDigit key={gh} value={gh} color={home.color1} reducedMotion={reducedMotion} /><span>:</span><ScoreDigit key={ga} value={ga} color={away.color1} reducedMotion={reducedMotion} /></div>
+          <div className="live-score__numbers num" aria-label={`Skor ${gh} - ${ga}`} aria-describedby="live-score-explanation"><ScoreDigit key={gh} value={gh} reducedMotion={reducedMotion} /><span>:</span><ScoreDigit key={ga} value={ga} reducedMotion={reducedMotion} /></div>
           <span id="live-score-explanation" className="sr-only">Skor, kayıtlı gol sahada sunulduğunda güncellenir. Saat ve diğer istatistikler motorun tamamladığı son adımı gösterir.</span>
           <div className="live-score__club live-score__club--away"><span data-score-club="away"><b title={away.name}>{away.name}</b><small>{away.short}</small></span><Crest club={away} size={32} /></div>
           <div className="live-score__clock" role="timer" aria-label={`Maç dakikası ${clockMinute}, saniye ${clockSecond}`} aria-describedby="live-score-explanation">
@@ -998,7 +1001,8 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
       </header>
       {checkpointNotice}
       {initialBroadcast.status === 'ambiguous' && <div role="status" className="px-3 py-1 text-[10px] text-secondary">Yeniden açılan son adımın yayın sırası kesinleştirilemedi; motorun tüm olayları maç sonu raporunda korunur.</div>}
-      <LiveMetricsStrip stats={liveStats} colors={{ home: home.color1, away: away.color1 }} />
+      {/* Barlar, saha jetonları ve baskı çubuğuyla aynı forma renklerini kullanır (benzer formalar ayrışır). */}
+      <LiveMetricsStrip stats={liveStats} colors={{ home: pitchColors.home.fill, away: pitchColors.away.fill }} />
       {loopError !== null && (
         <div role="alert" className="px-3 py-2.5 bg-danger/15 border-b border-danger/60 shrink-0">
           <p className="text-danger text-[11px] font-bold mb-2">Maç akışı beklenmedik bir sorun nedeniyle durdu. Maç kaybolmadan buradan bitirebilirsin.</p>
@@ -1027,7 +1031,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
         <section id="match-panel-pitch" role="tabpanel" aria-label="Canlı Saha" className="live-stage">
           <div className="live-stage__bar">
             <div className="live-momentum" aria-label="Son beş dakika momentum">
-              <div><span>SON 5 DK <b> / </b> BASKI</span><strong className="num" aria-label={`Son beş dakika baskı oranı: ev sahibi ${home.name} yüzde ${momentum}, deplasman ${away.name} yüzde ${100 - momentum}`}>Ev sahibi %{momentum} <i>·</i> Deplasman %{100 - momentum}</strong></div>
+              <div><span>SON 5 DK <b> / </b> BASKI</span><strong className="num" aria-label={`Son beş dakika baskı oranı: ev sahibi ${home.name} yüzde ${momentum}, deplasman ${away.name} yüzde ${100 - momentum}`}>Ev sahibi{'\u00a0'}%{momentum} <i>·</i> Deplasman{'\u00a0'}%{100 - momentum}</strong></div>
               <div className="live-momentum__track"><i style={{ width: `${momentum}%`, background: pitchColors.home.fill }} /><i style={{ width: `${100 - momentum}%`, background: pitchColors.away.fill }} /></div>
             </div>
             <div className="live-stage__tools">
@@ -1048,8 +1052,9 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
             <LiveMoment moment={activeMoment.value} sceneKey={activeMoment.key} home={home} away={away} paused={visualPaused} reducedMotion={reducedMotion}
               onFocusChange={setMomentFocused} onSkip={(keyboard) => { setActiveMoment(null); setMomentFocused(false); if (keyboard) momentToggleRef.current?.focus(); }} />
           </div>}
-          <div className="live-stage__event" aria-label="Son maç gelişmesi" data-broadcast-sequence={activeCue?.sequence ?? 0} data-broadcast-kind={currentEvent?.kind ?? ''}>
-            <div><span>CANLI ANLATIM</span><b className="num">{currentEvent ? `${currentEvent.minute}′` : '—'}</b></div>
+          <div className="live-stage__event" aria-label="Son maç gelişmesi" data-broadcast-sequence={activeCue?.sequence ?? 0} data-broadcast-kind={currentEvent?.kind ?? ''} data-kind-tone={currentMarker?.tone}>
+            {/* Kritik olayın türü metin + ikon + tonla ayrışır; sıradan satırda etiket "CANLI ANLATIM" kalır. */}
+            <div><span>{currentMarker?.label ?? 'CANLI ANLATIM'}</span><b className="num">{CurrentMarkerIcon && <i aria-hidden="true"><CurrentMarkerIcon /></i>}{currentEvent ? `${currentEvent.minute}′` : '—'}</b></div>
             <div className="live-stage__copy" role="region" aria-label="Canlı anlatım ve oyuncu tepkisi" aria-live="polite" aria-atomic="true" tabIndex={0}>
               <p>{currentEvent?.text ?? 'İlk maç gelişmesi bekleniyor.'}</p>
               {touchlineLine && <p className="live-stage__reaction" data-testid="live-touchline-line" aria-label={`Oyuncu tepkisi, canlandırma: ${touchlineLine}`}>Oyuncu · canlandırma: “{touchlineLine}”</p>}
@@ -1105,7 +1110,6 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
           </div>}
 
           {activeTab === 'subs' && <div className="p-3">
-            <div className="mb-2"><h2 className="text-primary font-black text-sm">Oyuncu Değişikliği</h2><p className="text-muted text-[10px]">Motor onaylanan değişiklikleri uygun ilk durakta uygular.</p></div>
             <SubPickerFlow {...subPickerShared} onConfirm={confirmLiveSub} onCancel={closeConsole} />
           </div>}
 
@@ -1214,8 +1218,10 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
           <Btn variant="secondary" className="w-full" onClick={() => { setShowTacticPicker(false); }}>Devam Et</Btn>
         </div>
       </MatchDrawer>
-      <MatchDrawer open={showSubPicker} onClose={() => { setShowSubPicker(false); setQuickPreselect(false); }} title="Oyuncu Değişikliği">
-        <SubPickerFlow {...subPickerShared} preselectSuggestion={quickPreselect} onConfirm={confirmPickerSub} onCancel={() => { setShowSubPicker(false); }} />
+      <MatchDrawer open={showSubPicker} onClose={closeSubPicker} title="Oyuncu Değişikliği">
+        {/* Sakatlık kararından açılışta yalnız o sakat oyuncu seçili gelir; bu bir komut değildir. */}
+        <SubPickerFlow {...subPickerShared} preselectSuggestion={quickPreselect} preselectOutId={decision?.kind === 'injury' ? decision.playerId ?? null : null}
+          onConfirm={confirmPickerSub} onCancel={closeSubPicker} />
       </MatchDrawer>
       <Sheet open={!!decision && !showSubPicker} dismissible={decision?.kind !== 'injury' || done}
         onClose={closeDecision}

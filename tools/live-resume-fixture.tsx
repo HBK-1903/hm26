@@ -426,6 +426,23 @@ function Shell() {
       const session = restoreLiveCheckpoint(cp, cp.seasonNo, g.career.clubId, cp.fixture.day);
       return { stateHash: liveSessionHash(session), step: session.getStepCount(), second: session.getElapsedSeconds(), stats: session.getStats(), ball: session.getBallState(), facts: session.getCoreEvents() };
     },
+    // Independent engine oracle for the substitution desk checks. It returns raw engine data only
+    // (no desk view helper), so the browser test re-derives what the desk has to show.
+    inspectSubDesk: () => {
+      const cp = g.snapshotForBackup().liveMatchCheckpoint;
+      if (!cp) return null;
+      const session = restoreLiveCheckpoint(cp, cp.seasonNo, g.career.clubId, cp.fixture.day);
+      const side = cp.fixture.homeId === g.career.clubId ? 'home' : 'away';
+      const rows = session.getStats().playerRows ?? {};
+      return {
+        suggestion: session.getSubstitutionSuggestion(side),
+        slots: session.getSlots(side).map((slot, index) => ({ id: slot.player.id, name: slot.player.name, shirt: slot.player.kitNumber ?? index + 1,
+          slotGroup: slot.slotGroup, group: slot.player.group, liveFitness: slot.liveFitness, yellows: slot.yellows, injured: !!slot.injured, sentOff: !!slot.sentOff,
+          rating: rows[slot.player.id]?.rating ?? null })),
+        bench: session.getBench(side).map((player) => ({ id: player.id, name: player.name, shirt: player.kitNumber ?? null, group: player.group,
+          secondary: player.secondary ?? [], gen: player.ratings.gen, fitness: player.fitness })),
+      };
+    },
     // Find a real short-window shot imbalance so browser checks can exercise
     // both the factual observation and the user's suggestion preference.
     seedLiveAnalysis: async () => {
