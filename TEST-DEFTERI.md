@@ -2249,6 +2249,33 @@ Kullanıcı seçimi: bulut yedekleme yapılmadı; yalnızca mevcut dosya dışa/
 - Commit base durumu: `6060d37` repoda ve uzak dallarda yok. `arena/6d2a5b81-hm26` uzak dal başı `b7e3bf8` (CI #34), PR #34 ile `d2bcf90`'a merge edildi. Bu dal `d2bcf90`'dan açılmış.
 - Kanıt dosyaları (commit dışı, `.arena/`): `.arena/shots/final/v2/*`, `.arena/shots/final/pitch/injury-dpr2-after.png`, `.arena/shots/final/live/*`.
 
+## Tur 117 — Maç motoru v9: possession terminali ve sunum (Faz 1–4)
+
+Dal: `arena/ba34613e-hm26` (taban `main` `3c7693d`). Commit öncesi yerel koşular; bu kayıt yeni bir tam `qa:all` koşusu değildir.
+
+- **Faz 1 (motor terminali):** `src/engine/possessionTrace.ts`, `src/engine/core/simulation.ts` (RNG eklenmedi, `shotFacts` okunur). `tools/qa-possession-terminal.ts` 13/13. `tools/qa-engine-determinism.ts` 288/288 (temel `tools/engine-determinism-baseline.json`). `tsc --noEmit` 0.
+- **Faz 2 (sunum konumu):** `src/engine/pitch-ai.ts` (`calculateRolePosition` seçenekleri, `spacePresentationTargets`), `src/components/assets/pitchPresentation.ts`, `src/components/assets/pitchScene.ts`. `tools/qa-pitch-presentation.ts` 7/7 (yeni). `tools/qa-pitch-v0912.ts` 6/6. `tools/qa-pitch-motion.ts` 27/27.
+- **Faz 3 (terminal işaretleri):** `pitchTerminalCue` (`pitchPresentation.ts`); `drawTerminalCue` (`pitchScene.ts`): savunma halkası, blok patlaması, faul işareti; azaltılmış harekette durağan işaret. `tools/e2e-possession-terminal.mjs` 9/9 (yeni, Chromium + Phaser fikstürü).
+- **Faz 4:** `docs/MATCH-ENGINE-V9-PLAN.md`.
+
+Tarayıcı regresyonu (Chromium `@sparticuz/chromium@131` ikilisi, `LD_LIBRARY_PATH` ile `al2`/`al23` kütüphaneleri): `e2e-pitch-motion` 66/66; `e2e-possession-animation` 20/20; `e2e-possession-live` 71/71; `e2e-animation-scenes` 78/78. `npm run build` 0 (SW precache 258).
+
+Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekranda ayırt edilmesi zor olabilir (`.arena/shots/v9-terminal/block-cue.png` yalnızca genel sahneyi gösterir). Gerçek cihaz kontrolü yapılmadı. Tam `qa:all` bu turda koşulmadı.
+
+## Tur 118 — PR #36 CI kırmızısı: `qa:all` yerel koşusu ve zaman aşımı
+
+- **CI bulgusu:** "Supported Node, simulations and Chromium" işi `45m6s` sürdü; workflow `timeout-minutes: 45`. Log indirilemedi (GitHub log uç noktası EOF). Süre sınırı nedeniyle kesilme en olası neden. `timeout-minutes` 120'ye çıkarıldı (`.github/workflows/qa.yml`).
+- **Yerel `npm run qa:all`** (`CI=true`, sandbox'ta `@sparticuz/chromium@131` ikilisi Playwright'ın beklediği yollara bağlandı; sürüm farkı var): **190/195**, koşu bir saatten uzun sürdü. Başarısız beş aşama:
+  1. Save-before-update (SW güncelleme, `load` zaman aşımı)
+  2. Market potential (120 sn içinde son düdük yok)
+  3. Live reactions / atmosphere (CSS animasyon durumu, duraklatma/azaltılmış hareket)
+  4. Injury treatment (320/390px karar diyaloğu zaman aşımı)
+  5. Live scorebug (`e2e-live-v0911` 60 sn zaman aşımı)
+- **Ayrım:** aynı beş test `origin/main` (`3c7693d`) kopyasında, aynı sandbox ve aynı önizleme koşullarıyla yeniden koşuldu: **aynı hatalar**. Yani bu PR'ın değişikliğinden değil, mevcut testlerin zamanlamaya duyarlılığından ve sandbox hızından geliyor. (Main kopyası `git archive` ile geçici dizine alındı; dal değiştirilmedi, commit/push yapılmadı.)
+- Tam yerel çıktı: `.arena/qa-local/` (rapor ve günlük). `QA-AUTOMATION-LATEST.md` depoda geri alındı (PR'a alakasız değişiklik).
+
+**Sınırlar:** Playwright tarayıcı sürümü (Chrome 131) CI'daki (Chrome 156) değil. Beş başarısız test bu sandbox'ta main'de de başarısız; CI'da durum farklı olabilir. Bu tur PR #36 birleştirilmedi.
+
 ### Tur 116 — Değişiklik Karar Masası ve canlı ekran okunabilirliği
 
 - Kapsam: `Oyuncu Değişikliği` çekmecesi karar masasına çevrildi (`subDecision.ts`, `SubDecisionParts.tsx`, `subDesk.css`, `LiveSubPicker.tsx`); canlı ekranda skor rakamı, kulüp adı, istatistik barı, baskı satırı, olay bandı etiketi ve günlük tür rozeti (`matchDay.css`, `LiveMatch.tsx`, `LiveMatchParts.tsx`, `LiveEventFeed.tsx`, `eventMarker.ts`). Motor, RNG, kayıt biçimi ve oyuncu sırası değişmedi. Base `3c7693d`, dal `arena/4a15c26f-hm26`; commit yok, koşular çalışma ağacında.
@@ -2285,3 +2312,9 @@ Kullanıcı seçimi: bulut yedekleme yapılmadı; yalnızca mevcut dosya dışa/
 - Dürüst sınırlar: fiziksel iOS/Android ve Safari denenmedi; sarma noktaları yazı tipine bağlıdır (Open Sans, DejaVu Sans ve Roboto ile denendi; SF Pro ile denenmedi). `qa:all` yerelde koşulmadı (CI `full-qa` koştu, yukarıda). Sabit özet görünen listeyi kısaltır (yukarıdaki sayılar). 568×320'de 6 kulüp adı kelime içinden bölünür (Büyük metinde 6 ad kırpılır), saha kutusu 290×124 px (main 290×120), odaklanan kartın en çok 29 px'i sabit alanın altında kalır (640×304 ve 640×360 dahil). 1050 px ve üstünde `Erzurum Palandöken Gücü` (Büyük metinde 2 ad) main'deki gibi kırpılır. Çift dokunuş kontrolü iki dokunuşun 600 ms içinde gelmesine bağlıdır; yavaş koşucuda kırılgan olabilir. README görseli `docs/images/canli-mac.webp` yenilenmedi.
 - Açık: gerçek cihazda güvenli alan ve yazı tipi doğrulaması; 761–1049 px bandında marka bloğunun gizlenmesi ürün kararı olarak onay bekliyor; CI `full-qa` süresi 45 dk sınırına dayandı ve `Live reactions, player comparison and weekly paper E2E` aşaması main'de de kırmızı (ikisi de bu turun kapsamı dışında).
 - Kanıt (commit dışı, `.gitignore` altındaki `_shots/ux116/`; oturuma özeldi, kalıcı değil): `kanit/00-tum-kanit.jpg` ve `01`–`08` önce/sonra sayfaları; `before/`, `after/` (29'ar PNG). CI `full-qa` aynı "sonra" görüntülerini `_shots/e2e` yapıtına yazar. Yeniden üretim: `HM26_SCREENSHOTS=<dizin> node tools/e2e-quick-sub-band.mjs` ve `HM26_SCREENSHOTS=<dizin> node tools/e2e-live-readability.mjs`.
+
+## Tur 119 — PR #36 ile PR #37 birleştirmesi (`TEST-DEFTERI.md` çakışması)
+
+- `origin/arena/4a15c26f-hm26` (`635ab90`) bu dala birleştirildi; tek çakışma `TEST-DEFTERI.md`, iki tarafın kayıtları korundu.
+- Birleşik dalda `npx tsc --noEmit` 0; `npm run build` 0 (SW precache 258).
+- Hedefli koşular: `qa:sub-decision`, `qa:substitution-continuity`, `qa:bundle-budget`, `qa:dayflow` (119/119), `qa:match-finish` — hepsi exit 0. Tarayıcı testleri bu turda koşulmadı.

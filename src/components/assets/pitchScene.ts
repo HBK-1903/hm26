@@ -2,10 +2,10 @@
 // Split out of PhaserPitch.tsx without changing behaviour; the component re-exports it.
 import Phaser from 'phaser';
 import { ZoneId, ZONE_XY } from '../../engine/zones';
-import { toStadiumPoint } from '../../engine/pitch-ai';
+import { spacePresentationTargets, toStadiumPoint, type PitchPoint } from '../../engine/pitch-ai';
 import { validPossessionTrace, type PossessionAction, type PossessionTrace } from '../../engine/possessionTrace';
 import { drawPitchSurface } from './pitchFieldArt';
-import { pitchGroundTone, pitchArrowHead, pitchBadgeMs, pitchCarriedBallPosition, pitchCurveSamples, pitchFitnessBand, pitchFormationSlots, pitchInjuryPresentation, pitchPlayerTarget, pitchRenderScale, pitchPossessionActorPosition, pitchPossessionPhaseMs, pitchPossessionSegmentMs, pitchRepositionMs, pitchRouteSegmentMs, pitchTeamColors, pitchTransitionMs } from './pitchPresentation';
+import { pitchGroundTone, pitchArrowHead, pitchBadgeMs, pitchCarriedBallPosition, pitchCurveSamples, pitchFitnessBand, pitchFormationSlots, pitchInjuryPresentation, pitchPlayerTarget, pitchRenderScale, pitchPossessionActorPosition, pitchPossessionPhaseMs, pitchPossessionSegmentMs, pitchRepositionMs, pitchRouteSegmentMs, pitchTeamColors, pitchTransitionMs, pitchTerminalCue } from './pitchPresentation';
 import type { MatchAnimationType } from '../../engine/engine';
 import type { PositionGroup } from '../../types';
 
@@ -422,6 +422,7 @@ export class PitchScene extends Phaser.Scene {
     ]);
     c.add([shadow, pressAura, halo, ...(keeperRing ? [keeperRing] : []), disc, ...(band ? [band] : []), ring, label, card, fatigueMark, injuryBadge]);
     c.setData('playerId', p.id);
+    c.setData('side', side);
     c.setData('disc', disc);
     c.setData('ring', ring);
     c.setData('ringFitness', p.fitness);
@@ -459,6 +460,32 @@ export class PitchScene extends Phaser.Scene {
       const swatch = colors[team.side];
       const primary = Phaser.Display.Color.HexStringToColor(swatch.fill).color;
       const secondary = Phaser.Display.Color.HexStringToColor(swatch.outline).color;
+      // Presentation-only spacing: the ball carrier and action actors keep their exact
+      // targets; the nearest two outfielders of a pressing defence engage; free teammates
+      // are gently kept apart. Engine positions and roles are never read or changed here.
+      const baseAt = (i: number) => toStadiumPoint(team.side, formation[i] ?? { x: 50, y: 50 });
+      const isActor = (p: PitchPlayer) => !p.injured && (focus ? team.side === focus.side && (p.id === focus.action.fromId || p.id === focus.action.toId)
+        : this.cueActors.includes(p.id) || (!this.cinematic && this.runtime.activeIds.includes(p.id)));
+      const drawable = team.players.slice(0, 11).map((p, i) => ({ p, i, drawn: pitchInjuryPresentation(p).drawn }))
+        .filter((entry) => entry.drawn);
+      const pressing = !!team.pressing && visualOwner !== team.side;
+      const nearestOutfield = drawable.filter((e) => e.p.group !== 'GK' && !e.p.injured)
+        .map((e) => ({ id: e.p.id, d: Math.hypot(baseAt(e.i).x - ballPoint.x, baseAt(e.i).y - ballPoint.y) }))
+        .sort((a, b) => a.d - b.d);
+      const pressers = new Set(pressing ? nearestOutfield.slice(0, 2).map((entry) => entry.id) : []);
+      const targets = new Map<string, PitchPoint>();
+      const freeIds: string[] = [];
+      const freePoints: PitchPoint[] = [];
+      for (const entry of drawable) {
+        const onBallNow = !entry.p.injured && team.side === this.runtime.owner && entry.p.id === holderId;
+        const actorNow = isActor(entry.p);
+        const point = pitchPlayerTarget(entry.p.group, team.side, visualOwner === team.side, baseAt(entry.i), ballPoint, onBallNow,
+          actorNow && team.side === visualOwner, { pressing, presser: pressers.has(entry.p.id) });
+        targets.set(entry.p.id, point);
+        if (!onBallNow && !actorNow && entry.p.group !== 'GK') { freeIds.push(entry.p.id); freePoints.push(point); }
+      }
+      spacePresentationTargets(freePoints).forEach((point, k) => targets.set(freeIds[k], point));
+
       team.players.slice(0, 11).forEach((p, i) => {
         // Injured players who still hold a lineup slot are drawn faded in that slot, never as actors.
         const presentation = pitchInjuryPresentation(p);
@@ -481,7 +508,7 @@ export class PitchScene extends Phaser.Scene {
         }
         (sprite.getData('injuryBadge') as Phaser.GameObjects.Container | undefined)?.setVisible(presentation.badge);
         sprite.setData('injured', presentation.badge);
-        let position = pitchPlayerTarget(p.group, team.side, visualOwner === team.side, base, ballPoint, onBall, actionActor && team.side === visualOwner);
+        let position = targets.get(p.id) ?? pitchPlayerTarget(p.group, team.side, visualOwner === team.side, base, ballPoint, onBall, actionActor && team.side === visualOwner);
         if (focus && team.side === focus.side && actionActor) {
           const { action, phase, index } = focus;
           const samePlayer = action.fromId === action.toId;
@@ -929,6 +956,38 @@ export class PitchScene extends Phaser.Scene {
     }
   }
 
+  /** How the possession ended, from recorded facts only: the credited defender is ringed
+   * after a turnover, a blocker is ringed with a burst at the block point, and a foul is a
+   * plain marker at the final zone. Actors on the attacking side are never ringed as defenders. */
+  private drawTerminalCue(trace: PossessionTrace, at: Point, reduced: boolean) {
+    const cue = pitchTerminalCue(trace.terminal);
+    if (cue.kind === 'none') return;
+    const ms = Phaser.Math.Clamp(this.stepMs * 0.9, 260, 700);
+    const retire = (object: Phaser.GameObjects.Graphics, duration: number) => {
+      if (reduced) { this.time.delayedCall(duration, () => object.destroy()); return; }
+      this.tweens.add({ targets: object, alpha: 0, duration, ease: 'Sine.out', onComplete: () => object.destroy() });
+    };
+    if (cue.kind === 'foul') {
+      const mark = this.trackCue(this.add.graphics().setDepth(3.05).setData('cueKind', 'foul-mark'));
+      mark.lineStyle(2, 0xf7cd4b, 0.95).strokePoints([
+        { x: at.x, y: at.y - 6 }, { x: at.x + 6, y: at.y }, { x: at.x, y: at.y + 6 }, { x: at.x - 6, y: at.y }, { x: at.x, y: at.y - 6 },
+      ], false);
+      retire(mark, ms);
+      return;
+    }
+    const actor = this.spriteById.get(cue.actorId);
+    if (!actor?.active || actor.getData('side') === trace.side) return;
+    if (cue.kind === 'block') {
+      const burst = this.trackCue(this.add.graphics().setDepth(3.05).setData('cueKind', 'block-burst'));
+      burst.lineStyle(2.2, 0xf5f4e7, 0.92).strokeCircle(at.x, at.y, reduced ? 9 : 3);
+      if (!reduced) this.tweens.add({ targets: burst, scaleX: 3, scaleY: 3, duration: ms, ease: 'Sine.out' });
+      retire(burst, ms);
+    }
+    const ring = this.trackCue(this.add.graphics().setDepth(3.02).setPosition(actor.x, actor.y).setData('cueKind', 'defense-ring'));
+    ring.lineStyle(2.2, 0xffd166, 0.92).strokeCircle(0, 0, 15.5);
+    retire(ring, ms);
+  }
+
   /** Animate the engine's successful actor-to-actor actions, not a guessed
    * chain from the unordered activeIds or a subsequent runtime snapshot. */
   private playPossession(trace: PossessionTrace, ev: PitchEvent, look: CueLook | null, goalOnArrival: boolean, trailVersion: number) {
@@ -952,6 +1011,7 @@ export class PitchScene extends Phaser.Scene {
       const last = { ...this.ballGround };
       this.trailProgress = 1;
       this.drawArrival(last, look, false);
+      this.drawTerminalCue(trace, last, this.reduceMotion);
       if (ev.kind === 'save') this.keeperReaction(last, this.reduceMotion);
       this.fadeRecordedTrail(trailVersion, false);
       if (ev.kind === 'goal' && !this.reduceMotion && !this.completed) this.drawGoalNet(trace.side);
@@ -1125,6 +1185,9 @@ export class PitchScene extends Phaser.Scene {
       this.setBallOpacity(1);
       this.setBall(last.x, last.y, 0, true);
       this.drawArrival(last, look, true);
+      // Reduced motion skips the route but still shows the recorded ending as a static mark.
+      const endingTrace = this.playablePossession(ev);
+      if (endingTrace) this.drawTerminalCue(endingTrace, last, true);
       this.fadeRecordedTrail(trailVersion, true);
       this.resolveCue();
       return;

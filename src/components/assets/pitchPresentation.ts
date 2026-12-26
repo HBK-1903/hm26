@@ -1,4 +1,5 @@
-import { calculateRolePosition, type PitchPoint } from '../../engine/pitch-ai';
+import { calculateRolePosition, type PitchPoint, type RolePositionOptions } from '../../engine/pitch-ai';
+import type { PossessionTerminal } from '../../engine/possessionTrace';
 import type { PositionGroup } from '../../types';
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
@@ -72,9 +73,9 @@ export function pitchFormationSlots(formation: string, width: number, defLine: '
 /** A role-aware target based only on the engine's real ball/actor snapshot. */
 export function pitchPlayerTarget(
   group: PositionGroup, side: 'home' | 'away', attacking: boolean,
-  base: PitchPoint, ball: PitchPoint, onBall: boolean, actionActor: boolean,
+  base: PitchPoint, ball: PitchPoint, onBall: boolean, actionActor: boolean, options: RolePositionOptions = {},
 ): PitchPoint {
-  const position = calculateRolePosition(group, side, attacking, base, ball);
+  const position = calculateRolePosition(group, side, attacking, base, ball, options);
   if (onBall) {
     // The actual ball holder moves toward the ball; keep a keeper within their area.
     if (group === 'GK') return {
@@ -216,6 +217,30 @@ export function pitchInjuryPresentation(player: { injured?: boolean; sentOff?: b
  * and the camera zooms by this factor, so retina screens get a sharp canvas.
  * Capped at 2 to bound GPU/canvas cost; invalid or sub-1 values fall back to 1.
  */
+/**
+ * Presentation cue for how a possession ended. Only facts the engine recorded are
+ * shown: a defensive ring marks the defender the engine credited with the turnover,
+ * a block marks the blocker, and a foul is a plain marker at the final zone. Pass
+ * outcomes other than blocks keep their existing arrival pulse; nothing is invented.
+ */
+export type PitchTerminalCue =
+  | { kind: 'defensive_ring'; actorId: string }
+  | { kind: 'block'; actorId: string }
+  | { kind: 'foul' }
+  | { kind: 'none' };
+
+export function pitchTerminalCue(terminal: PossessionTerminal | undefined): PitchTerminalCue {
+  if (!terminal) return { kind: 'none' };
+  if ((terminal.kind === 'press_turnover' || terminal.kind === 'dispossessed') && terminal.byId) {
+    return { kind: 'defensive_ring', actorId: terminal.byId };
+  }
+  if (terminal.kind === 'shot' && (terminal.outcome === 'blocked' || terminal.outcome === 'line_clearance') && terminal.blockerId) {
+    return { kind: 'block', actorId: terminal.blockerId };
+  }
+  if (terminal.kind === 'foul') return { kind: 'foul' };
+  return { kind: 'none' };
+}
+
 export function pitchRenderScale(raw: unknown): number {
   const value = typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : 1;
   return Math.min(2, Math.max(1, value));

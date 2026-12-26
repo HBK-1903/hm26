@@ -3,7 +3,7 @@
 
 import { tickFatigue, isActiveOnPitch, keeperAbility, lineupWithKeeperRole, resolveKeeper, type LineupSlot } from '../profiles';
 import { pickSlot, resolvePossessionOwner, resolveStartZone, runPossession, type PossessionContext } from '../possession';
-import { copyPossessionTrace, traceResolvedPossession, type PossessionTrace } from '../possessionTrace';
+import { copyPossessionTrace, traceResolvedPossession, type PossessionTrace, type ShotFacts } from '../possessionTrace';
 import { narrate, shotVisualCue } from '../narrate';
 import { aiDefaultTactic, chooseAiTacticDecision } from '../tactics';
 import { chooseSubstitution } from '../substitutionAi';
@@ -867,6 +867,8 @@ export class SimulationCore {
     const context = this.stepContext;
     if (!context || context.stage !== 'simulate') throw new Error('Possession boundary is not ready.');
     const { fresh, elapsedSeconds } = context;
+    // Transient facts of the final shot, copied after the step; they never draw RNG or change state.
+    let shotFacts: ShotFacts | null = null;
     // A failure in the possession itself leaves the core able to resume as before.
     this.stepContext = null;
 
@@ -1020,6 +1022,11 @@ export class SimulationCore {
         ...(blocker ? { blockShare: 0.13 } : {}),
       });
       const outcome = sampleShotOutcome(this.rng(), probabilities);
+      shotFacts = {
+        shooterId: shooter.player.id, outcome,
+        ...(keeperSlot && isActiveOnPitch(keeperSlot) ? { keeperId: keeperSlot.player.id } : {}),
+        ...(blocker && isActiveOnPitch(blocker) ? { blockerId: blocker.player.id } : {}),
+      };
       if (owner === 'home') { this.stats.shotsH++; this.stats.xgH += probabilities.pGoal; }
       else { this.stats.shotsA++; this.stats.xgA += probabilities.pGoal; }
       this.stats.playerRows[shooter.player.id].shots++;
@@ -1040,6 +1047,7 @@ export class SimulationCore {
         const onside = !varReviewed || this.rng() < 0.8;
         record('goal', varReviewed, onside ? 'confirmed' : 'overturned');
         if (!onside) {
+          shotFacts = shotFacts && { ...shotFacts, overturned: true };
           this.shotsLog.push({ minute: this.minute, side: owner, zone: pos.end, xg: probabilities.pGoal, outcome: 'miss' });
           fresh.push({ minute: this.minute, side: owner, text: varReviewed ? 'VAR kararı: gol iptal (ofsayt).' : 'Gol iptal edildi.', kind: 'var', shotsAfter: { h: this.stats.shotsH, a: this.stats.shotsA } });
           if (hasMatchFlowV5(this.input.ruleset)) {
@@ -1079,10 +1087,12 @@ export class SimulationCore {
         this.shotsLog.push({ minute: this.minute, side: owner, zone: pos.end, xg: probabilities.pGoal, outcome: 'clearance' });
         if (lineClearance) {
           if (!clearanceCandidate) throw new Error('Goal-line clearance requires an active defender.');
+          shotFacts = shotFacts && { ...shotFacts, outcome: 'line_clearance', blockerId: clearanceCandidate.slot.player.id };
           fresh.push({ minute: this.minute, side: owner, text: `İNANILMAZ MÜDAHALE! ${clearanceCandidate.slot.player.name} topu çizgi üzerinden kornere gönderdi!`, kind: 'danger', path: pos.path, anim: { eventType: 'line_clearance', attackingTeamId: att.club.id, path: pos.path, actors: [shooter.player.id, clearanceCandidate.slot.player.id], outcome: 'clearance' } });
           this.awardCorner(owner, att.slots, att.tac, pos.end, shotId, fresh);
         } else {
           if (!blocker) throw new Error('An ordinary blocked shot requires an active defender.');
+          shotFacts = shotFacts && { ...shotFacts, blockerId: blocker.player.id };
           const corner = this.rng() < 0.45;
           fresh.push({ minute: this.minute, side: defSide, text: `${blocker.player.name} şutu engelledi${corner ? '; top kornere çıktı.' : ' ve topu kazandı.'}`, kind: 'info', playerId: blocker.player.id });
           if (corner) this.awardCorner(owner, att.slots, att.tac, pos.end, shotId, fresh);
@@ -1272,7 +1282,7 @@ export class SimulationCore {
     fresh.forEach((e) => this.events.push(e));
     // Capture only successfully resolved actions after the step has finished.
     // This does not consume RNG, append events, or alter the public ball state.
-    this.lastPossessionTrace = traceResolvedPossession(pos);
+    this.lastPossessionTrace = traceResolvedPossession(pos, pos.outcome === 'shot' ? shotFacts : null);
     return fresh.map(copyPresentationEvent);
   }
 
