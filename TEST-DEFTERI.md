@@ -2318,3 +2318,11 @@ Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekra
 - `origin/arena/4a15c26f-hm26` (`635ab90`) bu dala birleştirildi; tek çakışma `TEST-DEFTERI.md`, iki tarafın kayıtları korundu.
 - Birleşik dalda `npx tsc --noEmit` 0; `npm run build` 0 (SW precache 258).
 - Hedefli koşular: `qa:sub-decision`, `qa:substitution-continuity`, `qa:bundle-budget`, `qa:dayflow` (119/119), `qa:match-finish` — hepsi exit 0. Tarayıcı testleri bu turda koşulmadı.
+
+## Tur 120 — Canlı maç atmosferi: pseudo-element animasyonları duraklatılmıyor (CI `qa:all` kırmızısı)
+
+- **Kök neden (CSS):** `src/components/match/liveAtmosphere.css` içinde duraklatma (`.live-atmosphere.is-paused *`) ve azaltılmış hareket (`.live-atmosphere.is-reduced *`, `html.m26-rm .live-atmosphere *`, `@media (prefers-reduced-motion)`) kuralları yalnızca `*` seçicisini kullanıyordu. `*` pseudo-element'leri (`::before`/`::after`) kapsamaz; kurtarış işaretinin halkası (`.live-atmosphere__mark::after`, `live-mark-ring`) duraklatıldığında çalışmaya devam ediyor ve azaltılmış harekette kapanmıyordu.
+- **Düzeltme:** aynı kurallara `*::before, *::after` eklendi. Başka hiçbir kural değişmedi.
+- **Doğrulama:** `npm ci` 0; `npm run build` 0 (SW precache 258). `tools/e2e-atmosphere-comparison-paper.mjs` (önizleme 4173, Chromium 131 ikilisi): **48/49**. Düzeltmeyle önceki dört animasyon kontrolü (duraklatma, sistem azaltılmış hareket, tekrarlanan tercih, azaltılmış hareket + devam eden maç) geçti.
+- **Kalan tek başarısızlık:** "Kulübe görünümü açıkken maç son düdüğe ulaşır" — 120 sn duvar saati bütçesi içinde son düdük yok (saat 56:22'de kaldı). Bu bir zamanlama sınırı; `origin/main` kopyasında da aynı kontrol başarısızdı. CSS değişikliğiyle ilgisi yok; düzeltilmedi.
+- **Sınır:** CI `qa:all` tam olarak yeniden koşulmadı; update, market, injury ve live-v0911 testleri bu turda yeniden koşulmadı.
