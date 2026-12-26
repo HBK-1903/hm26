@@ -2326,3 +2326,19 @@ Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekra
 - **Doğrulama:** `npm ci` 0; `npm run build` 0 (SW precache 258). `tools/e2e-atmosphere-comparison-paper.mjs` (önizleme 4173, Chromium 131 ikilisi): **48/49**. Düzeltmeyle önceki dört animasyon kontrolü (duraklatma, sistem azaltılmış hareket, tekrarlanan tercih, azaltılmış hareket + devam eden maç) geçti.
 - **Kalan tek başarısızlık:** "Kulübe görünümü açıkken maç son düdüğe ulaşır" — 120 sn duvar saati bütçesi içinde son düdük yok (saat 56:22'de kaldı). Bu bir zamanlama sınırı; `origin/main` kopyasında da aynı kontrol başarısızdı. CSS değişikliğiyle ilgisi yok; düzeltilmedi.
 - **Sınır:** CI `qa:all` tam olarak yeniden koşulmadı; update, market, injury ve live-v0911 testleri bu turda yeniden koşulmadı.
+
+## Tur 121 — Manager26 canlı maç atmosferi, Faz 4: tribün ve hava katmanı
+
+- **Dosyalar:** `src/components/match/LiveStadium.tsx`, `src/components/match/liveStadium.css`.
+- **Tribün:** 32 daire/yamuk yerine üç sıra (uzak sıralar küçük ve soluk, ön sıra tam boy); her sıra iki kulübün renginde formalar, ön sırada kulüp renkli atkılar; çatı 3+ seviyede 9 kirişli truss. Bayrak konumları (`[45, 156, 488, 592]`), derbi koreografisi (`stadium-derby-choreo`), `data-testid`, `aria-label` korundu.
+- **Hava:** `live-weather` içindeki üç boş `<i>` yağmurda yerine 18 gerçek damla öğesi (`live-weather__drop`) çizilir; konumlar deterministik (rastgele değer yok). Rüzgâr için üç `<i>` akıntı çizgisi korundu.
+- **Kar:** `Weather` türünde (`src/engine/core/contracts.ts`) kar yok; kar parçacığı uydurulmadı.
+- **Azaltılmış hareket:** damlalar `.live-weather *` kuralıyla `is-reduced`, `html.m26-rm` ve `prefers-reduced-motion` altında durur; `is-paused` damlaları dondurur.
+- **Doğrulama:**
+  - `tsc --noEmit` 0 (`node_modules/typescript`).
+  - `npm run build` 0 (SW precache 258, sürüm `9c8de918580d8a04`).
+  - `tools/qa-engine-determinism.ts`: **288/288** ruleset-match hash değişmedi.
+  - `tools/e2e-live-moments.mjs` (önizleme 4173): **72/72**, çalışma zamanı hatası yok.
+  - Görsel kontrol: `/tmp/shots-faz4/stand-yagmur.png`, `stand-rüzgar.png`, `stand-acik.png` (390 px, azaltılmış hareket). Yağmur damlaları 46 px şeritte okunaklı değil; görsel kanıt sınırlı.
+- **Sınır:** Faz 1–3 bu turda uygulanmadı. `qa-pitch-presentation`, `e2e-pitch-motion`, `e2e-possession-terminal`, `e2e-live-readability` henüz koşulmadı.
+- **Ortam:** sandbox yenilendi; Chromium 131 `@sparticuz/chromium@131` ile `/tmp/chromium` olarak yeniden kuruldu; `LD_LIBRARY_PATH=/tmp/al2x/lib:/tmp/al23x/lib HM26_CHROMIUM=/tmp/chromium HM26_BASE_URL=http://localhost:4173`.

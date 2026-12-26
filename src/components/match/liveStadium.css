@@ -20,6 +20,9 @@
 .live-weather--yagmur::after { opacity:.12; animation-duration:1.7s; animation-delay:-.7s; }
 .live-weather--wind i { position:absolute; left:-20%; width:38%; height:1px; border-radius:50%; background:linear-gradient(90deg,transparent,#e8f1d5aa,transparent); opacity:.5; animation:weather-wind 4s ease-in-out infinite; }
 .live-weather--wind i:nth-child(1) { top:24%; }.live-weather--wind i:nth-child(2) { top:47%; animation-delay:-1.7s; }.live-weather--wind i:nth-child(3) { top:72%; animation-delay:-2.7s; }
+/* Real rain: thin falling strokes at deterministic positions; reduced motion leaves them static, paused freezes them. */
+.live-weather__drop { position:absolute; left:var(--x); top:var(--y); width:1px; height:13px; border-radius:1px; background:linear-gradient(180deg,transparent,#d7ecf0d0); opacity:.55; transform:rotate(12deg); animation:weather-drop 1.05s linear var(--delay) infinite; }
+@keyframes weather-drop { from { top:-14%; } to { top:104%; } }
 .live-weather--sicak { background:linear-gradient(180deg,#e8c57420,transparent 35%,#e9bb6c0c); }
 .live-weather--sicak::before { content:''; position:absolute; inset:4% 0 70%; background:repeating-linear-gradient(94deg,transparent 0 20px,#fff0bf20 28px,transparent 38px); filter:blur(4px); animation:weather-heat 4s ease-in-out infinite alternate; }
 .live-weather--kotuZemin { background:radial-gradient(circle at 30% 34%,#6b593c22,transparent 24%),radial-gradient(circle at 71% 66%,#6b593c25,transparent 28%); }
