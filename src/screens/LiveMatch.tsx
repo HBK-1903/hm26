@@ -528,6 +528,8 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   const criticalActive = criticalSlowdown && !reducedMotion;
   const cueSpeed: PresentationSpeed = criticalActive && cueKind && speed !== 'x1' ? 'x1' : speed;
   const cueStrikeScale = criticalActive && isStrikeMoment(cueKind) ? CRITICAL_STRIKE_RATE : 1;
+  // Presentation step for the pitch: the speed setting itself still configures timing only.
+  const cueStepMs = (cueSpeed === speed ? presentationDelayMs(speed) : presentationDelayMs(cueSpeed)) / cueStrikeScale;
 
   // Any unresolved cue, not only a goal, must have a safe exit if the ready
   // canvas stalls. Pauses and unsaved boundaries stop the watchdog as well.
@@ -782,7 +784,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
         {pitchStalled ? <PitchFallback onReady={onPitchReady} /> :
           <Suspense fallback={<div className={`w-full h-full rounded-2xl bg-[#234d32] ${reducedMotion ? '' : 'animate-pulse'}`} />}>
             <PhaserPitch event={pitchEvent} homeDots={homeDots} awayDots={awayDots} runtime={pitchRuntime} momentum={momentum} weather={stadium?.weather} heatPoints={heatSamples} heatEnabled={heatEnabled} heatTeam={heatTeam}
-              paused={pitchPaused} completed={done && !terminalPending} reduceMotion={reducedMotion} stepMs={presentationDelayMs(cueSpeed) / cueStrikeScale} criticalFocus={criticalSlowdown}
+              paused={pitchPaused} completed={done && !terminalPending} reduceMotion={reducedMotion} stepMs={cueStepMs} criticalFocus={criticalSlowdown}
               onReady={onPitchReady} onEventPresented={onPitchPresented} onEventResolved={onPitchResolved} playOnReady={activePitchSequence > pitchDeliveredSequence.current} />
           </Suspense>}
         <div className="live-pitch__team-legend absolute top-1.5 left-2 flex gap-2 rounded-md bg-[#102219]/85 px-1.5 py-1 text-[8px] font-black text-[#fff8e5] pointer-events-none" aria-label={`Sahadaki takım renkleri: ${home.name} ve ${away.name}${pitchColors.alternateAway ? ', deplasman ikinci forması' : ''}`}>
