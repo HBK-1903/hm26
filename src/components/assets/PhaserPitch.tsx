@@ -19,11 +19,13 @@ export const PhaserPitch: React.FC<{
   event: PitchEvent | null; homeDots?: TeamDots; awayDots?: TeamDots; runtime?: PitchRuntime;
   heatPoints?: HeatPoint[]; heatEnabled?: boolean; heatTeam?: 'all' | 'home' | 'away';
   momentum?: number; className?: string; paused?: boolean; completed?: boolean; reduceMotion?: boolean; stepMs?: number; weather?: string;
+  /** Close-up zoom and spot on critical recorded moments; the reduced-motion setting always wins. */
+  criticalFocus?: boolean;
   onReady?: (available: boolean) => void;
   onEventPresented?: (sequence: number) => void;
   onEventResolved?: (sequence: number) => void;
   playOnReady?: boolean;
-}> = ({ event, homeDots, awayDots, runtime, heatPoints = EMPTY_HEAT, heatEnabled = false, heatTeam = 'all', className, paused = false, completed = false, reduceMotion = false, stepMs = 260, weather, onReady, onEventPresented, onEventResolved, playOnReady = false }) => {
+}> = ({ event, homeDots, awayDots, runtime, heatPoints = EMPTY_HEAT, heatEnabled = false, heatTeam = 'all', className, paused = false, completed = false, reduceMotion = false, stepMs = 260, weather, criticalFocus = true, onReady, onEventPresented, onEventResolved, playOnReady = false }) => {
   const ref = useRef<HTMLDivElement>(null);
   const gameRef = useRef<Phaser.Game | null>(null);
   const readyRef = useRef(false);
@@ -33,13 +35,13 @@ export const PhaserPitch: React.FC<{
   const latestPresented = useRef(onEventPresented);
   const latestResolved = useRef(onEventResolved);
   const latestPlayOnReady = useRef(playOnReady);
-  const latestState = useRef<PitchPresentationState>({ home: homeDots, away: awayDots, runtime, heatPoints, heatEnabled, heatTeam, paused, completed, reduceMotion, stepMs, weather });
+  const latestState = useRef<PitchPresentationState>({ home: homeDots, away: awayDots, runtime, heatPoints, heatEnabled, heatTeam, paused, completed, reduceMotion, stepMs, weather, criticalFocus });
   latestEvent.current = event;
   latestReady.current = onReady;
   latestPresented.current = onEventPresented;
   latestResolved.current = onEventResolved;
   latestPlayOnReady.current = playOnReady;
-  latestState.current = { home: homeDots, away: awayDots, runtime, heatPoints, heatEnabled, heatTeam, paused, completed, reduceMotion, stepMs, weather };
+  latestState.current = { home: homeDots, away: awayDots, runtime, heatPoints, heatEnabled, heatTeam, paused, completed, reduceMotion, stepMs, weather, criticalFocus };
   const present = (game: Phaser.Game, cue: PitchEvent) => {
     lastEventKey.current = eventKey(cue);
     game.events.emit('posevent', cue);
@@ -124,7 +126,7 @@ export const PhaserPitch: React.FC<{
   }, []);
   useEffect(() => {
     if (readyRef.current) gameRef.current?.events.emit('pitchstate', latestState.current, false);
-  }, [homeDots, awayDots, runtime, heatPoints, heatEnabled, heatTeam, paused, completed, reduceMotion, stepMs, weather]);
+  }, [homeDots, awayDots, runtime, heatPoints, heatEnabled, heatTeam, paused, completed, reduceMotion, stepMs, weather, criticalFocus]);
   useEffect(() => {
     if (!event || !readyRef.current || latestState.current.completed) return;
     const game = gameRef.current;

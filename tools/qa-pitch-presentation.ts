@@ -1,7 +1,11 @@
 // HM26 Match Engine v9 — Faz 2 presentation-only positioning checks.
 // Pure geometry: no RNG, no Phaser, no engine state. Verifies terminal-era
 // presentation rules (block shift, pressing, spacing, bounds) without touching the engine.
-import { calculateRolePosition, spacePresentationTargets, toStadiumPoint, type PitchPoint } from '../src/engine/pitch-ai';
+import { calculateRolePosition, leadPassPoint, packBoxTargets, pitchCarryRhythmMs, pitchSetPieceMs, pitchShotPrepMs, spacePresentationTargets, subZoneFor, subZonePoint, supportTrianglePoint, toStadiumPoint, type PitchPoint } from '../src/engine/pitch-ai';
+import { ALL_ZONES } from '../src/engine/zones';
+import { CRITICAL_STRIKE_RATE, criticalMomentKind, isStrikeMoment } from '../src/engine/liveBroadcast';
+import type { DemoMatchEvent } from '../src/store/game';
+import type { CoreMatchEvent } from '../src/engine/core/types';
 import { pitchTerminalCue } from '../src/components/assets/pitchPresentation';
 
 const results: { name: string; pass: boolean; detail: string }[] = [];
@@ -85,6 +89,84 @@ const dist = (a: PitchPoint, b: PitchPoint) => Math.hypot(a.x - b.x, a.y - b.y);
     && saved.kind === 'none' && foul.kind === 'foul' && recycle.kind === 'none' && none.kind === 'none';
   check('Terminal cues use only recorded actors; missing actors and non-block shots produce no ring', pass,
     `turnover=${turnover.kind} noActor=${dispossessedNoActor.kind} block=${block.kind} save=${saved.kind} foul=${foul.kind}`);
+}
+
+// ── Faz 1: 5 yatay şerit × 4 dikey bant alt bölge sunumu (ZoneId değişmez) ──
+{
+  const groups = ['GK', 'CB', 'FB', 'WB', 'DM', 'CM', 'AM', 'WG', 'ST'] as const;
+  const intents = [undefined, 'cross', 'through', 'switch', 'progressive', 'backpass'] as const;
+  const seen = new Set<string>();
+  let inRange = true, deterministic = true;
+  for (const zone of ALL_ZONES) for (const group of groups) for (const intent of intents) for (const role of ['from', 'to'] as const) {
+    const a = subZoneFor(zone, group, intent, role), b = subZoneFor(zone, group, intent, role);
+    if (a.lane < 0 || a.lane > 4 || a.band < 0 || a.band > 3) inRange = false;
+    if (a.lane !== b.lane || a.band !== b.band) deterministic = false;
+    seen.add(`${a.lane}.${a.band}`);
+  }
+  check('Sub-zone grid: every engine zone × role × intent lands in 5 lanes × 4 bands, deterministically', inRange && deterministic,
+    `distinct cells used=${seen.size}/20`);
+  check('Sub-zone grid spreads actors over at least 12 of the 20 cells', seen.size >= 12, `cells=${seen.size}`);
+  const wideL = subZoneFor('L-M', 'WG', undefined, 'to'), centreST = subZoneFor('C-A', 'ST', undefined, 'to'), centreCB = subZoneFor('C-D', 'CB', undefined, 'to');
+  const crossFB = subZoneFor('L-A', 'FB', 'cross', 'from');
+  check('Roles pick lanes and bands: touchline wide men, forwards high, centre-backs low, cross from the flank reaches the box band',
+    wideL.lane === 0 && centreST.band === 3 && centreCB.band === 0 && crossFB.band === 3 && crossFB.lane === 0,
+    `WG=${JSON.stringify(wideL)} ST=${JSON.stringify(centreST)} CB=${JSON.stringify(centreCB)} crossFB=${JSON.stringify(crossFB)}`);
+  const points = new Set<string>();
+  for (let lane = 0; lane < 5; lane++) for (let band = 0; band < 4; band++) {
+    const p = subZonePoint({ lane, band });
+    points.add(`${p.x.toFixed(1)},${p.y.toFixed(1)}`);
+    if (!inBounds(p)) inRange = false;
+  }
+  check('All 20 sub-zone centres are distinct and inside the pitch bounds', points.size === 20 && inRange, `points=${points.size}`);
+}
+
+// ── Faz 2: tempo ve hareket (lead pass, destek üçgeni, kutu paketleme, ritim, duran top) ──
+{
+  const home = leadPassPoint({ x: 50, y: 60 }, 'home', 'through'), away = leadPassPoint({ x: 50, y: 40 }, 'away', 'through');
+  check('Lead pass: the target sits ahead of the receiver toward the attacked goal for both sides', home.y < 60 && away.y > 40 && inBounds(home) && inBounds(away),
+    `home y=${home.y.toFixed(2)} away y=${away.y.toFixed(2)}`);
+  const a = { x: 40, y: 60 }, b = { x: 60, y: 60 };
+  const apex = supportTrianglePoint(a, b, 'home');
+  const sideA = Math.hypot(apex.x - a.x, apex.y - a.y), sideB = Math.hypot(apex.x - b.x, apex.y - b.y);
+  check('Third-man support forms an equilateral triangle with the pass line and points forward', Math.abs(sideA - 20) < 0.05 && Math.abs(sideB - 20) < 0.05 && apex.y < 60,
+    `sides=${sideA.toFixed(2)},${sideB.toFixed(2)} apex=${apex.x.toFixed(1)},${apex.y.toFixed(1)}`);
+  const shallow = [{ x: 30, y: 60 }, { x: 70, y: 60 }];
+  const deepPoints = [{ x: 20, y: 20 }, { x: 80, y: 20 }, { x: 50, y: 22 }];
+  const packedNotDeep = packBoxTargets(shallow, 'home', false);
+  const packedDeep = packBoxTargets(deepPoints, 'home', true);
+  const spreadBefore = Math.abs(deepPoints[0].x - deepPoints[1].x), spreadAfter = Math.abs(packedDeep[0].x - packedDeep[1].x);
+  const gaps = packedDeep.flatMap((p, i) => packedDeep.slice(i + 1).map((q) => Math.hypot(p.x - q.x, p.y - q.y)));
+  check('Box packing compresses attackers only when the ball is in the final band, keeping spacing', packedNotDeep[0].x === 30 && spreadAfter < spreadBefore && Math.min(...gaps) >= 4.5,
+    `shallow kept=${packedNotDeep[0].x} spread ${spreadBefore}→${spreadAfter.toFixed(2)} minGap=${Math.min(...gaps).toFixed(2)}`);
+  const rhythm = [pitchCarryRhythmMs(200, 0), pitchCarryRhythmMs(200, 1)];
+  check('Carry rhythm alternates long and short touches', rhythm[0] !== rhythm[1] && rhythm[0] > 200 && rhythm[1] < 200, `rhythm=${rhythm.join('/')}`);
+  const preps = [1, 2, 4].map((speed) => pitchShotPrepMs([640, 260, 90][speed === 1 ? 0 : speed === 2 ? 1 : 2]));
+  check('Shot preparation is 100–150 ms at every presentation speed', preps.every((ms) => ms >= 100 && ms <= 150), `preps=${preps.join('/')}`);
+  const setPiece = [640, 260, 90].map((ms) => pitchSetPieceMs(ms));
+  check('Set-piece arrangement is 250–350 ms at every presentation speed', setPiece.every((ms) => ms >= 250 && ms <= 350), `setPiece=${setPiece.join('/')}`);
+}
+
+// ── Faz 3: kritik anlarda yavaşlatma sınıflandırması (yalnız kayıtlı olaylar) ──
+{
+  const ev = (over: Partial<DemoMatchEvent>) => ({ minute: 10, text: 'x', kind: 'info', side: 'home', ...over }) as unknown as DemoMatchEvent;
+  const penaltyFact = { type: 'RESTART_AWARDED', minute: 33, side: 'away', restartType: 'penalty' } as unknown as CoreMatchEvent;
+  const cases: [string, DemoMatchEvent, readonly CoreMatchEvent[], string | null][] = [
+    ['gol', ev({ kind: 'goal' }), [], 'goal'],
+    ['kurtarış', ev({ kind: 'save' }), [], 'save'],
+    ['VAR', ev({ kind: 'var' }), [], 'var'],
+    ['kırmızı kart', ev({ kind: 'card', anim: { outcome: 'red' } as never }), [], 'red'],
+    ['şut', ev({ kind: 'chance', anim: { eventType: 'shot' } as never }), [], 'shot'],
+    ['direk', ev({ kind: 'chance', anim: { eventType: 'woodwork' } as never }), [], 'woodwork'],
+    ['penaltı (kayıtlı restart)', ev({ kind: 'info', minute: 33, side: 'away' }), [penaltyFact], 'penalty'],
+    ['sıradan bilgi', ev({ kind: 'info' }), [], null],
+    ['sarı kart', ev({ kind: 'card', anim: { outcome: 'yellow' } as never }), [], null],
+  ];
+  const mismatches = cases.filter(([, e, core, want]) => criticalMomentKind(e, core) !== want).map(([name]) => name);
+  check('Critical moments are classified only from recorded events: goal, save, VAR, red, shot, woodwork, penalty', mismatches.length === 0,
+    mismatches.length ? `mismatch: ${mismatches.join(', ')}` : `${cases.length} cases`);
+  check('Strikes (shot, woodwork, penalty) slow to 0.7× at impact; goals and saves do not add a strike rate', CRITICAL_STRIKE_RATE === 0.7
+    && isStrikeMoment('shot') && isStrikeMoment('woodwork') && isStrikeMoment('penalty') && !isStrikeMoment('goal') && !isStrikeMoment('save') && !isStrikeMoment(null),
+    `rate=${CRITICAL_STRIKE_RATE}`);
 }
 
 const failed = results.filter((r) => !r.pass);

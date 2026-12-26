@@ -258,3 +258,29 @@ export function pitchCueForEvent(
     actionType: action, minute: event.minute, sequence, reduceMotion,
   };
 }
+
+/* ───────── Kritik anlarda yavaşlatma (presentation only) ─────────
+ * Classifies a recorded broadcast event for pacing. Nothing here changes the
+ * engine, a save, a statistic or the RNG: it only decides how long a cue is shown
+ * and at what playback rate. */
+export type CriticalMomentKind = 'goal' | 'save' | 'shot' | 'woodwork' | 'penalty' | 'var' | 'red';
+/** Playback rate while a strike (shot, woodwork, penalty) is on screen. */
+export const CRITICAL_STRIKE_RATE = 0.7;
+
+export function criticalMomentKind(event: DemoMatchEvent | undefined, coreEvents: readonly CoreMatchEvent[] = []): CriticalMomentKind | null {
+  if (!event) return null;
+  if (event.kind === 'goal') return 'goal';
+  if (event.kind === 'save') return 'save';
+  if (event.kind === 'var') return 'var';
+  if (event.kind === 'card' && isRedCard(event)) return 'red';
+  if (event.anim?.eventType === 'woodwork' || event.visualEvent === 'woodwork') return 'woodwork';
+  if (event.anim?.eventType === 'shot') return 'shot';
+  // A penalty is a restart the engine recorded for this side and minute.
+  if (coreEvents.some((fact) => fact.type === 'RESTART_AWARDED' && fact.minute === event.minute && fact.side === event.side && fact.restartType === 'penalty')) return 'penalty';
+  return null;
+}
+
+/** Strikes slow to CRITICAL_STRIKE_RATE; other critical moments drop x2/x4 to x1. */
+export function isStrikeMoment(kind: CriticalMomentKind | null): boolean {
+  return kind === 'shot' || kind === 'woodwork' || kind === 'penalty';
+}

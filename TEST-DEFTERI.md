@@ -2342,3 +2342,35 @@ Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekra
   - Görsel kontrol: `/tmp/shots-faz4/stand-yagmur.png`, `stand-rüzgar.png`, `stand-acik.png` (390 px, azaltılmış hareket). Yağmur damlaları 46 px şeritte okunaklı değil; görsel kanıt sınırlı.
 - **Sınır:** Faz 1–3 bu turda uygulanmadı. `qa-pitch-presentation`, `e2e-pitch-motion`, `e2e-possession-terminal`, `e2e-live-readability` henüz koşulmadı.
 - **Ortam:** sandbox yenilendi; Chromium 131 `@sparticuz/chromium@131` ile `/tmp/chromium` olarak yeniden kuruldu; `LD_LIBRARY_PATH=/tmp/al2x/lib:/tmp/al23x/lib HM26_CHROMIUM=/tmp/chromium HM26_BASE_URL=http://localhost:4173`.
+
+## Tur 122 — Manager26 canlı maç sunumu: Faz 1 (5×4 alt bölge), Faz 2 (tempo), Faz 3 (kritik anlarda yavaşlatma ve yakın plan)
+
+- **Motor:** değişmedi. `ZoneId` (9 bölge), RNG, `MatchRuleset` ve save şeması aynı. Yeni alt bölge, tempo, lead pass, yavaşlatma ve kamera yalnız sunum/gözlem katmanında.
+- **Faz 1 — `src/engine/pitch-ai.ts`:** `subZoneFor` (5 şerit × 4 bant; kanat roller dış şerit, yarı alan roller iç şerit, forvet/ON üst bant, kaleci/stoper alt bant; cross, through, progressive, backpass niyetleri bandı değiştirir), `subZonePoint`. `src/components/assets/pitchScene.ts`: aktörler alt bölge merkezine yerleşir; motor bölgesi dışına çıkılmaz.
+- **Faz 2 — `pitch-ai.ts` + `pitchScene.ts`:**
+  - Lead pass: alıcı pas çizgisinde, `toId` koşu noktasına gider (`leadPassPoint`).
+  - Destek üçgeni: en yakın serbest oyuncu, pas hattıyla eşkenar üçgen oluşturur (`supportTrianglePoint`).
+  - Kutu paketleme: top son bantta iken serbest hücumcular kutuya toplanır, aralık korunur (`packBoxTargets`).
+  - Carry ritmi: uzun/kısa dokunuş dönüşümlü (`pitchCarryRhythmMs`).
+  - Şut öncesi hazırlık 100–150 ms (`pitchShotPrepMs`).
+  - Serbest vuruş duran top dizilimi 250–350 ms (`pitchSetPieceMs`); yalnız hücum tarafının serbest oyuncuları kutuya girer, duvar veya vurucu konumu uydurulmaz.
+- **Faz 3 — `src/engine/liveBroadcast.ts`, `src/screens/LiveMatch.tsx`, `src/components/assets/PhaserPitch.tsx`, `pitchScene.ts`:**
+  - `criticalMomentKind`: gol, kurtarış, VAR, kırmızı, şut, direk, penaltı (penaltı yalnız kayıtlı `RESTART_AWARDED` olayından).
+  - x2/x4 kritik anda x1; şut, direk, penaltı vuruş anında 0.7× (`CRITICAL_STRIKE_RATE`).
+  - Ayar: "Kritik anlarda yavaşlat" (`data-testid="critical-slowdown-toggle"`), varsayılan açık, `localStorage` `m26_critical_slowdown`; kayda eklenmez.
+  - Yakın plan: 1.18× (1.15–1.20 aralığı), olay noktasına odak, koyu halka ile spot; görünüm başlangıç görünümünün içinde kalır. Ayar kapalıyken eski 1.05× nabız korunur. Azaltılmış hareket (`reduceMotion`, `html.m26-rm`) açıkken zoom ve yavaşlatma tamamen kapalıdır.
+- **Doğrulama:**
+  - `tsc --noEmit` 0. `npm run build` 0 (SW precache 258, sürüm `a79c5a852195eb97`).
+  - `tools/qa-engine-determinism.ts`: **288/288**.
+  - `tools/qa-pitch-presentation.ts`: **19/19** (Faz 1, 2 ve 3'ün saf kontrolleri eklendi).
+  - `tools/qa-pitch-motion.ts`, `qa-possession-animation.ts`, `qa-possession-terminal.ts`, `qa-possession-baseline.ts`, `qa-pitch-v0912.ts`: hepsi exit 0 (ara koşuda).
+  - `tools/e2e-critical-closeup.mjs` (yeni; `pitch-motion-fixture` kamerası gerçek Chromium'da): **5/5**. Kritik şut 1.18×, ayar kapalı ≤1.06×, azaltılmış hareket 1.00×, saha hatası yok.
+  - `tools/e2e-possession-terminal.mjs`: **9/9**.
+  - `tools/e2e-live-moments.mjs` (önizleme 4173): **72/72**.
+  - `tools/e2e-pitch-motion.mjs`: **50/51**; tek kontrol ve son "Phaser tarayıcı testi" zaman aşımı `9bce22e` baseline'ında da birebir aynı (49/51). Yüksek top kontrolü bu koşuda geçti; zamanlamaya duyarlı.
+  - `tools/e2e-live-readability.mjs`: **56/58**; iki başarısız kontrol (844×390 yatay baskı satırı) `7426aaa` ve `9bce22e` baseline'larında da aynı. Yazı tipi ölçüsü bu sandbox'a özgü olabilir; CI'da doğrulanmalı.
+- **Sınırlar:**
+  - Yakın plan ve yavaşlatma gerçek maç akışında (kullanıcı ayarı ile) yalnız fikstürde ölçüldü; uçtan uca maç izleme testi eklenmedi.
+  - Duran top dizilimi yalnız serbest vuruş kayıtlarında çalışır. Korner gibi diğer duran toplarda motor kaydı bu ayrımı taşımadığı için dizilim uygulanmaz.
+  - Rozet kontrastı ve gerçek cihaz doğrulaması kapsam dışı.
+- **Ortam:** sandbox yenilendi; Chromium 131 `@sparticuz/chromium@131` ile yeniden kuruldu (`/tmp/chromium`, `/tmp/al2x/lib`, `/tmp/al23x/lib`). `HM26_BASE_URL=http://localhost:4173`; geliştirme fikstürü için vite 4174 geçici olarak kullanıldı.
