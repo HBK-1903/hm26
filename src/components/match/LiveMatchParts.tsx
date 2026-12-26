@@ -18,9 +18,10 @@ export const LiveSpeedControls: React.FC<{
             </div>
 );
 
-/** Score digit: a short pop when the value changes (the key remounts it); still under reduced motion. */
-export const ScoreDigit: React.FC<{ value: number; color: string; reducedMotion: boolean }> = ({ value, color, reducedMotion }) => (
-  <span className={`live-score__digit${reducedMotion ? '' : ' is-bumped'}`} data-testid="live-score-digit" data-value={value} style={{ ['--team' as string]: color }}>{value}</span>
+/** Score digit: a short pop when the value changes (the key remounts it); still under reduced motion.
+ * The digit is not tinted with the club colour: most club colours fall below 3:1 on the dark header. */
+export const ScoreDigit: React.FC<{ value: number; reducedMotion: boolean }> = ({ value, reducedMotion }) => (
+  <span className={`live-score__digit${reducedMotion ? '' : ' is-bumped'}`} data-testid="live-score-digit" data-value={value}>{value}</span>
 );
 
 /** Live/paused marker: a breathing dot while live, a still one when paused. Text is screen-reader only. */
@@ -119,7 +120,7 @@ export const TouchlineControls: React.FC<{
       {managerSuspendedAtStart && <div className="text-[10px] text-warn px-1">Menajer tribünde: kenar komutları devre dışı.</div>}
       {/* İkincil ayar: ana komut ızgarasının dışında, sade bir satır. */}
       <div className="mt-1 border-t border-line/60 pt-1">
-        <button type="button" role="switch" aria-checked={hapticsSupported && hapticsEnabled} aria-label="Maç haptikleri" disabled={!hapticsSupported} onClick={() => setHapticsEnabled((enabled) => { const next = !enabled; try { localStorage.setItem('m26_match_haptics', next ? 'on' : 'off'); } catch { /* storage optional */ } return next; })} className="w-full min-h-[40px] flex items-center gap-2 rounded-lg px-1.5 text-left text-[10px] text-secondary disabled:opacity-70">
+        <button type="button" role="switch" aria-checked={hapticsSupported && hapticsEnabled} aria-label="Maç haptikleri" disabled={!hapticsSupported} onClick={() => setHapticsEnabled((enabled) => { const next = !enabled; try { localStorage.setItem('m26_match_haptics', next ? 'on' : 'off'); } catch { /* storage optional */ } return next; })} className="w-full min-h-[44px] flex items-center gap-2 rounded-lg px-1.5 text-left text-[11px] text-secondary disabled:opacity-70">
           <GameIcon id="bell" className="w-3.5 h-3.5 shrink-0 text-muted" />
           <span className="flex-1">Haptikler {hapticsSupported ? (hapticsEnabled ? 'Açık' : 'Kapalı') : 'bu tarayıcıda desteklenmiyor'}{hapticsSupported && reducedMotion ? ' · Azaltılmış hareket ayarı titreşimi engelliyor' : ''}</span>
         </button>

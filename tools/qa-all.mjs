@@ -75,6 +75,7 @@ try {
   run('Versioned tactics, legacy replay and paired samples', 'npm', ['run', 'qa:tactics-v2'], 180_000);
   run('Substitution AI, decisions and versioned replay', 'npm', ['run', 'qa:ai-manager'], 180_000);
   run('Substitution queues, injury fitness and historical replay', 'npm', ['run', 'qa:substitution-continuity'], 180_000);
+  run('Substitution decision desk view models (suggestion marks, position fit, summary, repeat-tap guard)', 'npm', ['run', 'qa:sub-decision'], 60_000);
   run('Substitution AI paired sample and legal decisions', 'npm', ['run', 'qa:ai-manager:sample'], 180_000);
   run('Cross-stage confirmation and repeated gesture guard (jsdom)', 'npm', ['run', 'qa:cinematic:guard'], 60_000);
   run('Project-local security skill installation checks (not an audit)', 'npm', ['run', 'qa:security-skill'], 60_000);
@@ -234,6 +235,8 @@ try {
       ['Production service worker offline live-match resume E2E', 'tools/e2e-offline-live.mjs'],
       ['Production splash, saved comfort and offline quick-continue E2E', 'tools/e2e-splash.mjs'],
       ['Substitution AI advice, confirmation and recovery E2E', 'tools/e2e-ai-manager.mjs'],
+      ['Quick-substitution band and substitution decision desk E2E (320px, 390px and 844x390)', 'tools/e2e-quick-sub-band.mjs'],
+      ['Live screen readability E2E: scoreboard, club names, metric bars, event band (320px to 768px tablet)', 'tools/e2e-live-readability.mjs'],
       ['Injury decisions, queued substitutions and risky reserves E2E', 'tools/e2e-substitution-continuity.mjs'],
       ['Save-slot delete flow E2E', 'tools/e2e-slots.mjs'],
       ['Unreadable save slots, retry and stale-delete E2E (320px and 390px)', 'tools/e2e-slot-failures.mjs'],
