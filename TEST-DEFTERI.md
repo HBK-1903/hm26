@@ -2374,3 +2374,12 @@ Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekra
   - Duran top dizilimi yalnız serbest vuruş kayıtlarında çalışır. Korner gibi diğer duran toplarda motor kaydı bu ayrımı taşımadığı için dizilim uygulanmaz.
   - Rozet kontrastı ve gerçek cihaz doğrulaması kapsam dışı.
 - **Ortam:** sandbox yenilendi; Chromium 131 `@sparticuz/chromium@131` ile yeniden kuruldu (`/tmp/chromium`, `/tmp/al2x/lib`, `/tmp/al23x/lib`). `HM26_BASE_URL=http://localhost:4173`; geliştirme fikstürü için vite 4174 geçici olarak kullanıldı.
+
+### Tur 122 ek — CI düzeltmesi ve yerel doğrulama
+
+- **CI (`561027158`, Tur 122 ilk push):** `qa-live-projection-wave10` 4/5. Kaynak kontrolü `LiveMatch.tsx` içinde `presentationDelayMs(speed)` metnini arıyordu; Faz 3 bunu `cueStepMs` ile değiştirmişti. Düzeltme `d6dfdd9`: metin korunur, hız ayarı yine sunum süresini belirler.
+- **Yerel statik kapılar (d6dfdd9):** `qa-live-projection-wave10` 5/5, `qa-features-v099` 8/8, `qa-sub-decision` 39/39; `qa-bundle-budget` 0; `qa-broadcast-scenes`, `qa-keeper-v7`, `qa-live-checkpoint`, `qa-live-moments`, `qa-match-commentary`, `qa-match-finish-stress`, `qa-match-flow-v5`, `qa-match-presentation-phase1/2`, `qa-match-rules-phase3`, `qa-store-fixture`, `qa-substitution-continuity`, `qa-tactics-v2`, `qa-visual-helpers`, `qa-source-bundle`: hepsi exit 0.
+- **Tarayıcı (temiz, tek koşu):** `e2e-possession-live` 71/71; `e2e-possession-animation` 20/20; `e2e-match-walkout` 101/101; `e2e-cold-start` 4/4; `e2e-atmosphere-audio` 8/8; `e2e-critical-closeup` 5/5.
+- **Yük altı koşu uyarısı:** E2E toplu koşusu sürerken aynı anda manuel testler çalıştırdığım için ilk sonuçlarda (possession-live 48/49, animation 11/12, injury 6/7) zaman aşımları görüldü. Temiz tekrarda possession testleri tam geçti.
+- **Baseline karşılaştırması (`9bce22e`, temiz):** `e2e-phase2-broadcast` 88/90; başarısız iki kontrol ("İki gerçek kurtarış…", "Yavaş gerçek kurtarış…") bizdeki temiz koşuyla birebir aynı. `e2e-injury-decision` baseline 0/2 (önceki kayıtla tutarlı). Bu nedenle bu sandbox'taki zamanlama kaynaklı başarısızlıklar Faz 1–3'e bağlanamaz; CI'da bu testler `7426aaa` üzerinde geçmişti.
+- **Açık risk:** yavaş kurtarış senaryosunda kritik yavaşlatmanın kuyruk zamanlamasına etkisi yerelde ayrıştırılamadı; CI'da doğrulanacak.
