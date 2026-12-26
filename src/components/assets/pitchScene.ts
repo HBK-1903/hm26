@@ -142,6 +142,7 @@ export class PitchScene extends Phaser.Scene {
   private setPieceSide: 'home' | 'away' | null = null;
   /** Critical close-up (zoom and spot) enabled by the live screen setting. */
   private criticalFocus = true;
+  private closeUp: { cam: Phaser.Cameras.Scene2D.Camera; base: { z: number; sx: number; sy: number }; spot: Phaser.GameObjects.Graphics; tweens: Phaser.Tweens.Tween[]; timer: Phaser.Time.TimerEvent | null } | null = null;
   private possessionBackpass = false;
   private possessionFlightPart = 1;
   private lastPresentedPossessionActions = 0;
@@ -329,6 +330,7 @@ export class PitchScene extends Phaser.Scene {
   }
 
   private clearAnimatedCues() {
+    this.cancelCriticalCloseUp();
     this.cancelBallAnimation();
     // A resize or reduced-motion change can cancel a route. Unblock the
     // broadcast rather than waiting forever for a tween that no longer exists.
@@ -990,6 +992,7 @@ export class PitchScene extends Phaser.Scene {
    * under reduced motion (the caller checks it), and the camera is restored after.
    */
   private criticalCloseUp(at: Point) {
+    this.cancelCriticalCloseUp();
     const cam = this.cameras.main;
     const base = { z: cam.zoom, sx: cam.scrollX, sy: cam.scrollY };
     const zoomTo = this.pixelScale * 1.18;
@@ -1002,26 +1005,42 @@ export class PitchScene extends Phaser.Scene {
     };
     const total = Phaser.Math.Clamp(this.stepMs * 0.9, 260, 700);
     const inMs = Math.round(total * 0.35), holdMs = Math.round(total * 0.3), outMs = total - inMs - holdMs;
-    this.tweens.killTweensOf(cam);
     const spot = this.trackCue(this.add.graphics().setDepth(3.4).setData('cueKind', 'critical-spot'));
     // Concentric darkening rings outside a soft circle: the event point stays bright.
     const wide = 1400;
     [30, 52, 78].forEach((radius) => { spot.lineStyle(wide, 0x03100c, 0.1).strokeCircle(at.x, at.y, radius + wide / 2); });
     spot.setAlpha(0);
+    const session: { cam: Phaser.Cameras.Scene2D.Camera; base: { z: number; sx: number; sy: number }; spot: Phaser.GameObjects.Graphics; tweens: Phaser.Tweens.Tween[]; timer: Phaser.Time.TimerEvent | null } =
+      { cam, base, spot, tweens: [], timer: null };
+    this.closeUp = session;
     const zoom = { t: 0 };
-    this.tweens.add({ targets: zoom, t: 1, duration: inMs, ease: 'Sine.out', onUpdate: () => {
+    session.tweens.push(this.tweens.add({ targets: zoom, t: 1, duration: inMs, ease: 'Sine.out', onUpdate: () => {
+      if (this.closeUp !== session) return;
       cam.setZoom(base.z + (zoomTo - base.z) * zoom.t);
       cam.setScroll(base.sx + (target.sx - base.sx) * zoom.t, base.sy + (target.sy - base.sy) * zoom.t);
       spot.setAlpha(zoom.t);
-    } });
-    this.time.delayedCall(inMs + holdMs, () => {
+    } }));
+    session.timer = this.time.delayedCall(inMs + holdMs, () => {
+      if (this.closeUp !== session) return;
       const back = { t: 0 };
-      this.tweens.add({ targets: back, t: 1, duration: outMs, ease: 'Sine.inOut', onUpdate: () => {
+      session.tweens.push(this.tweens.add({ targets: back, t: 1, duration: outMs, ease: 'Sine.inOut', onUpdate: () => {
+        if (this.closeUp !== session) return;
         cam.setZoom(zoomTo + (base.z - zoomTo) * back.t);
         cam.setScroll(target.sx + (base.sx - target.sx) * back.t, target.sy + (base.sy - target.sy) * back.t);
         spot.setAlpha(1 - back.t);
-      }, onComplete: () => { cam.setZoom(base.z); cam.setScroll(base.sx, base.sy); spot.destroy(); } });
+      }, onComplete: () => { if (this.closeUp === session) this.cancelCriticalCloseUp(); } }));
     });
+  }
+
+  /** Ends any close-up at once: a resize, reduced motion or the next recorded event must never leave the camera zoomed. */
+  private cancelCriticalCloseUp() {
+    const session = this.closeUp;
+    if (!session) return;
+    this.closeUp = null;
+    for (const tween of session.tweens) tween.remove();
+    session.timer?.remove(false);
+    if (session.spot.active) session.spot.destroy();
+    this.applyCameraBase();
   }
 
   /** How the possession ended, from recorded facts only: the credited defender is ringed
@@ -1205,6 +1224,7 @@ export class PitchScene extends Phaser.Scene {
   private processEvent(ev: PitchEvent) {
     if (this.completed) return;
     this.lastPresentedPossessionActions = 0;
+    this.cancelCriticalCloseUp();
     this.resolveCue();
     this.pendingCueSequence = ev.sequence;
     this.clearPreviousEffects();

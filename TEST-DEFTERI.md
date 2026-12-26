@@ -2383,3 +2383,16 @@ Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekra
 - **Yük altı koşu uyarısı:** E2E toplu koşusu sürerken aynı anda manuel testler çalıştırdığım için ilk sonuçlarda (possession-live 48/49, animation 11/12, injury 6/7) zaman aşımları görüldü. Temiz tekrarda possession testleri tam geçti.
 - **Baseline karşılaştırması (`9bce22e`, temiz):** `e2e-phase2-broadcast` 88/90; başarısız iki kontrol ("İki gerçek kurtarış…", "Yavaş gerçek kurtarış…") bizdeki temiz koşuyla birebir aynı. `e2e-injury-decision` baseline 0/2 (önceki kayıtla tutarlı). Bu nedenle bu sandbox'taki zamanlama kaynaklı başarısızlıklar Faz 1–3'e bağlanamaz; CI'da bu testler `7426aaa` üzerinde geçmişti.
 - **Açık risk:** yavaş kurtarış senaryosunda kritik yavaşlatmanın kuyruk zamanlamasına etkisi yerelde ayrıştırılamadı; CI'da doğrulanacak.
+
+### Tur 123 — CI `52002492205` (`896dbf1`) kırmızı: düzeltme ve yerel doğrulama
+
+- **CI sonucu (`896dbf1`):** `LIVE-READABILITY` 56/58; `PITCH-MOTION-BROWSER` 64/66; `MAÇ SUNUMU AŞAMA 2 CHROMIUM` 92/93. Wave10 kaynak kontrolü geçti.
+- **Düzeltilen regresyon 1 (yakın plan kalıntısı):** yeniden boyutlandırma ve azaltılmış hareket açılması, kritik yakın planın kamerasını eski zoom'da bırakabiliyordu. `pitchScene.ts` yakın planı tek bir oturum nesnesiyle izler; resize (`clearAnimatedCues`), azaltılmış hareket (`processEvent` ile gelen yeni olay) ve tamamlanma anında `cancelCriticalCloseUp()` çağrılır; kamera base görünüme döner, halka vurgusu temizlenir.
+- **Düzeltilen regresyon 2 (tablet skor satırı):** kritik yavaşlatma düğmesi yanlışlıkla hız satırına taşınmıştı; 768×1024'te 36 kulüp adından 7'si kırpıldı. Düğme `live-stage__tools` içindeki özgün yerine geri konuldu; `LiveMatch.tsx` HEAD ile aynı.
+- **Test fikstürü:** `e2e-phase2-broadcast` "Yavaş gerçek kurtarış ve sonraki kuyruk" senaryosu sabit 4× kuyruk beklediği için kritik yavaşlatma açık olmadan başlatılır (`criticalSlowdown: false` seçeneği); diğer senaryolar değişmedi.
+- **Yerel doğrulama (`pitchScene.ts` yakın plan oturumu):** `tsc` 0; `npm run build` 0 (SW `67b4f60b27ee79be`); `qa-engine-determinism` 288/288; `qa-pitch-presentation` 19/19; `e2e-critical-closeup` 5/5; `e2e-possession-animation` 20/20; `e2e-possession-terminal` 9/9; `e2e-possession-live` 71/71.
+- **Önceden var olan (baseline `9bce22e` ile aynı):**
+  - `e2e-pitch-motion` 49/51: "Testte verilen yüksek top işareti yalnız rota bölümlerinde havalanır" ve "Phaser tarayıcı testi" (`waitForFunction` 5000 ms). Baseline'da birebir aynı iki kontrol düştü.
+  - `e2e-live-readability` 56/58: 844×390 yatay baskı satırı, "Ev sahibi %47 · Deplasman %53" kırpılıyor. Baseline ile aynı; tablet 768×1024 artık geçiyor.
+  - `e2e-phase2-broadcast` 88/90: "İki gerçek kurtarış ve tribün tepkisi" ve "Yavaş gerçek kurtarış ve sonraki kuyruk". Baseline ile aynı.
+- **Zamanlama notu:** CI'daki resize/azaltılmış hareket kontrolleri yerelde bu düzeltmeden sonra geçti. Kalan `pitch-motion` ve `phase2` başarısızlıkları zamanlamaya duyarlı ve baseline'da da var; CI'da yeniden doğrulanacak.

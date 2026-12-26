@@ -15,8 +15,11 @@ try {
   await server.listen();
   const port = server.httpServer.address().port;
   browser = await chromium.launch({ ...(process.env.HM26_CHROMIUM ? { executablePath: process.env.HM26_CHROMIUM } : {}), args: ['--no-sandbox', '--disable-dev-shm-usage'] });
-  const open = async ({ width = 390, reduced = true, delayPitch = 0 } = {}) => {
+  const open = async ({ width = 390, reduced = true, delayPitch = 0, criticalSlowdown = true } = {}) => {
     const context = await browser.newContext({ viewport: { width, height: width === 320 ? 720 : 844 }, locale: 'tr', reducedMotion: reduced ? 'reduce' : 'no-preference' });
+    // Critical-moment pacing (x2/x4 → x1 for strikes and saves) is a visual preference with its own
+    // tests. Queue-hold scenarios that assert a fixed 4× save dwell switch it off explicitly.
+    if (!criticalSlowdown) await context.addInitScript(() => localStorage.setItem('m26_critical_slowdown', 'off'));
     await context.addInitScript(() => {
       window.__phase2Vibrations = [];
       // Phaser normalizes navigator.vibrate during module initialization.
@@ -661,7 +664,7 @@ try {
   });
 
   await scenario('Yavaş gerçek kurtarış ve sonraki kuyruk', async () => {
-    const { page, context } = await open({ width: 320, reduced: false });
+    const { page, context } = await open({ width: 320, reduced: false, criticalSlowdown: false });
     try {
       const sample = await seed(page, 'goal-queued');
       await resume(page);
