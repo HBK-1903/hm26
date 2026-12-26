@@ -2396,3 +2396,15 @@ Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekra
   - `e2e-live-readability` 56/58: 844×390 yatay baskı satırı, "Ev sahibi %47 · Deplasman %53" kırpılıyor. Baseline ile aynı; tablet 768×1024 artık geçiyor.
   - `e2e-phase2-broadcast` 88/90: "İki gerçek kurtarış ve tribün tepkisi" ve "Yavaş gerçek kurtarış ve sonraki kuyruk". Baseline ile aynı.
 - **Zamanlama notu:** CI'daki resize/azaltılmış hareket kontrolleri yerelde bu düzeltmeden sonra geçti. Kalan `pitch-motion` ve `phase2` başarısızlıkları zamanlamaya duyarlı ve baseline'da da var; CI'da yeniden doğrulanacak.
+
+### Tur 123 ek — CI `52010584362` (`e9cd355`) sonucu ve birleştirme kararı
+
+- **CI sonucu:** kırmızı. PR #38 birleştirilmedi (CI yeşil şartı sağlanmadı).
+- **Düşen kontroller ve yerel karşılığı:**
+  - `e2e-pitch-motion` 65/66: "yüksek top işareti" kontrolü. Yakalanan kareler seyrek (lift 0.7 ve 0.4); kontrol `> 1` istiyor. Baseline `9bce22e` yerelde aynı kontrolde düşüyor; zamanlama kaynaklı.
+  - `e2e-injury-decision` 0/2: baseline'da da 0/2 (önceki kayıtla tutarlı).
+  - `e2e-live-readability` 56/58: 844×390 baskı satırı; baseline ile aynı.
+  - `e2e-atmosphere-comparison-paper` "Kulübe görünümü açıkken maç son düdüğe ulaşır" (CI: 91:02 uzatma, 120 sn sınırı): yerelde `e2e-atmosphere-comparison-paper` **51/51**, 75 sn. CI koşucusu daha yavaş; Faz 2 süreleri (carry, şut hazırlığı, duran top) ve Faz 3 kritik yavaşlatma maçın gerçek süresini uzatıyor. Bu, sunum tasarımının bilinçli sonucu; test bütçesi tasarım değişikliğine göre gözden geçirilmeli.
+  - `e2e-market-squad-polish` "Maç bittiğinde ekran otomatik geçmez" ve "120 saniyelik sınır": yerelde qa:all'da da önceden kırmızı olan stage (kayıtlı).
+  - `e2e-phase2-broadcast` 2 kontrol: baseline ile aynı.
+- **Karar:** bu kırmızılarla birleştirme yapılmadı. Test bütçelerini gevşetmek veya pitch-motion kare örneklemesini değiştirmek, kullanıcı onayı olmadan yapılmayacak.
