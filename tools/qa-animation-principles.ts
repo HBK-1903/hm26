@@ -1,0 +1,84 @@
+// Static checks for the live-moment animation principles (see docs/ANIMASYON-CALISMA.md).
+// Reads the CSS and the art source; no browser. Exit code 1 on any failure.
+import { readFileSync } from 'node:fs';
+
+const css = readFileSync('src/components/match/liveMoment.css', 'utf8');
+const art = readFileSync('src/components/match/momentArt.tsx', 'utf8');
+const scene = readFileSync('src/components/match/LiveMoment.tsx', 'utf8');
+
+let pass = 0;
+let fail = 0;
+const check = (label: string, ok: boolean, detail = '') => {
+  if (ok) pass += 1; else fail += 1;
+  console.log(`${ok ? '✅' : '❌'} ${label}${!ok && detail ? ` | ${detail}` : ''}`);
+};
+
+// Collect every @keyframes block body (one level of nested braces).
+function keyframeBlocks(source: string): Map<string, string> {
+  const out = new Map<string, string>();
+  const re = /@keyframes\s+([\w-]+)\s*\{/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(source))) {
+    let depth = 1;
+    let i = re.lastIndex;
+    while (i < source.length && depth > 0) {
+      if (source[i] === '{') depth += 1;
+      else if (source[i] === '}') depth -= 1;
+      i += 1;
+    }
+    out.set(m[1], source.slice(re.lastIndex, i - 1));
+  }
+  return out;
+}
+
+const frames = keyframeBlocks(css);
+const moment = [...frames.keys()].filter((name) => /^moment-/.test(name));
+
+// 1. Only compositor-friendly properties are animated (transform, opacity), except the pre-existing
+//    SVG paint/dash effects that the audit has already accepted.
+const allowed = new Set(['transform', 'opacity', 'fill', 'stroke', 'stroke-width', 'stroke-dashoffset', 'stroke-opacity', 'r', 'd']);
+for (const name of moment) {
+  const props = [...frames.get(name)!.matchAll(/([a-z-]+)\s*:/g)].map((x) => x[1]);
+  const bad = props.filter((p) => !allowed.has(p));
+  check(`@keyframes ${name}: animates only allowed properties`, bad.length === 0, bad.join(', '));
+}
+
+// 2. Anticipation: the arm-raise and reach keyframes start beyond their resting pose (a windup).
+const armStops = [...(frames.get('moment-arm-raise') ?? '').matchAll(/(\d+)%\s*\{\s*transform:\s*rotate\((-?\d+)deg\)/g)];
+check('moment-arm-raise has a windup hold before the sweep (>= 3 stops, first angle >= 40deg)',
+  armStops.length >= 3 && Number(armStops[0][2]) >= 40, `stops=${armStops.length}`);
+const reachFirst = /0%\s*\{\s*transform:\s*rotate\((-?\d+)deg\)/.exec(frames.get('moment-reach') ?? '');
+check('moment-reach starts from a windup angle (+10deg, drawn back)', reachFirst !== null && Number(reachFirst[1]) === 10);
+
+// 3. Follow-through: the arm-raise overshoots past rest (negative angle) and settles.
+check('moment-arm-raise overshoots past rest and settles (follow-through)',
+  /rotate\(-\d+deg\)/.test(frames.get('moment-arm-raise') ?? '') && /rotate\(2deg\)/.test(frames.get('moment-arm-raise') ?? ''));
+
+// 4. Squash and stretch: the hop changes scale in both directions and returns to rest.
+const hop = frames.get('moment-hop') ?? '';
+check('moment-hop squashes before the jump and stretches in the air',
+  /scale\(1\.04,\s*\.94\)/.test(hop) && /scale\(\.97,\s*1\.05\)/.test(hop) && /100%\s*\{\s*transform:none/.test(hop));
+
+// 5. Staging: the hop is only used for the goal pose (one main motion at a time).
+check('live-moment__hop is applied only to the goal pose in momentArt.tsx',
+  /pose === 'goal' \? 'live-moment__hop' : undefined/.test(art) && (art.match(/live-moment__hop/g) ?? []).length === 1);
+
+// 6. Timing: non-looping moment animations finish within 1.5 s (a sports moment must not drag).
+const durations = [...css.matchAll(/\.live-moment__[\w-]+\s*\{[^}]*?animation:\s*(moment-[\w-]+)\s+([\d.]+)s([^;}]*)/g)];
+// moment-confetti is a celebration effect that falls for 1.9s by design; it is the only documented exception.
+const CELEBRATION_EXCEPTIONS = new Set(['moment-confetti']);
+const slow = durations.filter((d) => Number(d[2]) > 1.5 && !/infinite/.test(d[3]) && !CELEBRATION_EXCEPTIONS.has(d[1]));
+check(`non-looping moment animations are <= 1.5s (${durations.length} checked)`, slow.length === 0,
+  slow.map((d) => `${d[1]} ${d[2]}s`).join(', '));
+
+// 7. Reduced motion: every moment animation is removed under the reduced-motion rules.
+check('reduced-motion rule removes .live-moment animations',
+  /prefers-reduced-motion:reduce\)\s*\{\s*\.live-moment \*\s*\{\s*animation:none/.test(css));
+
+// 8. Scene wiring: the penalty keeper uses the dive pose; the taker is always in the strike stance.
+check('penalty keeper uses the dive pose when saving',
+  /pose=\{setPiece\.outcome === 'save' \? 'dive' : 'sub'\}/.test(scene));
+check('penalty taker stands in the strike stance', /pose="strike" label="Duran topu kullanan"/.test(scene));
+
+console.log(`\n${pass}/${pass + fail} animasyon ilkesi kontrolü geçti.`);
+if (fail > 0) process.exit(1);

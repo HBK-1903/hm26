@@ -178,7 +178,8 @@ export const FigureBody: React.FC<{ id: string; kit: ArtKit; pose: FigurePose; a
 export const MomentPlayer: React.FC<{ id: string; actor: ArtActor; x: number; kit: ArtKit; pose: FigurePose; label: string }> = ({ id, actor, x, kit, pose, label }) => <g className={`live-moment__player live-moment__player--${pose}`} transform={`translate(${x} 152) scale(.9)`}
   data-testid="moment-player" data-player-id={actor?.id} data-role={label} data-kit-color={kit.fill} data-kit-trim={kit.outline}>
   <title>{actor ? `${label}: ${actor.name}` : `${label}: kimlik gösterilmiyor`}</title>
-  <FigureBody id={id} kit={kit} pose={pose} actor={actor} />
+  {/* The hop lives on an inner group: a CSS transform on the outer group would replace its translate. */}
+  <g className={pose === 'goal' ? 'live-moment__hop' : undefined}><FigureBody id={id} kit={kit} pose={pose} actor={actor} /></g>
 </g>;
 
 /**

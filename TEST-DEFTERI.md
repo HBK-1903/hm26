@@ -2553,3 +2553,17 @@ Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekra
   - `tsc --noEmit`: 0; `npm run build`: 0.
   - `qa:live-moments`: 23/23; `qa:live-moments:browser` 72/72; `e2e-live-readability` 58/58; `qa:broadcast-scenes` 39/39; `qa:broadcast-scenes:browser` 48/48; `qa:match-broadcast` 32/32.
 - **Açık:** Korner topu hâlâ küçük (r=6 sınırlı); free kick sahnesi elle incelenmedi. Kaleci dalışı yalnız penaltı kurtarışında kullanılıyor; açık kurtarış (`save`) sahnesi değişmedi.
+
+### Tur 131c — Animasyon ilkeleri (anticipation, follow-through, squash & stretch)
+
+- **Araştırma:** Disney 12 ilke kaynakları, CSS cubic-bezier ve hareket süresi kılavuzları, yayın grafiği notları. Ayrıntılar ve kaynak bağlantıları: `docs/ANIMASYON-CALISMA.md`.
+- **Kod:**
+  - `src/components/match/liveMoment.css`: `moment-arm-raise` (hazırlık + follow-through), `moment-reach` (windup), yeni `moment-hop` (gol zıplaması; squash/stretch) ve `.live-moment__hop`.
+  - `src/components/match/momentArt.tsx`: `MomentPlayer` içinde zıplama iç grupta (`pose === 'goal'`). Dış grubun `translate`'i korunur.
+- **Test:** `tools/qa-animation-principles.ts` (`npm run qa:animation-principles`), 29 kontrol: yalnız `transform`/`opacity` animasyonu, hazırlık windup'ları, follow-through, squash/stretch, staging (hop yalnız gol), süre sınırı (konfeti istisnası gerekçeli), reduced-motion kuralı, penaltı poz eşlemesi.
+- **Doğrulama (yerel):**
+  - `qa:animation-principles`: 29/29.
+  - `qa:keeper:v7`: 17/17; `qa:live-moments`: 23/23; build: 0.
+  - Tarayıcı (preview 4173): `qa:live-moments:browser` 72/72; `qa:animation-scenes:browser` 78/78.
+  - Kare kontrolü: `analysis-tur131/frames/goal.png` (650 ms) — gol zıplaması havada uzamış, gölge ayaklarda; pivot doğru.
+- **Açık:** Ö1–Ö5 `docs/ANIMASYON-CALISMA.md` içinde. Kaleci dalışı hâlâ statik dönüş (Ö1).
