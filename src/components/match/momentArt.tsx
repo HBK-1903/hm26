@@ -134,10 +134,11 @@ export const FigureBody: React.FC<{ id: string; kit: ArtKit; pose: FigurePose; a
   const handFill = pose === 'save' ? '#e7ecdc' : skin;
   const keeper = pose === 'save';
   // Each arm pivots at its shoulder. The motion class is the only difference from a static pose.
-  const armMotion = (side: 'l' | 'r'): string | null => {
-    if (pose === 'card') return side === 'r' ? 'live-moment__arm-raise' : null;
-    if (pose === 'goal' || pose === 'cheer') return `live-moment__cheer live-moment__cheer--${side}`;
-    if (pose === 'save') return `live-moment__reach live-moment__reach--${side}`;
+  // Two layers for celebrations: `outer` is the one-shot raise (windup, sweep, settle), `inner` is the idle sway after it.
+  const armMotion = (side: 'l' | 'r'): { outer?: string; inner?: string } | null => {
+    if (pose === 'card') return side === 'r' ? { outer: 'live-moment__arm-raise' } : null;
+    if (pose === 'goal' || pose === 'cheer') return { outer: `live-moment__raise live-moment__raise--${side}`, inner: `live-moment__cheer live-moment__cheer--${side}` };
+    if (pose === 'save') return { outer: `live-moment__reach live-moment__reach--${side}` };
     return null;
   };
   const armGroup = (side: 'l' | 'r') => {
@@ -153,12 +154,16 @@ export const FigureBody: React.FC<{ id: string; kit: ArtKit; pose: FigurePose; a
     const motion = armMotion(side);
     if (!motion) return <g key={side}>{parts}</g>;
     const [px, py] = side === 'l' ? [-17, -76] : [17, -76];
-    return <g key={side} transform={`translate(${px} ${py})`}><g className={motion}><g transform={`translate(${-px} ${-py})`}>{parts}</g></g></g>;
+    let node = <g transform={`translate(${-px} ${-py})`}>{parts}</g>;
+    if (motion.inner) node = <g className={motion.inner}>{node}</g>;
+    if (motion.outer) node = <g className={motion.outer}>{node}</g>;
+    return <g key={side} transform={`translate(${px} ${py})`}>{node}</g>;
   };
-  // Whole-body lean: a dive tips the keeper towards the ball; a strike leans the taker into the shot.
-  // The dive is animated in CSS (`.live-moment__dive`, its base transform is the final pose); the strike keeps a static lean.
-  const lean = pose === 'strike' ? -6 : 0;
+  // Whole-body lean from the hips. The dive and the strike are animated in CSS; each class's base transform is its final pose,
+  // so reduced motion (animation removed) still shows the right stance. The strike leans forward (top towards the shot, clockwise).
   const diving = pose === 'dive';
+  const headTilt = pose === 'slump' ? 9 : pose === 'fold' ? 4 : 0;
+  const leanClass = diving ? 'live-moment__dive' : pose === 'strike' ? 'live-moment__strike' : undefined;
   // One rounded body from shoulders to hip: no legs. The ink contour is drawn first, then the kit on top.
   const TORSO = 'M-16-82Q0-86 16-82L23-75Q25-58 23-42Q22-27 12-24L-12-24Q-22-27 -23-42Q-25-58 -23-75Z';
   return <g>
@@ -167,7 +172,7 @@ export const FigureBody: React.FC<{ id: string; kit: ArtKit; pose: FigurePose; a
     <ellipse cx="0" cy="-58" rx="24" ry="34" fill={kit.outline} opacity=".08" />
     <ellipse cy="-21" rx="26" ry="5" fill={`url(#${id}-contact)`} />
     {/* Pivot at the hips: move the origin up, rotate, move it back. The same pattern as the arms. */}
-    <g transform="translate(0 -22)"><g className={diving ? 'live-moment__dive' : undefined} transform={lean ? `rotate(${lean})` : undefined}><g transform="translate(0 22)">
+    <g transform="translate(0 -22)"><g className={leanClass}><g transform="translate(0 22)">
     <rect x="-4.5" y="-96" width="9" height="16" rx="3" fill={skin} stroke={OUTLINE_INK} strokeWidth="1.8" />
     <path d={TORSO} fill={OUTLINE_INK} stroke={OUTLINE_INK} strokeWidth="5" strokeLinejoin="round" />
     <path d={TORSO} fill={kit.fill} />
@@ -181,8 +186,9 @@ export const FigureBody: React.FC<{ id: string; kit: ArtKit; pose: FigurePose; a
     <path d="M-21-41.5H21" stroke={kit.outline} strokeWidth="2.2" strokeLinecap="round" />
     {armGroup('l')}
     {armGroup('r')}
-    {/* The head sits 3 units higher than the body line, which leaves a visible neck between chin and shoulders. */}
-    <g transform="translate(0 -3)">{head ?? <FigureHead portrait={portrait} skin={skin} />}</g>
+    {/* The head sits 3 units higher than the body line, which leaves a visible neck between chin and shoulders.
+        Tired poses let the head droop forward around the neck base. */}
+    <g transform={headTilt ? `rotate(${headTilt} 0 -84)` : undefined}><g transform="translate(0 -3)">{head ?? <FigureHead portrait={portrait} skin={skin} />}</g></g>
     </g></g></g>
   </g>;
 };

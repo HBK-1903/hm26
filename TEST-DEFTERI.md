@@ -2613,3 +2613,13 @@ Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekra
 - **Yeni test:** Yok; kadraj testi (`qa:moment-framing:browser`) değişiklikten sonra da 13/13. Yapı için görsel inceleme `analysis-tur132/B/`.
 - **Doğrulama:** `tsc` 0; `qa:animation-principles` 43/43; `qa:moment-framing` 13/13; `qa:live-moments` 23/23; `qa:animation-frames:browser` 10/10; `qa:live-moments:browser` 72/72; `qa:live-readability` 58/58; `qa:broadcast-scenes:browser` 48/48.
 - **Görsel:** `analysis-tur132/B/goal.png` (boyun ve "89"), `card-yellow.png` (hakem ve "54").
+
+### Tur 132C — Pozlar: kol kalkışı, penaltı vuruşu, yorgun baş
+- **Sorun:** Gol ve sevinç kolları simetrik, doğrudan salınıyordu; hazırlık yoktu. Penaltı vuruşunda gövde `-6` derece döndürülüyordu. SVG'de pozitif açı saat yönünde döner, yani üst gövde sola gidiyordu: vuruş sağa olduğu için kullanıcı topa yaslanmak yerine geriye yaslanıyordu. Yenilmiş (`slump`) ve yorgun (`fold`) pozlarda baş dikti.
+- **Kod:**
+  - `src/components/match/momentArt.tsx`: `armMotion` iki katmanlı: dış grup tek seferlik kalkış (`live-moment__raise--l/r`), iç grup döngüsel sallanma (`live-moment__cheer`). Gövde eğimi CSS sınıfına taşındı (`live-moment__strike`); statik `rotate` özniteliği kaldırıldı. Baş eğimi: `slump` 9°, `fold` 4°, boyun tabanı etrafında.
+  - `src/components/match/liveMoment.css`: `moment-raise-l/r` (1,1 s; yana çekilme 0–28 %, yukarı süpürme 72 % aşırı hareket 8°, yerleşme). `moment-strike` (0,9 s; geri 0–40 %, topa yaslanma 70 % 10°, yerleşme 6°). Sallanma gecikmesi 1,3 s / 1,6 s (kalkıştan sonra başlar).
+  - `tools/qa-animation-principles.ts`: `lean` kontrolü yerine `live-moment__strike` kontrolü; dalış kalçası kontrolü yeni yapıya göre; iki yeni kontrol (kalkış hazırlığı, vuruş geri çekilmesi). Toplam 48/48.
+- **Doğrulama (yerel):** `tsc` 0; `qa:animation-principles` 48/48; `qa:moment-framing` 13/13; `qa:live-moments` 23/23; `qa:keeper:v7` 17/17.
+- **Tarayıcı:** `qa:animation-frames:browser` 10/10; `qa:live-moments:browser` 72/72; `qa:live-readability` 58/58; `qa:broadcast-scenes:browser` 48/48.
+- **Görsel:** `analysis-tur132/C/` (gol, penaltı gol, maç sonu kaybeden ve kazanan kulübesi). Görsel not: kalkış ve vuruş animasyonları reduced-motion görüntüsünde son poz olarak görünür; hareketli kareler bu turda ayrıca incelenmedi.

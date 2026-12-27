@@ -67,9 +67,9 @@ const diveFirst = /0%\s*\{\s*transform:\s*rotate\((-?\d+)deg\)/.exec(dive);
 check('moment-dive starts with a windup (lean back, negative angle)', diveFirst !== null && Number(diveFirst[1]) < 0);
 check('moment-dive ends at the final pose (56deg)', /100%\s*\{\s*transform:\s*rotate\(56deg\)/.test(dive));
 check('dive pivot is the hips: the rotated group sits inside translate(0 -22) and translate(0 22)',
-  /translate\(0 -22\)[\s\S]*live-moment__dive[\s\S]*translate\(0 22\)/.test(art));
-check('the static lean attribute is used only for the strike pose (dive is animated, not rotated statically)',
-  /const lean = pose === 'strike' \? -6 : 0;/.test(art));
+  /translate\(0 -22\)[\s\S]*className=\{leanClass\}[\s\S]*translate\(0 22\)/.test(art) && /leanClass = diving \? 'live-moment__dive'/.test(art));
+check('lean is a CSS class (dive and strike animated), no static rotate attribute on the body',
+  /live-moment__strike/.test(art) && !/rotate\(\$\{lean\}\)/.test(art));
 
 // 4c. Ball flights: each has its own keyframe, uses only transform, and the ball is wrapped so the outer translate survives.
 for (const kind of ['goal', 'save', 'corner']) {
@@ -80,6 +80,10 @@ check('BallArt keeps its outer translate and puts the motion class on an inner g
   /<g transform=\{`translate\(\$\{x\} \$\{y\}\)`\} aria-hidden="true"(?: data-testid="moment-ball")?>\s*<g className=\{motion \? `live-moment__ball live-moment__ball--\$\{motion\}` : undefined\}>/.test(art));
 check('corner kick: the ball waits (anticipation) before it moves',
   /moment-ball-corner[\s\S]*?0%\s*\{[^}]*translate\(-84px,12px\)[^}]*\}\s*30%\s*\{[^}]*translate\(-84px,12px\)/.test(css));
+check('celebration raise: each arm is pulled out to the side before it sweeps up (windup)',
+  /moment-raise-l \{\s*0%\s*\{\s*transform:\s*rotate\(-40deg\)[^}]*\}\s*28%[^}]*\}\s*72%\s*\{\s*transform:\s*rotate\(8deg\)/.test(css) && /moment-raise-r \{\s*0%\s*\{\s*transform:\s*rotate\(40deg\)/.test(css));
+check('penalty strike: leans back first, then into the ball at contact (lean forward, clockwise)',
+  /moment-strike \{\s*0%\s*\{\s*transform:\s*rotate\(-4deg\)[^}]*\}\s*40%[^}]*\}\s*70%\s*\{\s*transform:\s*rotate\(10deg\)/.test(css));
 
 // 5. Staging: the hop is only used for the goal pose (one main motion at a time).
 check('live-moment__hop is applied only to the goal pose in momentArt.tsx',
