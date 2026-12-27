@@ -2416,3 +2416,8 @@ Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekra
 - **Doğrulanan iddialar:** React 18.3.1 (lock), `.nvmrc` 22.22.3, `MatchRuleset` `match-flow-v8`, sistem ve oyun içi azaltılmış hareket (`useReducedMotion`, `m26-rm`), dışa/içe aktarma (`backupReminder`, `Hub`).
 - **Not:** README'deki canlı maç yavaşlatma ve yakın plan bilgileri PR #38 dalında; PR birleşene kadar `main` ile farklıdır.
 - **Çalıştırılmadı:** tarayıcı ve tam QA (belge değişikliği, AGENTS.md gereği).
+
+### Tur 124 ek — README tanıtımı yeniden kurgulandı (yalnız belge)
+
+- **Değişiklik:** giriş oyunun amacı ve cazibesi etrafında yeniden yazıldı (kulübü yönetme, sahada karar verme, transfer pazarlığı, kendi hikâyeni yazma). Özellik tablosu ve teknik ayrıntılar geliştirici bölümüne taşındı; "Oyundan görüntüler" bölümü girişte birleştirildi.
+- **Kontrol:** README'deki yerel bağlantılar ve görsel yolları mevcut (eksik yok). Kod ve test değişikliği yok.

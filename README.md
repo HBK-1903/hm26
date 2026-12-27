@@ -5,73 +5,54 @@
 <h1 align="center">HM26 · Manager26</h1>
 
 <p align="center">
-  <strong>Bir kulüp. Bin karar. Kendi futbol hikâyen.</strong><br>
-  Türkçe, tek oyunculu futbol menajerlik oyunu. Tarayıcıda çalışır, kurulum gerektirmez.
+  <strong>Bir kulüp. Bin karar. Kendi futbol hikâyen.</strong>
 </p>
 
 <p align="center">
-  <a href="https://hbkmanage26.pages.dev/"><strong>Oyunu oyna →</strong></a>
+  <a href="https://hbkmanage26.pages.dev/"><strong>▶ Hemen oyna</strong></a><br>
+  <sub>Türkçe · tek oyunculu · tarayıcıda · kurulum gerektirmez</sub>
 </p>
 
 ---
 
-## İçindekiler
+Bir kulübün başına geçmeye hazır mısın?
 
-- [Oyun nedir](#oyun-nedir)
-- [Oyunda neler var](#oyunda-neler-var)
-- [Veri, kayıt ve çevrimdışı kullanım](#veri-kayıt-ve-çevrimdışı-kullanım)
-- [Teknik yapı](#teknik-yapı)
-- [Yerelde çalıştırma](#yerelde-çalıştırma)
-- [Test ve kalite kapıları](#test-ve-kalite-kapıları)
-- [Dağıtım](#dağıtım)
-- [Dokümanlar](#dokümanlar)
-- [Lisans](#lisans)
+HM26'da kulübü sen yönetirsin. Bütçe, kadro, taktik ve yönetim kurulunun beklentileri hep masanda; her kararın bir bedeli, her maçın bir hikâyesi var. Ve futbol dünyası sana bakıyor.
 
-## Oyun nedir
+## Seni neler bekliyor
 
-HM26, kurgusal bir Türk futbol dünyasında bir kulübün başına geçtiğin tek oyunculu bir menajerlik oyunudur. Menajerini oluşturur, bir kulüp seçer ve kariyerini sezonlar boyunca kendi kararlarınla şekillendirirsin.
+- **Sahada kendin karar ver.** Canlı maçta oyuna müdahale et: değişiklik yap, taktiğini değiştir, takımını motive et. Skor tabelasında her an bir sürpriz olabilir.
+- **Pazarlığı kazan.** Transfer masasında oyuncu alım-satım görüşmeleri seni bekliyor. Doğru imza, sezonu değiştirebilir.
+- **Kadroyu tanı.** Form, kondisyon ve sakatlıkları izle; ilk 11'ini kurarken yedeklerinin de önemini unutma.
+- **Kendi hikâyeni yaz.** Sezonlar, ligler ve kupalar; kulübünün kaderi senin kararlarınla çizilir.
 
-Kulüpler, oyuncular, rakipler ve ligler oyun içinde kurgulanmıştır; gerçek kulüp veya kişilere ait değildir. Maçların sonucu ve olayları, depodaki deterministik maç motoru tarafından üretilir: aynı girdiyle aynı maç çıkar.
+<p align="center">
+  <img src="docs/images/canli-mac.webp" alt="Canlı maç ekranında 2D saha ve skor tabelası" width="48%">
+  &nbsp;
+  <img src="docs/images/transfer-masasi.webp" alt="Menajer ve kulüp temsilcisinin transfer görüşmesi" width="48%">
+</p>
 
-## Oyunda neler var
+## Nasıl başlarsın
 
-| Alan | Ne yaparsın |
-| --- | --- |
-| **Kulüp** | Bütçeni, yönetim kurulu beklentilerini ve kulübün gündemini takip edersin. |
-| **Kadro** | Form, kondisyon ve sakatlık durumlarını izler; ilk 11'i ve yedekleri belirlersin. |
-| **Taktik** | Diziliş ve oynama tarzını seçersin; taktik değişikliklerini geri alabilirsin. |
-| **Maç hazırlığı** | Rakibe göre planını gözden geçirir, maç öncesi kararlarını verirsin. |
-| **Canlı maç** | Maçı canlı izler; değişiklik, taktik ve motivasyon kararı verirsin. Sahada ve skor tabelasında önemli anlar takip edilir. |
-| **Hızlı maç** | Karşılaşmayı tek adımda simüle eder, raporunu okursun. |
-| **Maç sonrası** | Maç raporu, istatistikler ve röportajlar seni bekler. |
-| **Transfer masası** | Oyuncu alım-satım görüşmelerini yönetirsin. |
-| **Haberler ve gelen kutusu** | Kulüpteki gelişmeleri ve kararların sonuçlarını takip edersin. |
-| **Lig ve sezon** | Lig ve kupa durumunu, istatistik merkezini ve sezon sonu özetini görürsün. |
+1. **Menajerini oluştur.** Yeni kariyer sihirbazında kendi karakterini tanımla.
+2. **Bir kulüp seç.** Kurgusal ligler ve kulüpler arasından sana uygun olanı bul.
+3. **İlk maça çık.** Maçı canlı izle ya da hızlıca simüle et; kararlarını hafta hafta şekillendir.
 
-Amacın, kulübünü hem sahada hem sahanın dışında geliştirerek hedeflerine ulaşmak ve kendi başarı hikâyeni yazmaktır.
+## Kayıtların cihazında kalır
 
-### Canlı maç
+Hesap açmana gerek yok. Kariyerin tarayıcında saklanır; ilk açılıştan sonra oyun çevrimdışı da oynanabilir. Kulüpler, oyuncular ve ligler tamamen kurgusaldır.
 
-- Saha, Phaser ile çizilen 2D bir sahnedir; olaylar (pas, şut, kurtarış, gol, değişiklik, kart) motorun kaydettiği sırayla oynatılır.
-- Oynatma hızı **x1, x2, x4** olarak seçilebilir; duraklatılıp devam edilebilir.
-- Sahne yalnızca motorun ürettiği olayları ve oyuncuları gösterir; kayıtta olmayan bir olay veya oyuncu uydurulmaz.
-- Kritik anlarda (şut, direk, kurtarış, penaltı, VAR, kırmızı kart, gol) hız otomatik olarak yavaşlayabilir. Bu bir tercihtir ve skor üzerinde hiçbir etkisi yoktur.
+<p align="center"><a href="https://hbkmanage26.pages.dev/"><strong>▶ Kulübünün başına geç</strong></a></p>
 
-### Erişilebilirlik ve rahatlık
+---
 
-- **Azaltılmış hareket:** sistem ayarından ya da oyun içinden açılır; animasyon, zoom, ağır çekim ve süs efektleri kapanır.
-- Düğmeler ve canlı maç sekmeleri erişilebilir adlarla işaretlenir; odak durumu görünür tutulur.
-- Arayüz mobil (320 px'ten başlayarak), tablet ve masaüstü boyutlarında test edilir.
+## Geliştiriciler için
 
-## Veri, kayıt ve çevrimdışı kullanım
+HM26'nın teknik ayrıntıları, test kapıları ve dokümanları aşağıda.
 
-- Kariyer verisi **tarayıcının kendi depolamasında** (IndexedDB) tutulur. Hesap açılmaz; cihazlar arası eşitleme veya bulut yedekleme yoktur.
-- Kaydını dışa aktarıp içe aktarabilirsin. Tarayıcı verisini temizlersen kayıt da silinir; düzenli yedek almanı öneririz.
-- Gerekli dosyalar ilk açılışta önbelleğe alındıktan sonra oyun çevrimdışı da oynanabilir. Çevrimdışı önbellek yalnızca üretim derlemesinde (`npm run build`) etkindir.
+**Teknolojiler:** React 18 ile TypeScript, Vite, Phaser (canlı saha), Tailwind CSS. Testler Playwright ve jsdom ile yazılır. Maç motoru deterministiktir: aynı girdi aynı maçı üretir.
 
 ## Teknik yapı
-
-**Teknolojiler:** React 18 ile TypeScript, Vite, Phaser (canlı saha), Tailwind CSS. Testler Playwright ve jsdom ile yazılır.
 
 **Dizin özeti**
 
@@ -149,21 +130,6 @@ npm run qa:all              # tam regresyon: derleme, simülasyon, arayüz ve ta
 | [ASSET-CREDITS.md](ASSET-CREDITS.md) | Ses ve diğer varlıkların kaynakları |
 | [AGENTS.md](AGENTS.md) | Geliştirme ve test yönergeleri |
 | [docs/](docs/) | Tasarım notları ve görseller |
-
-## Oyundan görüntüler
-
-<table>
-  <tr>
-    <td align="center" width="50%"><a href="docs/images/transfer-masasi.webp"><img src="docs/images/transfer-masasi.webp" width="320" alt="Menajer ve kulüp temsilcisinin transfer görüşmesi"></a></td>
-    <td align="center" width="50%"><a href="docs/images/canli-mac.webp"><img src="docs/images/canli-mac.webp" width="320" alt="Canlı maç ekranında 2D saha ve skor tabelası"></a></td>
-  </tr>
-  <tr>
-    <td align="center"><strong>Transfer masası</strong></td>
-    <td align="center"><strong>Canlı maç</strong></td>
-  </tr>
-</table>
-
-*Görseller kurgusal bir örnek kariyerden alınmıştır. Çevrimiçi sürüm depodaki son değişiklikleri henüz içermiyor olabilir.*
 
 ## Lisans
 
