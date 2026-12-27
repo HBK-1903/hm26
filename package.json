@@ -102,6 +102,8 @@
     "qa:match-core": "tsx tools/qa-match-core-foundation.ts",
     "qa:production-core": "tsx tools/qa-production-core.ts",
     "qa:goal-calibration": "tsx tools/qa-goal-calibration.ts",
+    "qa:match-calibration": "tsx tools/qa-match-calibration.ts",
+    "qa:development-wave": "tsx tools/qa-development-wave.ts",
     "qa:match-core:wave2": "tsx tools/qa-match-core-wave2.ts",
     "qa:match-core:wave3": "tsx tools/qa-match-core-wave3.ts",
     "qa:match-core:wave4": "tsx tools/qa-match-core-wave4.ts",

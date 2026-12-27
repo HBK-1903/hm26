@@ -2,7 +2,26 @@
 
 Bu belge, sonraki geliştirme işlerinin sıralı listesini tutar. Her madde için uygulamadan önce kısa bir plan yazılır ve onaylanır. Uygulanan her madde `TEST-DEFTERI.md`'ye kaydedilir.
 
-Durum: **Taslak.** Hiçbir madde henüz uygulanmadı.
+Durum: **Tur 126 uygulaması yapıldı** (aşağıdaki "Uygulama durumu" bölümüne bakın).
+
+## Uygulama durumu (Tur 126)
+
+**Karar:** Potansiyel yumuşak tavandır. Antrenmanla aşılabilir; aşıldıkça gelişim zorlaşır.
+
+| No | Durum | Not |
+|---|---|---|
+| P1 | Uygulandı | `src/data/training.ts`: potansiyel üstünde çarpan (1–2 puan 0,5; 3+ puan 0,25), yüksek özelliklerde azalan getiri (70/80/90 eşikleri). Potansiyel aşılınca haftalık metinde not. Haftalık rng çağrı sayısı değişmez. |
+| P3 | Uygulandı | `src/data/ageCurve.ts` (yeni): kanat 29, bek ve OO 30, stoper ve kaleci 32 (kaleci için kaynak yok, varsayım), diğerleri 31 (eski davranış). Sezon sonu düşüşü `seasonSim.ts`'te bu fonksiyonla. |
+| P4 | Uygulandı | `src/data/gen.ts` `genAcademyDay`: potansiyel 8+2·seviye ±4 aralığında, tohumla belirlenir. Kayıt şeması değişmez. |
+| E1 | Uygulandı | `tools/qa-match-calibration.ts` (`qa:match-calibration`): hedef ve toleranslar, bilgi amaçlı; çıkış kodu varsayılan 0. |
+| E4 | Kısmen | Aynı araçta Poisson kıyası (varyans/ortalama, 0-0 beklentisi). Dixon-Coles uyumu yapılmadı. |
+| P2 | Ertelendi | Oyuncu başına sezon dakikası her maç için tutulmuyor; yalnızca kullanıcı maçlarının raporlarında var. Önce veri kaynağı kararı gerekir. |
+| P5 | Ertelendi | Profesyonellik özelliği kayıt şemasını değiştirir; geçiş (migration) planı gerekir. |
+| E2 | Ertelendi | Korner ve faul için negatif binom ve dışarı giden şuttan korner `MatchRuleset` sürümü gerektirir; motor kararı gerekir. |
+| E3 | Ertelendi | Olasılık faktörlerini trace'e yazmak motor çekirdeğinde büyük değişiklik; ayrı tasarım gerekir. |
+| E5 | Ertelendi | Maç içinde performans varyansı motor değişikliğidir ve `MatchRuleset` sürümü gerektirir. |
+
+**Etkilenen kayıt:** Sezon altın özeti (`tools/golden/season-sim.json`) P1, P3 ve P4 nedeniyle bilinçli olarak yeniden kaydedildi (Tur 126 kaydına bakın).
 
 ## Öncelik ve odak
 

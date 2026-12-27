@@ -2436,3 +2436,36 @@ Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekra
   - `npm run build`: 0; `tsc --noEmit`: 0.
 - **Düzeltme (Tur 123 kayıtları):** Tur 123'teki "844×390 kesilmesi baseline ile aynı" ifadesi doğru değildi: 844 kesilmesi `9bce22e` baseline'ında çalıştırılmamıştı. Atmosfer ve market-squad süre aşımlarının "kasıtlı yavaşlama" olduğu da kanıtlanmamıştı; yalnızca CI'da 120 sn sınırını aştıkları gözlendi (yerelde atmosfer 51/51, 75 sn).
 - **Açık:** CI'daki diğer kırmızılar (injury 0/2, atmosfer ve market-squad süre sınırı, phase2 bir kontrol) bu turda değiştirilmedi.
+
+### Tur 126 — Gelişim dalgası (P1, P3, P4) ve kalibrasyon raporu (E1, E4 kısmen)
+
+- **Karar:** Potansiyel yumuşak tavandır; antrenmanla aşılabilir, aşıldıkça gelişim zorlaşır.
+- **Kod:**
+  - `src/data/training.ts`: `potentialOverFactor` (potansiyel üstü 1–2 puan ×0,5; 3+ puan ×0,25), `ratingGainFactor` (70/80/90 eşikleri ×0,85/×0,6/×0,35). Haftalık rng çağrı sayısı değişmedi. Potansiyel aşılınca metinde "… potansiyelini aştı (N)." notu.
+  - `src/data/ageCurve.ts` (yeni): pozisyona göre düşüş başlangıcı (WG 29; FB, WB, AM 30; CB, GK 32; diğerleri 31). Varsayılan 31 eski eşiklerle birebir aynı zar sırası; `seasonSim.ts` bunu kullanır.
+  - `src/data/gen.ts` `genAcademyDay`: potansiyel 8+2·seviye ±4 (tohumla, kayıt anında sabit).
+  - `tools/qa-development-wave.ts` (yeni, `qa:development-wave`): **13/13**. Kapsam: çarpan eşikleri, 60×43 hafta antrenman karşılaştırması (aşmış grup, altındakinden %25'ten fazla az gelişir: 176 e 660), potansiyel aşma notu, determinizm, DM için eski düşüşle birebir eşleşme, kanat/stoper başlangıç yaşları, akademi aralığı ve determinizmi.
+  - `tools/qa-match-calibration.ts` (yeni, `qa:match-calibration`): E1 raporu ve E4 Poisson kıyası. Varsayılan çıkış kodu 0; `HM26_CALIBRATION_STRICT=1` ile hedef dışı ölçüt çıkış 1 verir.
+- **Altın sezon testi (`tools/qa-season-golden.tsx`):** Değişiklik öncesi **PASS** (620/620). P1/P3/P4 sonrası beklenen şekilde **FAIL** (ilk fark gün 8, antrenman kuralı). Bilinçli olarak `--record` ile yeniden kaydedildi; yeniden doğrulama **PASS** (620/620, kullanıcı maçı 64, son gün 23, sezon 3). Kayıt dosyası `tools/golden/season-sim.json`.
+- **Diğer doğrulama (yerel, sıralı):**
+  - `qa-career-continuity`: 44/44
+  - `qa-player-season-continuity`: 17/17
+  - `qa-club-continuity`: 30/30
+  - `qa-squad-planning`: 26/26
+  - `qa-extended`: exit 0
+  - `qa-engine-determinism`: 288/288 (motor değişmedi)
+  - `tsc --noEmit`: 0; `npm run build`: 0
+  - Tarayıcı testi çalıştırılmadı: UI ve sunum kodu değişmedi.
+- **Kalibrasyon raporu (1500 maç, tohum 20260803, çiftler i·7 / i·13+5):**
+  - Gol 2,50 ✅ (hedef 2,5–3,1)
+  - Ev sahibi galibiyeti %49,3 ❌ (hedef 42,5–47,5)
+  - Beraberlik %13,4 ❌ (hedef 23,5–28,5)
+  - Deplasman galibiyeti %37,3 ❌ (hedef 26,5–31,5)
+  - 0-0 %8,9 ❌ (hedef 6–8)
+  - Korner (iki takım) 2,43 ❌ (hedef 9–11)
+  - Sarı kart (iki takım) 1,67 ❌ (hedef 4,0–4,8)
+  - Kırmızı kart 0,14 ✅ (hedef 0,10–0,20)
+  - Poisson kıyası: varyans/ortalama 1,18; 0-0 Poisson beklentisi %8,2 (bilgi).
+  - Not: Tur 125 öncesi ölçümdeki "gol varyansı/ortalama 1,90" farklı bir hesapla çıkmış olabilir; bu yüzden karşılaştırılamaz.
+- **Ertelenenler:** P2 (oyuncu sezon dakikası verisi yok), P5 (kayıt şeması ve geçiş), E2 ve E5 (`MatchRuleset` sürümü), E3 (trace çekirdeği), E4'ün Dixon-Coles kısmı. Gerekçeler `docs/GELISIM-LISTESI.md` içinde.
+- **Kalibrasyon sonucu motor sapmaları:** Bu turda motor davranışı değiştirilmedi. Korner, beraberlik ve sarı kart sapmaları E2 kararı beklemektedir.

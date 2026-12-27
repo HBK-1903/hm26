@@ -26,6 +26,24 @@ const keyOf = (area: TrainingArea, group: PositionGroup): 'tek' | 'att' | 'def' 
   }
 };
 
+/**
+ * P1 — Potansiyel yumuşak tavandır: aşılabilir, ama aşıldıkça gelişim zorlaşır.
+ * Genel güç potansiyelin 1–2 puan üstündeyse gelişim şansı yarıya iner, 3+ puan üstündeyse çeyreğe.
+ */
+export function potentialOverFactor(gen: number, potential: number): number {
+  const over = gen - potential;
+  if (over <= 0) return 1;
+  return over >= 3 ? 0.25 : 0.5;
+}
+
+/** P1 — Azalan getiri: yüksek bir özelliği bir puan artırmak giderek zorlaşır. */
+export function ratingGainFactor(rating: number): number {
+  if (rating >= 90) return 0.35;
+  if (rating >= 80) return 0.6;
+  if (rating >= 70) return 0.85;
+  return 1;
+}
+
 export interface TrainingWeekResult {
   /** playerId → patch parçası (uygulanacak) */
   patches: Record<string, Partial<Player>>;
@@ -61,7 +79,10 @@ export function applyTrainingWeek(
 
   for (const p of players) {
     if (p.injuredDays > 0) continue; // sakat oyuncu sahada değil
-    const pGain = baseP(p.age) * intensP * facBoost;
+    const k = keyOf(focus.area, p.group);
+    // P1: rng çağrı sayısı değişmez; yalnız gelişim olasılığı potansiyel ve özellik düzeyine göre düşer.
+    const pGain = baseP(p.age) * intensP * facBoost
+      * potentialOverFactor(p.ratings.gen, p.potential) * ratingGainFactor(p.ratings[k] ?? 50);
     const doGain = rng() < pGain;
     const fitCost = focus.intensity === 'yogun' ? 5 + Math.floor(rng() * 4) : focus.intensity === 'normal' ? 1 + Math.floor(rng() * 2) : 0;
     // Yoğun antrenman küçük sakatlanma riski (tesis düşükse daha yüksek)
@@ -70,12 +91,12 @@ export function applyTrainingWeek(
 
     if (!doGain && !strainedNow && fitCost === 0) continue;
 
-    const k = keyOf(focus.area, p.group);
     const ratings = { ...p.ratings };
     if (doGain) {
       const mag = focus.intensity === 'yogun' && rng() < 0.3 ? 2 : 1;
       ratings[k] = Math.min(96, (ratings[k] ?? 50) + mag);
       ratings.gen = calcGen(p.group, { tek: ratings.tek, att: ratings.att, def: ratings.def, fiz: ratings.fiz, men: ratings.men, kal: ratings.kal ?? 0 });
+      if (p.ratings.gen <= p.potential && ratings.gen > p.potential) noteLines.push(`${p.name} potansiyelini aştı (${ratings.gen}).`);
       improved++;
     }
     const fitness = Math.max(30, Math.min(100, p.fitness - fitCost + (focus.intensity === 'hafif' ? 2 : 0)));

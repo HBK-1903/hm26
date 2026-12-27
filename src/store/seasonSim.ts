@@ -7,6 +7,7 @@ import { PlayerInjury, Career, Club, Player, DemoFixture, TableRow, TacticPlan, 
 import { applyMatchSuggestion, sameFixtureKey } from '../engine/matchSuggestion';
 import { clubById, clubByIdSafe, CLUBS, INTERNATIONAL_CLUBS, LEAGUES } from '../data/clubs';
 import { genSquad, genYouthRegen, genAcademyDay, mulberry32, playerValue } from '../data/gen';
+import { declineStartAge, seasonDecline } from '../data/ageCurve';
 import { academyCandidateForOffer } from '../data/wageBalance';
 import { clubWithLeagueEconomy, leagueWageBudgetB, monthlyClubFinance } from '../data/clubEconomy';
 import { careerOpportunities as computeCareerOpportunities, computeJobOffers, evaluateUltimatum, jobMoveMessageId, parseJobMoveMessage, type CareerOpportunityResult } from '../data/jobs';
@@ -607,8 +608,9 @@ export function createSeasonSim(ctx: SeasonSimContext) {
           r.tek = clampAge(r.tek + Math.floor(grow * 0.8), 35, 97);
           r.men = clampAge((r.men ?? 50) + Math.floor(grow * 0.5), 35, 97);
           r.fiz = clampAge(r.fiz + Math.floor(grow * 0.6), 35, 97);
-        } else if (age >= 31) {
-          const drop = age >= 34 ? 2 + Math.floor(rngAge() * 3) : age >= 32 ? Math.floor(rngAge() * 2) : Math.floor(rngAge() * 1.4);
+        } else if (age >= declineStartAge(cur.group)) {
+          // P3: düşüş başlangıcı pozisyona göre (varsayılan 31 eski davranış).
+          const drop = seasonDecline(age, cur.group, rngAge);
           r.gen = clampAge(r.gen - drop, 30, 97); r.fiz = clampAge(r.fiz - drop - 1, 30, 97);
           r.att = clampAge((r.att ?? 50) - Math.floor(drop * 0.7), 30, 97);
         }

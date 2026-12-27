@@ -282,11 +282,13 @@ export function genAcademyDay(club: Club, careerSeed: number, seasonNo: number, 
     const rr = { tek: bump(base.ratings.tek), att: bump(base.ratings.att), def: bump(base.ratings.def), fiz: bump(base.ratings.fiz), men: bump(base.ratings.men), kal: base.group === 'GK' ? bump(base.ratings.kal ?? base.ratings.gen) : 20 };
     (Object.keys(w) as (keyof typeof w)[]).forEach((k) => { if (w[k] >= 25) (rr as any)[k] = clamp((rr as any)[k] + 2, 30, 96); });
     const g = calcGen(base.group, rr);
+    // P4: potansiyel kayıt anında −4..+4 aralıkta belirlenir (tohumla, sonradan değişmez).
+    const spread = Math.round((mulberry32(careerSeed + seasonNo * 7331 + i * 97 + 555)() - 0.5) * 8);
     out.push({
       ...base,
       id: `yi_${club.id}_s${seasonNo}_${i}`,
       ratings: { ...rr, gen: g, ...(base.group === 'GK' ? { kal: rr.kal } : {}) },
-      potential: clamp(g + 8 + lvl * 2, g, 96),
+      potential: clamp(g + 8 + lvl * 2 + spread, g, 96),
       wage: generatedYouthWage(g, league),
       contractYears: 4,
     });
