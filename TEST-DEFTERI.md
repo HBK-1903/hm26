@@ -2421,3 +2421,18 @@ Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekra
 
 - **Değişiklik:** giriş oyunun amacı ve cazibesi etrafında yeniden yazıldı (kulübü yönetme, sahada karar verme, transfer pazarlığı, kendi hikâyeni yazma). Özellik tablosu ve teknik ayrıntılar geliştirici bölümüne taşındı; "Oyundan görüntüler" bölümü girişte birleştirildi.
 - **Kontrol:** README'deki yerel bağlantılar ve görsel yolları mevcut (eksik yok). Kod ve test değişikliği yok.
+### Tur 125 — 844×390 baskı satırı kırpılması (CSS, motor değişmedi)
+
+- **Kapsam:** `src/components/match/matchDay.css`: kısa yatay düzende (`max-height:560px`, `min-width:560px`) canlı maç stage ızgarasının ikinci sütunu `minmax(180px,250px)` → `minmax(180px,284px)`. Sebep: sütun 250 px iken dört araç düğmesi 191 px yer kaplıyor ve "SON 5 DK · BASKI" bloğu 55 px'e daralıyordu; "Ev sahibi %47 · Deplasman %53" metni kırpılıyordu. Araç düğmeleri, etiketleri ve konumları değişmedi (hız satırına taşıma denenmedi).
+- **Teşhis:** `tools/e2e-live-readability.mjs` 844×390 profilinde `cut:true`; geçici ölçümde momentum kutusu 55 px, metin 70 px (büyük metinde 79 px) idi. 272 px ile büyük metinde hâlâ 2 px kırpılma kaldı; 284 px ile geçti.
+- **Doğrulama (yerel, Chromium 131, sıralı):**
+  - `e2e-live-readability`: **58/58** (önceki 56/58; 844×390 iki kontrol düzeldi, 768×1024 geçti).
+  - `e2e-pitch-motion`: 50/51; kalan Phaser `waitForFunction` 5000 ms zaman aşımı, temel değerde (`9bce22e`) da vardı. "yüksek top" bu koşuda geçti.
+  - `e2e-live-moments`: 72/72.
+  - `e2e-phase2-broadcast`: 89/90; kalan "İki gerçek kurtarış ve tribün tepkisi" temel değerde de kırmızıydı (önceki 88/90 iki kırmızıydı).
+  - `e2e-critical-closeup`: 5/5.
+  - `e2e-possession-live`: 71/71.
+  - `qa-engine-determinism`: **288/288**.
+  - `npm run build`: 0; `tsc --noEmit`: 0.
+- **Düzeltme (Tur 123 kayıtları):** Tur 123'teki "844×390 kesilmesi baseline ile aynı" ifadesi doğru değildi: 844 kesilmesi `9bce22e` baseline'ında çalıştırılmamıştı. Atmosfer ve market-squad süre aşımlarının "kasıtlı yavaşlama" olduğu da kanıtlanmamıştı; yalnızca CI'da 120 sn sınırını aştıkları gözlendi (yerelde atmosfer 51/51, 75 sn).
+- **Açık:** CI'daki diğer kırmızılar (injury 0/2, atmosfer ve market-squad süre sınırı, phase2 bir kontrol) bu turda değiştirilmedi.

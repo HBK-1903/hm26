@@ -382,7 +382,9 @@
   .live-score { min-height:54px; padding-top:calc(2px + var(--m26-safe-top)); padding-bottom:2px; }
   .matchday-checkpoint:not(.matchday-checkpoint--error) { min-height:16px; padding:1px max(10px, var(--m26-safe-right)) 1px max(10px, var(--m26-safe-left)); }
   .live-match__metrics > div { min-height:27px; }
-  .live-stage { display:grid; grid-template-columns:minmax(0,1fr) minmax(180px,250px); grid-template-rows:auto minmax(0,1fr); gap:8px; }
+  /* 284 px leaves the momentum line about 87 px beside the four tool buttons (191 px), so
+     "Ev sahibi %47 · Deplasman %53" wraps instead of being clipped at 844×390. */
+  .live-stage { display:grid; grid-template-columns:minmax(0,1fr) minmax(180px,284px); grid-template-rows:auto minmax(0,1fr); gap:8px; }
   /* Keep the toolbar in one row so the event band cannot cover the controls
      on short landscape screens. The full commentary remains scrollable. */
   .live-stage__bar { grid-column:2; grid-row:1; flex-wrap:nowrap; gap:4px; padding-top:0; }
