@@ -46,3 +46,40 @@ Uygulanmadı ve bilerek bırakıldı: ana hareketi bozan ikincil hareket; animas
 3. CSS `transform` niteliği SVG `g` üzerinde sabit `translate`'i ezer; animasyonu iç gruba koy.
 4. Her yeni animasyon için `qa:animation-principles` kontrolüne bir satır ekle.
 5. Reduced motion davranışını her animasyon için kontrol et (kaldırma, hareket yerine durum değişikliği).
+
+## 5. Kare kare: top uçuşları (Tur 131e)
+
+Top artık sahne sahne hareket ediyor. Her uçuş animasyonla (`liveMoment.css`), ölçümle (`tools/e2e-animation-frames.mjs`) ve ekran görüntüsüyle (`analysis-tur131/filmstrip/`) doğrulanıyor.
+
+| Sahne | Hareket | Gecikme / bekleme | Ölçüm |
+|---|---|---|---|
+| Gol (`goal`) | Ayak hizasından kaleye; 40 → 0 birim, ölçek 1,15 → 0,8, 520° dönüş, ağa değince 3 birim geri sekme | 150 ms gecikme (vuruş öncesi) | sürekli: en büyük adım 6,1 px (yol 38 px); yerleşme 760 ms |
+| Kurtarış (`save`) | Sağ üstten kaleciye; sapma sonrası aşağı ve sola düşüş, 330° dönüş | 200 ms gecikme (kurtarış halkası 350 ms'de) | sürekli: en büyük adım 8,7 px (yol 91 px) |
+| Korner (`corner`) | Köşe bayrağından kutuya kavis; 720° dönüş | 200 ms gecikme + 360 ms hazırlık (toplam 560 ms bekleme) | sürekli: en büyük adım 6,8 px (yol 96 px); yerleşme 1180 ms |
+
+**Karşılaştırma (gol şutu):** Uçuşun orta anında top, yolunun %91'ini almış (`ease-out`, `cubic-bezier(.2,.7,.3,1)`). Düz (`linear`) bir hareket aynı noktada %50 olurdu. Seçilen eğri şutu ayaktan hızlı çıkarıp yumuşak indiriyor. Bu, gerçek bir vuruşun ilk hızını taklit ediyor; düz hareket ise makine gibi görünürdü (research: Disney "slow in/out", Empire UI: ease-out girişler).
+
+**Ölçüm yöntemi:** Animasyonlar `document.getAnimations()` ile duraklatılıyor, her 20 ms'de `currentTime` ayarlanıyor ve topun CSS `transform` matrisindeki öteleme (`e`, `f`) okunuyor. Bounding box kullanılmadı: dönen top ve gölge elipsi merkezi kaydırıyor (bunu ilk denemede gördüm ve düzelttim).
+
+**Ters yönde öğrenilenler:**
+- `updateTiming({ easing })` anahtar kare başına eğriyi değiştirmiyor. Karşılaştırmayı bu yöntemle yapmak yanıltıcıydı; düz eğri için teorik değer (0,5) kullanıldı.
+- Tek süreçli Chromium'da (CI) ikinci bağlam açılınca tarayıcı kapanıyor; tek sayfa kullanılıyor.
+- Korner beklemesi 560 ms ölçüldü: 200 ms gecikme ve 360 ms hazırlık toplamı. Kontrol bu toplamı bekliyor; yanlış görünen 1100 ms penceresi ise ölçüm penceresinin sınırıydı, animasyonun değil.
+
+## 6. Ödevlerin güncel durumu
+
+| No | Ödev | Durum |
+|---|---|---|
+| Ö1 | Kaleci dalışı CSS animasyonu | Tamam (Tur 131d) |
+| Ö2 | Korner topu görünürlüğü | Kısmen: top kavis boyunca hareket ediyor, boyutu hâlâ 6 birim |
+| Ö3 | Değişiklik sahnesinde tek ana hareket | Açık |
+| Ö4 | Gol konfetisi süresi | Açık |
+| Ö5 | Kare testleri | Tamam (Tur 131e): üç top uçuşu, sürekli hareket ve hazırlık ölçümleri |
+| Ö6 | Penaltı topu uçuşu | Açık: penaltı için top hareketi yok, yalnız statik |
+| Ö7 | Gol kare fazlarının ekran görüntüsü karşılaştırması (önce/sonra) | Açık |
+
+## 7. Öğrenilen kurallar (ek)
+
+6. Animasyon ölçümünde konum için bounding box değil, transform matrisi kullan. Dönen nesnelerde bounding box kayar.
+7. Yumuşaklığı tek bir "sürekli adım" eşiğiyle değil, uçuş yoluna oranla ölç (`maxStep < 0.45 × yol`).
+8. Karşılaştırma yapacaksan iki eğriyi gerçekten ayrı ayrı uygula; ya da teorik değeri açıkça belirt.

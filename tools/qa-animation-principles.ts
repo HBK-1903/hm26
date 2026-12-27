@@ -71,6 +71,16 @@ check('dive pivot is the hips: the rotated group sits inside translate(0 -22) an
 check('the static lean attribute is used only for the strike pose (dive is animated, not rotated statically)',
   /const lean = pose === 'strike' \? -6 : 0;/.test(art));
 
+// 4c. Ball flights: each has its own keyframe, uses only transform, and the ball is wrapped so the outer translate survives.
+for (const kind of ['goal', 'save', 'corner']) {
+  check(`ball flight .live-moment__ball--${kind} is wired to moment-ball-${kind}`,
+    new RegExp(`\\.live-moment__ball--${kind}\\s*\\{\\s*animation:\\s*moment-ball-${kind}\\b`).test(css) && frames.has(`moment-ball-${kind}`));
+}
+check('BallArt keeps its outer translate and puts the motion class on an inner group',
+  /<g transform=\{`translate\(\$\{x\} \$\{y\}\)`\} aria-hidden="true">\s*<g className=\{motion \? `live-moment__ball live-moment__ball--\$\{motion\}` : undefined\}>/.test(art));
+check('corner kick: the ball waits (anticipation) before it moves',
+  /moment-ball-corner[\s\S]*?0%\s*\{[^}]*translate\(-90px,34px\)[^}]*\}\s*30%\s*\{[^}]*translate\(-90px,34px\)/.test(css));
+
 // 5. Staging: the hop is only used for the goal pose (one main motion at a time).
 check('live-moment__hop is applied only to the goal pose in momentArt.tsx',
   /pose === 'goal' \? 'live-moment__hop' : undefined/.test(art) && (art.match(/live-moment__hop/g) ?? []).length === 1);

@@ -269,7 +269,12 @@ export const SubBoardArt: React.FC = () => <g>
 </g>;
 
 /** Football: white body, dark centre pentagon and seams, with a soft contact shadow. */
-export const BallArt: React.FC<{ id: string; x: number; y: number; r?: number }> = ({ id, x, y, r = 6.5 }) => <g transform={`translate(${x} ${y})`} aria-hidden="true">
+/**
+ * Ball on the pitch or in the net. `motion` picks a flight keyframe in CSS (`.live-moment__ball--<motion>`); the
+ * base position is the final resting spot, so reduced motion (animation removed) still shows the ball where the moment ends.
+ */
+export const BallArt: React.FC<{ id: string; x: number; y: number; r?: number; motion?: 'goal' | 'save' | 'corner' }> = ({ id, x, y, r = 6.5, motion }) => <g transform={`translate(${x} ${y})`} aria-hidden="true">
+  <g className={motion ? `live-moment__ball live-moment__ball--${motion}` : undefined}>
   <ellipse cx="0" cy={r * 0.95} rx={r * 1.05} ry={r * 0.34} fill={`url(#${id}-contact)`} />
   <circle r={r} fill={`url(#${id}-ball)`} stroke="#2a3a33" strokeWidth=".8" />
   <path d={`M0 ${-r * 0.42}L${r * 0.4} ${-r * 0.13}L${r * 0.25} ${r * 0.34}H${-r * 0.25}L${-r * 0.4} ${-r * 0.13}Z`} fill="#1d2a25" />
@@ -277,6 +282,7 @@ export const BallArt: React.FC<{ id: string; x: number; y: number; r?: number }>
     const rad = (a - 90) * Math.PI / 180;
     return <path key={a} d={`M0 ${-r * 0.42}L${(Math.cos(rad) * r * 0.95).toFixed(2)} ${(Math.sin(rad) * r * 0.95).toFixed(2)}`} stroke="#2a3a33" strokeWidth=".6" opacity=".7" />;
   })}
+  </g>
 </g>;
 
 /** Corner flag: pole plus a flag that waves via CSS (disabled under reduced motion). */

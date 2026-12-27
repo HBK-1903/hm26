@@ -2575,3 +2575,19 @@ Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekra
 - **Doğrulama (yerel):** `qa:keeper:v7` 17/17; `qa:live-moments` 23/23; build 0; tarayıcı (preview 4173): `qa:live-moments:browser` 72/72; `qa:animation-scenes:browser` 78/78.
 - **Görsel:** `analysis-tur131/frames/pen-save.png` (650 ms, dalış ortasında, pivot doğru); `analysis-tur131/after/pen-save.png` (reduced motion, son poz dalış olarak korunuyor).
 - **Açık:** Ö2–Ö5 `docs/ANIMASYON-CALISMA.md` içinde.
+
+### Tur 131e — Top uçuşları kare kare, hareket ölçümü
+
+- **Kod:**
+  - `src/components/match/momentArt.tsx`: `BallArt` yeni `motion` alanı; dış `translate` korunur, hareket iç grupta (`.live-moment__ball--<motion>`).
+  - `src/components/match/LiveMoment.tsx`: gol topu `goal`, kurtarış topu `save`, korner topu `corner` (konum 140,100; kavisin sonunda).
+  - `src/components/match/liveMoment.css`: `moment-ball-goal` (ayaktan kaleye, 520° dönüş), `moment-ball-save` (sapma ve düşüş), `moment-ball-corner` (bekleme, kavis, 720° dönüş). Taban konum reduced-motion'da son durum.
+  - `tools/live-moments-art-fixture.tsx`: önceki turdan `penalty`, `corner`, `freekick` örnekleri.
+- **Ölçüm:** `tools/e2e-animation-frames.mjs` (`npm run qa:animation-frames:browser`): animasyonlar duraklatılıp 20 ms adımlarla örneklenir; konum transform matrisinden okunur. 10 kontrol: anahtar kare varlığı, sürekli hareket (en büyük adım < 0,45 × yol), korner beklemesi (450–650 ms), yerleşme süresi, gol şutunun önde yüklenmesi (orta noktada ≥ 0,7; düz eğri 0,5).
+- **Statik kontrol:** `tools/qa-animation-principles.ts` 43/43 (top sınıfları, dış translate korunması, korner beklemesi).
+- **Doğrulama (yerel):**
+  - `qa:animation-frames:browser`: 10/10 (ölçüm: gol şutu orta noktada yolun %91'i; en büyük adım 6,1–8,7 px).
+  - `qa:animation-principles`: 43/43; `qa:live-moments`: 23/23; `qa:keeper:v7`: 17/17; build: 0.
+  - Tarayıcı (preview 4173): `qa:live-moments:browser` 72/72; `qa:animation-scenes:browser` 78/78.
+- **Görsel:** `analysis-tur131/filmstrip/` (gol, kurtarış, korner; 0–800 ms, 120 ms adımlarla).
+- **Açık:** docs/ANIMASYON-CALISMA.md §6 (Ö2 kısmen, Ö3, Ö4, Ö6, Ö7).

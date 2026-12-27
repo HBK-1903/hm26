@@ -56,10 +56,10 @@ export const LiveMoment: React.FC<{
           fill={i % 2 ? kit.outline : kit.fill} style={{ animationDelay: `${(i % 6) * 0.14}s` }} />)}
       </g>}
       {moment.kind === 'goal' && <MomentPlayer id={gid} actor={moment.actor} x={180} kit={kit} pose="goal" label="Golü atan" />}
-      {moment.kind === 'goal' && <BallArt id={gid} x={182} y={112} r={5} />}
+      {moment.kind === 'goal' && <BallArt id={gid} x={182} y={112} r={5} motion="goal" />}
       {moment.kind === 'save' && <g>
         <path d="M300 96Q272 104 240 116" fill="none" stroke="#f7f4e6" strokeWidth="1.4" strokeDasharray="3 4" opacity=".7" />
-        <BallArt id={gid} x={236} y={118} r={6} />
+        <BallArt id={gid} x={236} y={118} r={6} motion="save" />
         <circle className="live-moment__save-ring" cx="236" cy="118" r="6" fill="none" stroke="#dff5ff" strokeWidth="1.6" />
       </g>}
       {moment.kind === 'save' && <MomentPlayer id={gid} actor={moment.actor} x={180} kit={kit} pose="save" label="Kurtaran" />}
@@ -94,7 +94,7 @@ export const LiveMoment: React.FC<{
           <WallArt id={gid} kit={opponentKit} />
         </g>}
         {setPiece.restart === 'penalty' && <path d="M130 170h100" stroke="#f7f4e6" strokeWidth="1" opacity=".5" />}
-        <BallArt id={gid} x={setPiece.restart === 'penalty' ? 146 : setPiece.restart === 'corner' ? 50 : 182} y={setPiece.restart === 'penalty' ? 126 : setPiece.restart === 'corner' ? 134 : 166} r={6} />
+        <BallArt id={gid} x={setPiece.restart === 'penalty' ? 146 : setPiece.restart === 'corner' ? 140 : 182} y={setPiece.restart === 'penalty' ? 126 : setPiece.restart === 'corner' ? 100 : 166} r={6} motion={setPiece.restart === 'corner' ? 'corner' : undefined} />
         <MomentPlayer id={gid} actor={setPiece.taker} x={setPiece.restart === 'penalty' ? 118 : setPiece.restart === 'corner' ? 80 : 102} kit={kit} pose="strike" label="Duran topu kullanan" />
         {setPiece.phase === 'resolved' && setPiece.restart === 'penalty' && setPiece.goalkeeper
           && <MomentPlayer id={gid} actor={setPiece.goalkeeper} x={244} kit={opponentKit} pose={setPiece.outcome === 'save' ? 'dive' : 'sub'} label="Kaleci" />}
