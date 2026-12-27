@@ -2537,3 +2537,19 @@ Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekra
   - Tarayıcı (preview 4173, Chromium 131): `qa:live-moments:browser` 72/72; `e2e-live-readability` 58/58; `qa:broadcast-scenes:browser` 48/48; `qa:match-broadcast` 32/32.
   - Görsel inceleme: `analysis-tur131/after/` (card-yellow, card-red, goal, sub, injury). Sub ve card sahneleri elle incelendi; figür alt bandın üstünde.
 - **Açık:** Injury ve goal görselleri son sürümde yalnız sayımla kontrol edildi. `qa:pitch:motion:browser` bu turda çalıştırılmadı; önceki koşuda HEAD ile aynı 2 önceden kırmızı test var (Tur 130).
+
+### Tur 131b — Pozlar ve duran top sahnesi (yakın plan)
+
+- **Kapsam:** Oyuncu çizimi (onaylı madde 1) ve duran top / penaltı yakın planı. Yardımcı kadro beklemede; kod yok.
+- **Kod:**
+  - `src/components/match/momentArt.tsx`: `FigurePose` içine `dive` (kaleci yan dalışı) ve `strike` (vuruş öncesi duruş) eklendi; `ARMS` tablosuna iki poz eklendi. `FigureBody` tüm gövdeyi `lean` ile döndürür (dalış +56°, vuruş −6°). Kontrat değişmedi.
+  - `src/components/match/LiveMoment.tsx` (duran top bloğu):
+    - Penaltıda kale, alt bandın üstüne alındı (`y` 108, yükseklik 32); top (146, 126) görünür.
+    - Vuran oyuncu `strike` pozunda; penaltıda kaleci `dive` (sonuç kurtarış ise), değilse `sub`.
+    - Korner: bayrak ve top üst bölgeye alındı (top 50,134), kavis dashed yol eklendi, vuran 80 x'te.
+  - `tools/live-moments-art-fixture.tsx`: `penalty` (`shot=save|goal`), `corner` (`shot=goal`), `freekick` örnekleri eklendi.
+- **Önce / sonra:** `analysis-tur131/before/pen-save.png` (sabit kol, top alt bantta, görünmez) → `analysis-tur131/after/pen-save.png` (kaleci yan dalışta, top görünür). `analysis-tur131/after/corner.png` (korner görünür; top küçük, sınırlı).
+- **Doğrulama (yerel):**
+  - `tsc --noEmit`: 0; `npm run build`: 0.
+  - `qa:live-moments`: 23/23; `qa:live-moments:browser` 72/72; `e2e-live-readability` 58/58; `qa:broadcast-scenes` 39/39; `qa:broadcast-scenes:browser` 48/48; `qa:match-broadcast` 32/32.
+- **Açık:** Korner topu hâlâ küçük (r=6 sınırlı); free kick sahnesi elle incelenmedi. Kaleci dalışı yalnız penaltı kurtarışında kullanılıyor; açık kurtarış (`save`) sahnesi değişmedi.

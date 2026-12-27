@@ -8,7 +8,7 @@ import { avatarParts, extendPalettes, playerFaceFromSeed, playerFaceSeed } from 
 
 export type ArtKit = { fill: string; outline: string };
 export type ArtActor = { id: string; name: string } | null;
-export type FigurePose = 'goal' | 'save' | 'sub' | 'cheer' | 'slump' | 'fold' | 'card' | 'medic';
+export type FigurePose = 'goal' | 'save' | 'sub' | 'cheer' | 'slump' | 'fold' | 'card' | 'medic' | 'dive' | 'strike';
 
 const DEFAULT_SKIN = '#c58f6c';
 
@@ -92,6 +92,10 @@ const ARMS: Record<FigurePose, { l: [number, number][]; r: [number, number][] }>
   fold: { l: [[-17, -76], [-21, -58], [-3, -61]], r: [[17, -76], [21, -58], [3, -60]] },
   card: { l: [[-17, -76], [-23, -57], [-21, -39]], r: [[17, -76], [27, -99], [31, -117]] },
   medic: { l: [[-17, -76], [-24, -57], [-22, -42]], r: [[17, -76], [22, -57], [24, -41]] },
+  // Keeper dive: both arms reach past the head; the whole body is rotated in FigureBody.
+  dive: { l: [[-17, -76], [-26, -98], [-30, -116]], r: [[17, -76], [30, -92], [44, -102]] },
+  // Taker before the shot: one arm back for balance, the other forward at the ball.
+  strike: { l: [[-17, -76], [-30, -70], [-40, -78]], r: [[17, -76], [24, -58], [30, -46]] },
 };
 
 const pathThrough = (points: [number, number][]) => `M${points.map((p) => p.join(' ')).join('L')}`;
@@ -144,6 +148,8 @@ export const FigureBody: React.FC<{ id: string; kit: ArtKit; pose: FigurePose; a
     const [px, py] = side === 'l' ? [-17, -76] : [17, -76];
     return <g key={side} transform={`translate(${px} ${py})`}><g className={motion}><g transform={`translate(${-px} ${-py})`}>{parts}</g></g></g>;
   };
+  // Whole-body lean: a dive tips the keeper towards the ball; a strike leans the taker into the shot.
+  const lean = pose === 'dive' ? 56 : pose === 'strike' ? -6 : 0;
   // One rounded body from shoulders to hip: no legs. The ink contour is drawn first, then the kit on top.
   const TORSO = 'M-16-86Q0-90 16-86L23-75Q25-58 23-42Q22-27 12-24L-12-24Q-22-27 -23-42Q-25-58 -23-75Z';
   return <g>
@@ -151,6 +157,7 @@ export const FigureBody: React.FC<{ id: string; kit: ArtKit; pose: FigurePose; a
     <ellipse cx="0" cy="-58" rx="38" ry="50" fill={kit.outline} opacity=".1" />
     <ellipse cx="0" cy="-58" rx="24" ry="34" fill={kit.outline} opacity=".08" />
     <ellipse cy="-21" rx="26" ry="5" fill={`url(#${id}-contact)`} />
+    <g transform={`rotate(${lean} 0 -22)`}>
     <rect x="-4.5" y="-95" width="9" height="12" rx="3" fill={skin} stroke={OUTLINE_INK} strokeWidth="1.8" />
     <path d={TORSO} fill={OUTLINE_INK} stroke={OUTLINE_INK} strokeWidth="5" strokeLinejoin="round" />
     <path d={TORSO} fill={kit.fill} />
@@ -163,6 +170,7 @@ export const FigureBody: React.FC<{ id: string; kit: ArtKit; pose: FigurePose; a
     {armGroup('l')}
     {armGroup('r')}
     {head ?? <FigureHead portrait={portrait} skin={skin} />}
+    </g>
   </g>;
 };
 
