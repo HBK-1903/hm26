@@ -267,7 +267,8 @@ function Harness({ done }: { done: (report: string[]) => void }) {
         let halftimeDialogs = 0;
         let batchDecisionSeen = false;
         let batchDecisionBeforeTalk = false;
-        while (Date.now() - startedAt < 60000) {
+        // Tur 128: kritik-an yavaşlatması (Faz 3) maçı duvar saatinde uzatır; bu yalnız donma korumasıdır.
+        while (Date.now() - startedAt < 100000) {
           // arıza kurtarma paneli
           if (/Maç akışı beklenmedik bir sorun/.test(dom.window.document.body.textContent ?? '')) {
             log.push('Kurtarma paneli göründü');
@@ -342,7 +343,7 @@ function Harness({ done }: { done: (report: string[]) => void }) {
             ? '✅ Düdükten sonra kaydedilen kart, devre konuşmasından sonra sırayla gösterildi'
             : '❌ Düdük sonrası kart eksik veya kayıt sırası dışında gösterildi');
         }
-        log.push(finished ? '✅ Maç tamamlandı, röportaja geçiş butonu belirdi (otomatik geçiş yok)' : '❌ 60sn içinde maç tamamlanmadı (donmuş olabilir)');
+        log.push(finished ? '✅ Maç tamamlandı, röportaja geçiş butonu belirdi (otomatik geçiş yok)' : '❌ 100 sn içinde maç tamamlanmadı (donmuş olabilir)');
         if (!finished) { done(log); return; }
         if (finalBatch) {
           const scene = dom.window.document.querySelector('[data-testid="live-atmosphere"]');

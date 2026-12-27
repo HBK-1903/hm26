@@ -35,7 +35,8 @@
     "squadsAllFields": "3d11455d6fe7375c36e9033b9483e9dc65355542886b51023405b7213b39bb41",
     "freeExceptWage": "731c7798f2c2dd7e70e08ac49eef39fa42a615b4eec78e6bca929cfa29ce4352",
     "youthExceptWage": "61b63859d1d1bed878423a1765b5bc4ca439f81aafd7546d83d7bafec8159e80",
-    "academyExceptWage": "e2995dbeb44bf50a60c55dba40e1b518712401bbd2635a472b70c3aa020b60f8"
+    "academyExceptWage": "4d5da3ddf5adec217e2f47103e9d0d35bbbca9d7a07255983627e90f7a915444",
+    "academyExceptWageNote": "Tur 128: P4 akademi potansiyel aralığı (8+2·seviye ±4) potansiyeli değiştirdi; genAcademyDay potansiyele göre sıraladığı için oyuncu sırası da değişti. Önceki değer e2995dbeb44bf50a60c55dba40e1b518712401bbd2635a472b70c3aa020b60f8 (a6142da). Diğer özet değerler değişmedi."
   },
   "counts": {
     "squads": 240,
