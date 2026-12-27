@@ -115,6 +115,13 @@ export const FigureHead: React.FC<{ portrait: { face: string } | null; skin: str
 
 const OUTLINE_INK = '#0b1713';
 
+/** Shirt number 1–99 from the player id. Pure and stable: no RNG, no clock. */
+export const shirtNumber = (id: string): number => {
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
+  return hash % 99 + 1;
+};
+
 /**
  * Chunky tabletop-style character (Prison Architect school): one rounded body from shoulders to hip, no legs,
  * a thick ink contour around every part, a big head, stubby arms with round hands. Poses reuse the `ARMS` table.
@@ -153,7 +160,7 @@ export const FigureBody: React.FC<{ id: string; kit: ArtKit; pose: FigurePose; a
   const lean = pose === 'strike' ? -6 : 0;
   const diving = pose === 'dive';
   // One rounded body from shoulders to hip: no legs. The ink contour is drawn first, then the kit on top.
-  const TORSO = 'M-16-86Q0-90 16-86L23-75Q25-58 23-42Q22-27 12-24L-12-24Q-22-27 -23-42Q-25-58 -23-75Z';
+  const TORSO = 'M-16-82Q0-86 16-82L23-75Q25-58 23-42Q22-27 12-24L-12-24Q-22-27 -23-42Q-25-58 -23-75Z';
   return <g>
     {/* Kit-coloured spotlight pool behind the figure: the team colour reads from across the stadium. */}
     <ellipse cx="0" cy="-58" rx="38" ry="50" fill={kit.outline} opacity=".1" />
@@ -161,18 +168,21 @@ export const FigureBody: React.FC<{ id: string; kit: ArtKit; pose: FigurePose; a
     <ellipse cy="-21" rx="26" ry="5" fill={`url(#${id}-contact)`} />
     {/* Pivot at the hips: move the origin up, rotate, move it back. The same pattern as the arms. */}
     <g transform="translate(0 -22)"><g className={diving ? 'live-moment__dive' : undefined} transform={lean ? `rotate(${lean})` : undefined}><g transform="translate(0 22)">
-    <rect x="-4.5" y="-95" width="9" height="12" rx="3" fill={skin} stroke={OUTLINE_INK} strokeWidth="1.8" />
+    <rect x="-4.5" y="-96" width="9" height="16" rx="3" fill={skin} stroke={OUTLINE_INK} strokeWidth="1.8" />
     <path d={TORSO} fill={OUTLINE_INK} stroke={OUTLINE_INK} strokeWidth="5" strokeLinejoin="round" />
     <path d={TORSO} fill={kit.fill} />
     <path d={TORSO} fill={`url(#${id}-shade)`} />
     {/* Rim light on the lit (left) shoulder. */}
-    <path d="M-16-86Q-22-80 -23-75Q-25-58 -23-42" fill="none" stroke="#fff4cf" strokeOpacity=".5" strokeWidth="1.6" strokeLinecap="round" />
-    <path d="M-7-86Q0-78 7-86" fill="none" stroke={kit.outline} strokeWidth="3" strokeLinecap="round" />
+    <path d="M-16-82Q-22-78 -23-75Q-25-58 -23-42" fill="none" stroke="#fff4cf" strokeOpacity=".5" strokeWidth="1.6" strokeLinecap="round" />
+    <path d="M-7-82Q0-74 7-82" fill="none" stroke={kit.outline} strokeWidth="3" strokeLinecap="round" />
+    {/* Shirt number: a deterministic number from the player id, so the same player always wears the same number. */}
+    {actor && <text x="0" y="-52" textAnchor="middle" fill={kit.outline} fontSize="15" fontWeight="900" stroke={OUTLINE_INK} strokeWidth=".8" paintOrder="stroke" aria-hidden="true" data-testid="moment-shirt-number">{shirtNumber(actor.id)}</text>}
     <path d="M-21-40H21" stroke={OUTLINE_INK} strokeWidth="4.2" strokeLinecap="round" opacity=".6" />
     <path d="M-21-41.5H21" stroke={kit.outline} strokeWidth="2.2" strokeLinecap="round" />
     {armGroup('l')}
     {armGroup('r')}
-    {head ?? <FigureHead portrait={portrait} skin={skin} />}
+    {/* The head sits 3 units higher than the body line, which leaves a visible neck between chin and shoulders. */}
+    <g transform="translate(0 -3)">{head ?? <FigureHead portrait={portrait} skin={skin} />}</g>
     </g></g></g>
   </g>;
 };

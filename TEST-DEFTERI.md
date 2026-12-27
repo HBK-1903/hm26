@@ -2604,3 +2604,12 @@ Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekra
 - **Diğer doğrulama:** `tsc` 0; `qa:animation-principles` 43/43 (iki kontrol güncellendi: `data-testid` eklendi, korner başlangıcı -84,12); `qa:live-moments` 23/23; `qa:animation-frames:browser` 10/10; `qa:live-moments:browser` 72/72; `qa:live-readability` (e2e-live-readability) 58/58; `qa:broadcast-scenes:browser` 48/48.
 - **Görsel:** `analysis-tur132/A/` (kart, penaltı kurtarış, korner).
 - **Kapsam dışı:** Yardımcı kadro kodu bekletildi (kullanıcı kararı); `/tmp/staff-held/` yedeğinde.
+
+### Tur 132B — Oyuncu yapısı: boyun, omuz, forma numarası
+- **Sorun (görüntüde):** Çene torsoya değiyordu, boyun hiç görünmüyordu. Gövde ile kafa tek kütle gibi okunuyordu, forma numarası yoktu.
+- **Kod:**
+  - `src/components/match/momentArt.tsx`: omuz çizgisi `-86 → -82` (gövde yüksekliği korunur). Boyun dikdörtgeni gövdenin altına alındı, `-96..-80`. Kafa grubu `translate(0 -3)` ile 3 birim yukarı; böylece çene ile omuz arasında ~4 birim boyun görünür. Yaka ve kenar ışığı yeni omuz çizgisine uyarlandı.
+  - Forma numarası (`data-testid="moment-shirt-number"`): yalnızca kimliği bilinen oyuncuda, `shirtNumber(id)` ile 1–99. Hash FNV benzeri `31` çarpanlı; RNG ve saat yok. Aynı oyuncu her sahnede aynı numarayı taşır.
+- **Yeni test:** Yok; kadraj testi (`qa:moment-framing:browser`) değişiklikten sonra da 13/13. Yapı için görsel inceleme `analysis-tur132/B/`.
+- **Doğrulama:** `tsc` 0; `qa:animation-principles` 43/43; `qa:moment-framing` 13/13; `qa:live-moments` 23/23; `qa:animation-frames:browser` 10/10; `qa:live-moments:browser` 72/72; `qa:live-readability` 58/58; `qa:broadcast-scenes:browser` 48/48.
+- **Görsel:** `analysis-tur132/B/goal.png` (boyun ve "89"), `card-yellow.png` (hakem ve "54").
