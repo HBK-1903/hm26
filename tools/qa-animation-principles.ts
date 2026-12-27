@@ -59,6 +59,18 @@ const hop = frames.get('moment-hop') ?? '';
 check('moment-hop squashes before the jump and stretches in the air',
   /scale\(1\.04,\s*\.94\)/.test(hop) && /scale\(\.97,\s*1\.05\)/.test(hop) && /100%\s*\{\s*transform:none/.test(hop));
 
+// 4b. Keeper dive (Ö1): animated in CSS, windup first, base transform is the final pose (reduced motion keeps it).
+const dive = frames.get('moment-dive') ?? '';
+const diveBase = /\.live-moment__dive\s*\{[^}]*transform:\s*rotate\(56deg\)[^}]*animation:\s*moment-dive\s+[\d.]+s/.test(css);
+check('keeper dive is a CSS animation with a final-pose base transform (rotate 56deg)', diveBase);
+const diveFirst = /0%\s*\{\s*transform:\s*rotate\((-?\d+)deg\)/.exec(dive);
+check('moment-dive starts with a windup (lean back, negative angle)', diveFirst !== null && Number(diveFirst[1]) < 0);
+check('moment-dive ends at the final pose (56deg)', /100%\s*\{\s*transform:\s*rotate\(56deg\)/.test(dive));
+check('dive pivot is the hips: the rotated group sits inside translate(0 -22) and translate(0 22)',
+  /translate\(0 -22\)[\s\S]*live-moment__dive[\s\S]*translate\(0 22\)/.test(art));
+check('the static lean attribute is used only for the strike pose (dive is animated, not rotated statically)',
+  /const lean = pose === 'strike' \? -6 : 0;/.test(art));
+
 // 5. Staging: the hop is only used for the goal pose (one main motion at a time).
 check('live-moment__hop is applied only to the goal pose in momentArt.tsx',
   /pose === 'goal' \? 'live-moment__hop' : undefined/.test(art) && (art.match(/live-moment__hop/g) ?? []).length === 1);

@@ -149,7 +149,9 @@ export const FigureBody: React.FC<{ id: string; kit: ArtKit; pose: FigurePose; a
     return <g key={side} transform={`translate(${px} ${py})`}><g className={motion}><g transform={`translate(${-px} ${-py})`}>{parts}</g></g></g>;
   };
   // Whole-body lean: a dive tips the keeper towards the ball; a strike leans the taker into the shot.
-  const lean = pose === 'dive' ? 56 : pose === 'strike' ? -6 : 0;
+  // The dive is animated in CSS (`.live-moment__dive`, its base transform is the final pose); the strike keeps a static lean.
+  const lean = pose === 'strike' ? -6 : 0;
+  const diving = pose === 'dive';
   // One rounded body from shoulders to hip: no legs. The ink contour is drawn first, then the kit on top.
   const TORSO = 'M-16-86Q0-90 16-86L23-75Q25-58 23-42Q22-27 12-24L-12-24Q-22-27 -23-42Q-25-58 -23-75Z';
   return <g>
@@ -157,7 +159,8 @@ export const FigureBody: React.FC<{ id: string; kit: ArtKit; pose: FigurePose; a
     <ellipse cx="0" cy="-58" rx="38" ry="50" fill={kit.outline} opacity=".1" />
     <ellipse cx="0" cy="-58" rx="24" ry="34" fill={kit.outline} opacity=".08" />
     <ellipse cy="-21" rx="26" ry="5" fill={`url(#${id}-contact)`} />
-    <g transform={`rotate(${lean} 0 -22)`}>
+    {/* Pivot at the hips: move the origin up, rotate, move it back. The same pattern as the arms. */}
+    <g transform="translate(0 -22)"><g className={diving ? 'live-moment__dive' : undefined} transform={lean ? `rotate(${lean})` : undefined}><g transform="translate(0 22)">
     <rect x="-4.5" y="-95" width="9" height="12" rx="3" fill={skin} stroke={OUTLINE_INK} strokeWidth="1.8" />
     <path d={TORSO} fill={OUTLINE_INK} stroke={OUTLINE_INK} strokeWidth="5" strokeLinejoin="round" />
     <path d={TORSO} fill={kit.fill} />
@@ -170,7 +173,7 @@ export const FigureBody: React.FC<{ id: string; kit: ArtKit; pose: FigurePose; a
     {armGroup('l')}
     {armGroup('r')}
     {head ?? <FigureHead portrait={portrait} skin={skin} />}
-    </g>
+    </g></g></g>
   </g>;
 };
 

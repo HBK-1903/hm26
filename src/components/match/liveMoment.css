@@ -48,6 +48,9 @@
 .live-moment__reach { animation:moment-reach .9s ease-out .15s both; }
 /* Keeper reach: a windup (arm drawn back) before the reach, then a small settle. */
 @keyframes moment-reach { 0% { transform:rotate(10deg); } 30% { transform:rotate(10deg); } 70% { transform:rotate(-14deg); } 100% { transform:none; } }
+/* Keeper dive: windup (lean back), launch, follow-through settle. The base transform is the final pose, so reduced motion (animation removed) still shows the dive. */
+.live-moment__dive { transform:rotate(56deg); animation:moment-dive .95s cubic-bezier(.2,.8,.3,1) .1s both; }
+@keyframes moment-dive { 0% { transform:rotate(-10deg); } 20% { transform:rotate(-10deg); } 62% { transform:rotate(62deg); } 80% { transform:rotate(52deg); } 100% { transform:rotate(56deg); } }
 /* Goal hop: a crouch (squash) before the jump, stretch in the air, squash on landing. Pivot is the feet. */
 .live-moment__hop { animation:moment-hop 1s cubic-bezier(.2,.8,.3,1) .2s both; }
 @keyframes moment-hop { 0% { transform:scale(1,1); } 12% { transform:scale(1.04,.94); } 38% { transform:translateY(-12px) scale(.97,1.05); } 62% { transform:translateY(0) scale(1.03,.96); } 80% { transform:translateY(-2px) scale(1,1); } 100% { transform:none; } }

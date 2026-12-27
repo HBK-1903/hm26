@@ -2567,3 +2567,11 @@ Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekra
   - Tarayıcı (preview 4173): `qa:live-moments:browser` 72/72; `qa:animation-scenes:browser` 78/78.
   - Kare kontrolü: `analysis-tur131/frames/goal.png` (650 ms) — gol zıplaması havada uzamış, gölge ayaklarda; pivot doğru.
 - **Açık:** Ö1–Ö5 `docs/ANIMASYON-CALISMA.md` içinde. Kaleci dalışı hâlâ statik dönüş (Ö1).
+
+### Tur 131d — Kaleci dalışı CSS animasyonuna çevrildi (Ö1)
+
+- **Kod:** `src/components/match/liveMoment.css`: `.live-moment__dive` (taban dönüşüm 56°, animasyon `moment-dive` .95 s) ve `moment-dive` (−10° windup, 62° atılış, 52° ara, 56° yerleşme). `src/components/match/momentArt.tsx`: dalış statik dönüş yerine `live-moment__dive` sınıfıyla, pivot `translate(0 -22)` / `translate(0 22)` ile kalçada. Statik `lean` yalnız vuruş (−6°) için kaldı.
+- **Test:** `qa:animation-principles` 35/35 (dalış windup, son poz, pivot yapısı, statik lean yalnız strike).
+- **Doğrulama (yerel):** `qa:keeper:v7` 17/17; `qa:live-moments` 23/23; build 0; tarayıcı (preview 4173): `qa:live-moments:browser` 72/72; `qa:animation-scenes:browser` 78/78.
+- **Görsel:** `analysis-tur131/frames/pen-save.png` (650 ms, dalış ortasında, pivot doğru); `analysis-tur131/after/pen-save.png` (reduced motion, son poz dalış olarak korunuyor).
+- **Açık:** Ö2–Ö5 `docs/ANIMASYON-CALISMA.md` içinde.

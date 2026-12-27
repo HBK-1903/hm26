@@ -24,7 +24,7 @@ Amaç: canlı maç sahnelerinin hareketini hem okunur hem inandırıcı yapmak. 
 | Follow through | Kol kaldırmanın sonunda −6°'ye aşar, +2°'ye yerleşir. | `liveMoment.css` |
 | Squash & stretch | Gol sevinci: çömelme (1,04 × 0,94), havada uzama (0,97 × 1,05), iniş. Pivot ayaklar. Yalnız gol pozunda (`live-moment__hop`). | `liveMoment.css`, `momentArt.tsx` |
 | Staging | Sevinç zıplaması tek ana hareket; başka hareketler gol anında değil. | `LiveMoment.tsx` |
-| Dive ve strike | Kaleci yan dalışı (+56°); vuran oyuncu hazırlık duruşu (−6°). Penaltı akışında kullanılır. | `momentArt.tsx` |
+| Dive ve strike | Kaleci dalışı CSS animasyonu (`moment-dive`: −10° windup, 62° atılış, 56° yerleşme; pivot kalça); son poz taban dönüşüm olarak tanımlı, reduced motion'da da dalış kalır. Vuran oyuncu hazırlık duruşu (−6°). | `liveMoment.css`, `momentArt.tsx` |
 | Reduced motion | Mevcut `.live-moment * { animation:none }` kuralı yeni animasyonları da kaldırır. | `liveMoment.css` |
 
 Uygulanmadı ve bilerek bırakıldı: ana hareketi bozan ikincil hareket; animasyon sırasında "bounce" veya elastik efekt.
@@ -33,7 +33,7 @@ Uygulanmadı ve bilerek bırakıldı: ana hareketi bozan ikincil hareket; animas
 
 | No | Ödev | Durum | Kabul ölçütü |
 |---|---|---|---|
-| Ö1 | Kaleci dalışını CSS animasyonuyla yap (şu an statik dönüş). | Açık | Dalış 0,9 sn içinde, windup +10°, pivot kalça; `qa:animation-principles` yeni kontrolle geçer. |
+| Ö1 | Kaleci dalışını CSS animasyonuyla yap (şu an statik dönüş). | Tamam (Tur 131d) | Dalış 0,9 sn içinde, windup +10°, pivot kalça; `qa:animation-principles` yeni kontrolle geçer. |
 | Ö2 | Korner topu görünürlüğü (r=6 küçük). | Açık | Top sahnede 4 px'ten büyük; readability 58/58 korunur. |
 | Ö3 | Değişiklik sahnesinde tek ana hareket (tabelanın kayması, oyuncular dönmesin). | Açık | Hareket sayısı sahne başına 1 ana + en fazla 1 ikincil. |
 | Ö4 | Gol konfetisi 1,9 sn (istisna listesinde). | Açık | Süre 1,5 sn'ye düşürülebilir mi, görsel olarak karşılaştır. |
