@@ -2635,3 +2635,14 @@ Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekra
 - **Yapılmadı (açık):** Kamera itmesi aynı kaldı (2,4 s, 1,08 → 1); sonuç başlığı engine durumu gereği hâlâ anında görünür, gecikmeli açılmadı. Bu bir akış tercihi; istenirse ayrı bir kalem olarak ele alınır.
 - **Doğrulama:** `tsc` 0; `qa:animation-principles` 51/51; `qa:moment-framing` 13/13; `qa:live-moments` 23/23; `qa:keeper:v7` 17/17; build 0. Tarayıcı: `qa:animation-frames:browser` 22/22; `qa:live-moments:browser` 72/72; `qa:live-readability` 58/58; `qa:broadcast-scenes:browser` 48/48; `qa:broadcast-scenes` 39/39; `qa:match-broadcast` 32/32.
 - **Görsel:** `analysis-tur132/D/` (penaltı gol ve kurtarış, 300–1300 ms kareleri).
+
+### Tur 132E — Yardımcı kadro: salt sunum (Squad bölümü ve canlı maç şeridi)
+- **Kapsam:** Kullanıcı "şimdilik bekle" kararını sonradan kaldırdı ve yardımcı kadroya başlanmasını istedi. Yalnız sunum (ui_only): kayıt şeması, motor ve maç sonucu değişmez.
+- **Kod:**
+  - `src/data/staff.ts` (yeni): dört rol (asistan, kaleci antrenörü, fizyoterapist, analist). Ad ve kıdem `staffHash` (FNV-1a) ile kulüp kimliğinden türetilir; RNG ve saat yok. `clubStaff(club)` her kulüp için her zaman aynı kadroyu verir.
+  - `src/components/match/LiveStaffStrip.tsx` (yeni): canlı maç şeridi, `data-testid="live-staff-strip"`, yalnız kulüp kimliğini okur, maç durumunu okumaz.
+  - `src/screens/LiveMatch.tsx`: `LiveMetricsStrip`'ten sonra `<LiveStaffStrip club={g.myClub} />`.
+  - `src/screens/Squad.tsx`: `data-testid="squad-staff"` salt okunur bölüm; "Yalnız görünüm: yardımcı kadro maç ve gelişimi etkilemez." notu.
+- **Test:** `tools/qa-staff-presentation.ts` (`npm run qa:staff-presentation`): 13 kontrol (kayıt ve motor kodunda yardımcı kadro referansı yok, RNG ve saat kullanılmıyor, roller ve adlar deterministik, şerit yalnız kulübü okuyor, bölüm salt okunur). Pozitif örnek kontrolü: `clubStaff` referansları ekranlarda bulunuyor.
+- **Doğrulama:** `tsc` 0; `build` 0; `qa:staff-presentation` 13/13; `qa:squad-planning` 26/26.
+- **Tam QA:** `qa:all` listesine eklendi; tam koşu aşağıda ayrı girdi olarak kaydedilecek.

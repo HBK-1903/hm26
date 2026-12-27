@@ -53,6 +53,7 @@ import { SubPickerFlow } from '../components/match/LiveSubPicker';
 import { liveMatchRating } from '../components/match/subDecision';
 import { eventMarker } from '../components/match/eventMarker';
 import { LiveSpeedControls, LiveMetricsStrip, FullTimeBanner, TeamTalkSheet, TouchlineControls, ScoreDigit, LiveStatusDot } from '../components/match/LiveMatchParts';
+import { LiveStaffStrip } from '../components/match/LiveStaffStrip';
 import { XgTimeline, LiveShotMap } from '../components/match/LiveMatchCharts';
 import { LiveEventFeed } from '../components/match/LiveEventFeed';
 import { matchPositionDetails } from '../components/match/matchPositionDetails';
@@ -1014,6 +1015,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
       {initialBroadcast.status === 'ambiguous' && <div role="status" className="px-3 py-1 text-[10px] text-secondary">Yeniden açılan son adımın yayın sırası kesinleştirilemedi; motorun tüm olayları maç sonu raporunda korunur.</div>}
       {/* Barlar, saha jetonları ve baskı çubuğuyla aynı forma renklerini kullanır (benzer formalar ayrışır). */}
       <LiveMetricsStrip stats={liveStats} colors={{ home: pitchColors.home.fill, away: pitchColors.away.fill }} />
+      <LiveStaffStrip club={g.myClub} />
       {loopError !== null && (
         <div role="alert" className="px-3 py-2.5 bg-danger/15 border-b border-danger/60 shrink-0">
           <p className="text-danger text-[11px] font-bold mb-2">Maç akışı beklenmedik bir sorun nedeniyle durdu. Maç kaybolmadan buradan bitirebilirsin.</p>

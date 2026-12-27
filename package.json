@@ -193,7 +193,8 @@
     "qa:keeper:v7": "tsx tools/qa-keeper-v7.ts",
     "qa:animation-principles": "tsx tools/qa-animation-principles.ts",
     "qa:animation-frames:browser": "node tools/e2e-animation-frames.mjs",
-    "qa:moment-framing:browser": "node tools/e2e-moment-framing.mjs"
+    "qa:moment-framing:browser": "node tools/e2e-moment-framing.mjs",
+    "qa:staff-presentation": "tsx tools/qa-staff-presentation.ts"
   },
   "dependencies": {
     "phaser": "^3.90.0",
