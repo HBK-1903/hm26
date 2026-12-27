@@ -2518,3 +2518,22 @@ Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekra
   - Art fixture sayımları (`analysis-tur129/after/`): card-yellow ve card-red referee 1 / players 1; injury players 1; goal players 1; sub players 2. Sayfa hatası yok.
 - **Ekran görüntüleri:** `analysis-tur129/before/` ve `analysis-tur129/after/` (salt inceleme; commit edilmedi).
 - **Açık:** Oyuncu figürlerinin (`FigureBody`) tam yeniden tasarımı yapılmadı; yalnız kafa saçı ve kart sahnesi değişti. Yardımcı kadro kapsamı kullanıcıdan bekleniyor. PR #38 birleştirilmedi.
+
+### Tur 131 — Oyuncu figürü yeniden çizimi (bacaksız, gövde ve kafa)
+
+- **Kapsam:** Canlı maç oyuncu çizimi (1. madde, onaylı). Yardımcı kadro beklemede; kod yok.
+- **Yön (kullanıcı):** Karakterler bacak olmadan, gövde ve kafadan oluşacak; Prison Architect karakter yapısı örnek alınacak. Sınırlı referans araması yapıldı (küçük, kalın hatlı, tek parça gövdeli karakterler); tasarım bu yapıya göre kuruldu.
+- **Kod (`src/components/match/momentArt.tsx`):**
+  - `FigureBody` yeniden yazıldı: bacak, çorap, bot ve şort kaldırıldı. Tek yuvarlak gövde (omuzdan kalçaya), kalın mürekkep kontur, forma gölgesi ve kenar ışığı, yaka, kemer hattı.
+  - Kollar: aynı `ARMS` poz tablosu; mürekkep kontur, kol manşeti, yuvarlak eller.
+  - Kafa: avatar değişmedi; bilinmeyen oyuncu kafası yeniden çizildi (kulak, kaş, göz, saç).
+  - Takım renginde spot halesi ve gövde gölgesi eklendi.
+  - `MomentPlayer` konumu `translate(x 152) scale(.9)` (önceden `178`); alt bant figürü kesmiyor.
+  - Kullanılmayan `BOOT` ve `SHORTS_DARK` sabitleri kaldırıldı.
+- **Veri ve kontrat:** `data-testid`, `data-role`, `data-kit-*`, pose sınıfları ve `FigureBody` / `FigureHead` imzaları değişmedi. Veri, motor, kayıt şeması değişmedi.
+- **Doğrulama (yerel):**
+  - `tsc --noEmit`: 0; `npm run build`: 0.
+  - `qa:live-moments`: 23/23.
+  - Tarayıcı (preview 4173, Chromium 131): `qa:live-moments:browser` 72/72; `e2e-live-readability` 58/58; `qa:broadcast-scenes:browser` 48/48; `qa:match-broadcast` 32/32.
+  - Görsel inceleme: `analysis-tur131/after/` (card-yellow, card-red, goal, sub, injury). Sub ve card sahneleri elle incelendi; figür alt bandın üstünde.
+- **Açık:** Injury ve goal görselleri son sürümde yalnız sayımla kontrol edildi. `qa:pitch:motion:browser` bu turda çalıştırılmadı; önceki koşuda HEAD ile aynı 2 önceden kırmızı test var (Tur 130).

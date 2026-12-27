@@ -11,8 +11,6 @@ export type ArtActor = { id: string; name: string } | null;
 export type FigurePose = 'goal' | 'save' | 'sub' | 'cheer' | 'slump' | 'fold' | 'card' | 'medic';
 
 const DEFAULT_SKIN = '#c58f6c';
-const BOOT = '#161d1a';
-const SHORTS_DARK = '#1b2a25';
 
 /** Deterministic avatar for a known player; `null` for an unknown actor (neutral silhouette). */
 export function useArtPortrait(actor: ArtActor): { skin: string; face: string } | null {
@@ -98,23 +96,32 @@ const ARMS: Record<FigurePose, { l: [number, number][]; r: [number, number][] }>
 
 const pathThrough = (points: [number, number][]) => `M${points.map((p) => p.join(' ')).join('L')}`;
 
-/** Head: the deterministic avatar when the actor is known, otherwise a neutral head. */
+/** Head: the deterministic avatar when the actor is known; otherwise a neutral head with ears, brows, eyes and a hair cap. */
 export const FigureHead: React.FC<{ portrait: { face: string } | null; skin: string }> = ({ portrait, skin }) => portrait
   ? <g transform="translate(-32 -119) scale(.5)" dangerouslySetInnerHTML={{ __html: portrait.face }} />
   : <g>
+    <ellipse cx="-12.6" cy="-99" rx="2.9" ry="3.6" fill={skin} />
+    <ellipse cx="12.6" cy="-99" rx="2.9" ry="3.6" fill={skin} />
     <ellipse cx="0" cy="-99" rx="12.5" ry="14" fill={skin} />
-    <path d="M-13-99Q-13-114 0-114Q13-114 13-99Q8-106 0-106Q-8-106-13-99Z" fill="#2c2623" />
+    <path d="M-13.2-99.5Q-14.6-115.4 0-115.6Q14.6-115.4 13.2-99.5Q10.4-107.4 3.2-108.4Q-3.6-104.2-13.2-99.5Z" fill="#2c2623" />
+    <path d="M-6.8-105.6Q-4.4-107.4-2-106M2-106Q4.4-107.4 6.8-105.6" stroke="#2c2623" strokeWidth="1.15" fill="none" strokeLinecap="round" />
+    <circle cx="-4.5" cy="-99.5" r="1.35" fill="#1d1613" /><circle cx="4.5" cy="-99.5" r="1.35" fill="#1d1613" />
+    <path d="M-3.8-93.4Q0-90.8 3.8-93.4" stroke="#7a4a36" strokeWidth="1.15" fill="none" strokeLinecap="round" />
   </g>;
 
+const OUTLINE_INK = '#0b1713';
+
 /**
- * Full figure body in a kit: shoulders, sleeves, shorts, socks, boots, hands.
- * The `pose` picks arm angles; the head is the avatar or a neutral head.
+ * Chunky tabletop-style character (Prison Architect school): one rounded body from shoulders to hip, no legs,
+ * a thick ink contour around every part, a big head, stubby arms with round hands. Poses reuse the `ARMS` table.
+ * The head is the avatar or a neutral head, or the caller's `head` (referee and medic).
  */
 export const FigureBody: React.FC<{ id: string; kit: ArtKit; pose: FigurePose; actor?: ArtActor; head?: React.ReactNode; skin?: string }> = ({ id, kit, pose, actor = null, head, skin: skinOverride }) => {
   const portrait = useArtPortrait(actor);
   const skin = skinOverride ?? portrait?.skin ?? DEFAULT_SKIN;
   const arms = ARMS[pose];
   const handFill = pose === 'save' ? '#e7ecdc' : skin;
+  const keeper = pose === 'save';
   // Each arm pivots at its shoulder. The motion class is the only difference from a static pose.
   const armMotion = (side: 'l' | 'r'): string | null => {
     if (pose === 'card') return side === 'r' ? 'live-moment__arm-raise' : null;
@@ -124,32 +131,35 @@ export const FigureBody: React.FC<{ id: string; kit: ArtKit; pose: FigurePose; a
   };
   const armGroup = (side: 'l' | 'r') => {
     const a = arms[side];
+    const elbow = a[1], hand = a[2];
     const parts = <g>
-      <path d={pathThrough(a.slice(0, 2))} stroke={SHORTS_DARK} strokeWidth="13" strokeLinecap="round" fill="none" opacity=".35" />
-      <path d={pathThrough(a.slice(0, 2))} stroke={kit.fill} strokeWidth="10" strokeLinecap="round" fill="none" />
-      <path d={`M${a[1].join(' ')}L${a[2].join(' ')}`} stroke={kit.outline} strokeWidth="7" strokeLinecap="round" fill="none" />
-      <path d={`M${a[1].join(' ')}L${a[2].join(' ')}`} stroke={pose === 'save' ? '#e7ecdc' : skin} strokeWidth="5" strokeLinecap="round" fill="none" />
-      <circle cx={a[2][0]} cy={a[2][1]} r={pose === 'save' ? 7 : 4.4} fill={handFill} stroke={pose === 'save' ? '#6e8b7b' : 'none'} strokeWidth="1.5" />
+      <path d={pathThrough(a.slice(0, 2))} stroke={OUTLINE_INK} strokeWidth="13.4" strokeLinecap="round" fill="none" />
+      <path d={pathThrough(a.slice(0, 2))} stroke={kit.fill} strokeWidth="10.6" strokeLinecap="round" fill="none" />
+      <path d={`M${elbow.join(' ')}L${hand.join(' ')}`} stroke={OUTLINE_INK} strokeWidth="9.6" strokeLinecap="round" fill="none" />
+      <path d={`M${elbow.join(' ')}L${hand.join(' ')}`} stroke={keeper ? '#e7ecdc' : skin} strokeWidth="6.4" strokeLinecap="round" fill="none" />
+      <circle cx={hand[0]} cy={hand[1]} r={keeper ? 7.2 : 5.4} fill={handFill} stroke={OUTLINE_INK} strokeWidth="2" />
     </g>;
     const motion = armMotion(side);
     if (!motion) return <g key={side}>{parts}</g>;
     const [px, py] = side === 'l' ? [-17, -76] : [17, -76];
     return <g key={side} transform={`translate(${px} ${py})`}><g className={motion}><g transform={`translate(${-px} ${-py})`}>{parts}</g></g></g>;
   };
+  // One rounded body from shoulders to hip: no legs. The ink contour is drawn first, then the kit on top.
+  const TORSO = 'M-16-86Q0-90 16-86L23-75Q25-58 23-42Q22-27 12-24L-12-24Q-22-27 -23-42Q-25-58 -23-75Z';
   return <g>
-    <ellipse rx="26" ry="4.6" fill={`url(#${id}-contact)`} />
-    <path d="M-9-40L-9-9M9-40L9-9" stroke={skin} strokeWidth="7" strokeLinecap="round" />
-    <path d="M-10-17h8M2-17h8" stroke={kit.outline} strokeWidth="8" />
-    <ellipse cx="-10" cy="-4" rx="8" ry="4" fill={BOOT} /><ellipse cx="10" cy="-4" rx="8" ry="4" fill={BOOT} />
-    <path d="M-7-6.5h5M3-6.5h5" stroke="#f6f2e2" strokeWidth="1" opacity=".45" />
-    <path d="M-19-58H19L21-34H2L0-41L-2-34H-21Z" fill={kit.fill} stroke={SHORTS_DARK} strokeWidth="1.4" />
-    <path d="M-19-58H19L21-34H2L0-41L-2-34H-21Z" fill={`url(#${id}-shade)`} />
-    <path d="M-20-37H-2M2-37H20" stroke={kit.outline} strokeWidth="2.4" />
-    <path d="M-17-79Q0-88 17-79L21-75L17-52H-17L-21-75Z" fill={kit.fill} stroke={SHORTS_DARK} strokeWidth="1.4" strokeLinejoin="round" />
-    <path d="M-17-79Q0-88 17-79L21-75L17-52H-17L-21-75Z" fill={`url(#${id}-shade)`} />
-    <path d="M-7-82Q0-72 7-82" fill="none" stroke={kit.outline} strokeWidth="3" strokeLinecap="round" />
-    <path d="M-17-53H17" stroke={kit.outline} strokeWidth="3.2" />
-    <rect x="-4.5" y="-89" width="9" height="10" rx="2" fill={skin} />
+    {/* Kit-coloured spotlight pool behind the figure: the team colour reads from across the stadium. */}
+    <ellipse cx="0" cy="-58" rx="38" ry="50" fill={kit.outline} opacity=".1" />
+    <ellipse cx="0" cy="-58" rx="24" ry="34" fill={kit.outline} opacity=".08" />
+    <ellipse cy="-21" rx="26" ry="5" fill={`url(#${id}-contact)`} />
+    <rect x="-4.5" y="-95" width="9" height="12" rx="3" fill={skin} stroke={OUTLINE_INK} strokeWidth="1.8" />
+    <path d={TORSO} fill={OUTLINE_INK} stroke={OUTLINE_INK} strokeWidth="5" strokeLinejoin="round" />
+    <path d={TORSO} fill={kit.fill} />
+    <path d={TORSO} fill={`url(#${id}-shade)`} />
+    {/* Rim light on the lit (left) shoulder. */}
+    <path d="M-16-86Q-22-80 -23-75Q-25-58 -23-42" fill="none" stroke="#fff4cf" strokeOpacity=".5" strokeWidth="1.6" strokeLinecap="round" />
+    <path d="M-7-86Q0-78 7-86" fill="none" stroke={kit.outline} strokeWidth="3" strokeLinecap="round" />
+    <path d="M-21-40H21" stroke={OUTLINE_INK} strokeWidth="4.2" strokeLinecap="round" opacity=".6" />
+    <path d="M-21-41.5H21" stroke={kit.outline} strokeWidth="2.2" strokeLinecap="round" />
     {armGroup('l')}
     {armGroup('r')}
     {head ?? <FigureHead portrait={portrait} skin={skin} />}
@@ -157,7 +167,7 @@ export const FigureBody: React.FC<{ id: string; kit: ArtKit; pose: FigurePose; a
 };
 
 /** Player on the moment stage. The testid, data attributes and pose class are the test contract. */
-export const MomentPlayer: React.FC<{ id: string; actor: ArtActor; x: number; kit: ArtKit; pose: FigurePose; label: string }> = ({ id, actor, x, kit, pose, label }) => <g className={`live-moment__player live-moment__player--${pose}`} transform={`translate(${x} 178)`}
+export const MomentPlayer: React.FC<{ id: string; actor: ArtActor; x: number; kit: ArtKit; pose: FigurePose; label: string }> = ({ id, actor, x, kit, pose, label }) => <g className={`live-moment__player live-moment__player--${pose}`} transform={`translate(${x} 152) scale(.9)`}
   data-testid="moment-player" data-player-id={actor?.id} data-role={label} data-kit-color={kit.fill} data-kit-trim={kit.outline}>
   <title>{actor ? `${label}: ${actor.name}` : `${label}: kimlik gösterilmiyor`}</title>
   <FigureBody id={id} kit={kit} pose={pose} actor={actor} />
