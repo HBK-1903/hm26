@@ -77,9 +77,9 @@ for (const kind of ['goal', 'save', 'corner']) {
     new RegExp(`\\.live-moment__ball--${kind}\\s*\\{\\s*animation:\\s*moment-ball-${kind}\\b`).test(css) && frames.has(`moment-ball-${kind}`));
 }
 check('BallArt keeps its outer translate and puts the motion class on an inner group',
-  /<g transform=\{`translate\(\$\{x\} \$\{y\}\)`\} aria-hidden="true">\s*<g className=\{motion \? `live-moment__ball live-moment__ball--\$\{motion\}` : undefined\}>/.test(art));
+  /<g transform=\{`translate\(\$\{x\} \$\{y\}\)`\} aria-hidden="true"(?: data-testid="moment-ball")?>\s*<g className=\{motion \? `live-moment__ball live-moment__ball--\$\{motion\}` : undefined\}>/.test(art));
 check('corner kick: the ball waits (anticipation) before it moves',
-  /moment-ball-corner[\s\S]*?0%\s*\{[^}]*translate\(-90px,34px\)[^}]*\}\s*30%\s*\{[^}]*translate\(-90px,34px\)/.test(css));
+  /moment-ball-corner[\s\S]*?0%\s*\{[^}]*translate\(-84px,12px\)[^}]*\}\s*30%\s*\{[^}]*translate\(-84px,12px\)/.test(css));
 
 // 5. Staging: the hop is only used for the goal pose (one main motion at a time).
 check('live-moment__hop is applied only to the goal pose in momentArt.tsx',

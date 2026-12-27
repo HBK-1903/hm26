@@ -2591,3 +2591,16 @@ Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekra
   - Tarayıcı (preview 4173): `qa:live-moments:browser` 72/72; `qa:animation-scenes:browser` 78/78.
 - **Görsel:** `analysis-tur131/filmstrip/` (gol, kurtarış, korner; 0–800 ms, 120 ms adımlarla).
 - **Açık:** docs/ANIMASYON-CALISMA.md §6 (Ö2 kısmen, Ö3, Ö4, Ö6, Ö7).
+
+### Tur 132A — Yakın plan kadrajı: figürler alt yazının üstünde
+- **Sorun (görüntüde):** Alt yazı kutusu sahnenin alt üçte birini kaplıyordu (üst çizgi 128–142 birim). Oyuncu gövdeleri, hakem, sağlık ekibi, kulübe ve duvar yazının altında kalıyordu. Korner topu ayrıca iki kez çiziliyordu (sabit top ve uçan top).
+- **Kod:**
+  - `src/components/match/momentArt.tsx`: `STAGE_BASE = 126` (zemin çizgisi). Oyuncu tabanı 152 → 126. Hakem 178 → 126 (ölçek .9; kart 24,-145 → 24,-132). Sağlık ekibi 178 → 124 (ölçek .9). Kulübe 178 → 126. Duvar 150 → 104. `BallArt` dış grubuna `data-testid="moment-ball"`.
+  - `src/components/match/LiveMoment.tsx`: korner bayrağı 150 → 124 (tam zaman bayrağı 196 → 126). Korner topu başlangıcı 50,134 → 56,112; kavis buna göre. Sabit korner topu kaldırıldı (çift top). Penaltı kalesi 108 → 84, penaltı topu 140,116. Serbest vuruş topu 182,116 ve kavis 108,118 → 182,116. Kurtarış topu ve halkası 236,112; kavis 300,90 → 240,110.
+  - `src/components/match/liveMoment.css`: gol topu başlangıcı `translate(0,6px)` (önceden 38px, sahne dışındaydı). Kurtarış topu sonu `(-18,4)`. Korner topu başlangıcı `(-84,12)`.
+- **Yeni test:** `tools/e2e-moment-framing.mjs` (`npm run qa:moment-framing:browser`): 13 sahne (gol, kurtarış, değişiklik, sarı/kırmızı kart, sakatlık, penaltı kurtarış/gol, korner, serbest vuruş, maç sonu üç sonuç). Her çizim öğesinin (gövde, kafa, kol, top; halo ve gölge elipsleri hariç) alt kenarı ≤ min(alt yazı üstü, 126) ve üst kenarı ≥ 0 olmalı. Reduced motion açık, yani son poz ölçülür.
+- **Başlangıç ölçümü (Tur 131e):** 0/13 geçti. En alt noktalar: oyuncu 130,4; hakem 154,0; sağlık 172,0; kulübe 155,9; serbest vuruş topu 172,0.
+- **Sonuç:** 13/13. Dalan kalecinin kalçası 123,1'de (yere değiyor, fiziksel olarak doğru); bu yüzden sınır 124 değil 126.
+- **Diğer doğrulama:** `tsc` 0; `qa:animation-principles` 43/43 (iki kontrol güncellendi: `data-testid` eklendi, korner başlangıcı -84,12); `qa:live-moments` 23/23; `qa:animation-frames:browser` 10/10; `qa:live-moments:browser` 72/72; `qa:live-readability` (e2e-live-readability) 58/58; `qa:broadcast-scenes:browser` 48/48.
+- **Görsel:** `analysis-tur132/A/` (kart, penaltı kurtarış, korner).
+- **Kapsam dışı:** Yardımcı kadro kodu bekletildi (kullanıcı kararı); `/tmp/staff-held/` yedeğinde.

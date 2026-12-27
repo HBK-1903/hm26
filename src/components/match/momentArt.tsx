@@ -178,7 +178,10 @@ export const FigureBody: React.FC<{ id: string; kit: ArtKit; pose: FigurePose; a
 };
 
 /** Player on the moment stage. The testid, data attributes and pose class are the test contract. */
-export const MomentPlayer: React.FC<{ id: string; actor: ArtActor; x: number; kit: ArtKit; pose: FigurePose; label: string }> = ({ id, actor, x, kit, pose, label }) => <g className={`live-moment__player live-moment__player--${pose}`} transform={`translate(${x} 152) scale(.9)`}
+/** Stage line: figures stand at this y so the whole body sits above the caption strip (ground line 126, see tools/e2e-moment-framing.mjs). */
+export const STAGE_BASE = 126;
+
+export const MomentPlayer: React.FC<{ id: string; actor: ArtActor; x: number; kit: ArtKit; pose: FigurePose; label: string }> = ({ id, actor, x, kit, pose, label }) => <g className={`live-moment__player live-moment__player--${pose}`} transform={`translate(${x} ${STAGE_BASE}) scale(.9)`}
   data-testid="moment-player" data-player-id={actor?.id} data-role={label} data-kit-color={kit.fill} data-kit-trim={kit.outline}>
   <title>{actor ? `${label}: ${actor.name}` : `${label}: kimlik gösterilmiyor`}</title>
   {/* The hop lives on an inner group: a CSS transform on the outer group would replace its translate. */}
@@ -193,7 +196,7 @@ export const RefereeArt: React.FC<{ id: string; x: number; color: 'red' | 'yello
   const kit = { fill: '#1e2226', outline: '#f1d24b' };
   const card = color === 'red' ? { fill: '#e8473a', edge: '#7d1a12' } : { fill: '#f7d64f', edge: '#a77a12' };
   const skin = '#8f5f43';
-  return <g data-testid="moment-referee" data-color={color} transform={`translate(${x} 178)`}>
+  return <g data-testid="moment-referee" data-color={color} transform={`translate(${x} ${STAGE_BASE}) scale(.9)`}>
     <FigureBody id={id} kit={kit} pose="card" skin={skin} head={<g>
       <path d="M-13-98Q-15-116 0-117Q15-116 13-98Q9-106 0-107Q-9-106-13-98Z" fill="#17120e" />
       <ellipse cx="0" cy="-99" rx="12.5" ry="14" fill={skin} />
@@ -208,7 +211,7 @@ export const RefereeArt: React.FC<{ id: string; x: number; color: 'red' | 'yello
     <path d="M-5-83Q0-72 5-83" fill="none" stroke="#d6cfae" strokeWidth="1" />
     <circle cx="-3" cy="-77" r="2.3" fill="#e4c354" stroke="#8e7420" strokeWidth=".6" />
     {/* Raised card: a shadow under the card, then the card sits in the raised hand. */}
-    <g transform="translate(24 -145) rotate(-9)">
+    <g transform="translate(24 -132) rotate(-9)">
       <rect x="2" y="3" width="18" height="25" rx="2.6" fill="#05090a" opacity=".35" />
       <g className="live-moment__card">
         <rect x="0" y="0" width="18" height="25" rx="2.6" fill={card.fill} stroke={card.edge} strokeWidth="1.3" />
@@ -222,7 +225,7 @@ export const RefereeArt: React.FC<{ id: string; x: number; color: 'red' | 'yello
 /** Medic: white kit with a green cross patch, cap and a medical bag at the feet. */
 export const MedicArt: React.FC<{ id: string; x: number }> = ({ id, x }) => {
   const kit = { fill: '#ece9dd', outline: '#2d8a76' };
-  return <g data-testid="moment-medical" transform={`translate(${x} 178)`}>
+  return <g data-testid="moment-medical" transform={`translate(${x} 124) scale(.9)`}>
     <g className="live-moment__breathe"><FigureBody id={id} kit={kit} pose="medic" skin="#c08c69" head={<g>
       <ellipse cx="0" cy="-99" rx="12" ry="13.5" fill="#c08c69" />
       <path d="M-12-104q12-12 24 0v4H-12Z" fill="#f7f7f0" stroke="#2d8a76" strokeWidth="1" />
@@ -273,7 +276,7 @@ export const SubBoardArt: React.FC = () => <g>
  * Ball on the pitch or in the net. `motion` picks a flight keyframe in CSS (`.live-moment__ball--<motion>`); the
  * base position is the final resting spot, so reduced motion (animation removed) still shows the ball where the moment ends.
  */
-export const BallArt: React.FC<{ id: string; x: number; y: number; r?: number; motion?: 'goal' | 'save' | 'corner' }> = ({ id, x, y, r = 6.5, motion }) => <g transform={`translate(${x} ${y})`} aria-hidden="true">
+export const BallArt: React.FC<{ id: string; x: number; y: number; r?: number; motion?: 'goal' | 'save' | 'corner' }> = ({ id, x, y, r = 6.5, motion }) => <g transform={`translate(${x} ${y})`} aria-hidden="true" data-testid="moment-ball">
   <g className={motion ? `live-moment__ball live-moment__ball--${motion}` : undefined}>
   <ellipse cx="0" cy={r * 0.95} rx={r * 1.05} ry={r * 0.34} fill={`url(#${id}-contact)`} />
   <circle r={r} fill={`url(#${id}-ball)`} stroke="#2a3a33" strokeWidth=".8" />
@@ -300,7 +303,7 @@ export const FullTimeBench: React.FC<{ id: string; outcome: 'win' | 'draw' | 'lo
   return <g data-testid="moment-bench" data-outcome={outcome}>
     {[0, 1, 2].map((index) => {
       const personKit = index === 1 ? { fill: '#3a5262', outline: '#dfe7d3' } : kit;
-      return <g key={index} className="live-moment__bench-person" transform={`translate(${105 + index * 75} 178) scale(.92)`}>
+      return <g key={index} className="live-moment__bench-person" transform={`translate(${105 + index * 75} ${STAGE_BASE}) scale(.92)`}>
         <FigureBody id={id} kit={personKit} pose={pose} skin={index === 1 ? '#a8745a' : DEFAULT_SKIN} />
       </g>;
     })}
@@ -309,7 +312,7 @@ export const FullTimeBench: React.FC<{ id: string; outcome: 'win' | 'draw' | 'lo
 
 /** Defensive wall for a free kick: three defenders, no test ids (not a tracked player). */
 export const WallArt: React.FC<{ id: string; kit: ArtKit }> = ({ id, kit }) => <g aria-hidden="true">
-  {[0, 1, 2].map((i) => <g key={i} transform={`translate(${158 + i * 22} 150) scale(.46)`}>
+  {[0, 1, 2].map((i) => <g key={i} transform={`translate(${158 + i * 22} 104) scale(.46)`}>
     <FigureBody id={id} kit={kit} pose="sub" />
   </g>)}
 </g>;
