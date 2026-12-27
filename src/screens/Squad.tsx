@@ -242,6 +242,17 @@ export const SquadScreen: React.FC<{ goXI: (p: Player) => void; goMarket?: () =>
             </button>
           );
         })}
+        <section className="pt-3" data-testid="squad-staff" aria-labelledby="squad-staff-title">
+          <h2 id="squad-staff-title" className="text-primary font-bold text-[15px] tracking-tight mb-2">Yardımcı kadro</h2>
+          <ul className="grid gap-1.5">
+            {clubStaff(g.myClub).map((member) => <li key={member.role} className="flex items-center justify-between gap-2 rounded-xl border border-line/50 px-3 py-2 text-[12px]">
+              <span className="text-muted">{member.roleLabel}</span>
+              <span className="min-w-0 truncate font-semibold text-primary">{member.name}</span>
+              <span className="shrink-0 text-[10.5px] text-muted">{member.yearsAtClub} yıl</span>
+            </li>)}
+          </ul>
+          <p className="text-muted text-[10.5px] mt-2">Yalnız görünüm: yardımcı kadro maç ve gelişimi etkilemez.</p>
+        </section>
       </div>
 
       {/* §5.7 Hızlı profil bottom sheet */}
@@ -570,17 +581,6 @@ export const SquadScreen: React.FC<{ goXI: (p: Player) => void; goMarket?: () =>
         </div>
       )}
       {compare !== null && <ComparisonDesk initialPlayer={compare === 'empty' ? null : compare} onClose={() => setCompare(null)} />}
-      <section className="px-4 pb-4" data-testid="squad-staff" aria-labelledby="squad-staff-title">
-        <h2 id="squad-staff-title" className="text-primary font-bold text-[15px] tracking-tight mb-2">Yardımcı kadro</h2>
-        <ul className="grid gap-1.5">
-          {clubStaff(g.myClub).map((member) => <li key={member.role} className="flex items-center justify-between gap-2 rounded-xl border border-line/50 px-3 py-2 text-[12px]">
-            <span className="text-muted">{member.roleLabel}</span>
-            <span className="min-w-0 truncate font-semibold text-primary">{member.name}</span>
-            <span className="shrink-0 text-[10.5px] text-muted">{member.yearsAtClub} yıl</span>
-          </li>)}
-        </ul>
-        <p className="text-muted text-[10.5px] mt-2">Yalnız görünüm: yardımcı kadro maç ve gelişimi etkilemez.</p>
-      </section>
       {ToastView}
     </div>
   );
