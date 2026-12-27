@@ -96,6 +96,20 @@ try {
   check('corner ball flight is continuous', corner.maxStep < 0.45 * corner.travel + 2,
     `maxStep=${corner.maxStep.toFixed(1)}px travel=${corner.travel.toFixed(1)}px`);
   check('corner ball settles by 1300 ms (kick ends at 88% of 1.2 s plus the 200 ms lead-in)', corner.settleAt <= 1300, `settle=${corner.settleAt}ms`);
+  // Penalty: the ball waits on the spot while the taker runs up, then leaves at the foot contact (0.73 s).
+  for (const [query, label, name] of [['moment=penalty&shot=goal', 'penalty-goal', 'moment-ball-penalty-goal'],
+    ['moment=penalty&shot=save', 'penalty-save', 'moment-ball-penalty-save'], ['moment=penalty&shot=miss', 'penalty-miss', 'moment-ball-penalty-miss']]) {
+    const shot = await sample(query, label);
+    check(`${label} ball has its flight keyframe`, shot.name === name, shot.name);
+    check(`${label} ball waits on the spot until the foot contact (650–800 ms)`, shot.bestHold >= 650 && shot.bestHold <= 800,
+      `hold=${shot.bestHold}ms from ${shot.bestStart}ms`);
+    check(`${label} ball flight is continuous`, shot.maxStep < 0.45 * shot.travel + 2,
+      `maxStep=${shot.maxStep.toFixed(1)}px travel=${shot.travel.toFixed(1)}px`);
+    // The save settles later: the ball leaves the glove after the keeper's touch (0.76 s), then drops and rolls.
+    const settleLimit = label === 'penalty-save' ? 1400 : 1300;
+    check(`${label} ball settles by ${settleLimit} ms`, shot.settleAt <= settleLimit, `settle=${shot.settleAt}ms`);
+  }
+
   // Comparison: how far the goal shot has travelled at the middle of its flight window. A linear flight is exactly 0.5
   // (theory); the chosen ease-out front-loads the shot, so it leaves the foot fast and arrives softly.
   await page.goto(`http://127.0.0.1:${port}/tools/live-moments-art-fixture.html?moment=goal`, { waitUntil: 'networkidle' });

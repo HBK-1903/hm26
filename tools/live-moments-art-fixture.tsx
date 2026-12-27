@@ -30,7 +30,7 @@ const visual: MatchMoment = kind === 'save' ? { kind: 'save', minute: 32, side: 
   : kind === 'sub' ? { kind: 'sub', minute: 66, side: 'home', outgoing: byId(4), incoming: byId(15) }
     : kind === 'card' ? { kind: 'card', minute: 37, side: 'home', color: query.get('color') === 'red' ? 'red' : 'yellow', actor: byId(6) }
     : kind === 'injury' ? { kind: 'injury', minute: 58, side: 'home', actor: byId(3) }
-    : kind === 'penalty' ? { kind: 'penalty', minute: 77, side: 'home', restart: 'penalty', phase: 'resolved', taker: byId(9), shooter: null, goalkeeper: byId(1), outcome: query.get('shot') === 'goal' ? 'goal' : 'save' }
+    : kind === 'penalty' ? { kind: 'penalty', minute: 77, side: 'home', restart: 'penalty', phase: 'resolved', taker: byId(9), shooter: null, goalkeeper: byId(1), outcome: query.get('shot') === 'goal' ? 'goal' : query.get('shot') === 'miss' ? 'off_target' : 'save' }
     : kind === 'corner' ? { kind: 'setpiece', minute: 41, side: 'home', restart: 'corner', phase: 'resolved', taker: byId(10), shooter: byId(2), goalkeeper: null, outcome: query.get('shot') === 'goal' ? 'goal' : 'no_shot' }
     : kind === 'freekick' ? { kind: 'setpiece', minute: 52, side: 'home', restart: 'free_kick', phase: 'awarded', taker: byId(7), shooter: null, goalkeeper: null, outcome: null }
     : kind === 'fulltime' ? { kind: 'fulltime', side: 'home', outcome: outcome === 'loss' ? 'loss' : outcome === 'draw' ? 'draw' : 'win', score: outcome === 'loss' ? { home: 0, away: 2 } : outcome === 'draw' ? { home: 1, away: 1 } : { home: 2, away: 1 } }

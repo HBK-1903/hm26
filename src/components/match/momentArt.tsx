@@ -292,7 +292,7 @@ export const SubBoardArt: React.FC = () => <g>
  * Ball on the pitch or in the net. `motion` picks a flight keyframe in CSS (`.live-moment__ball--<motion>`); the
  * base position is the final resting spot, so reduced motion (animation removed) still shows the ball where the moment ends.
  */
-export const BallArt: React.FC<{ id: string; x: number; y: number; r?: number; motion?: 'goal' | 'save' | 'corner' }> = ({ id, x, y, r = 6.5, motion }) => <g transform={`translate(${x} ${y})`} aria-hidden="true" data-testid="moment-ball">
+export const BallArt: React.FC<{ id: string; x: number; y: number; r?: number; motion?: 'goal' | 'save' | 'corner' | 'penalty-goal' | 'penalty-save' | 'penalty-miss' }> = ({ id, x, y, r = 6.5, motion }) => <g transform={`translate(${x} ${y})`} aria-hidden="true" data-testid="moment-ball">
   <g className={motion ? `live-moment__ball live-moment__ball--${motion}` : undefined}>
   <ellipse cx="0" cy={r * 0.95} rx={r * 1.05} ry={r * 0.34} fill={`url(#${id}-contact)`} />
   <circle r={r} fill={`url(#${id}-ball)`} stroke="#2a3a33" strokeWidth=".8" />

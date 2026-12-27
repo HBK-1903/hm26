@@ -2623,3 +2623,15 @@ Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekra
 - **Doğrulama (yerel):** `tsc` 0; `qa:animation-principles` 48/48; `qa:moment-framing` 13/13; `qa:live-moments` 23/23; `qa:keeper:v7` 17/17.
 - **Tarayıcı:** `qa:animation-frames:browser` 10/10; `qa:live-moments:browser` 72/72; `qa:live-readability` 58/58; `qa:broadcast-scenes:browser` 48/48.
 - **Görsel:** `analysis-tur132/C/` (gol, penaltı gol, maç sonu kaybeden ve kazanan kulübesi). Görsel not: kalkış ve vuruş animasyonları reduced-motion görüntüsünde son poz olarak görünür; hareketli kareler bu turda ayrıca incelenmedi.
+
+### Tur 132D — Duran top akışı: penaltı topu vuruşla birlikte uçar
+- **Sorun:** Penaltıda kalecinin dalışı başlıyordu ama top sabit kalıyordu; vuruş ile sonuç birbirine bağlı değildi.
+- **Kod:**
+  - `src/components/match/LiveMoment.tsx`: `restartBall` (konum + uçuş). Penaltı yalnızca sonuçlandığında uçar: gol → ağa (300,100), kurtarış → eldivenden sapar (262,112), dışarı (`off_target`/`woodwork`) → kale dışına (336,118). Beklemede, gol dışı ya da şut yok ise top penaltı noktasında (140,116) kalır. Korner ve serbest vuruş konumları değişmedi.
+  - `src/components/match/momentArt.tsx`: `BallArt` `motion` tipine `penalty-goal`, `penalty-save`, `penalty-miss` eklendi.
+  - `src/components/match/liveMoment.css`: `moment-ball-penalty-goal` (0,5 s, 0,73 s'de başlar), `moment-ball-penalty-save` (0,62 s, 0,76 s'de başlar; 60 %'te eldiven teması), `moment-ball-penalty-miss` (0,55 s). Vuruş anı (0,73 s) `.live-moment__strike` yaslanma kareleriyle aynı.
+  - `tools/live-moments-art-fixture.tsx`: `shot=miss` parametresi (dev-only, görsel fikstür).
+- **Ölçüm:** `tools/e2e-animation-frames.mjs` 22/22 (önceki 10 + penaltı için 12): üç penaltı sonucu için anahtar kare adı, 650–800 ms bekleme (top noktada), sürekli hareket (en büyük adım < 0,45 × yol + 2 px), yerleşme (gol/dışarı ≤ 1300 ms, kurtarış ≤ 1400 ms; kurtarış sapması eldiven temasından sonra). Gol atışı ortada yolun %91'ine ulaşıyor (önceki tur ile aynı).
+- **Yapılmadı (açık):** Kamera itmesi aynı kaldı (2,4 s, 1,08 → 1); sonuç başlığı engine durumu gereği hâlâ anında görünür, gecikmeli açılmadı. Bu bir akış tercihi; istenirse ayrı bir kalem olarak ele alınır.
+- **Doğrulama:** `tsc` 0; `qa:animation-principles` 51/51; `qa:moment-framing` 13/13; `qa:live-moments` 23/23; `qa:keeper:v7` 17/17; build 0. Tarayıcı: `qa:animation-frames:browser` 22/22; `qa:live-moments:browser` 72/72; `qa:live-readability` 58/58; `qa:broadcast-scenes:browser` 48/48; `qa:broadcast-scenes` 39/39; `qa:match-broadcast` 32/32.
+- **Görsel:** `analysis-tur132/D/` (penaltı gol ve kurtarış, 300–1300 ms kareleri).
