@@ -2,7 +2,7 @@
 // Zirveden sonra düşüşün başladığı yaş pozisyona göre değişir. Kanat ve bek oyuncuları hızla,
 // stoperler daha geç düşer (Macro-Football yaş-eğrisi analizi). Varsayılan 31, eski davranışla aynıdır:
 // 31 yaşındaki ve varsayılan gruptaki bir oyuncu için zar sırası ve düşüş değerleri değişmez.
-// GK eğrisi için güvenilir bir kaynak bulunamadı; 32 bir varsayımdır ve oynanış verisiyle doğrulanmalıdır.
+// Kaleci: oynama süresi temelli bir çalışmada düşüş ~31, etki temelli bir çalışmada zirve 33; 32 bu iki değerin ortasıdır.
 import type { PositionGroup } from '../types';
 
 export const DEFAULT_DECLINE_START = 31;
@@ -15,6 +15,24 @@ export const DECLINE_START_AGE: Partial<Record<PositionGroup, number>> = {
   CB: 32,
   GK: 32,
 };
+
+/** P2 — Tam sezon başlangıç sayısı (ilk 11). Bu sayının üstü aynı şekilde 1,0 çarpan alır. */
+export const FULL_PLAY_STARTS = 30;
+
+/**
+ * P2 — Sezon sonu gelişim çarpanı. `apps` sezondaki ilk 11 başlangıç sayısıdır (playerStats.apps);
+ * yedekte kalan genç 0,6 ile gelişir, tam oynayan 1,0 ile. Dakika verisi (değiştiriller dahil) tutulmadığı için
+ * yalnızca başlangıçlar kullanılır.
+ */
+export function playGrowthFactor(apps: number | undefined): number {
+  const share = Math.min(1, Math.max(0, (apps ?? 0) / FULL_PLAY_STARTS));
+  return 0.6 + 0.4 * share;
+}
+
+/** P2 — Sezon sonu gelişim miktarı: taban zar × oynama çarpanı, potansiyel farkını aşmaz. */
+export function seasonGrowthAmount(base: number, apps: number | undefined, potentialGap: number): number {
+  return Math.min(potentialGap, Math.max(0, Math.round(base * playGrowthFactor(apps))));
+}
 
 export function declineStartAge(group: PositionGroup): number {
   return DECLINE_START_AGE[group] ?? DEFAULT_DECLINE_START;

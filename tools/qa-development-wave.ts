@@ -4,7 +4,7 @@
 import { CLUBS } from '../src/data/clubs';
 import { genSquad, genAcademyDay, mulberry32 } from '../src/data/gen';
 import { applyTrainingWeek, potentialOverFactor, ratingGainFactor } from '../src/data/training';
-import { declineStartAge, seasonDecline } from '../src/data/ageCurve';
+import { declineStartAge, seasonDecline, playGrowthFactor, seasonGrowthAmount } from '../src/data/ageCurve';
 import type { Player } from '../src/types';
 
 let passed = 0, failed = 0;
@@ -51,6 +51,14 @@ check('P3 varsayılan pozisyon (DM) eski düşüşle birebir aynı', same);
 check('P3 kanat 29 yaşında düşmeye başlar, stoper 31 yaşında başlamaz',
   declineStartAge('WG') === 29 && declineStartAge('CB') === 32 && seasonDecline(31, 'CB', () => 0.99) === 0);
 check('P3 kanat 31 yaşında düşer (rel 2)', seasonDecline(31, 'WG', () => 0.99) === 1);
+
+// ---- P2: oynama payına göre sezon sonu gelişimi ----
+check('P2 oynama çarpanı: yedek 0,6, tam oynayan 1,0', playGrowthFactor(0) === 0.6 && playGrowthFactor(undefined) === 0.6 && playGrowthFactor(30) === 1 && playGrowthFactor(60) === 1);
+check('P2 yarım sezon başlangıcı 0,8 çarpan', Math.abs(playGrowthFactor(15) - 0.8) < 1e-9);
+check('P2 tam oynayan oyuncuda eski gelişim birebir korunur', [1, 2, 3].every((b) => seasonGrowthAmount(b, 30, 10) === b));
+check('P2 yedek genç yavaşlar ama tamamen durmaz', seasonGrowthAmount(3, 0, 10) === 2 && seasonGrowthAmount(1, 0, 10) === 1);
+check('P2 potansiyel farkını aşmaz', seasonGrowthAmount(3, 30, 1) === 1 && seasonGrowthAmount(3, 30, 0) === 0);
+check('P3 kaleci düşüş başlangıcı 32 (kaynaklı orta değer)', declineStartAge('GK') === 32);
 
 // ---- P4: akademi potansiyel aralığı ----
 const lvl = 3, center = 8 + lvl * 2;

@@ -2469,3 +2469,21 @@ Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekra
   - Not: Tur 125 öncesi ölçümdeki "gol varyansı/ortalama 1,90" farklı bir hesapla çıkmış olabilir; bu yüzden karşılaştırılamaz.
 - **Ertelenenler:** P2 (oyuncu sezon dakikası verisi yok), P5 (kayıt şeması ve geçiş), E2 ve E5 (`MatchRuleset` sürümü), E3 (trace çekirdeği), E4'ün Dixon-Coles kısmı. Gerekçeler `docs/GELISIM-LISTESI.md` içinde.
 - **Kalibrasyon sonucu motor sapmaları:** Bu turda motor davranışı değiştirilmedi. Korner, beraberlik ve sarı kart sapmaları E2 kararı beklemektedir.
+
+### Tur 127 — P2 sezon dakikası (oynama payına göre gelişim) ve altın yeniden kaydı
+
+- **Onay:** Kullanıcı "uygula hepsini" dedi: P2 kapsamı (başlangıç sayısı vekili), altın yeniden kaydı, P1 eğrisi, P3 yaşları ve kaleci 32 onaylandı.
+- **Kapsam (dakika yok):** Maç başına oyuncu dakikası tutulmuyor. AI maçlarında `recordAiMatch` yalnızca ilk 11'i sayıyor (yedekler sayılmıyor); kullanıcı maçlarında rapor satırları var. Bu yüzden P2 `playerStats.apps` başlangıç sayısını kullanır. Dakika/değiştirme verisi bu turda eklenmedi ve yeni kayıt alanı yok.
+- **Kod:**
+  - `src/data/ageCurve.ts`: `playGrowthFactor(apps)` = 0,6 + 0,4·min(1, apps/30); `seasonGrowthAmount(base, apps, gap)` = min(gap, round(base·çarpan)). Kaleci yorumu kaynaklı hale getirildi.
+  - `src/store/seasonSim.ts`: yalnızca yaşı 24'ün altındaki gelişim dalında `seasonGrowthAmount` kullanılır. Zar çağrı sayısı değişmez. Düşüş dalına dokunulmadı.
+  - `tools/qa-development-wave.ts`: P2 için 6 kontrol eklendi (çarpan değerleri, tam oynayan birebir eski davranış, yedek genç yavaşlar ama durmaz, potansiyel tavanı).
+- **Doğrulama (yerel, sıralı):**
+  - `qa-development-wave`: 19/19
+  - `tsc --noEmit`: 0; `npm run build`: 0
+  - `qa-season-golden` (kayıt öncesi, P2 ile): FAIL — beklenen `0001 s2 aa9fd32b1ff63ea0`, gerçek `0001 s2 42f769bb2428e36c`. Bilinçli olarak `--record` edildi; yeniden doğrulama PASS (620/620, kullanıcı maçı 63, 43 sn).
+  - Not: Tur 126 kaydı "kullanıcı maçı 64" diyordu. Bu çalışmada, kayıt öncesi çalıştırma dahil, 63 çıktı. Fark, Tur 126'nın kayıt ortamından kaynaklanıyor olabilir; doğrulanmadı.
+  - `qa-career-continuity` 44/44; `qa-player-season-continuity` 17/17; `qa-club-continuity` 30/30; `qa-squad-planning` 26/26; `qa-extended` 0; `qa-engine-determinism` 288/288.
+- **Düzeltme (Tur 126):** Tur 126'nın P2 "ertelendi" gerekçesi ("yalnızca kullanıcı maçlarında rapor var") eksikti. AI maçlarında başlangıç sayısı zaten kaydediliyor; P2 bu veriyle uygulandı. Dakika verisi hâlâ yok.
+- **Motor:** `MatchRuleset` ve maç RNG'si değişmedi.
+- **Açık:** P5, E2, E3, E5 ertelendi (Tur 126 gerekçeleri geçerli). E1 kalibrasyon aracı rapor amaçlıdır; gerçek lig hedefleri motoru o hedeflere göre ayarlamak için kullanılmaz.
