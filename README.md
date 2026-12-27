@@ -1,62 +1,104 @@
 <p align="center">
-  <img src="docs/images/kapak.webp" alt="HM26: ışıklandırılmış stadyumda Bir kulüp. Bin karar. yazılı oyun kapağı" width="100%">
+  <img src="docs/images/kapak.webp" alt="HM26: ışıklandırılmış stadyumda bir kulüp. Bin karar. Oyun kapağı" width="100%">
 </p>
 
 <h1 align="center">HM26 · Manager26</h1>
 
 <p align="center">
   <strong>Bir kulüp. Bin karar. Kendi futbol hikâyen.</strong><br>
-  Türkçe, tek oyunculu futbol menajerlik oyunu.
+  Türkçe, tek oyunculu futbol menajerlik oyunu. Tarayıcıda çalışır, kurulum gerektirmez.
 </p>
 
-<p align="center"><strong><a href="https://hbkmanage26.pages.dev/">Oyunu oyna →</a></strong></p>
+<p align="center">
+  <a href="https://hbkmanage26.pages.dev/"><strong>Oyunu oyna →</strong></a>
+</p>
+
+---
 
 ## İçindekiler
 
-- [Oyun hakkında](#oyun-hakkında)
-- [Oynanış](#oynanış)
-- [Kayıt, çevrimdışı kullanım ve veri](#kayıt-çevrimdışı-kullanım-ve-veri)
-- [Geliştirici ortamı](#geliştirici-ortamı)
-- [Testler](#testler)
+- [Oyun nedir](#oyun-nedir)
+- [Oyunda neler var](#oyunda-neler-var)
+- [Veri, kayıt ve çevrimdışı kullanım](#veri-kayıt-ve-çevrimdışı-kullanım)
+- [Teknik yapı](#teknik-yapı)
+- [Yerelde çalıştırma](#yerelde-çalıştırma)
+- [Test ve kalite kapıları](#test-ve-kalite-kapıları)
 - [Dağıtım](#dağıtım)
 - [Dokümanlar](#dokümanlar)
 - [Lisans](#lisans)
 
-## Oyun hakkında
+## Oyun nedir
 
-HM26, kurgusal bir Türk futbol dünyasında bir kulübün başına geçtiğin, tek oyunculu bir menajerlik oyunudur. Menajerini oluşturur, bir kulüp seçer ve kariyerini sezonlar boyunca şekillendirirsin.
+HM26, kurgusal bir Türk futbol dünyasında bir kulübün başına geçtiğin tek oyunculu bir menajerlik oyunudur. Menajerini oluşturur, bir kulüp seçer ve kariyerini sezonlar boyunca kendi kararlarınla şekillendirirsin.
 
-Kulüpler, oyuncular, rakipler ve liglerin tamamı oyun içinde kurgulanmıştır. Maç sonuçları ve olaylar, depoda yer alan deterministik maç motoru tarafından üretilir.
+Kulüpler, oyuncular, rakipler ve ligler oyun içinde kurgulanmıştır; gerçek kulüp veya kişilere ait değildir. Maçların sonucu ve olayları, depodaki deterministik maç motoru tarafından üretilir: aynı girdiyle aynı maç çıkar.
 
-## Oynanış
+## Oyunda neler var
 
-- **Kulüp:** kulübün genel durumunu, bütçesini ve gündemini takip edersin.
-- **Kadro:** oyuncuların form, kondisyon ve sakatlık durumlarını izler; ilk 11'i ve yedekleri belirlersin.
-- **Taktik:** diziliş ve oynama tarzını seçersin. Maç öncesi planını Maç Hazırlığı ekranında gözden geçirirsin.
-- **Transfer masası:** oyuncu alım-satım görüşmelerini yönetirsin.
-- **Maç:** karşılaşmaları **canlı** izleyip müdahale edebilir ya da **hızlı** simüle edebilirsin. Canlı maçta değişiklik, taktik ve motivasyon kararları verebilirsin; önemli anlar sahada ve skor tabelasında takip edilir.
-- **Maç sonrası:** maç raporunu, istatistikleri ve röportajları görürsün.
-- **Haberler ve gelen kutusu:** kulüple ilgili gelişmeleri takip edersin.
-- **Lig ve sezon:** rekabet ekranında lig ve kupa durumunu takip edersin; istatistik merkezi ve sezon sonu ekranı kariyerini özetler.
+| Alan | Ne yaparsın |
+| --- | --- |
+| **Kulüp** | Bütçeni, yönetim kurulu beklentilerini ve kulübün gündemini takip edersin. |
+| **Kadro** | Form, kondisyon ve sakatlık durumlarını izler; ilk 11'i ve yedekleri belirlersin. |
+| **Taktik** | Diziliş ve oynama tarzını seçersin; taktik değişikliklerini geri alabilirsin. |
+| **Maç hazırlığı** | Rakibe göre planını gözden geçirir, maç öncesi kararlarını verirsin. |
+| **Canlı maç** | Maçı canlı izler; değişiklik, taktik ve motivasyon kararı verirsin. Sahada ve skor tabelasında önemli anlar takip edilir. |
+| **Hızlı maç** | Karşılaşmayı tek adımda simüle eder, raporunu okursun. |
+| **Maç sonrası** | Maç raporu, istatistikler ve röportajlar seni bekler. |
+| **Transfer masası** | Oyuncu alım-satım görüşmelerini yönetirsin. |
+| **Haberler ve gelen kutusu** | Kulüpteki gelişmeleri ve kararların sonuçlarını takip edersin. |
+| **Lig ve sezon** | Lig ve kupa durumunu, istatistik merkezini ve sezon sonu özetini görürsün. |
 
 Amacın, kulübünü hem sahada hem sahanın dışında geliştirerek hedeflerine ulaşmak ve kendi başarı hikâyeni yazmaktır.
 
-## Kayıt, çevrimdışı kullanım ve veri
+### Canlı maç
+
+- Saha, Phaser ile çizilen 2D bir sahnedir; olaylar (pas, şut, kurtarış, gol, değişiklik, kart) motorun kaydettiği sırayla oynatılır.
+- Oynatma hızı **x1, x2, x4** olarak seçilebilir; duraklatılıp devam edilebilir.
+- Sahne yalnızca motorun ürettiği olayları ve oyuncuları gösterir; kayıtta olmayan bir olay veya oyuncu uydurulmaz.
+- Kritik anlarda (şut, direk, kurtarış, penaltı, VAR, kırmızı kart, gol) hız otomatik olarak yavaşlayabilir. Bu bir tercihtir ve skor üzerinde hiçbir etkisi yoktur.
+
+### Erişilebilirlik ve rahatlık
+
+- **Azaltılmış hareket:** sistem ayarından ya da oyun içinden açılır; animasyon, zoom, ağır çekim ve süs efektleri kapanır.
+- Düğmeler ve canlı maç sekmeleri erişilebilir adlarla işaretlenir; odak durumu görünür tutulur.
+- Arayüz mobil (320 px'ten başlayarak), tablet ve masaüstü boyutlarında test edilir.
+
+## Veri, kayıt ve çevrimdışı kullanım
 
 - Kariyer verisi **tarayıcının kendi depolamasında** (IndexedDB) tutulur. Hesap açılmaz; cihazlar arası eşitleme veya bulut yedekleme yoktur.
-- Desteklenen tarayıcılarda, gerekli dosyalar ilk açılışta kaydedildikten sonra oyun çevrimdışı da oynanabilir.
-- Oyun içi kulüp, oyuncu ve ligler kurgusaldır. Tanıtım görselleri de kurgusal bir örnek kariyerden alınmıştır.
+- Kaydını dışa aktarıp içe aktarabilirsin. Tarayıcı verisini temizlersen kayıt da silinir; düzenli yedek almanı öneririz.
+- Gerekli dosyalar ilk açılışta önbelleğe alındıktan sonra oyun çevrimdışı da oynanabilir. Çevrimdışı önbellek yalnızca üretim derlemesinde (`npm run build`) etkindir.
 
-## Geliştirici ortamı
+## Teknik yapı
 
-**Teknolojiler:** React, TypeScript, Vite; canlı maç sahnesi için Phaser; stil için Tailwind CSS; testler için Playwright ve jsdom.
+**Teknolojiler:** React 18 ile TypeScript, Vite, Phaser (canlı saha), Tailwind CSS. Testler Playwright ve jsdom ile yazılır.
+
+**Dizin özeti**
+
+```
+src/
+  engine/       Maç motoru, olay üretimi, taktik ve kayıt sözleşmeleri (UI'dan bağımsız)
+  components/   Ekran parçaları: maç, kulüp, kadro, transfer, saha (Phaser)
+  screens/      Oyun ekranları (canlı maç, taktik, transfer, rapor...)
+  store/        Oyun durumu, sezon simülasyonu, IndexedDB kalıcılığı
+  audio/        Ses ve geri bildirim
+  utils/        Konfor ayarları (azaltılmış hareket vb.), yardımcılar
+tools/          QA ve uçtan uca test betikleri
+docs/           Tasarım notları ve görseller
+```
+
+**Tasarım ilkeleri**
+
+- **Deterministik motor:** maç sonuçları tohumlu rastgelelikle üretilir. Motorun kural seti sürümlüdür (`MatchRuleset`, örn. `match-flow-v8`); yeni kurallar yeni sürüm olarak eklenir, önceki sürümler kodda korunur.
+- **Sunum motordan ayrıdır:** saha animasyonu, zoom ve hız yalnızca gösterim katmanındadır; motorun girdisini ve sonucunu değiştirmez.
+- **Veri dürüstlüğü:** arayüz yalnızca motorun ürettiği olayları, oyuncuları ve istatistikleri gösterir.
+
+## Yerelde çalıştırma
 
 **Gereksinimler**
 
 - Node.js **22.22.3** (`.nvmrc` ile sabitlenir; `package.json` sınırı `>=22.22.2 <23`).
-- npm **10.9.8** (`packageManager` alanıyla belirtilir).
-
-**Kurulum ve çalıştırma**
+- npm **10.9.8** (`packageManager` alanında belirtilir).
 
 ```bash
 npm ci               # kilitli bağımlılıklar
@@ -65,23 +107,32 @@ npm run build        # tip denetimi + üretim derlemesi + service worker manifes
 npm run preview      # üretim derlemesini yerelde önizle
 ```
 
-PWA özellikleri (service worker, kurulum, çevrimdışı önbellek) yalnızca üretim derlemesinde etkindir.
+PWA özellikleri (kurulum, çevrimdışı önbellek, service worker) yalnızca `npm run build` çıktısında çalışır; geliştirme sunucusunda beklemeyin.
 
-## Testler
+## Test ve kalite kapıları
 
-Depoda birçok QA betiği vardır. Yaygın kullanılanlar:
+Depoda çok sayıda QA betiği vardır (`package.json` içinde `qa:*` ve `inspect:*` komutları). Sık kullanılanlar:
 
 ```bash
-npm run qa:pwa       # manifest, kısayollar, splash bağlantıları ve service worker önbelleği
-npm run qa:all       # tam regresyon: derleme, simülasyon, arayüz ve tarayıcı testleri
+npm run qa:pwa              # manifest, kısayollar, splash bağlantıları, service worker önbelleği
+npm run qa:bundle-budget    # derleme boyutu bütçesi
+npx tsx tools/qa-engine-determinism.ts   # maç motorunun deterministik olduğunu denetler
+npm run qa:all              # tam regresyon: derleme, simülasyon, arayüz ve tarayıcı testleri
 ```
 
-- `qa:all` uzun sürer ve Playwright Chromium gerektirir. Tarayıcı testleri için `npx playwright install chromium` kullanılabilir.
-- Test koşuları ve kanıtlar `TEST-DEFTERI.md` dosyasında kayıt altında tutulur; son tam QA raporu `QA-AUTOMATION-LATEST.md` içindedir.
+- Tarayıcı testleri Playwright Chromium gerektirir: `npx playwright install chromium`. Betikler varsayılan olarak `HM26_BASE_URL` ortam değişkenini kullanır; `npm run preview` çalışırken bu adresi verin (örn. `http://localhost:4173`).
+- `qa:all` uzun sürer (CI'da son koşularda yaklaşık 45–50 dakika) ve bazı zamanlamaya duyarlı testler yavaş makinelerde kırmızı görünebilir. Başarısızlıklar `TEST-DEFTERI.md` içinde ortamıyla birlikte kayıt altına alınır.
+- **CI:** `.github/workflows/qa.yml` her pull request ve `main` push'unda derlemeyi (Node 22) ve tam QA'yı çalıştırır.
+
+**Kayıtlar**
+
+- [TEST-DEFTERI.md](TEST-DEFTERI.md): her test turunun komutu, sonucu, ortamı ve bilinen başarısızlıkları.
+- [QA-AUTOMATION-LATEST.md](QA-AUTOMATION-LATEST.md): son tam `qa:all` raporu.
+- [QA-REPORT.md](QA-REPORT.md): kapsamlı QA ve eksik raporu.
 
 ## Dağıtım
 
-Üretim derlemesi `dist/` klasörüne çıkar ve Cloudflare Pages üzerinde yayınlanır. Adımlar için [DEPLOY-CLOUDFLARE.md](DEPLOY-CLOUDFLARE.md) dosyasına bakın.
+Üretim derlemesi `dist/` klasörüne çıkar ve Cloudflare Pages üzerinde yayınlanır. Üç yol (sürükle-bırak, Wrangler CLI, Git bağlantısı) için [DEPLOY-CLOUDFLARE.md](DEPLOY-CLOUDFLARE.md) dosyasına bakın.
 
 ## Dokümanlar
 
@@ -90,8 +141,10 @@ npm run qa:all       # tam regresyon: derleme, simülasyon, arayüz ve tarayıc�
 | [DEPLOY-CLOUDFLARE.md](DEPLOY-CLOUDFLARE.md) | Cloudflare Pages dağıtım adımları |
 | [MATCH-CORE-ROADMAP.md](MATCH-CORE-ROADMAP.md) | Maç çekirdeği ve genişleme yol haritası |
 | [MATCH-TRANSFORMATION-PLAN.md](MATCH-TRANSFORMATION-PLAN.md) | Maç motoru ve maç ekranı dönüşüm planı |
+| [docs/MATCH-ENGINE-V9-PLAN.md](docs/MATCH-ENGINE-V9-PLAN.md) | Maç motoru v9 planı |
+| [docs/ai-match-manager.md](docs/ai-match-manager.md) | Yapay zekâ destekli maç yöneticisi notları |
+| [docs/SURUM-KABUL-KONTROL-LISTESI.md](docs/SURUM-KABUL-KONTROL-LISTESI.md) | Sürüm kabul kontrol listesi |
 | [QA-MATCH-BALANCE.md](QA-MATCH-BALANCE.md) | Maç dengesi önce/sonra kontrolü |
-| [QA-REPORT.md](QA-REPORT.md) | Kapsamlı QA ve eksik raporu |
 | [TEST-DEFTERI.md](TEST-DEFTERI.md) | Test koşuları ve kanıt kayıtları |
 | [ASSET-CREDITS.md](ASSET-CREDITS.md) | Ses ve diğer varlıkların kaynakları |
 | [AGENTS.md](AGENTS.md) | Geliştirme ve test yönergeleri |
@@ -110,7 +163,7 @@ npm run qa:all       # tam regresyon: derleme, simülasyon, arayüz ve tarayıc�
   </tr>
 </table>
 
-*Görseller, kurgusal bir örnek kariyerden alınmıştır. Çevrimiçi sürüm depodaki son değişiklikleri henüz içermiyor olabilir.*
+*Görseller kurgusal bir örnek kariyerden alınmıştır. Çevrimiçi sürüm depodaki son değişiklikleri henüz içermiyor olabilir.*
 
 ## Lisans
 

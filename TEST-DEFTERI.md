@@ -2408,3 +2408,11 @@ Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekra
   - `e2e-market-squad-polish` "Maç bittiğinde ekran otomatik geçmez" ve "120 saniyelik sınır": yerelde qa:all'da da önceden kırmızı olan stage (kayıtlı).
   - `e2e-phase2-broadcast` 2 kontrol: baseline ile aynı.
 - **Karar:** bu kırmızılarla birleştirme yapılmadı. Test bütçelerini gevşetmek veya pitch-motion kare örneklemesini değiştirmek, kullanıcı onayı olmadan yapılmayacak.
+
+### Tur 124 — README baştan yazıldı (yalnız belge)
+
+- **Kapsam:** `README.md` tamamen yeniden yazıldı (oyun tanımı, özellik tablosu, canlı maç ve erişilebilirlik, veri/çevrimdışı, teknik yapı, kurulum, test kapıları, dağıtım, doküman tablosu, görseller, lisans). Kod ve test değişikliği yok.
+- **Kontroller (belge için ilgili olanlar):** README'deki tüm yerel bağlantılar ve görsel yolları dosya sisteminde var (eksik yok). Belgelenen `npm run` komutları (`dev`, `build`, `preview`, `qa:pwa`, `qa:bundle-budget`, `qa:all`) `package.json` içinde; `tools/qa-engine-determinism.ts`, `tools/qa-all.mjs`, `tools/qa-pwa.ts`, `.github/workflows/qa.yml` mevcut.
+- **Doğrulanan iddialar:** React 18.3.1 (lock), `.nvmrc` 22.22.3, `MatchRuleset` `match-flow-v8`, sistem ve oyun içi azaltılmış hareket (`useReducedMotion`, `m26-rm`), dışa/içe aktarma (`backupReminder`, `Hub`).
+- **Not:** README'deki canlı maç yavaşlatma ve yakın plan bilgileri PR #38 dalında; PR birleşene kadar `main` ile farklıdır.
+- **Çalıştırılmadı:** tarayıcı ve tam QA (belge değişikliği, AGENTS.md gereği).
