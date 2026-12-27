@@ -28,6 +28,8 @@ const kind = query.get('moment') ?? 'goal';
 const outcome = query.get('outcome') ?? 'win';
 const visual: MatchMoment = kind === 'save' ? { kind: 'save', minute: 32, side: 'home', actor: byId(0), score: { home: 1, away: 0 } }
   : kind === 'sub' ? { kind: 'sub', minute: 66, side: 'home', outgoing: byId(4), incoming: byId(15) }
+    : kind === 'card' ? { kind: 'card', minute: 37, side: 'home', color: query.get('color') === 'red' ? 'red' : 'yellow', actor: byId(6) }
+    : kind === 'injury' ? { kind: 'injury', minute: 58, side: 'home', actor: byId(3) }
     : kind === 'fulltime' ? { kind: 'fulltime', side: 'home', outcome: outcome === 'loss' ? 'loss' : outcome === 'draw' ? 'draw' : 'win', score: outcome === 'loss' ? { home: 0, away: 2 } : outcome === 'draw' ? { home: 1, away: 1 } : { home: 2, away: 1 } }
       : { kind: 'goal', minute: 24, side: 'home', actor: byId(9), score: { home: 1, away: 0 } };
 const weather = (['acik', 'yagmur', 'sicak', 'rüzgar', 'kotuZemin'].includes(query.get('weather') ?? '') ? query.get('weather') : 'acik') as Weather;

@@ -2502,3 +2502,19 @@ Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekra
 - **Yerel jsdom toplu koşu (sıralı, 46 betik):** `qa:save-integrity`, `career-opportunities`, `trophy-evidence`, `domestic-cup`, `loan-continuity`, `transfer-consistency`, `economy-precision`, `club-economy`, `club-economy:continuity`, `wage-continuity`, `ai-manager`, `substitution-continuity`, `first-plan-summary`, `backup-reminder`, `wave0–6`, `academy:wave12`, `transfer:wave11`, `ai-appearances`, `culture:wave14`, `board-budget`, `store-fixture`, `scout`, `analytics`, `cwave`, `interview`, `international:wave15`, `transfer:scene:ui`, `sale:ui`, `incoming-offers`, `market-squad:ui`, `renewal-highlights:ui`, `dayflow`, `match-finish`, `development-wave`, `match-calibration`, `qa.ts`, `qa-save-metadata`, `qa8-faza`, `qa-features-v099`, `qa-career-world`, `qa-newsroom-wave13`, `qa-market-improvements`: hepsi çıkış 0. Tek kırmızı `live:halftime` (yukarıda düzeltildi).
 - **README doğrulaması (salt okuma):** 16 yerel bağlantının tamamı mevcut; `dev`, `preview`, `build`, `qa:pwa`, `qa:bundle-budget`, `qa:all` betikleri var; Node `22.22.3` / `>=22.22.2 <23`; npm `10.9.8`; React 18, Phaser 3.90, Tailwind 3.4, Vite 6, Playwright, jsdom; CI tetikleyicisi PR ve `main` push; dağıtım üç yolu; canlı maçta değişiklik (değişiklik yapma), taktik ve "takımını motive et" (`pump`/`cool` komutları); kurgusal lig ve kulüp adları; çevrimdışı açılış testi `e2e-splash`. Önceki taslaktaki "320 px", "klavye ile gezinilebilir" ifadeleri README'de artık yok. Doğrulanmadı: "Veri dürüstlüğü" ilkesi (tasarım iddiası). README'de değişiklik yapılmadı.
 - **Açık:** `b121c2b` CI çalışıyor (run `52119385310`); sonucu bekleniyor. PR #38 birleştirilmedi. CI yeniden çalıştırılmadı. Injury 320/390 önceden kırmızı.
+
+### Tur 130 — Canlı maç sunumu: oyuncu çizimleri ve hakem sahnesi
+
+- **Kapsam (kullanıcı onayı):** Canlı maç listesinden yalnız 1. madde (oyuncu çizimleri) ve hakem sahnesi. Diğer canlı maç maddeleri iptal edildi (hızlı değişiklik netliği, değişiklik sırasındaki duraklamalar, renk teması ve kalan maddeler). Yardımcı kadro konusu kapsama eklendi; kapsamı henüz tanımlanmadı, kod yazılmadı.
+- **Kod:**
+  - `src/components/match/momentArt.tsx`: `RefereeArt` yeniden çizildi (koyu kıyafet, sarı yaka ve manşet, saç, yüz, düdük, kaldırılmış kart: kırmızı veya sarı). Oyuncu kafasına saç eklendi (`FigureHead`).
+  - `src/components/assets/pitchScene.ts` (`makePlayerSprite`): saha noktasında koyu alt kontur (`rim`), yarıçap 7,2 → 7,9 px, kontur kalınlığı artırıldı, numara yazısı 8 → 9 px. Kaleci şekli orantılı büyütüldü. `bodyParts` listesine `rim` eklendi.
+  - `tools/live-moments-art-fixture.tsx`: `card` (`color=yellow|red`) ve `injury` örnekleri eklendi.
+- **Doğrulama (yerel):**
+  - `tsc --noEmit`: 0; `npm run build`: 0.
+  - `qa:live-moments` 23/23; `qa:broadcast-scenes` 39/39; `qa:pitch:motion` 27/27; `qa:live:wave10` 5/5; `qa:match-broadcast` 32/32.
+  - Tarayıcı (preview 4173, Chromium 131): `qa:live-moments:browser` 72/72; `qa:broadcast-scenes:browser` 48/48; `qa:match-broadcast:browser` 56/56; `e2e-live-readability` 58/58; `qa:pitch:motion:browser` 50/52.
+  - `qa:pitch:motion:browser` iki başarısızlığı (yüksek top işareti; Phaser `waitForFunction` 5000 ms) HEAD'de de aynen oluştu (`21dd2ce` geçici olarak geri yüklenip build alındı). Önceden var olan kırmızılar; bu değişiklikten değil.
+  - Art fixture sayımları (`analysis-tur129/after/`): card-yellow ve card-red referee 1 / players 1; injury players 1; goal players 1; sub players 2. Sayfa hatası yok.
+- **Ekran görüntüleri:** `analysis-tur129/before/` ve `analysis-tur129/after/` (salt inceleme; commit edilmedi).
+- **Açık:** Oyuncu figürlerinin (`FigureBody`) tam yeniden tasarımı yapılmadı; yalnız kafa saçı ve kart sahnesi değişti. Yardımcı kadro kapsamı kullanıcıdan bekleniyor. PR #38 birleştirilmedi.

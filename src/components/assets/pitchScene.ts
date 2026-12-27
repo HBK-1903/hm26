@@ -408,18 +408,22 @@ export class PitchScene extends Phaser.Scene {
     const halo = this.add.circle(0, 0, 10, 0xf4ce58, 0).setStrokeStyle(1.7, 0xffe98a, 0);
     const keeper = p.group === 'GK';
     // The goalkeeper is a diamond inside a white diamond, so the keeper is identifiable without colour alone.
-    const keeperRing = keeper ? this.add.rectangle(0, 0, 13.6, 13.6, 0xffffff, 0).setAngle(45).setStrokeStyle(1.2, 0xffffff, 0.92) : null;
+    const keeperRing = keeper ? this.add.rectangle(0, 0, 14.6, 14.6, 0xffffff, 0).setAngle(45).setStrokeStyle(1.2, 0xffffff, 0.92) : null;
+    // Dark rim under the shirt colour: the token keeps its edge on dark turf and in the stadium shadow.
+    const rim = keeper
+      ? this.add.rectangle(0, 0, 11.4, 11.4, 0x0b1a14, 0.9).setAngle(45)
+      : this.add.circle(0, 0, 8.6, 0x0b1a14, 0.9);
     const disc = keeper
-      ? this.add.rectangle(0, 0, 9.6, 9.6, color, 0.98).setAngle(45).setStrokeStyle(1.35, outline, 0.96)
-      : this.add.circle(0, 0, 7.2, color, 0.98).setStrokeStyle(1.35, outline, 0.96);
+      ? this.add.rectangle(0, 0, 10.4, 10.4, color, 0.98).setAngle(45).setStrokeStyle(1.5, outline, 0.98)
+      : this.add.circle(0, 0, 7.9, color, 0.98).setStrokeStyle(1.6, outline, 0.98);
     // Inner shirt band: a thin trim in the second club colour keeps the token legible on the turf.
-    const band = keeper ? null : this.add.circle(0, 0, 4.9, color, 0).setStrokeStyle(0.9, outline, 0.55);
+    const band = keeper ? null : this.add.circle(0, 0, 5.4, color, 0).setStrokeStyle(1.1, outline, 0.7);
     // Fitness ring: a track plus an arc whose sweep is the player's fitness (0–100).
     const ring = this.add.graphics();
     this.drawFitnessRing(ring, p.fitness);
     // Tired (<55) warning: a small red triangle, so the state is not colour-only.
     const fatigueMark = this.add.triangle(-6.2, -6.2, 0, -3.6, 3.4, 2.8, -3.4, 2.8, 0xf04438, 0).setStrokeStyle(0.8, 0x0b1a14, 0.95);
-    const label = this.add.text(0, 0.1, String(p.kitNumber ?? ''), { fontFamily: 'system-ui, sans-serif', fontSize: '8px', fontStyle: '700', color: numberColor, stroke: numberColor === '#182c24' ? '#fff5df' : '#14231b', strokeThickness: 1.8 }).setOrigin(0.5).setResolution(this.pixelScale);
+    const label = this.add.text(0, 0.1, String(p.kitNumber ?? ''), { fontFamily: 'system-ui, sans-serif', fontSize: '9px', fontStyle: '700', color: numberColor, stroke: numberColor === '#182c24' ? '#fff5df' : '#14231b', strokeThickness: 1.8 }).setOrigin(0.5).setResolution(this.pixelScale);
     const card = this.add.rectangle(5.8, -5.3, 4, 5.5, p.red ? 0xf04438 : p.yellow ? 0xf7cd4b : 0x000000, p.red || p.yellow ? 1 : 0)
       .setOrigin(0.5).setStrokeStyle(0.7, 0x0b1a14, p.red || p.yellow ? 0.95 : 0);
     // Injury mini-badge: red medical cross with a dark rim, bottom-right, shown only for injured players.
@@ -429,7 +433,7 @@ export class PitchScene extends Phaser.Scene {
       this.add.rectangle(0, 0, 6.2, 2.0, 0xffffff, 1),
       this.add.rectangle(0, 0, 2.0, 6.2, 0xffffff, 1),
     ]);
-    c.add([shadow, pressAura, halo, ...(keeperRing ? [keeperRing] : []), disc, ...(band ? [band] : []), ring, label, card, fatigueMark, injuryBadge]);
+    c.add([shadow, pressAura, halo, ...(keeperRing ? [keeperRing] : []), rim, disc, ...(band ? [band] : []), ring, label, card, fatigueMark, injuryBadge]);
     c.setData('playerId', p.id);
     c.setData('side', side);
     c.setData('disc', disc);
@@ -441,7 +445,7 @@ export class PitchScene extends Phaser.Scene {
     c.setData('label', label);
     c.setData('card', card);
     c.setData('injuryBadge', injuryBadge);
-    c.setData('bodyParts', [shadow, disc, ...(band ? [band] : []), ...(keeperRing ? [keeperRing] : []), ring, label, fatigueMark]);
+    c.setData('bodyParts', [shadow, rim, disc, ...(band ? [band] : []), ...(keeperRing ? [keeperRing] : []), ring, label, fatigueMark]);
     return c;
   }
 

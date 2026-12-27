@@ -103,7 +103,7 @@ export const FigureHead: React.FC<{ portrait: { face: string } | null; skin: str
   ? <g transform="translate(-32 -119) scale(.5)" dangerouslySetInnerHTML={{ __html: portrait.face }} />
   : <g>
     <ellipse cx="0" cy="-99" rx="12.5" ry="14" fill={skin} />
-    <path d="M-12.5-101q12.5-10 25 0" fill="#33403a" opacity=".7" />
+    <path d="M-13-99Q-13-114 0-114Q13-114 13-99Q8-106 0-106Q-8-106-13-99Z" fill="#2c2623" />
   </g>;
 
 /**
@@ -163,23 +163,35 @@ export const MomentPlayer: React.FC<{ id: string; actor: ArtActor; x: number; ki
   <FigureBody id={id} kit={kit} pose={pose} actor={actor} />
 </g>;
 
-/** Referee: dark kit with a contrast trim, whistle lanyard and a raised card (yellow or red). */
+/**
+ * Referee: black kit with yellow collar and cuffs (never a player colour), short hair, a calm face,
+ * whistle lanyard and a raised card that sits in the hand. The testid and data attributes are the test contract.
+ */
 export const RefereeArt: React.FC<{ id: string; x: number; color: 'red' | 'yellow' }> = ({ id, x, color }) => {
-  const kit = { fill: '#242b2e', outline: '#eee5bf' };
-  const card = color === 'red' ? { fill: '#f0584b', edge: '#8e1f16' } : { fill: '#f7d64f', edge: '#a77a12' };
+  const kit = { fill: '#1e2226', outline: '#f1d24b' };
+  const card = color === 'red' ? { fill: '#e8473a', edge: '#7d1a12' } : { fill: '#f7d64f', edge: '#a77a12' };
+  const skin = '#8f5f43';
   return <g data-testid="moment-referee" data-color={color} transform={`translate(${x} 178)`}>
-    <FigureBody id={id} kit={kit} pose="card" skin="#b47a58" head={<g>
-      <path d="M-11.5-101q1-16 11.5-16t11.5 16" fill="#1c1e1f" />
-      <ellipse cx="0" cy="-99" rx="12" ry="13.5" fill="#b47a58" />
-      <path d="M-5.5-92.5q5.5 4 11 0" fill="none" stroke="#7b4f36" strokeWidth="1.3" strokeLinecap="round" />
+    <FigureBody id={id} kit={kit} pose="card" skin={skin} head={<g>
+      <path d="M-13-98Q-15-116 0-117Q15-116 13-98Q9-106 0-107Q-9-106-13-98Z" fill="#17120e" />
+      <ellipse cx="0" cy="-99" rx="12.5" ry="14" fill={skin} />
+      <path d="M-12.5-103Q0-110 12.5-103" fill="none" stroke="#17120e" strokeWidth="1.6" strokeLinecap="round" />
+      <circle cx="-4.6" cy="-100" r="1.3" fill="#15110e" /><circle cx="4.6" cy="-100" r="1.3" fill="#15110e" />
+      <path d="M-4-93Q0-90 4-93" fill="none" stroke="#5a3a28" strokeWidth="1.2" strokeLinecap="round" />
     </g>} />
+    {/* Yellow collar and cuffs: the referee reads as an official at a glance. */}
+    <path d="M-8-81L0-71L8-81" fill="none" stroke={kit.outline} strokeWidth="2.2" strokeLinejoin="round" />
+    <path d="M-21-68L-16-67M16-67L21-68" stroke={kit.outline} strokeWidth="2.4" strokeLinecap="round" />
+    {/* Whistle on a lanyard. */}
     <path d="M-5-83Q0-72 5-83" fill="none" stroke="#d6cfae" strokeWidth="1" />
     <circle cx="-3" cy="-77" r="2.3" fill="#e4c354" stroke="#8e7420" strokeWidth=".6" />
-    <g transform="translate(22 -140) rotate(-8)">
+    {/* Raised card: a shadow under the card, then the card sits in the raised hand. */}
+    <g transform="translate(24 -145) rotate(-9)">
+      <rect x="2" y="3" width="18" height="25" rx="2.6" fill="#05090a" opacity=".35" />
       <g className="live-moment__card">
-        <rect x="0" y="0" width="17" height="24" rx="2.4" fill={card.fill} stroke={card.edge} strokeWidth="1.3" />
-        <path d="M3 4h4" stroke="#ffffff" strokeOpacity=".6" strokeWidth="1.3" strokeLinecap="round" />
-        <rect className="live-moment__shine" x="0" y="0" width="3" height="24" fill="#ffffff" opacity="0" />
+        <rect x="0" y="0" width="18" height="25" rx="2.6" fill={card.fill} stroke={card.edge} strokeWidth="1.3" />
+        <path d="M3.5 4.5h4.5" stroke="#ffffff" strokeOpacity=".6" strokeWidth="1.3" strokeLinecap="round" />
+        <rect className="live-moment__shine" x="0" y="0" width="3" height="25" fill="#ffffff" opacity="0" />
       </g>
     </g>
   </g>;
