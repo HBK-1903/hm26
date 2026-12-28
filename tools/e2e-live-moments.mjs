@@ -125,7 +125,16 @@ try {
       && selected.core.some((fact) => fact.type === 'GOAL_CONFIRMED' && fact.scorerId === goal.actors[0]?.id && fact.minute === rawGoal.minute));
     if (!profile.reduce) check(`${profile.name}: uçuşta gol sahnesi ve yeni skor henüz görünmez`, records.inflight.length > 0 && records.inflight.every((row) => row.scene !== 'goal'
       && row.score === `Skor ${selected.beforeScore[0]} - ${selected.beforeScore[1]}`));
-    await page.waitForFunction(() => document.querySelector('[data-testid="live-moment"]')?.getAttribute('data-motion') === (document.querySelector('[data-testid="live-stadium"]')?.getAttribute('data-motion') === 'reduced' ? 'reduced' : 'paused'));
+    // Under software WebGL the close-up can finish before the pause click lands. Then the
+    // stadium must still report the paused state; a live scene must match it directly.
+    const pausedState = await page.waitForFunction(() => {
+      const moment = document.querySelector('[data-testid="live-moment"]');
+      const stadium = document.querySelector('[data-testid="live-stadium"]');
+      const expected = stadium?.getAttribute('data-motion') === 'reduced' ? 'reduced' : 'paused';
+      if (!moment) return stadium?.getAttribute('data-motion') === 'paused' ? 'ended-stadium-paused' : false;
+      return moment.getAttribute('data-motion') === expected ? 'live' : false;
+    }, undefined, { timeout: 60000 });
+    check(`${profile.name}: duraklatma sahnede veya stadyumda uygulanır`, ['live', 'ended-stadium-paused'].includes(await pausedState.jsonValue()));
     const layout = await page.evaluate(() => {
       const r = (selector) => { const box = document.querySelector(selector)?.getBoundingClientRect(); return box && { left: box.left, right: box.right, top: box.top, bottom: box.bottom, width: box.width, height: box.height }; };
       return { width: innerWidth, height: innerHeight, scrollWidth: document.documentElement.scrollWidth,

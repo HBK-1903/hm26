@@ -582,6 +582,8 @@ try {
       await page.getByRole('dialog', { name: 'Spiker ve Maç Günlüğü' }).getByRole('button', { name: 'Kapat' }).click();
       for (const size of [{ width: 568, height: 320 }, { width: 844, height: 390 }, { width: 915, height: 412 }]) {
         await page.setViewportSize(size);
+        // Let the resize re-render settle before focusing; a focus taken mid-commit can be dropped.
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         const copy = page.getByRole('region', { name: 'Canlı anlatım ve oyuncu tepkisi' });
         await copy.focus();
         await page.keyboard.press('End');
@@ -879,9 +881,18 @@ try {
       await startPlayback(stalled.page);
       await stalled.page.getByText('Saha animasyonu yüklenemedi').waitFor({ timeout: 12000 });
       await stalled.page.getByLabel(`Skor ${sample.score[0]} - ${sample.score[1]}`).waitFor({ timeout: 5000 });
-      check('Hazır ama gol işaretini kaybeden saha süre sınırında yedeğe geçer ve gerçek golü açar',
-        (await stalled.page.getByLabel('Son maç gelişmesi').innerText()).includes(sample.display[0].text)
-        && (await sounds(stalled.page)).filter((entry) => entry.kind === 'goal').length === 1);
+      // The text and the goal cue land a few frames after the score label; poll briefly for them.
+      const stalledDeadline = Date.now() + 8000;
+      let stalledOk = false;
+      while (!stalledOk && Date.now() < stalledDeadline) {
+        stalledOk = (await stalled.page.getByLabel('Son maç gelişmesi').innerText()).includes(sample.display[0].text)
+          && (await sounds(stalled.page)).filter((entry) => entry.kind === 'goal').length === 1;
+        if (!stalledOk) await stalled.page.waitForTimeout(200);
+      }
+      const stalledText = (await stalled.page.getByLabel('Son maç gelişmesi').innerText()).slice(0, 160);
+      const stalledGoalSounds = (await sounds(stalled.page)).filter((entry) => entry.kind === 'goal').length;
+      check('Hazır ama gol işaretini kaybeden saha süre sınırında yedeğe geçer ve gerçek golü açar', stalledOk,
+        JSON.stringify({ expected: sample.display[0].text, text: stalledText, goalSounds: stalledGoalSounds }));
     } finally { await stalled.page.evaluate(() => window.__liveStore?.releaseBroadcastFailure?.()).catch(() => {}); await stalled.context.close(); }
   });
 

@@ -208,7 +208,7 @@
 .live-stage__event > div:first-child { min-width:4.625rem; }
 .live-stage__event > div span { color:#b7c7b5; font:800 .5rem/1 system-ui,sans-serif; letter-spacing:.1em; }
 .live-stage__event > div b { color:#e7c985; font-size:.75rem; }
-.live-stage__event .live-stage__copy { flex:1 1 auto; align-self:stretch; min-width:0; gap:3px; max-height:100%; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+.live-stage__event .live-stage__copy { flex:1 1 auto; align-self:stretch; min-width:0; gap:3px; max-height:100%; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; /* Scrolled to the end, the last reaction line must sit fully above the edge even with sub-pixel layout. */ padding-bottom:4px; }
 .live-stage__event p { flex:none; overflow-wrap:anywhere; color:#f3f2e8; font:600 .6875rem/1.3 system-ui,sans-serif; }
 .live-stage__event .live-stage__reaction { color:#f0dca8; font-size:.625rem; font-weight:700; }
 .live-stage__event button { flex:none; min-width:44px; min-height:44px; border:1px solid #52675a; border-radius:8px; color:#e8d19c; font-size:1rem; }
