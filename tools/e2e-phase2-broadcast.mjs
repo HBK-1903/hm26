@@ -878,21 +878,22 @@ try {
       const sample = await seed(stalled.page, 'goal');
       await observeAudio(stalled.page); await resume(stalled.page);
       await stalled.page.evaluate(() => window.__liveStore.armStalledGoalPitch());
+      // The goal line is on screen only for its dwell after the fallback, while the match keeps moving.
+      // Record every band update instead of reading it once, so a late read cannot miss the goal.
+      await stalled.page.evaluate((expected) => {
+        window.__stalledGoalSeen = false;
+        const band = () => document.querySelector('[aria-label="Son maç gelişmesi"]');
+        const scan = () => { if (band()?.textContent?.includes(expected)) window.__stalledGoalSeen = true; };
+        scan();
+        new MutationObserver(scan).observe(document.body, { subtree: true, childList: true, characterData: true });
+      }, sample.display[0].text);
       await startPlayback(stalled.page);
       await stalled.page.getByText('Saha animasyonu yüklenemedi').waitFor({ timeout: 12000 });
       await stalled.page.getByLabel(`Skor ${sample.score[0]} - ${sample.score[1]}`).waitFor({ timeout: 5000 });
-      // The text and the goal cue land a few frames after the score label; poll briefly for them.
-      const stalledDeadline = Date.now() + 8000;
-      let stalledOk = false;
-      while (!stalledOk && Date.now() < stalledDeadline) {
-        stalledOk = (await stalled.page.getByLabel('Son maç gelişmesi').innerText()).includes(sample.display[0].text)
-          && (await sounds(stalled.page)).filter((entry) => entry.kind === 'goal').length === 1;
-        if (!stalledOk) await stalled.page.waitForTimeout(200);
-      }
-      const stalledText = (await stalled.page.getByLabel('Son maç gelişmesi').innerText()).slice(0, 160);
-      const stalledGoalSounds = (await sounds(stalled.page)).filter((entry) => entry.kind === 'goal').length;
-      check('Hazır ama gol işaretini kaybeden saha süre sınırında yedeğe geçer ve gerçek golü açar', stalledOk,
-        JSON.stringify({ expected: sample.display[0].text, text: stalledText, goalSounds: stalledGoalSounds }));
+      const stalledGoalSeen = await stalled.page.evaluate(() => window.__stalledGoalSeen === true);
+      const goalSounds = (await sounds(stalled.page)).filter((entry) => entry.kind === 'goal').length;
+      check('Hazır ama gol işaretini kaybeden saha süre sınırında yedeğe geçer ve gerçek golü açar', stalledGoalSeen && goalSounds === 1,
+        JSON.stringify({ expected: sample.display[0].text, goalLineSeen: stalledGoalSeen, goalSounds }));
     } finally { await stalled.page.evaluate(() => window.__liveStore?.releaseBroadcastFailure?.()).catch(() => {}); await stalled.context.close(); }
   });
 

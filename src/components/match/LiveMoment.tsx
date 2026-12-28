@@ -120,8 +120,8 @@ export const LiveMoment: React.FC<{
           : moment.kind === 'goal' || moment.kind === 'save' ? <p><span>{moment.actor?.name ?? (moment.kind === 'goal' ? 'Gol kaydedildi' : 'Kurtarış kaydedildi')}</span><span>{score}</span></p>
             : moment.kind === 'var' ? <p><span>{moment.decision === 'confirmed' ? 'Gol onaylandı' : 'Gol iptal edildi'}</span><span>{score}</span></p>
               : moment.kind === 'card' || moment.kind === 'injury' ? <p><span>{moment.actor?.name ?? 'Oyuncu bilgisi yok'}</span><span>{moment.kind === 'injury' ? 'Sağlık müdahalesi' : moment.color === 'red' ? 'Kırmızı kart' : 'Sarı kart'}</span></p>
-                : setPiece && <><p><span>KULLANAN · {setPiece.taker?.name ?? 'Oyuncu bilgisi yok'}</span><span>{setPiece.outcome ? RESULT_LABELS[setPiece.outcome] : 'VURUŞ BEKLENİYOR'}</span></p>
-                  {setPiece.phase === 'resolved' && <div className="live-moment__details"><span>{setPiece.shooter && setPiece.shooter.id !== setPiece.taker?.id ? `VURAN · ${setPiece.shooter.name}` : ''}</span>
+                : setPiece && <><p><span>KULLANAN · {setPiece.taker?.name ?? 'Oyuncu bilgisi yok'}</span><span className={setPiece.outcome && setPiece.restart === 'penalty' ? 'live-moment__result--late' : undefined}>{setPiece.outcome ? RESULT_LABELS[setPiece.outcome] : 'VURUŞ BEKLENİYOR'}</span></p>
+                  {setPiece.phase === 'resolved' && <div className={`live-moment__details${setPiece.restart === 'penalty' ? ' live-moment__result--late' : ''}`}><span>{setPiece.shooter && setPiece.shooter.id !== setPiece.taker?.id ? `VURAN · ${setPiece.shooter.name}` : ''}</span>
                     {setPiece.restart === 'penalty' && <span>KALECİ · {setPiece.goalkeeper?.name ?? 'Bilgi yok'}</span>}</div>}</>}
       <small>Temsili canlandırma · {embedded ? 'Kararını aşağıdan verebilirsin' : moment.kind === 'fulltime' ? 'Maç sona erdi' : 'Maç akışını durdurmaz'}</small>
     </div>

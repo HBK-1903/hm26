@@ -89,11 +89,14 @@ check('penalty strike: leans back first, then into the ball at contact (lean for
 check('live-moment__hop is applied only to the goal pose in momentArt.tsx',
   /pose === 'goal' \? 'live-moment__hop' : undefined/.test(art) && (art.match(/live-moment__hop/g) ?? []).length === 1);
 
+// 5b. Substitution: the board swap is the only main motion; no scene-wide camera move.
+check('substitution scene: no scene-wide camera move on top of the board swap',
+  !/live-moment--sub > svg/.test(css) && /live-moment__sub-out[\s\S]*?live-moment__sub-in/.test(art) === true);
+
 // 6. Timing: non-looping moment animations finish within 1.5 s (a sports moment must not drag).
 const durations = [...css.matchAll(/\.live-moment__[\w-]+\s*\{[^}]*?animation:\s*(moment-[\w-]+)\s+([\d.]+)s([^;}]*)/g)];
-// moment-confetti is a celebration effect that falls for 1.9s by design; it is the only documented exception.
-const CELEBRATION_EXCEPTIONS = new Set(['moment-confetti']);
-const slow = durations.filter((d) => Number(d[2]) > 1.5 && !/infinite/.test(d[3]) && !CELEBRATION_EXCEPTIONS.has(d[1]));
+// Tur 132G: the goal confetti was the only exception (1.9s). It now falls in 1.5s, so the rule has no exceptions.
+const slow = durations.filter((d) => Number(d[2]) > 1.5 && !/infinite/.test(d[3]));
 check(`non-looping moment animations are <= 1.5s (${durations.length} checked)`, slow.length === 0,
   slow.map((d) => `${d[1]} ${d[2]}s`).join(', '));
 

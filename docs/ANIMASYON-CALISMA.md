@@ -34,10 +34,10 @@ Uygulanmadı ve bilerek bırakıldı: ana hareketi bozan ikincil hareket; animas
 | No | Ödev | Durum | Kabul ölçütü |
 |---|---|---|---|
 | Ö1 | Kaleci dalışını CSS animasyonuyla yap (şu an statik dönüş). | Tamam (Tur 131d) | Dalış 0,9 sn içinde, windup +10°, pivot kalça; `qa:animation-principles` yeni kontrolle geçer. |
-| Ö2 | Korner topu görünürlüğü (r=6 küçük). | Açık | Top sahnede 4 px'ten büyük; readability 58/58 korunur. |
-| Ö3 | Değişiklik sahnesinde tek ana hareket (tabelanın kayması, oyuncular dönmesin). | Açık | Hareket sayısı sahne başına 1 ana + en fazla 1 ikincil. |
-| Ö4 | Gol konfetisi 1,9 sn (istisna listesinde). | Açık | Süre 1,5 sn'ye düşürülebilir mi, görsel olarak karşılaştır. |
-| Ö5 | Kare testi: belirli zamanlarda ekran görüntüsü alıp hareket fazlarını doğrula (`analysis-tur131/frames/`). | Kısmen (gol karesi) | Her ana animasyon için en az bir ara kare: anticipation, ana hareket, yerleşme. |
+| Ö2 | Korner topu görünürlüğü (r=6 küçük). | Tamam (Tur 132G) | Top çapı 12 birim: 320 px genişlikte ~10 px, 4 px eşiğinin üzerinde (hesap, viewBox 360 üzerinden). Readability 58/58 korunur. |
+| Ö3 | Değişiklik sahnesinde tek ana hareket (tabelanın kayması, oyuncular dönmesin). | Tamam (Tur 132G) | Ana hareket: tabela geçişi (`moment-sub`). Sahne genelindeki kamera itmesi kaldırıldı. İkincil: tabela ışıkları (`moment-lamp`). Stadyum ambiyansı (`moment-light`, `moment-scarf`) arka plan olarak sayılmadı. Oyuncular dönmez. `qa:animation-principles` 53/53. |
+| Ö4 | Gol konfetisi 1,9 sn (istisna listesinde). | Tamam (Tur 132G): 1,5 sn | Süre 1,5 sn'ye indirildi, istisna listesi kaldırıldı. Görsel karşılaştırma (`analysis-tur132/G/confetti-{old,new}-*.png`) sonuç vermedi: parçalar kadrajın dışında ya da tribünle aynı yeşil tonda. Karar süre ve genel kuraldan geliyor, görsel kanıtla değil. |
+| Ö5 | Kare testi: belirli zamanlarda ekran görüntüsü alıp hareket fazlarını doğrula (`analysis-tur131/frames/`). | Tamam (Tur 131e, 132D) | Her ana animasyon için en az bir ara kare: anticipation, ana hareket, yerleşme. |
 
 ## 4. Öğrenilen kurallar (kendime)
 
@@ -71,15 +71,24 @@ Top artık sahne sahne hareket ediyor. Her uçuş animasyonla (`liveMoment.css`)
 | No | Ödev | Durum |
 |---|---|---|
 | Ö1 | Kaleci dalışı CSS animasyonu | Tamam (Tur 131d) |
-| Ö2 | Korner topu görünürlüğü | Kısmen: top kavis boyunca hareket ediyor, boyutu hâlâ 6 birim |
-| Ö3 | Değişiklik sahnesinde tek ana hareket | Açık |
-| Ö4 | Gol konfetisi süresi | Açık |
+| Ö2 | Korner topu görünürlüğü | Tamam (132G) |
+| Ö3 | Değişiklik sahnesinde tek ana hareket | Tamam (132G) |
+| Ö4 | Gol konfetisi süresi | Tamam (132G, 1,5 sn) |
 | Ö5 | Kare testleri | Tamam (Tur 131e): üç top uçuşu, sürekli hareket ve hazırlık ölçümleri |
-| Ö6 | Penaltı topu uçuşu | Açık: penaltı için top hareketi yok, yalnız statik |
-| Ö7 | Gol kare fazlarının ekran görüntüsü karşılaştırması (önce/sonra) | Açık |
+| Ö6 | Penaltı topu uçuşu | Tamam (132D) |
+| Ö7 | Gol kare fazlarının ekran görüntüsü karşılaştırması (önce/sonra) | Tamam (131) |
 
 ## 7. Öğrenilen kurallar (ek)
 
 6. Animasyon ölçümünde konum için bounding box değil, transform matrisi kullan. Dönen nesnelerde bounding box kayar.
 7. Yumuşaklığı tek bir "sürekli adım" eşiğiyle değil, uçuş yoluna oranla ölç (`maxStep < 0.45 × yol`).
 8. Karşılaştırma yapacaksan iki eğriyi gerçekten ayrı ayrı uygula; ya da teorik değeri açıkça belirt.
+
+
+## 7. Tur 132G: penaltı kamerası, sonuç sırası, değişiklik sahnesi
+
+- **Kamera (D):** Penaltı sahnesinde kamera yerleşmesi 2,4 sn'den 1,4 sn'ye indi; top 1,23 sn'de yerleşiyor, çerçeve de o sırada duruyor.
+- **Sonuç sırası (D):** Penaltı sonucu (`GOL`, `KURTARIŞ`, …) ve VURAN/KALECİ satırı topun yerleşmesinden sonra opacity ile açılıyor (1,3 sn gecikme, 0,3 sn geçiş). Ölçüm: 1,0 ve 1,2 sn'de opacity 0; 1,5 sn'de 0,84; 1,8 sn'de 1. Reduced motion'da son durum hemen görünür.
+- **Değişiklik sahnesi (Ö3):** Sahne genelindeki kamera itmesi kaldırıldı; tek ana hareket tabela geçişi, ikincil hareket tabela ışıkları.
+- **Konfeti (Ö4):** 1,9 → 1,5 sn; `qa:animation-principles` istisnası kaldırıldı.
+- **Kanıt:** `analysis-tur132/G/` (konfeti eski/yeni, penaltı sonuç zamanlaması).
