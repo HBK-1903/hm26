@@ -2,7 +2,7 @@
 // Split out of PhaserPitch.tsx without changing behaviour; the component re-exports it.
 import Phaser from 'phaser';
 import { ZoneId, ZONE_XY } from '../../engine/zones';
-import { spacePresentationTargets, toStadiumPoint, type PitchPoint } from '../../engine/pitch-ai';
+import { leadPassPoint, packBoxTargets, pitchCarryRhythmMs, pitchSetPieceMs, pitchShotPrepMs, spacePresentationTargets, subZoneFor, subZonePoint, supportTrianglePoint, toStadiumPoint, type PitchPoint } from '../../engine/pitch-ai';
 import { validPossessionTrace, type PossessionAction, type PossessionTrace } from '../../engine/possessionTrace';
 import { drawPitchSurface } from './pitchFieldArt';
 import { pitchGroundTone, pitchArrowHead, pitchBadgeMs, pitchCarriedBallPosition, pitchCurveSamples, pitchFitnessBand, pitchFormationSlots, pitchInjuryPresentation, pitchPlayerTarget, pitchRenderScale, pitchPossessionActorPosition, pitchPossessionPhaseMs, pitchPossessionSegmentMs, pitchRepositionMs, pitchRouteSegmentMs, pitchTeamColors, pitchTransitionMs, pitchTerminalCue } from './pitchPresentation';
@@ -84,6 +84,8 @@ export interface PitchPresentationState {
   weather?: string;
   heatPoints: HeatPoint[]; heatEnabled: boolean; heatTeam: 'all' | 'home' | 'away';
   paused: boolean; completed: boolean; reduceMotion: boolean; stepMs: number;
+  /** Undefined means on; the user can turn the critical close-up off in the live screen. */
+  criticalFocus?: boolean;
 }
 
 /** Phaser is presentation-only; the match session remains the source of truth. */
@@ -136,6 +138,11 @@ export class PitchScene extends Phaser.Scene {
   private routeTweenMs = 0;
   private routeRebasing = false;
   private possessionFocus: PossessionFocus | null = null;
+  /** Side currently in a presentation set-piece shape; null when none is shown. */
+  private setPieceSide: 'home' | 'away' | null = null;
+  /** Critical close-up (zoom and spot) enabled by the live screen setting. */
+  private criticalFocus = true;
+  private closeUp: { cam: Phaser.Cameras.Scene2D.Camera; base: { z: number; sx: number; sy: number }; spot: Phaser.GameObjects.Graphics; tweens: Phaser.Tweens.Tween[]; timer: Phaser.Time.TimerEvent | null } | null = null;
   private possessionBackpass = false;
   private possessionFlightPart = 1;
   private lastPresentedPossessionActions = 0;
@@ -214,6 +221,7 @@ export class PitchScene extends Phaser.Scene {
     const previousHeat = this.heatPoints;
     const heatChanged = this.heatEnabled !== state.heatEnabled || this.heatTeam !== state.heatTeam;
     this.reduceMotion = state.reduceMotion;
+    this.criticalFocus = state.criticalFocus !== false;
     if (this.stepMs !== state.stepMs) {
       // Rescale remaining motion rather than restarting its current position.
       for (const { tween, duration, possession } of this.playerMotions.values()) {
@@ -322,6 +330,7 @@ export class PitchScene extends Phaser.Scene {
   }
 
   private clearAnimatedCues() {
+    this.cancelCriticalCloseUp();
     this.cancelBallAnimation();
     // A resize or reduced-motion change can cancel a route. Unblock the
     // broadcast rather than waiting forever for a tween that no longer exists.
@@ -399,18 +408,22 @@ export class PitchScene extends Phaser.Scene {
     const halo = this.add.circle(0, 0, 10, 0xf4ce58, 0).setStrokeStyle(1.7, 0xffe98a, 0);
     const keeper = p.group === 'GK';
     // The goalkeeper is a diamond inside a white diamond, so the keeper is identifiable without colour alone.
-    const keeperRing = keeper ? this.add.rectangle(0, 0, 13.6, 13.6, 0xffffff, 0).setAngle(45).setStrokeStyle(1.2, 0xffffff, 0.92) : null;
+    const keeperRing = keeper ? this.add.rectangle(0, 0, 14.6, 14.6, 0xffffff, 0).setAngle(45).setStrokeStyle(1.2, 0xffffff, 0.92) : null;
+    // Dark rim under the shirt colour: the token keeps its edge on dark turf and in the stadium shadow.
+    const rim = keeper
+      ? this.add.rectangle(0, 0, 11.4, 11.4, 0x0b1a14, 0.9).setAngle(45)
+      : this.add.circle(0, 0, 8.6, 0x0b1a14, 0.9);
     const disc = keeper
-      ? this.add.rectangle(0, 0, 9.6, 9.6, color, 0.98).setAngle(45).setStrokeStyle(1.35, outline, 0.96)
-      : this.add.circle(0, 0, 7.2, color, 0.98).setStrokeStyle(1.35, outline, 0.96);
+      ? this.add.rectangle(0, 0, 10.4, 10.4, color, 0.98).setAngle(45).setStrokeStyle(1.5, outline, 0.98)
+      : this.add.circle(0, 0, 7.9, color, 0.98).setStrokeStyle(1.6, outline, 0.98);
     // Inner shirt band: a thin trim in the second club colour keeps the token legible on the turf.
-    const band = keeper ? null : this.add.circle(0, 0, 4.9, color, 0).setStrokeStyle(0.9, outline, 0.55);
+    const band = keeper ? null : this.add.circle(0, 0, 5.4, color, 0).setStrokeStyle(1.1, outline, 0.7);
     // Fitness ring: a track plus an arc whose sweep is the player's fitness (0–100).
     const ring = this.add.graphics();
     this.drawFitnessRing(ring, p.fitness);
     // Tired (<55) warning: a small red triangle, so the state is not colour-only.
     const fatigueMark = this.add.triangle(-6.2, -6.2, 0, -3.6, 3.4, 2.8, -3.4, 2.8, 0xf04438, 0).setStrokeStyle(0.8, 0x0b1a14, 0.95);
-    const label = this.add.text(0, 0.1, String(p.kitNumber ?? ''), { fontFamily: 'system-ui, sans-serif', fontSize: '8px', fontStyle: '700', color: numberColor, stroke: numberColor === '#182c24' ? '#fff5df' : '#14231b', strokeThickness: 1.8 }).setOrigin(0.5).setResolution(this.pixelScale);
+    const label = this.add.text(0, 0.1, String(p.kitNumber ?? ''), { fontFamily: 'system-ui, sans-serif', fontSize: '9px', fontStyle: '700', color: numberColor, stroke: numberColor === '#182c24' ? '#fff5df' : '#14231b', strokeThickness: 1.8 }).setOrigin(0.5).setResolution(this.pixelScale);
     const card = this.add.rectangle(5.8, -5.3, 4, 5.5, p.red ? 0xf04438 : p.yellow ? 0xf7cd4b : 0x000000, p.red || p.yellow ? 1 : 0)
       .setOrigin(0.5).setStrokeStyle(0.7, 0x0b1a14, p.red || p.yellow ? 0.95 : 0);
     // Injury mini-badge: red medical cross with a dark rim, bottom-right, shown only for injured players.
@@ -420,7 +433,7 @@ export class PitchScene extends Phaser.Scene {
       this.add.rectangle(0, 0, 6.2, 2.0, 0xffffff, 1),
       this.add.rectangle(0, 0, 2.0, 6.2, 0xffffff, 1),
     ]);
-    c.add([shadow, pressAura, halo, ...(keeperRing ? [keeperRing] : []), disc, ...(band ? [band] : []), ring, label, card, fatigueMark, injuryBadge]);
+    c.add([shadow, pressAura, halo, ...(keeperRing ? [keeperRing] : []), rim, disc, ...(band ? [band] : []), ring, label, card, fatigueMark, injuryBadge]);
     c.setData('playerId', p.id);
     c.setData('side', side);
     c.setData('disc', disc);
@@ -432,7 +445,7 @@ export class PitchScene extends Phaser.Scene {
     c.setData('label', label);
     c.setData('card', card);
     c.setData('injuryBadge', injuryBadge);
-    c.setData('bodyParts', [shadow, disc, ...(band ? [band] : []), ...(keeperRing ? [keeperRing] : []), ring, label, fatigueMark]);
+    c.setData('bodyParts', [shadow, rim, disc, ...(band ? [band] : []), ...(keeperRing ? [keeperRing] : []), ring, label, fatigueMark]);
     return c;
   }
 
@@ -484,7 +497,24 @@ export class PitchScene extends Phaser.Scene {
         targets.set(entry.p.id, point);
         if (!onBallNow && !actorNow && entry.p.group !== 'GK') { freeIds.push(entry.p.id); freePoints.push(point); }
       }
-      spacePresentationTargets(freePoints).forEach((point, k) => targets.set(freeIds[k], point));
+      // Box packing: with the ball in the final band, free attackers crowd the box instead of a long line.
+      const ballDepth = team.side === 'home' ? 100 - ballPoint.y : ballPoint.y;
+      const ballDeep = visualOwner === team.side && ballDepth >= 72;
+      (ballDeep || this.setPieceSide === team.side ? packBoxTargets(freePoints, team.side, true) : spacePresentationTargets(freePoints))
+        .forEach((point, k) => targets.set(freeIds[k], point));
+      // Third-man support: during a recorded pass, the nearest free outfielder forms a triangle with the pass line.
+      if (focus && team.side === focus.side && focus.action.fromId !== focus.action.toId) {
+        const passer = team.players.find((p) => p.id === focus.action.fromId), receiver = team.players.find((p) => p.id === focus.action.toId);
+        if (passer && receiver) {
+          const a = toStadiumPoint(team.side, subZonePoint(subZoneFor(focus.action.fromZone, passer.group, focus.action.intent, 'from')));
+          const b = toStadiumPoint(team.side, subZonePoint(subZoneFor(focus.action.toZone, receiver.group, focus.action.intent, 'to')));
+          const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+          const supporter = drawable.filter((e) => e.p.group !== 'GK' && !e.p.injured && e.p.id !== passer.id && e.p.id !== receiver.id)
+            .map((e) => ({ id: e.p.id, d: Math.hypot(baseAt(e.i).x - mid.x, baseAt(e.i).y - mid.y) }))
+            .sort((x, y) => x.d - y.d)[0];
+          if (supporter) targets.set(supporter.id, supportTrianglePoint(a, b, team.side));
+        }
+      }
 
       team.players.slice(0, 11).forEach((p, i) => {
         // Injured players who still hold a lineup slot are drawn faded in that slot, never as actors.
@@ -519,7 +549,11 @@ export class PitchScene extends Phaser.Scene {
           const lateral = action.fromZone === action.toZone
             ? samePlayer ? (phase === 'flight' ? (index % 2 ? -2.4 : 2.4) : 0) : isReceiver ? 3 : -3
             : 0;
-          position = pitchPossessionActorPosition(toStadiumPoint(team.side, ZONE_XY[zone]), team.side, lateral);
+          // Finer 5×4 presentation grid: the actor's lane/band follows its role and the recorded intent.
+          const anchor = toStadiumPoint(team.side, subZonePoint(subZoneFor(zone, p.group, action.intent, isReceiver ? 'to' : 'from')));
+          // A receiver runs onto the pass line: in flight it moves to the lead point ahead of its feet.
+          const runTo = isReceiver && phase === 'flight' ? leadPassPoint(anchor, team.side, action.intent) : anchor;
+          position = pitchPossessionActorPosition(runTo, team.side, lateral);
         }
         const target = this.groundPoint(position.x, position.y);
         const oldTarget = sprite.getData('target') as Point | undefined;
@@ -956,6 +990,63 @@ export class PitchScene extends Phaser.Scene {
     }
   }
 
+  /**
+   * Close-up on a critical recorded moment: zoom 1.18× toward the event point, with
+   * a soft spot (darkened surround). Presentation only; motion is never triggered
+   * under reduced motion (the caller checks it), and the camera is restored after.
+   */
+  private criticalCloseUp(at: Point) {
+    this.cancelCriticalCloseUp();
+    const cam = this.cameras.main;
+    const base = { z: cam.zoom, sx: cam.scrollX, sy: cam.scrollY };
+    const zoomTo = this.pixelScale * 1.18;
+    // The close-up view centres on the event but stays inside the view that was already visible.
+    const baseW = cam.width / base.z, baseH = cam.height / base.z;
+    const viewW = cam.width / zoomTo, viewH = cam.height / zoomTo;
+    const target = {
+      sx: Phaser.Math.Clamp(at.x - viewW / 2, base.sx, base.sx + Math.max(0, baseW - viewW)),
+      sy: Phaser.Math.Clamp(at.y - viewH / 2, base.sy, base.sy + Math.max(0, baseH - viewH)),
+    };
+    const total = Phaser.Math.Clamp(this.stepMs * 0.9, 260, 700);
+    const inMs = Math.round(total * 0.35), holdMs = Math.round(total * 0.3), outMs = total - inMs - holdMs;
+    const spot = this.trackCue(this.add.graphics().setDepth(3.4).setData('cueKind', 'critical-spot'));
+    // Concentric darkening rings outside a soft circle: the event point stays bright.
+    const wide = 1400;
+    [30, 52, 78].forEach((radius) => { spot.lineStyle(wide, 0x03100c, 0.1).strokeCircle(at.x, at.y, radius + wide / 2); });
+    spot.setAlpha(0);
+    const session: { cam: Phaser.Cameras.Scene2D.Camera; base: { z: number; sx: number; sy: number }; spot: Phaser.GameObjects.Graphics; tweens: Phaser.Tweens.Tween[]; timer: Phaser.Time.TimerEvent | null } =
+      { cam, base, spot, tweens: [], timer: null };
+    this.closeUp = session;
+    const zoom = { t: 0 };
+    session.tweens.push(this.tweens.add({ targets: zoom, t: 1, duration: inMs, ease: 'Sine.out', onUpdate: () => {
+      if (this.closeUp !== session) return;
+      cam.setZoom(base.z + (zoomTo - base.z) * zoom.t);
+      cam.setScroll(base.sx + (target.sx - base.sx) * zoom.t, base.sy + (target.sy - base.sy) * zoom.t);
+      spot.setAlpha(zoom.t);
+    } }));
+    session.timer = this.time.delayedCall(inMs + holdMs, () => {
+      if (this.closeUp !== session) return;
+      const back = { t: 0 };
+      session.tweens.push(this.tweens.add({ targets: back, t: 1, duration: outMs, ease: 'Sine.inOut', onUpdate: () => {
+        if (this.closeUp !== session) return;
+        cam.setZoom(zoomTo + (base.z - zoomTo) * back.t);
+        cam.setScroll(target.sx + (base.sx - target.sx) * back.t, target.sy + (base.sy - target.sy) * back.t);
+        spot.setAlpha(1 - back.t);
+      }, onComplete: () => { if (this.closeUp === session) this.cancelCriticalCloseUp(); } }));
+    });
+  }
+
+  /** Ends any close-up at once: a resize, reduced motion or the next recorded event must never leave the camera zoomed. */
+  private cancelCriticalCloseUp() {
+    const session = this.closeUp;
+    if (!session) return;
+    this.closeUp = null;
+    for (const tween of session.tweens) tween.remove();
+    session.timer?.remove(false);
+    if (session.spot.active) session.spot.destroy();
+    this.applyCameraBase();
+  }
+
   /** How the possession ended, from recorded facts only: the credited defender is ringed
    * after a turnover, a blocker is ringed with a burst at the block point, and a foul is a
    * plain marker at the final zone. Actors on the attacking side are never ringed as defenders. */
@@ -1027,7 +1118,12 @@ export class PitchScene extends Phaser.Scene {
       this.moveBallToRuntime();
     };
     const playAction = (index: number) => {
-      if (index >= trace.actions.length) { finish(); return; }
+      if (index >= trace.actions.length) {
+        // A recorded shot is set up for 100–150 ms with the ball at the shooter's feet before the strike shows.
+        const prep = trace.terminal?.kind === 'shot' ? pitchShotPrepMs(this.stepMs) : 0;
+        if (prep > 0) this.time.delayedCall(prep, finish); else finish();
+        return;
+      }
       const action = trace.actions[index];
       if (!this.possessionActorAvailable(action.fromId, trace.side) || !this.possessionActorAvailable(action.toId, trace.side)
           || !actorBall(action.fromId) || !actorBall(action.toId)) { cancel(); return; }
@@ -1079,7 +1175,9 @@ export class PitchScene extends Phaser.Scene {
           };
           const half = (target: 0.5 | 1) => {
             this.possessionFlightPart = 0.5;
-            this.routeTweenMs = pitchPossessionPhaseMs(this.stepMs, 'flight', this.possessionBackpass) * 0.5;
+            // A carry alternates longer and shorter touches; a pass keeps its single-flight timing.
+            const rhythm = carry ? pitchCarryRhythmMs(100, index) / 100 : 1;
+            this.routeTweenMs = pitchPossessionPhaseMs(this.stepMs, 'flight', this.possessionBackpass) * 0.5 * rhythm;
             const ballTween = this.tweens.add({ targets: flight, t: target, duration: this.routeTweenMs, ease: 'Linear', onUpdate: () => {
               if (this.activeBallTween === ballTween) paint();
             }, onComplete: () => {
@@ -1130,6 +1228,7 @@ export class PitchScene extends Phaser.Scene {
   private processEvent(ev: PitchEvent) {
     if (this.completed) return;
     this.lastPresentedPossessionActions = 0;
+    this.cancelCriticalCloseUp();
     this.resolveCue();
     this.pendingCueSequence = ev.sequence;
     this.clearPreviousEffects();
@@ -1154,12 +1253,21 @@ export class PitchScene extends Phaser.Scene {
     this.cueActors = actors;
     this.drawPlayers();
     const slowMotionCue = ev.kind === 'goal' || ev.kind === 'save' || ev.actionType === 'shot' || ev.actionType === 'volley' || ev.actionType === 'woodwork';
-    if (slowMotionCue && !reduced) {
+    if (slowMotionCue && !reduced && this.criticalFocus && pts.length > 0) {
+      this.criticalCloseUp(pts[pts.length - 1]);
+    } else if (slowMotionCue && !reduced) {
       const cam = this.cameras.main;
       this.tweens.killTweensOf(cam); cam.setZoom(this.pixelScale);
       this.tweens.add({ targets: cam, zoom: this.pixelScale * 1.05, duration: Phaser.Math.Clamp(this.stepMs * 0.55, 90, 280), yoyo: true, ease: 'Sine.inOut' });
     }
     if (!reduced && (ev.actionType === 'brawl' || ev.brawl)) this.cameras.main.shake(140, 0.002);
+    if (!reduced && ev.actionType === 'free_kick' && (ev.side === 'home' || ev.side === 'away')) {
+      // Duran top: the attacking side's free outfielders settle into the box for 250–350 ms.
+      const side = ev.side;
+      this.setPieceSide = side;
+      this.drawPlayers();
+      this.time.delayedCall(pitchSetPieceMs(this.stepMs), () => { if (this.setPieceSide === side) { this.setPieceSide = null; this.drawPlayers(); } });
+    }
     // A restart does not record the existence or positions of a defensive wall.
     // A text-only event never invents a route or interrupts a ball in flight.
     if (!pts.length) {

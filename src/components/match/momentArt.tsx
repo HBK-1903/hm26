@@ -8,11 +8,9 @@ import { avatarParts, extendPalettes, playerFaceFromSeed, playerFaceSeed } from 
 
 export type ArtKit = { fill: string; outline: string };
 export type ArtActor = { id: string; name: string } | null;
-export type FigurePose = 'goal' | 'save' | 'sub' | 'cheer' | 'slump' | 'fold' | 'card' | 'medic';
+export type FigurePose = 'goal' | 'save' | 'sub' | 'cheer' | 'slump' | 'fold' | 'card' | 'medic' | 'dive' | 'strike';
 
 const DEFAULT_SKIN = '#c58f6c';
-const BOOT = '#161d1a';
-const SHORTS_DARK = '#1b2a25';
 
 /** Deterministic avatar for a known player; `null` for an unknown actor (neutral silhouette). */
 export function useArtPortrait(actor: ArtActor): { skin: string; face: string } | null {
@@ -94,92 +92,147 @@ const ARMS: Record<FigurePose, { l: [number, number][]; r: [number, number][] }>
   fold: { l: [[-17, -76], [-21, -58], [-3, -61]], r: [[17, -76], [21, -58], [3, -60]] },
   card: { l: [[-17, -76], [-23, -57], [-21, -39]], r: [[17, -76], [27, -99], [31, -117]] },
   medic: { l: [[-17, -76], [-24, -57], [-22, -42]], r: [[17, -76], [22, -57], [24, -41]] },
+  // Keeper dive: both arms reach past the head; the whole body is rotated in FigureBody.
+  dive: { l: [[-17, -76], [-26, -98], [-30, -116]], r: [[17, -76], [30, -92], [44, -102]] },
+  // Taker before the shot: one arm back for balance, the other forward at the ball.
+  strike: { l: [[-17, -76], [-30, -70], [-40, -78]], r: [[17, -76], [24, -58], [30, -46]] },
 };
 
 const pathThrough = (points: [number, number][]) => `M${points.map((p) => p.join(' ')).join('L')}`;
 
-/** Head: the deterministic avatar when the actor is known, otherwise a neutral head. */
+/** Head: the deterministic avatar when the actor is known; otherwise a neutral head with ears, brows, eyes and a hair cap. */
 export const FigureHead: React.FC<{ portrait: { face: string } | null; skin: string }> = ({ portrait, skin }) => portrait
   ? <g transform="translate(-32 -119) scale(.5)" dangerouslySetInnerHTML={{ __html: portrait.face }} />
   : <g>
+    <ellipse cx="-12.6" cy="-99" rx="2.9" ry="3.6" fill={skin} />
+    <ellipse cx="12.6" cy="-99" rx="2.9" ry="3.6" fill={skin} />
     <ellipse cx="0" cy="-99" rx="12.5" ry="14" fill={skin} />
-    <path d="M-12.5-101q12.5-10 25 0" fill="#33403a" opacity=".7" />
+    <path d="M-13.2-99.5Q-14.6-115.4 0-115.6Q14.6-115.4 13.2-99.5Q10.4-107.4 3.2-108.4Q-3.6-104.2-13.2-99.5Z" fill="#2c2623" />
+    <path d="M-6.8-105.6Q-4.4-107.4-2-106M2-106Q4.4-107.4 6.8-105.6" stroke="#2c2623" strokeWidth="1.15" fill="none" strokeLinecap="round" />
+    <circle cx="-4.5" cy="-99.5" r="1.35" fill="#1d1613" /><circle cx="4.5" cy="-99.5" r="1.35" fill="#1d1613" />
+    <path d="M-3.8-93.4Q0-90.8 3.8-93.4" stroke="#7a4a36" strokeWidth="1.15" fill="none" strokeLinecap="round" />
   </g>;
 
+const OUTLINE_INK = '#0b1713';
+
+/** Shirt number 1–99 from the player id. Pure and stable: no RNG, no clock. */
+export const shirtNumber = (id: string): number => {
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
+  return hash % 99 + 1;
+};
+
 /**
- * Full figure body in a kit: shoulders, sleeves, shorts, socks, boots, hands.
- * The `pose` picks arm angles; the head is the avatar or a neutral head.
+ * Chunky tabletop-style character (Prison Architect school): one rounded body from shoulders to hip, no legs,
+ * a thick ink contour around every part, a big head, stubby arms with round hands. Poses reuse the `ARMS` table.
+ * The head is the avatar or a neutral head, or the caller's `head` (referee and medic).
  */
 export const FigureBody: React.FC<{ id: string; kit: ArtKit; pose: FigurePose; actor?: ArtActor; head?: React.ReactNode; skin?: string }> = ({ id, kit, pose, actor = null, head, skin: skinOverride }) => {
   const portrait = useArtPortrait(actor);
   const skin = skinOverride ?? portrait?.skin ?? DEFAULT_SKIN;
   const arms = ARMS[pose];
   const handFill = pose === 'save' ? '#e7ecdc' : skin;
+  const keeper = pose === 'save';
   // Each arm pivots at its shoulder. The motion class is the only difference from a static pose.
-  const armMotion = (side: 'l' | 'r'): string | null => {
-    if (pose === 'card') return side === 'r' ? 'live-moment__arm-raise' : null;
-    if (pose === 'goal' || pose === 'cheer') return `live-moment__cheer live-moment__cheer--${side}`;
-    if (pose === 'save') return `live-moment__reach live-moment__reach--${side}`;
+  // Two layers for celebrations: `outer` is the one-shot raise (windup, sweep, settle), `inner` is the idle sway after it.
+  const armMotion = (side: 'l' | 'r'): { outer?: string; inner?: string } | null => {
+    if (pose === 'card') return side === 'r' ? { outer: 'live-moment__arm-raise' } : null;
+    if (pose === 'goal' || pose === 'cheer') return { outer: `live-moment__raise live-moment__raise--${side}`, inner: `live-moment__cheer live-moment__cheer--${side}` };
+    if (pose === 'save') return { outer: `live-moment__reach live-moment__reach--${side}` };
     return null;
   };
   const armGroup = (side: 'l' | 'r') => {
     const a = arms[side];
+    const elbow = a[1], hand = a[2];
     const parts = <g>
-      <path d={pathThrough(a.slice(0, 2))} stroke={SHORTS_DARK} strokeWidth="13" strokeLinecap="round" fill="none" opacity=".35" />
-      <path d={pathThrough(a.slice(0, 2))} stroke={kit.fill} strokeWidth="10" strokeLinecap="round" fill="none" />
-      <path d={`M${a[1].join(' ')}L${a[2].join(' ')}`} stroke={kit.outline} strokeWidth="7" strokeLinecap="round" fill="none" />
-      <path d={`M${a[1].join(' ')}L${a[2].join(' ')}`} stroke={pose === 'save' ? '#e7ecdc' : skin} strokeWidth="5" strokeLinecap="round" fill="none" />
-      <circle cx={a[2][0]} cy={a[2][1]} r={pose === 'save' ? 7 : 4.4} fill={handFill} stroke={pose === 'save' ? '#6e8b7b' : 'none'} strokeWidth="1.5" />
+      <path d={pathThrough(a.slice(0, 2))} stroke={OUTLINE_INK} strokeWidth="13.4" strokeLinecap="round" fill="none" />
+      <path d={pathThrough(a.slice(0, 2))} stroke={kit.fill} strokeWidth="10.6" strokeLinecap="round" fill="none" />
+      <path d={`M${elbow.join(' ')}L${hand.join(' ')}`} stroke={OUTLINE_INK} strokeWidth="9.6" strokeLinecap="round" fill="none" />
+      <path d={`M${elbow.join(' ')}L${hand.join(' ')}`} stroke={keeper ? '#e7ecdc' : skin} strokeWidth="6.4" strokeLinecap="round" fill="none" />
+      <circle cx={hand[0]} cy={hand[1]} r={keeper ? 7.2 : 5.4} fill={handFill} stroke={OUTLINE_INK} strokeWidth="2" />
     </g>;
     const motion = armMotion(side);
     if (!motion) return <g key={side}>{parts}</g>;
     const [px, py] = side === 'l' ? [-17, -76] : [17, -76];
-    return <g key={side} transform={`translate(${px} ${py})`}><g className={motion}><g transform={`translate(${-px} ${-py})`}>{parts}</g></g></g>;
+    let node = <g transform={`translate(${-px} ${-py})`}>{parts}</g>;
+    if (motion.inner) node = <g className={motion.inner}>{node}</g>;
+    if (motion.outer) node = <g className={motion.outer}>{node}</g>;
+    return <g key={side} transform={`translate(${px} ${py})`}>{node}</g>;
   };
+  // Whole-body lean from the hips. The dive and the strike are animated in CSS; each class's base transform is its final pose,
+  // so reduced motion (animation removed) still shows the right stance. The strike leans forward (top towards the shot, clockwise).
+  const diving = pose === 'dive';
+  const headTilt = pose === 'slump' ? 9 : pose === 'fold' ? 4 : 0;
+  const leanClass = diving ? 'live-moment__dive' : pose === 'strike' ? 'live-moment__strike' : undefined;
+  // One rounded body from shoulders to hip: no legs. The ink contour is drawn first, then the kit on top.
+  const TORSO = 'M-16-82Q0-86 16-82L23-75Q25-58 23-42Q22-27 12-24L-12-24Q-22-27 -23-42Q-25-58 -23-75Z';
   return <g>
-    <ellipse rx="26" ry="4.6" fill={`url(#${id}-contact)`} />
-    <path d="M-9-40L-9-9M9-40L9-9" stroke={skin} strokeWidth="7" strokeLinecap="round" />
-    <path d="M-10-17h8M2-17h8" stroke={kit.outline} strokeWidth="8" />
-    <ellipse cx="-10" cy="-4" rx="8" ry="4" fill={BOOT} /><ellipse cx="10" cy="-4" rx="8" ry="4" fill={BOOT} />
-    <path d="M-7-6.5h5M3-6.5h5" stroke="#f6f2e2" strokeWidth="1" opacity=".45" />
-    <path d="M-19-58H19L21-34H2L0-41L-2-34H-21Z" fill={kit.fill} stroke={SHORTS_DARK} strokeWidth="1.4" />
-    <path d="M-19-58H19L21-34H2L0-41L-2-34H-21Z" fill={`url(#${id}-shade)`} />
-    <path d="M-20-37H-2M2-37H20" stroke={kit.outline} strokeWidth="2.4" />
-    <path d="M-17-79Q0-88 17-79L21-75L17-52H-17L-21-75Z" fill={kit.fill} stroke={SHORTS_DARK} strokeWidth="1.4" strokeLinejoin="round" />
-    <path d="M-17-79Q0-88 17-79L21-75L17-52H-17L-21-75Z" fill={`url(#${id}-shade)`} />
-    <path d="M-7-82Q0-72 7-82" fill="none" stroke={kit.outline} strokeWidth="3" strokeLinecap="round" />
-    <path d="M-17-53H17" stroke={kit.outline} strokeWidth="3.2" />
-    <rect x="-4.5" y="-89" width="9" height="10" rx="2" fill={skin} />
+    {/* Kit-coloured spotlight pool behind the figure: the team colour reads from across the stadium. */}
+    <ellipse cx="0" cy="-58" rx="38" ry="50" fill={kit.outline} opacity=".1" />
+    <ellipse cx="0" cy="-58" rx="24" ry="34" fill={kit.outline} opacity=".08" />
+    <ellipse cy="-21" rx="26" ry="5" fill={`url(#${id}-contact)`} />
+    {/* Pivot at the hips: move the origin up, rotate, move it back. The same pattern as the arms. */}
+    <g transform="translate(0 -22)"><g className={leanClass}><g transform="translate(0 22)">
+    <rect x="-4.5" y="-96" width="9" height="16" rx="3" fill={skin} stroke={OUTLINE_INK} strokeWidth="1.8" />
+    <path d={TORSO} fill={OUTLINE_INK} stroke={OUTLINE_INK} strokeWidth="5" strokeLinejoin="round" />
+    <path d={TORSO} fill={kit.fill} />
+    <path d={TORSO} fill={`url(#${id}-shade)`} />
+    {/* Rim light on the lit (left) shoulder. */}
+    <path d="M-16-82Q-22-78 -23-75Q-25-58 -23-42" fill="none" stroke="#fff4cf" strokeOpacity=".5" strokeWidth="1.6" strokeLinecap="round" />
+    <path d="M-7-82Q0-74 7-82" fill="none" stroke={kit.outline} strokeWidth="3" strokeLinecap="round" />
+    {/* Shirt number: a deterministic number from the player id, so the same player always wears the same number. */}
+    {actor && <text x="0" y="-52" textAnchor="middle" fill={kit.outline} fontSize="15" fontWeight="900" stroke={OUTLINE_INK} strokeWidth=".8" paintOrder="stroke" aria-hidden="true" data-testid="moment-shirt-number">{shirtNumber(actor.id)}</text>}
+    <path d="M-21-40H21" stroke={OUTLINE_INK} strokeWidth="4.2" strokeLinecap="round" opacity=".6" />
+    <path d="M-21-41.5H21" stroke={kit.outline} strokeWidth="2.2" strokeLinecap="round" />
     {armGroup('l')}
     {armGroup('r')}
-    {head ?? <FigureHead portrait={portrait} skin={skin} />}
+    {/* The head sits 3 units higher than the body line, which leaves a visible neck between chin and shoulders.
+        Tired poses let the head droop forward around the neck base. */}
+    <g transform={headTilt ? `rotate(${headTilt} 0 -84)` : undefined}><g transform="translate(0 -3)">{head ?? <FigureHead portrait={portrait} skin={skin} />}</g></g>
+    </g></g></g>
   </g>;
 };
 
 /** Player on the moment stage. The testid, data attributes and pose class are the test contract. */
-export const MomentPlayer: React.FC<{ id: string; actor: ArtActor; x: number; kit: ArtKit; pose: FigurePose; label: string }> = ({ id, actor, x, kit, pose, label }) => <g className={`live-moment__player live-moment__player--${pose}`} transform={`translate(${x} 178)`}
+/** Stage line: figures stand at this y so the whole body sits above the caption strip (ground line 126, see tools/e2e-moment-framing.mjs). */
+export const STAGE_BASE = 126;
+
+export const MomentPlayer: React.FC<{ id: string; actor: ArtActor; x: number; kit: ArtKit; pose: FigurePose; label: string }> = ({ id, actor, x, kit, pose, label }) => <g className={`live-moment__player live-moment__player--${pose}`} transform={`translate(${x} ${STAGE_BASE}) scale(.9)`}
   data-testid="moment-player" data-player-id={actor?.id} data-role={label} data-kit-color={kit.fill} data-kit-trim={kit.outline}>
   <title>{actor ? `${label}: ${actor.name}` : `${label}: kimlik gösterilmiyor`}</title>
-  <FigureBody id={id} kit={kit} pose={pose} actor={actor} />
+  {/* The hop lives on an inner group: a CSS transform on the outer group would replace its translate. */}
+  <g className={pose === 'goal' ? 'live-moment__hop' : undefined}><FigureBody id={id} kit={kit} pose={pose} actor={actor} /></g>
 </g>;
 
-/** Referee: dark kit with a contrast trim, whistle lanyard and a raised card (yellow or red). */
+/**
+ * Referee: black kit with yellow collar and cuffs (never a player colour), short hair, a calm face,
+ * whistle lanyard and a raised card that sits in the hand. The testid and data attributes are the test contract.
+ */
 export const RefereeArt: React.FC<{ id: string; x: number; color: 'red' | 'yellow' }> = ({ id, x, color }) => {
-  const kit = { fill: '#242b2e', outline: '#eee5bf' };
-  const card = color === 'red' ? { fill: '#f0584b', edge: '#8e1f16' } : { fill: '#f7d64f', edge: '#a77a12' };
-  return <g data-testid="moment-referee" data-color={color} transform={`translate(${x} 178)`}>
-    <FigureBody id={id} kit={kit} pose="card" skin="#b47a58" head={<g>
-      <path d="M-11.5-101q1-16 11.5-16t11.5 16" fill="#1c1e1f" />
-      <ellipse cx="0" cy="-99" rx="12" ry="13.5" fill="#b47a58" />
-      <path d="M-5.5-92.5q5.5 4 11 0" fill="none" stroke="#7b4f36" strokeWidth="1.3" strokeLinecap="round" />
+  const kit = { fill: '#1e2226', outline: '#f1d24b' };
+  const card = color === 'red' ? { fill: '#e8473a', edge: '#7d1a12' } : { fill: '#f7d64f', edge: '#a77a12' };
+  const skin = '#8f5f43';
+  return <g data-testid="moment-referee" data-color={color} transform={`translate(${x} ${STAGE_BASE}) scale(.9)`}>
+    <FigureBody id={id} kit={kit} pose="card" skin={skin} head={<g>
+      <path d="M-13-98Q-15-116 0-117Q15-116 13-98Q9-106 0-107Q-9-106-13-98Z" fill="#17120e" />
+      <ellipse cx="0" cy="-99" rx="12.5" ry="14" fill={skin} />
+      <path d="M-12.5-103Q0-110 12.5-103" fill="none" stroke="#17120e" strokeWidth="1.6" strokeLinecap="round" />
+      <circle cx="-4.6" cy="-100" r="1.3" fill="#15110e" /><circle cx="4.6" cy="-100" r="1.3" fill="#15110e" />
+      <path d="M-4-93Q0-90 4-93" fill="none" stroke="#5a3a28" strokeWidth="1.2" strokeLinecap="round" />
     </g>} />
+    {/* Yellow collar and cuffs: the referee reads as an official at a glance. */}
+    <path d="M-8-81L0-71L8-81" fill="none" stroke={kit.outline} strokeWidth="2.2" strokeLinejoin="round" />
+    <path d="M-21-68L-16-67M16-67L21-68" stroke={kit.outline} strokeWidth="2.4" strokeLinecap="round" />
+    {/* Whistle on a lanyard. */}
     <path d="M-5-83Q0-72 5-83" fill="none" stroke="#d6cfae" strokeWidth="1" />
     <circle cx="-3" cy="-77" r="2.3" fill="#e4c354" stroke="#8e7420" strokeWidth=".6" />
-    <g transform="translate(22 -140) rotate(-8)">
+    {/* Raised card: a shadow under the card, then the card sits in the raised hand. */}
+    <g transform="translate(24 -132) rotate(-9)">
+      <rect x="2" y="3" width="18" height="25" rx="2.6" fill="#05090a" opacity=".35" />
       <g className="live-moment__card">
-        <rect x="0" y="0" width="17" height="24" rx="2.4" fill={card.fill} stroke={card.edge} strokeWidth="1.3" />
-        <path d="M3 4h4" stroke="#ffffff" strokeOpacity=".6" strokeWidth="1.3" strokeLinecap="round" />
-        <rect className="live-moment__shine" x="0" y="0" width="3" height="24" fill="#ffffff" opacity="0" />
+        <rect x="0" y="0" width="18" height="25" rx="2.6" fill={card.fill} stroke={card.edge} strokeWidth="1.3" />
+        <path d="M3.5 4.5h4.5" stroke="#ffffff" strokeOpacity=".6" strokeWidth="1.3" strokeLinecap="round" />
+        <rect className="live-moment__shine" x="0" y="0" width="3" height="25" fill="#ffffff" opacity="0" />
       </g>
     </g>
   </g>;
@@ -188,7 +241,7 @@ export const RefereeArt: React.FC<{ id: string; x: number; color: 'red' | 'yello
 /** Medic: white kit with a green cross patch, cap and a medical bag at the feet. */
 export const MedicArt: React.FC<{ id: string; x: number }> = ({ id, x }) => {
   const kit = { fill: '#ece9dd', outline: '#2d8a76' };
-  return <g data-testid="moment-medical" transform={`translate(${x} 178)`}>
+  return <g data-testid="moment-medical" transform={`translate(${x} 124) scale(.9)`}>
     <g className="live-moment__breathe"><FigureBody id={id} kit={kit} pose="medic" skin="#c08c69" head={<g>
       <ellipse cx="0" cy="-99" rx="12" ry="13.5" fill="#c08c69" />
       <path d="M-12-104q12-12 24 0v4H-12Z" fill="#f7f7f0" stroke="#2d8a76" strokeWidth="1" />
@@ -235,7 +288,12 @@ export const SubBoardArt: React.FC = () => <g>
 </g>;
 
 /** Football: white body, dark centre pentagon and seams, with a soft contact shadow. */
-export const BallArt: React.FC<{ id: string; x: number; y: number; r?: number }> = ({ id, x, y, r = 6.5 }) => <g transform={`translate(${x} ${y})`} aria-hidden="true">
+/**
+ * Ball on the pitch or in the net. `motion` picks a flight keyframe in CSS (`.live-moment__ball--<motion>`); the
+ * base position is the final resting spot, so reduced motion (animation removed) still shows the ball where the moment ends.
+ */
+export const BallArt: React.FC<{ id: string; x: number; y: number; r?: number; motion?: 'goal' | 'save' | 'corner' | 'penalty-goal' | 'penalty-save' | 'penalty-miss' }> = ({ id, x, y, r = 6.5, motion }) => <g transform={`translate(${x} ${y})`} aria-hidden="true" data-testid="moment-ball">
+  <g className={motion ? `live-moment__ball live-moment__ball--${motion}` : undefined}>
   <ellipse cx="0" cy={r * 0.95} rx={r * 1.05} ry={r * 0.34} fill={`url(#${id}-contact)`} />
   <circle r={r} fill={`url(#${id}-ball)`} stroke="#2a3a33" strokeWidth=".8" />
   <path d={`M0 ${-r * 0.42}L${r * 0.4} ${-r * 0.13}L${r * 0.25} ${r * 0.34}H${-r * 0.25}L${-r * 0.4} ${-r * 0.13}Z`} fill="#1d2a25" />
@@ -243,6 +301,7 @@ export const BallArt: React.FC<{ id: string; x: number; y: number; r?: number }>
     const rad = (a - 90) * Math.PI / 180;
     return <path key={a} d={`M0 ${-r * 0.42}L${(Math.cos(rad) * r * 0.95).toFixed(2)} ${(Math.sin(rad) * r * 0.95).toFixed(2)}`} stroke="#2a3a33" strokeWidth=".6" opacity=".7" />;
   })}
+  </g>
 </g>;
 
 /** Corner flag: pole plus a flag that waves via CSS (disabled under reduced motion). */
@@ -260,7 +319,7 @@ export const FullTimeBench: React.FC<{ id: string; outcome: 'win' | 'draw' | 'lo
   return <g data-testid="moment-bench" data-outcome={outcome}>
     {[0, 1, 2].map((index) => {
       const personKit = index === 1 ? { fill: '#3a5262', outline: '#dfe7d3' } : kit;
-      return <g key={index} className="live-moment__bench-person" transform={`translate(${105 + index * 75} 178) scale(.92)`}>
+      return <g key={index} className="live-moment__bench-person" transform={`translate(${105 + index * 75} ${STAGE_BASE}) scale(.92)`}>
         <FigureBody id={id} kit={personKit} pose={pose} skin={index === 1 ? '#a8745a' : DEFAULT_SKIN} />
       </g>;
     })}
@@ -269,7 +328,7 @@ export const FullTimeBench: React.FC<{ id: string; outcome: 'win' | 'draw' | 'lo
 
 /** Defensive wall for a free kick: three defenders, no test ids (not a tracked player). */
 export const WallArt: React.FC<{ id: string; kit: ArtKit }> = ({ id, kit }) => <g aria-hidden="true">
-  {[0, 1, 2].map((i) => <g key={i} transform={`translate(${158 + i * 22} 150) scale(.46)`}>
+  {[0, 1, 2].map((i) => <g key={i} transform={`translate(${158 + i * 22} 104) scale(.46)`}>
     <FigureBody id={id} kit={kit} pose="sub" />
   </g>)}
 </g>;

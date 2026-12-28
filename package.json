@@ -102,6 +102,8 @@
     "qa:match-core": "tsx tools/qa-match-core-foundation.ts",
     "qa:production-core": "tsx tools/qa-production-core.ts",
     "qa:goal-calibration": "tsx tools/qa-goal-calibration.ts",
+    "qa:match-calibration": "tsx tools/qa-match-calibration.ts",
+    "qa:development-wave": "tsx tools/qa-development-wave.ts",
     "qa:match-core:wave2": "tsx tools/qa-match-core-wave2.ts",
     "qa:match-core:wave3": "tsx tools/qa-match-core-wave3.ts",
     "qa:match-core:wave4": "tsx tools/qa-match-core-wave4.ts",
@@ -188,7 +190,11 @@
     "qa:animation-scenes:browser": "node tools/e2e-animation-scenes.mjs",
     "qa:cinematic:guard": "node --import tsx --loader ./tools/qa-live-loader.mjs tools/qa-cinematic-guard.tsx",
     "qa:cinematic:browser": "node tools/e2e-cinematic-scenes.mjs",
-    "qa:keeper:v7": "tsx tools/qa-keeper-v7.ts"
+    "qa:keeper:v7": "tsx tools/qa-keeper-v7.ts",
+    "qa:animation-principles": "tsx tools/qa-animation-principles.ts",
+    "qa:animation-frames:browser": "node tools/e2e-animation-frames.mjs",
+    "qa:moment-framing:browser": "node tools/e2e-moment-framing.mjs",
+    "qa:staff-presentation": "tsx tools/qa-staff-presentation.ts"
   },
   "dependencies": {
     "phaser": "^3.90.0",

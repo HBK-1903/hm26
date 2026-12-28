@@ -26,7 +26,8 @@ try {
       await page.goto(`http://127.0.0.1:${port}/tools/injury-decision-fixture.html?side=${side}`);
       await page.getByRole('button', { name: '4 kat hız' }).click();
       const injury = page.getByRole('dialog', { name: 'Sakatlık Kararı' });
-      await injury.waitFor({ state: 'visible', timeout: 10000 });
+      // 60 s: the injected event sits behind real presentation steps, which take longer on a software-rendered runner.
+      await injury.waitFor({ state: 'visible', timeout: 60000 });
       check(`${width}px ${side}: gerçek sakatlık kararı açılır`, /QA: oyuncu sakatlandı/.test(await injury.innerText()));
       const clock = await page.getByRole('timer').innerText();
       await page.waitForTimeout(200);

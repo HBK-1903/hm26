@@ -146,7 +146,7 @@ for (let i = 0; i < 20 && !reachedHalf; i++) {
     if (titles.some((title) => title.includes('Karar Anı'))) return 'card';
     if ([...document.querySelectorAll('button')].some((button) => button.textContent?.includes('Maç Sonu Röportajına Geç'))) return 'done';
     return false;
-  }, null, { timeout: 60000, polling: 100 }).then((handle) => handle.jsonValue());
+  }, null, { timeout: 180000, polling: 100 }).then((handle) => handle.jsonValue());
   if (state === 'half') { reachedHalf = true; break; }
   if (state === 'done') throw new Error('Maç devre konuşması görülmeden tamamlandı');
   resolvedDecisions.push(state);

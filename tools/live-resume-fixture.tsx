@@ -99,7 +99,7 @@ function Shell() {
     },
     // Slow a real backpass or save tween to reproduce a loaded device whose
     // frames outlast the selected broadcast cadence. QA only.
-    armSlowBroadcastPitch: async (target: 'backpass' | 'save' = 'backpass') => {
+    armSlowBroadcastPitch: async (target: 'backpass' | 'save' = 'backpass', timeScale = 0.25) => {
       const { PitchScene } = await import('../src/components/assets/PhaserPitch');
       const prototype = PitchScene.prototype as any;
       const original = prototype.processEvent;
@@ -108,7 +108,7 @@ function Shell() {
       prototype.processEvent = function (event: { signal?: string; kind?: string }) {
         if (!slowBroadcastPitchApplied && (target === 'backpass' ? event.signal === 'backpass' : event.kind === 'save')) {
           scene = this;
-          scene.tweens.timeScale = 0.25;
+          scene.tweens.timeScale = timeScale;
           slowBroadcastPitchApplied = true;
         }
         return original.call(this, event);

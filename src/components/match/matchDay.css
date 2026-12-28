@@ -208,7 +208,7 @@
 .live-stage__event > div:first-child { min-width:4.625rem; }
 .live-stage__event > div span { color:#b7c7b5; font:800 .5rem/1 system-ui,sans-serif; letter-spacing:.1em; }
 .live-stage__event > div b { color:#e7c985; font-size:.75rem; }
-.live-stage__event .live-stage__copy { flex:1 1 auto; align-self:stretch; min-width:0; gap:3px; max-height:100%; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+.live-stage__event .live-stage__copy { flex:1 1 auto; align-self:stretch; min-width:0; gap:3px; max-height:100%; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; /* Scrolled to the end, the last reaction line must sit fully above the edge even with sub-pixel layout. */ padding-bottom:4px; }
 .live-stage__event p { flex:none; overflow-wrap:anywhere; color:#f3f2e8; font:600 .6875rem/1.3 system-ui,sans-serif; }
 .live-stage__event .live-stage__reaction { color:#f0dca8; font-size:.625rem; font-weight:700; }
 .live-stage__event button { flex:none; min-width:44px; min-height:44px; border:1px solid #52675a; border-radius:8px; color:#e8d19c; font-size:1rem; }
@@ -378,11 +378,20 @@
   .live-score__clock { min-width:44px; padding-left:7px; }
   .live-match__metrics span { font-size:.53125rem; letter-spacing:.02em; }
 }
+.live-match__staff { display:flex; flex-wrap:wrap; gap:4px 10px; padding:4px 10px; font-size:10.5px; line-height:1.3; color:var(--text-secondary, #c9d8c4); }
+.live-match__staff-title { font-weight:700; letter-spacing:.04em; }
+.live-match__staff-role { opacity:.75; }
+/* Support staff is presentation only. On very short landscape screens (568×320) the strip would take
+   two rows of the event band's height, so it is hidden there; the Squad screen still lists the staff. */
+@media (max-height: 360px) { .live-match__staff { display:none; } }
+
 @media (max-height: 560px) and (min-width: 560px) {
   .live-score { min-height:54px; padding-top:calc(2px + var(--m26-safe-top)); padding-bottom:2px; }
   .matchday-checkpoint:not(.matchday-checkpoint--error) { min-height:16px; padding:1px max(10px, var(--m26-safe-right)) 1px max(10px, var(--m26-safe-left)); }
   .live-match__metrics > div { min-height:27px; }
-  .live-stage { display:grid; grid-template-columns:minmax(0,1fr) minmax(180px,250px); grid-template-rows:auto minmax(0,1fr); gap:8px; }
+  /* 284 px leaves the momentum line about 87 px beside the four tool buttons (191 px), so
+     "Ev sahibi %47 · Deplasman %53" wraps instead of being clipped at 844×390. */
+  .live-stage { display:grid; grid-template-columns:minmax(0,1fr) minmax(180px,284px); grid-template-rows:auto minmax(0,1fr); gap:8px; }
   /* Keep the toolbar in one row so the event band cannot cover the controls
      on short landscape screens. The full commentary remains scrollable. */
   .live-stage__bar { grid-column:2; grid-row:1; flex-wrap:nowrap; gap:4px; padding-top:0; }

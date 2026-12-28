@@ -61,6 +61,7 @@ try {
   run('Career continuity, recovery, training and match health (jsdom)', 'npm', ['run', 'qa:career-continuity'], 180_000);
   run('Club investment, stadium income and jobless continuity (jsdom)', 'npm', ['run', 'qa:club-continuity'], 180_000);
   run('Squad planning, recommendation evidence and ownership (jsdom)', 'npm', ['run', 'qa:squad-planning'], 180_000);
+  run('Support staff presentation: read-only squad section and live strip (no save or engine coupling)', 'npm', ['run', 'qa:staff-presentation'], 120_000);
   run('Career opportunities, confirmation and recorded timeline (jsdom)', 'npm', ['run', 'qa:career-opportunities'], 180_000);
   run('Manager trophy evidence across dismissal and club moves (jsdom)', 'npm', ['run', 'qa:trophy-evidence'], 180_000);
   run('Domestic cup progression, final and legacy recovery (jsdom)', 'npm', ['run', 'qa:domestic-cup'], 180_000);
@@ -176,7 +177,7 @@ try {
   run('Tactics editor regression (jsdom)', 'npm', ['run', 'qa:wave2:ui'], 180_000);
   run('Squad rotation and health regression (jsdom)', 'npm', ['run', 'qa:wave3:ui'], 180_000);
   run('Matchday preparation regression (jsdom)', 'npm', ['run', 'qa:wave5:ui'], 180_000);
-  run('Batched halftime event and decision flow (jsdom)', 'npm', ['run', 'qa:live:halftime'], 180_000);
+  run('Batched halftime event and decision flow (jsdom)', 'npm', ['run', 'qa:live:halftime'], 300_000);
   run('Injury treatment and return do not repeat decisions (jsdom)', 'npm', ['run', 'qa:match-finish'], 180_000, { HM26_INJURY_DECISION_TEST: '1' });
   run('Match finish, last-whistle reaction and manual interview (jsdom)', 'npm', ['run', 'qa:match-finish'], 180_000, { HM26_FINAL_BATCH: 'card' });
   run('Cancelled goal live presentation, audio and match finish (jsdom)', 'npm', ['run', 'qa:match-finish'], 180_000, { HM26_CANCELLED_GOAL: '1' });

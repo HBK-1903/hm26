@@ -121,6 +121,8 @@ const drawRoute = (scene as any).drawRecordedTrail.bind(scene);
     });
   },
   resolvedSequences() { return [...resolvedSequences]; },
+  // Read-only camera zoom for the critical close-up test.
+  cameraZoom() { return scene.cameras.main.zoom; },
   getTeam(side: 'home' | 'away') { return structuredClone(state[side]); },
   update(patch: Partial<PitchPresentationState>) {
     state = { ...state, ...patch, runtime: patch.runtime ? { ...state.runtime!, ...patch.runtime } : state.runtime };

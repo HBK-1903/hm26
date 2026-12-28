@@ -38,7 +38,7 @@ import { lazyWithRecovery } from '../utils/lazyWithRecovery';
 import { PitchFallback } from '../components/assets/PitchFallback';
 import { audio } from '../audio/engine';
 import { liveReactionForEvent, recentLiveReactions, writtenTouchlineReaction, type LiveReaction } from '../engine/liveReaction';
-import { broadcastScore, halftimeScoreFromFacts, liveBroadcastDwellMs, pitchCueForEvent, possessionTraceForEvent, recoverPendingBroadcast, recoverRevealedInjury, type BroadcastRecovery } from '../engine/liveBroadcast';
+import { broadcastScore, CRITICAL_STRIKE_RATE, criticalMomentKind, halftimeScoreFromFacts, isStrikeMoment, liveBroadcastDwellMs, pitchCueForEvent, possessionTraceForEvent, recoverPendingBroadcast, recoverRevealedInjury, type BroadcastRecovery } from '../engine/liveBroadcast';
 import { buildLiveObservations } from '../engine/liveAnalysis';
 import { isConfirmedGoal } from '../engine/matchPresentation';
 import { finalWhistleMoment, momentForRevealedEvent, stadiumIdentity, type MatchMoment } from '../engine/liveMoments';
@@ -53,6 +53,7 @@ import { SubPickerFlow } from '../components/match/LiveSubPicker';
 import { liveMatchRating } from '../components/match/subDecision';
 import { eventMarker } from '../components/match/eventMarker';
 import { LiveSpeedControls, LiveMetricsStrip, FullTimeBanner, TeamTalkSheet, TouchlineControls, ScoreDigit, LiveStatusDot } from '../components/match/LiveMatchParts';
+import { LiveStaffStrip } from '../components/match/LiveStaffStrip';
 import { XgTimeline, LiveShotMap } from '../components/match/LiveMatchCharts';
 import { LiveEventFeed } from '../components/match/LiveEventFeed';
 import { matchPositionDetails } from '../components/match/matchPositionDetails';
@@ -97,6 +98,8 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   // A visual-only preference, not a career or checkpoint field. Disabling it
   // also skips the current scene; match time and audio are independent of it.
   const [momentsEnabled, setMomentsEnabled] = useState(() => { try { return localStorage.getItem('m26_match_moments') !== 'off'; } catch { return true; } });
+  // Visual pacing preference (not saved in the career): critical moments play at x1 and strikes at 0.7×.
+  const [criticalSlowdown, setCriticalSlowdown] = useState(() => { try { return localStorage.getItem('m26_critical_slowdown') !== 'off'; } catch { return true; } });
   const [activeMoment, setActiveMoment] = useState<{ key: string; value: MatchMoment } | null>(null);
   const [momentFocused, setMomentFocused] = useState(false);
   const momentRemaining = useRef({ key: '', ms: 0 });
@@ -232,7 +235,9 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   // Do not block a career if a chunk, canvas, or device fails to initialise.
   useEffect(() => {
     if (pitchStatus !== 'loading') return;
-    const timeout = window.setTimeout(() => setPitchStatus('fallback'), 4000);
+    // 12 s: Phaser's chunk and first scene boot can exceed 4 s on slow or software-rendered devices;
+    // a canvas that is still booting must not be replaced by the text fallback. Still bounded.
+    const timeout = window.setTimeout(() => setPitchStatus('fallback'), 12000);
     return () => window.clearTimeout(timeout);
   }, [pitchStatus]);
   const legacyHalfPending = useRef(!!savedView && !savedView.teamTalkPromptShown
@@ -520,15 +525,24 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   }, [goalInFlight, activeCue, paused, checkpointReady, checkpointError, loopError, decision, showTeamTalk,
     showSubPicker, showTacticPicker, activeTab, phase, pitchStatus, resolvedPitchSequence]);
 
+  // Critical moments: x2/x4 drop to x1 and a strike plays at 0.7×. Reduced motion
+  // turns the pacing off entirely; the engine clock and the recorded facts are unchanged.
+  const cueKind = useMemo(() => criticalMomentKind(activeCue?.raw, session.getCoreEvents()), [activeCue, session]);
+  const criticalActive = criticalSlowdown && !reducedMotion;
+  const cueSpeed: PresentationSpeed = criticalActive && cueKind && speed !== 'x1' ? 'x1' : speed;
+  const cueStrikeScale = criticalActive && isStrikeMoment(cueKind) ? CRITICAL_STRIKE_RATE : 1;
+  // Presentation step for the pitch: the speed setting itself still configures timing only.
+  const cueStepMs = (cueSpeed === speed ? presentationDelayMs(speed) : presentationDelayMs(cueSpeed)) / cueStrikeScale;
+
   // Any unresolved cue, not only a goal, must have a safe exit if the ready
   // canvas stalls. Pauses and unsaved boundaries stop the watchdog as well.
   useEffect(() => {
     if (!pitchCueWaiting || paused || document.hidden || !checkpointReady || checkpointError || loopError !== null
         || !!decision || showTeamTalk || showSubPicker || showTacticPicker || activeTab === 'subs' || phase !== 'live') return;
-    const duration = liveBroadcastDwellMs(activeCue?.raw, speed, session.getCoreEvents(), session.getElapsedSeconds());
+    const duration = Math.ceil(liveBroadcastDwellMs(activeCue?.raw, cueSpeed, session.getCoreEvents(), session.getElapsedSeconds()) / cueStrikeScale);
     const trace = silentPitchCue?.possession ?? activeCue?.possession;
     const actionCount = Math.min(6, trace?.actions.length ?? 0);
-    const cadence = presentationDelayMs(speed);
+    const cadence = presentationDelayMs(cueSpeed) / cueStrikeScale;
     const backpass = actionCount === 1 && trace?.actions[0].intent === 'backpass';
     // Every action now crosses extra render boundaries, and a loaded scene can
     // run much more slowly than its nominal tween duration. Allow a bounded
@@ -539,7 +553,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
       Math.max(2500, duration * 3 + 500, chainBudget * 5 + actionCount * 150 + 750));
     return () => window.clearTimeout(watchdog);
   }, [pitchCueWaiting, activeCue, silentPitchCue, paused, checkpointReady, checkpointError, loopError, decision, showTeamTalk,
-    showSubPicker, showTacticPicker, activeTab, phase, speed, session]);
+    showSubPicker, showTacticPicker, activeTab, phase, speed, cueSpeed, cueStrikeScale, session]);
 
   // Advance exactly one recorded cue at a time. The next engine step cannot
   // run until this batch has finished and the last boundary was saved. The
@@ -550,7 +564,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
       || !!decision || showTeamTalk || showSubPicker || showTacticPicker || activeTab === 'subs'
       || pitchStatus === 'loading' || phase !== 'live';
     if (blocked || goalInFlight || (done && !terminalPending)) return;
-    const duration = liveBroadcastDwellMs(activeCue?.raw, speed, session.getCoreEvents(), session.getElapsedSeconds());
+    const duration = Math.ceil(liveBroadcastDwellMs(activeCue?.raw, cueSpeed, session.getCoreEvents(), session.getElapsedSeconds()) / cueStrikeScale);
     const start = Date.now();
     let fired = false;
     const t = window.setTimeout(() => {
@@ -602,7 +616,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
       if (!fired) dwellProgress.current = Math.min(1, dwellProgress.current + Math.max(0, Date.now() - start) / duration);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tick, activeCue, pendingCount, goalInFlight, pitchCueWaiting, paused, done, terminalPending, speed, reducedMotion, checkpointReady, checkpointError,
+  }, [tick, activeCue, pendingCount, goalInFlight, pitchCueWaiting, paused, done, terminalPending, speed, cueSpeed, cueStrikeScale, reducedMotion, checkpointReady, checkpointError,
     loopError, decision, showTeamTalk, showSubPicker, showTacticPicker, activeTab, pitchStatus, phase]);
 
   // Kurtarma: motoru kalan dakikaları simüle ederek güvenle bitir ve rapora geç
@@ -773,7 +787,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
         {pitchStalled ? <PitchFallback onReady={onPitchReady} /> :
           <Suspense fallback={<div className={`w-full h-full rounded-2xl bg-[#234d32] ${reducedMotion ? '' : 'animate-pulse'}`} />}>
             <PhaserPitch event={pitchEvent} homeDots={homeDots} awayDots={awayDots} runtime={pitchRuntime} momentum={momentum} weather={stadium?.weather} heatPoints={heatSamples} heatEnabled={heatEnabled} heatTeam={heatTeam}
-              paused={pitchPaused} completed={done && !terminalPending} reduceMotion={reducedMotion} stepMs={presentationDelayMs(speed)}
+              paused={pitchPaused} completed={done && !terminalPending} reduceMotion={reducedMotion} stepMs={cueStepMs} criticalFocus={criticalSlowdown}
               onReady={onPitchReady} onEventPresented={onPitchPresented} onEventResolved={onPitchResolved} playOnReady={activePitchSequence > pitchDeliveredSequence.current} />
           </Suspense>}
         <div className="live-pitch__team-legend absolute top-1.5 left-2 flex gap-2 rounded-md bg-[#102219]/85 px-1.5 py-1 text-[8px] font-black text-[#fff8e5] pointer-events-none" aria-label={`Sahadaki takım renkleri: ${home.name} ve ${away.name}${pitchColors.alternateAway ? ', deplasman ikinci forması' : ''}`}>
@@ -1003,6 +1017,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
       {initialBroadcast.status === 'ambiguous' && <div role="status" className="px-3 py-1 text-[10px] text-secondary">Yeniden açılan son adımın yayın sırası kesinleştirilemedi; motorun tüm olayları maç sonu raporunda korunur.</div>}
       {/* Barlar, saha jetonları ve baskı çubuğuyla aynı forma renklerini kullanır (benzer formalar ayrışır). */}
       <LiveMetricsStrip stats={liveStats} colors={{ home: pitchColors.home.fill, away: pitchColors.away.fill }} />
+      <LiveStaffStrip club={g.myClub} />
       {loopError !== null && (
         <div role="alert" className="px-3 py-2.5 bg-danger/15 border-b border-danger/60 shrink-0">
           <p className="text-danger text-[11px] font-bold mb-2">Maç akışı beklenmedik bir sorun nedeniyle durdu. Maç kaybolmadan buradan bitirebilirsin.</p>
@@ -1045,6 +1060,12 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
                   try { localStorage.setItem('m26_match_moments', next ? 'on' : 'off'); } catch { /* optional preference */ }
                   if (!next) { setActiveMoment(null); setMomentFocused(false); }
                 }}><GameIcon id="scene" className="inline-block w-3.5 h-3.5 align-[-2px]" /> <span>Sahne</span></button>
+              <button type="button" data-testid="critical-slowdown-toggle" aria-label="Kritik anlarda yavaşlat" aria-pressed={criticalSlowdown} title="Kritik anlarda yavaşlat" className={criticalSlowdown ? 'is-active' : ''}
+                onClick={() => {
+                  const next = !criticalSlowdown;
+                  setCriticalSlowdown(next);
+                  try { localStorage.setItem('m26_critical_slowdown', next ? 'on' : 'off'); } catch { /* optional preference */ }
+                }}><span>Yavaşlat</span></button>
             </div>
           </div>
           <div className="live-pitch-space">{Pitch}</div>

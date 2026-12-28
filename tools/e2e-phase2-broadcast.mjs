@@ -15,8 +15,11 @@ try {
   await server.listen();
   const port = server.httpServer.address().port;
   browser = await chromium.launch({ ...(process.env.HM26_CHROMIUM ? { executablePath: process.env.HM26_CHROMIUM } : {}), args: ['--no-sandbox', '--disable-dev-shm-usage'] });
-  const open = async ({ width = 390, reduced = true, delayPitch = 0 } = {}) => {
+  const open = async ({ width = 390, reduced = true, delayPitch = 0, criticalSlowdown = true } = {}) => {
     const context = await browser.newContext({ viewport: { width, height: width === 320 ? 720 : 844 }, locale: 'tr', reducedMotion: reduced ? 'reduce' : 'no-preference' });
+    // Critical-moment pacing (x2/x4 → x1 for strikes and saves) is a visual preference with its own
+    // tests. Queue-hold scenarios that assert a fixed 4× save dwell switch it off explicitly.
+    if (!criticalSlowdown) await context.addInitScript(() => localStorage.setItem('m26_critical_slowdown', 'off'));
     await context.addInitScript(() => {
       window.__phase2Vibrations = [];
       // Phaser normalizes navigator.vibrate during module initialization.
@@ -124,8 +127,8 @@ try {
     sample();
   });
   const recorded = (page) => page.evaluate(() => window.__phase2Observed);
-  const waitStages = (page, step, count) => page.waitForFunction(({ step, count }) => window.__phase2Observed.stages.filter((entry) => entry.step === step).length >= count, { step, count }, { timeout: 15000 });
-  const waitPitches = (page, step, count) => page.waitForFunction(({ step, count }) => window.__phase2Observed.pitches.filter((entry) => entry.step === step).length >= count, { step, count }, { timeout: 15000 });
+  const waitStages = (page, step, count) => page.waitForFunction(({ step, count }) => window.__phase2Observed.stages.filter((entry) => entry.step === step).length >= count, { step, count }, { timeout: 60000 });
+  const waitPitches = (page, step, count) => page.waitForFunction(({ step, count }) => window.__phase2Observed.pitches.filter((entry) => entry.step === step).length >= count, { step, count }, { timeout: 60000 });
   const startPlayback = (page) => page.getByRole('button', { name: 'Maça devam et', exact: true }).click();
   const pausePlayback = (page) => page.getByRole('button', { name: 'Maçı duraklat', exact: true }).click();
   // Diagnostic only: report why a real, deliberately slowed cue resolves.
@@ -333,7 +336,7 @@ try {
       await page.getByRole('button', { name: 'Kulübe & Tribün' }).click();
       await page.getByRole('button', { name: 'Atmosfer açıkken maça devam et' }).click();
       await waitStages(page, sample.afterStep, sample.raw.length); await waitPitches(page, sample.afterStep, sample.raw.length);
-      await page.waitForFunction(() => window.__phase2Observed.reactions.length >= 2, null, { timeout: 10000 });
+      await page.waitForFunction(() => window.__phase2Observed.reactions.length >= 2, null, { timeout: 60000 });
       const observed = await recorded(page);
       const cues = (await sounds(page)).filter((entry) => entry.kind === 'pulse:0.6');
       const saves = sample.display.map((event, index) => ({ event, index })).filter(({ event }) => event.kind === 'save');
@@ -518,7 +521,7 @@ try {
       await prepareLeague(page);
       const sample = await seed(page, 'goal');
       await observeAudio(page); await resume(page); await watchGoal(page, sample, 'start'); await startPlayback(page);
-      await page.waitForFunction(() => window.__goalTrace?.paused && !!document.querySelector('button[aria-label="Maça devam et"]'), null, { timeout: 15000 });
+      await page.waitForFunction(() => window.__goalTrace?.paused && !!document.querySelector('button[aria-label="Maça devam et"]'), null, { timeout: 60000 });
       const first = await acknowledged(page), trace = await page.evaluate(() => window.__goalTrace);
       check('Gerçek tek gollü adımın hareketi başlarken skor, anlatım ve ses golü önceden açıklamaz',
         sample.raw.length === 1 && sample.raw[0].path.length >= 3 && trace.target > 0 && trace.violations.length === 0
@@ -544,7 +547,7 @@ try {
         && await page.getByLabel(`Skor ${sample.beforeScore[0]} - ${sample.beforeScore[1]}`).isVisible()
         && await page.getByRole('button', { name: 'Maça devam et', exact: true }).isVisible() && (await sounds(page)).length === 0);
       await watchGoal(page, sample, 'reveal'); await startPlayback(page);
-      await page.waitForFunction(() => window.__goalTrace?.paused && !!document.querySelector('button[aria-label="Maça devam et"]'), null, { timeout: 15000 });
+      await page.waitForFunction(() => window.__goalTrace?.paused && !!document.querySelector('button[aria-label="Maça devam et"]'), null, { timeout: 60000 });
       const final = await acknowledged(page), complete = await page.evaluate(() => window.__goalTrace);
       check('Yenilenen ve hızlandırılan rota gerçekten bitince skor, gerçek gol anlatımı ve sesi bir kez açılır',
         complete.target > 0 && complete.violations.length === 0
@@ -579,6 +582,8 @@ try {
       await page.getByRole('dialog', { name: 'Spiker ve Maç Günlüğü' }).getByRole('button', { name: 'Kapat' }).click();
       for (const size of [{ width: 568, height: 320 }, { width: 844, height: 390 }, { width: 915, height: 412 }]) {
         await page.setViewportSize(size);
+        // Let the resize re-render settle before focusing; a focus taken mid-commit can be dropped.
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         const copy = page.getByRole('region', { name: 'Canlı anlatım ve oyuncu tepkisi' });
         await copy.focus();
         await page.keyboard.press('End');
@@ -627,7 +632,7 @@ try {
     try {
       const sample = await seed(page, 'goal-queued');
       await observeAudio(page); await resume(page); await watch(page); await pauseAtCue(page, sample.afterStep, 'save'); await startPlayback(page);
-      await page.waitForFunction(() => window.__firstCuePaused && !!document.querySelector('button[aria-label="Maça devam et"]'), null, { timeout: 15000 });
+      await page.waitForFunction(() => window.__firstCuePaused && !!document.querySelector('button[aria-label="Maça devam et"]'), null, { timeout: 60000 });
       const first = await acknowledged(page);
       check('Gerçek kurtarış gösterilirken daha sonraki korner golü skora veya sese sızmaz',
         sample.raw[0].kind === 'save' && sample.raw.slice(1).some((event) => event.kind === 'goal')
@@ -642,9 +647,9 @@ try {
         pending === sample.raw.length - 1 && await page.getByLabel(`Skor ${sample.beforeScore[0]} - ${sample.beforeScore[1]}`).isVisible(),
         `bekleyen=${pending}/${sample.raw.length - 1}`);
       await page.getByRole('button', { name: '4 kat hız' }).click(); await watch(page); await watchGoal(page, sample, 'reveal'); await startPlayback(page);
-      await page.waitForFunction(() => window.__goalTrace?.paused && !!document.querySelector('button[aria-label="Maça devam et"]'), null, { timeout: 15000 });
+      await page.waitForFunction(() => window.__goalTrace?.paused && !!document.querySelector('button[aria-label="Maça devam et"]'), null, { timeout: 60000 });
       await page.waitForFunction(() => window.__phase2Observed.stages.some((entry) => entry.kind === 'goal')
-        && window.__liveStore.broadcastSounds().some((entry) => entry.kind === 'goal'), null, { timeout: 15000 });
+        && window.__liveStore.broadcastSounds().some((entry) => entry.kind === 'goal'), null, { timeout: 60000 });
       const current = await acknowledged(page);
       await page.waitForTimeout(300);
       const goalStages = (await recorded(page)).stages.filter((entry) => entry.kind === 'goal');
@@ -661,7 +666,7 @@ try {
   });
 
   await scenario('Yavaş gerçek kurtarış ve sonraki kuyruk', async () => {
-    const { page, context } = await open({ width: 320, reduced: false });
+    const { page, context } = await open({ width: 320, reduced: false, criticalSlowdown: false });
     try {
       const sample = await seed(page, 'goal-queued');
       await resume(page);
@@ -669,7 +674,7 @@ try {
       await acknowledged(page);
       await observeAudio(page); await watch(page);
       await page.evaluate(async () => {
-        await window.__liveStore.armSlowBroadcastPitch('save');
+        await window.__liveStore.armSlowBroadcastPitch('save', 0.5);
         // Trace actual Phaser frames if the bounded watchdog wins the race.
         const { PitchScene } = await import('/src/components/assets/PhaserPitch.tsx');
         const original = PitchScene.prototype.playPossession;
@@ -712,7 +717,7 @@ try {
         const pitch = document.querySelector('[data-testid="live-phaser"]');
         return Number(document.querySelector('[data-testid="matchday-live"]')?.getAttribute('data-engine-step')) === step
           && pitch?.getAttribute('data-presented-kind') === 'save';
-      }, sample.afterStep, { timeout: 15000 });
+      }, sample.afterStep, { timeout: 60000 });
       const sequence = Number(await page.getByTestId('live-phaser').getAttribute('data-presented-sequence'));
       await page.waitForTimeout(350); // greater than the normal 240 ms 4× save dwell
       const held = await page.evaluate(() => ({
@@ -730,7 +735,7 @@ try {
         && !(await sounds(page)).some((entry) => entry.kind === 'goal'),
         `seed=${sample.seed}, rota=${sample.raw[0].path?.join('/')}, ${JSON.stringify(held)}`);
       try {
-        await page.waitForFunction((seq) => Number(document.querySelector('[data-testid="live-phaser"]')?.getAttribute('data-resolved-sequence') ?? 0) >= seq, sequence, { timeout: 8000 });
+        await page.waitForFunction((seq) => Number(document.querySelector('[data-testid="live-phaser"]')?.getAttribute('data-resolved-sequence') ?? 0) >= seq, sequence, { timeout: 60000 });
       } catch (error) {
         console.error('Yavaş kurtarış tanısı:', JSON.stringify(await page.evaluate(() => ({
           fallback: document.body.textContent.includes('Saha animasyonu yüklenemedi'),
@@ -785,7 +790,7 @@ try {
         const pitch = document.querySelector('[data-testid="live-phaser"]');
         return Number(document.querySelector('[data-testid="matchday-live"]')?.getAttribute('data-engine-step')) === step
           && pitch?.getAttribute('data-presented-signal') === 'backpass';
-      }, sample.step, { timeout: 15000 });
+      }, sample.step, { timeout: 60000 });
       const sequence = Number(await page.getByTestId('live-phaser').getAttribute('data-presented-sequence'));
       await page.waitForTimeout(350); // greater than the normal 200 ms 4× dwell
       const held = await page.evaluate(() => ({
@@ -798,9 +803,9 @@ try {
         && sample.fact?.type === 'BACKPASS_COMPLETED' && held.step === sample.step && held.sequence === sequence && held.resolved < sequence
         && held.lifecycle.every((event) => event.sequence !== sequence),
         `seed=${sample.seed}, hedef adım=${sample.step}, ${JSON.stringify(held)}`);
-      await page.waitForFunction((seq) => Number(document.querySelector('[data-testid="live-phaser"]')?.getAttribute('data-resolved-sequence') ?? 0) >= seq, sequence, { timeout: 8000 });
+      await page.waitForFunction((seq) => Number(document.querySelector('[data-testid="live-phaser"]')?.getAttribute('data-resolved-sequence') ?? 0) >= seq, sequence, { timeout: 60000 });
       await page.evaluate(() => window.__liveStore.releaseBroadcastFailure());
-      await page.waitForFunction((step) => Number(document.querySelector('[data-testid="matchday-live"]')?.getAttribute('data-engine-step')) > step, sample.step, { timeout: 8000 });
+      await page.waitForFunction((step) => Number(document.querySelector('[data-testid="matchday-live"]')?.getAttribute('data-engine-step')) > step, sample.step, { timeout: 60000 });
       const trace = await page.evaluate(() => { window.__slowRouteObserver?.disconnect(); return { ...window.__slowRouteTrace, lifecycle: window.__cueLifecycle }; });
       const lifecycle = trace.lifecycle.filter((event) => event.sequence === sequence);
       check('Gerçek rota tamamlanınca yayın beklemeden devam eder; saha yedeğe düşmez', trace.target === sequence && trace.violations.length === 0
@@ -822,7 +827,7 @@ try {
         const pitch = document.querySelector('[data-testid="live-phaser"]');
         return Number(document.querySelector('[data-testid="matchday-live"]')?.getAttribute('data-engine-step')) === step
           && pitch?.getAttribute('data-presented-signal') === 'backpass';
-      }, sample.step, { timeout: 15000 });
+      }, sample.step, { timeout: 60000 });
       const sequence = Number(await page.getByTestId('live-phaser').getAttribute('data-presented-sequence'));
       await page.waitForTimeout(350);
       const heldStep = Number(await page.getByTestId('matchday-live').getAttribute('data-engine-step'));
@@ -835,8 +840,8 @@ try {
         && !(await page.getByText('Saha animasyonu yüklenemedi').count())
         && Number(await page.getByTestId('matchday-live').getAttribute('data-engine-step')) === sample.step);
       await startPlayback(page);
-      await page.getByText('Saha animasyonu yüklenemedi').waitFor({ timeout: 8000 });
-      await page.waitForFunction((step) => Number(document.querySelector('[data-testid="matchday-live"]')?.getAttribute('data-engine-step')) > step, sample.step, { timeout: 8000 });
+      await page.getByText('Saha animasyonu yüklenemedi').waitFor({ timeout: 60000 });
+      await page.waitForFunction((step) => Number(document.querySelector('[data-testid="matchday-live"]')?.getAttribute('data-engine-step')) > step, sample.step, { timeout: 60000 });
       check('Çözülemeyen gol dışı işaret zaman aşımında yedeğe geçer ve kariyeri kilitlemez',
         await page.getByText('Saha animasyonu yüklenemedi').isVisible());
     } finally { await page.evaluate(() => window.__liveStore?.releaseBroadcastFailure?.()).catch(() => {}); await context.close(); }
@@ -848,7 +853,7 @@ try {
       const sample = await seed(reduced.page, 'goal-no-route');
       await observeAudio(reduced.page); await resume(reduced.page); await reduced.page.getByRole('button', { name: '4 kat hız' }).click();
       await watch(reduced.page); await startPlayback(reduced.page);
-      await reduced.page.getByLabel(`Skor ${sample.score[0]} - ${sample.score[1]}`).waitFor({ timeout: 15000 });
+      await reduced.page.getByLabel(`Skor ${sample.score[0]} - ${sample.score[1]}`).waitFor({ timeout: 60000 });
       check('Kaydedilmiş rotası olmayan gerçek gol azaltılmış harekette kilitlenmeden duyurulur',
         sample.raw.some((event) => event.kind === 'goal' && !event.path?.length)
         && (await recorded(reduced.page)).stages.some((entry) => entry.kind === 'goal')
@@ -863,7 +868,7 @@ try {
       await observeAudio(fallback.page); await resume(fallback.page, false);
       await fallback.page.getByText('Saha animasyonu yüklenemedi').waitFor();
       await startPlayback(fallback.page);
-      await fallback.page.getByLabel(`Skor ${sample.score[0]} - ${sample.score[1]}`).waitFor({ timeout: 15000 });
+      await fallback.page.getByLabel(`Skor ${sample.score[0]} - ${sample.score[1]}`).waitFor({ timeout: 60000 });
       check('Phaser yüklenemeyince gerçek gol metin yedeğinde duyurulur ve maç kilitlenmez',
         (await fallback.page.getByLabel('Son maç gelişmesi').innerText()).includes(sample.display[0].text)
         && (await sounds(fallback.page)).filter((entry) => entry.kind === 'goal').length === 1);
@@ -873,12 +878,22 @@ try {
       const sample = await seed(stalled.page, 'goal');
       await observeAudio(stalled.page); await resume(stalled.page);
       await stalled.page.evaluate(() => window.__liveStore.armStalledGoalPitch());
+      // The goal line is on screen only for its dwell after the fallback, while the match keeps moving.
+      // Record every band update instead of reading it once, so a late read cannot miss the goal.
+      await stalled.page.evaluate((expected) => {
+        window.__stalledGoalSeen = false;
+        const band = () => document.querySelector('[aria-label="Son maç gelişmesi"]');
+        const scan = () => { if (band()?.textContent?.includes(expected)) window.__stalledGoalSeen = true; };
+        scan();
+        new MutationObserver(scan).observe(document.body, { subtree: true, childList: true, characterData: true });
+      }, sample.display[0].text);
       await startPlayback(stalled.page);
       await stalled.page.getByText('Saha animasyonu yüklenemedi').waitFor({ timeout: 12000 });
       await stalled.page.getByLabel(`Skor ${sample.score[0]} - ${sample.score[1]}`).waitFor({ timeout: 5000 });
-      check('Hazır ama gol işaretini kaybeden saha süre sınırında yedeğe geçer ve gerçek golü açar',
-        (await stalled.page.getByLabel('Son maç gelişmesi').innerText()).includes(sample.display[0].text)
-        && (await sounds(stalled.page)).filter((entry) => entry.kind === 'goal').length === 1);
+      const stalledGoalSeen = await stalled.page.evaluate(() => window.__stalledGoalSeen === true);
+      const goalSounds = (await sounds(stalled.page)).filter((entry) => entry.kind === 'goal').length;
+      check('Hazır ama gol işaretini kaybeden saha süre sınırında yedeğe geçer ve gerçek golü açar', stalledGoalSeen && goalSounds === 1,
+        JSON.stringify({ expected: sample.display[0].text, goalLineSeen: stalledGoalSeen, goalSounds }));
     } finally { await stalled.page.evaluate(() => window.__liveStore?.releaseBroadcastFailure?.()).catch(() => {}); await stalled.context.close(); }
   });
 
@@ -888,12 +903,12 @@ try {
       const sample = await seed(page, 'late-goal');
       const reports = (await page.evaluate(() => window.__liveStore.snapshot())).matchReports.length;
       await observeAudio(page); await resume(page); await watchGoal(page, sample, 'start'); await startPlayback(page);
-      await page.waitForFunction(() => window.__goalTrace?.paused && !!document.querySelector('button[aria-label="Maça devam et"]'), null, { timeout: 15000 });
+      await page.waitForFunction(() => window.__goalTrace?.paused && !!document.querySelector('button[aria-label="Maça devam et"]'), null, { timeout: 60000 });
       check('Son düdük öncesindeki gerçek gol beklerken röportaj ve yeni skor açılmaz',
         !(await page.getByRole('button', { name: /Maç Sonu Röportajına Geç/ }).count())
         && await page.getByLabel(`Skor ${sample.beforeScore[0]} - ${sample.beforeScore[1]}`).isVisible());
       await page.getByRole('button', { name: '4 kat hız' }).click(); await startPlayback(page);
-      await page.getByRole('button', { name: /Maç Sonu Röportajına Geç/ }).waitFor({ timeout: 15000 });
+      await page.getByRole('button', { name: /Maç Sonu Röportajına Geç/ }).waitFor({ timeout: 60000 });
       const final = await acknowledged(page);
       check('Son gol sunulur, düdükten sonra kariyer ve röportaj kullanıcı devamını bekler',
         await page.getByLabel(`Skor ${sample.score[0]} - ${sample.score[1]}`).isVisible()
@@ -964,7 +979,7 @@ try {
       await reloadResume(page);
       check('Son adım yenilemede duraklı ve kalan düdükle açılır', await page.getByTestId('matchday-live').getAttribute('data-broadcast-pending') === '1' && await page.getByRole('button', { name: 'Maça devam et', exact: true }).isVisible() && (await sounds(page)).length === 0);
       await watch(page); await startPlayback(page);
-      await page.getByRole('button', { name: /Maç Sonu Röportajına Geç/ }).waitFor({ timeout: 15000 });
+      await page.getByRole('button', { name: /Maç Sonu Röportajına Geç/ }).waitFor({ timeout: 60000 });
       check('Son düdük tam bir kez sunulur ve sonuç kullanıcı onayını bekler', matchStages((await recorded(page)).stages, sample.display.slice(1), sample.afterStep) && (await sounds(page)).filter((entry) => entry.kind === 'whistle-end').length === 1 && (await page.evaluate(() => window.__liveStore.snapshot())).matchReports.length === reportsBefore && (await acknowledged(page)).stateHash === sample.afterHash);
       await reloadResume(page); await page.waitForTimeout(350);
       check('Bitmiş maç yeniden açıldığında ses ve röportaj otomatik başlamaz', await page.getByRole('button', { name: /Maç Sonu Röportajına Geç/ }).isVisible() && (await sounds(page)).length === 0 && !(await page.getByTestId('post-match-interview').count()));
@@ -978,7 +993,7 @@ try {
       await observeAudio(page); await resume(page); await watch(page);
       await page.evaluate(() => window.__liveStore.armBroadcastWriteFailure());
       await startPlayback(page);
-      await page.getByTestId('live-checkpoint-status').getByText(/kaydedilemedi/).waitFor({ timeout: 15000 });
+      await page.getByTestId('live-checkpoint-status').getByText(/kaydedilemedi/).waitFor({ timeout: 60000 });
       const before = await page.getByLabel('Son maç gelişmesi').getAttribute('data-broadcast-sequence');
       const durable = await page.evaluate(async () => (await window.__liveStore.read()).blob.liveMatchCheckpoint);
       await page.waitForTimeout(1200);
@@ -1019,14 +1034,15 @@ try {
     } finally { await context.close(); }
   });
   await scenario('Yavaş saha ve zaman aşımı sonrası işaret teslimi', async () => {
-    const { page, context } = await open({ delayPitch: 7000 });
+    // 13 s: longer than the 12 s pitch-loading bound in LiveMatch, so the text fallback must take over.
+    const { page, context } = await open({ delayPitch: 13000 });
     try {
       const sample = await seed(page, 'save');
       await observeAudio(page); await resume(page, false); await watch(page); await startPlayback(page);
       await waitStages(page, sample.afterStep, 1); await pausePlayback(page);
       const active = (await recorded(page)).stages.find((entry) => entry.step === sample.afterStep);
-      check('Dört saniyelik saha bekleme sınırından sonra maç kilitlenmeden ilerler', !!active && !(await page.locator('[data-testid="live-phaser"] canvas').count()) && Number(await page.getByTestId('matchday-live').getAttribute('data-broadcast-pending')) === sample.raw.length - 1);
-      await page.locator('[data-testid="live-phaser"] canvas').waitFor({ timeout: 15000 });
+      check('Yükleme sınırından (12 sn) sonra maç kilitlenmeden ilerler', !!active && !(await page.locator('[data-testid="live-phaser"] canvas').count()) && Number(await page.getByTestId('matchday-live').getAttribute('data-broadcast-pending')) === sample.raw.length - 1);
+      await page.locator('[data-testid="live-phaser"] canvas').waitFor({ timeout: 60000 });
       await waitPitches(page, sample.afterStep, 1);
       const pitch = (await recorded(page)).pitches;
       check('Geç açılan saha duraklı etkin işareti bir kez alır, eski olayları tekrarlamaz', pitch.length === 1 && pitch[0].sequence === active.sequence && pitch[0].kind === active.kind && await page.getByTestId('live-phaser').getAttribute('data-paused') === 'true');

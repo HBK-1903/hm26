@@ -205,10 +205,11 @@ try {
         await page.setViewportSize({ width: 844, height: 390 });
         const rotated = { top: 8, right: 47, bottom: 21, left: 47 };
         await applyInsets(page, rotated);
-        await page.waitForFunction(() => {
+        // Wait for the resize itself: the pre-rotation canvas can already be under 350 px tall.
+        await page.waitForFunction((before) => {
           const node = document.querySelector('canvas[aria-label*="Canlı futbol sahası"]');
-          return node && node.clientHeight > 0 && node.clientHeight < 350;
-        });
+          return node && node.clientHeight > 0 && node.clientHeight !== before;
+        }, canvasBefore[1], { timeout: 30000 });
         const canvasAfter = await page.locator('canvas[aria-label*="Canlı futbol sahası"]').evaluate((node) => ({ same: node === window.__originalPitch, width: node.clientWidth, height: node.clientHeight }));
         const pauseBox = await insideSafe(page.getByRole('button', { name: 'Maça devam et' }), rotated);
         check('Aynı duraklatılmış maç, döndürme simülasyonunda sahayı yeniden boyutlandırır', canvasAfter.same && canvasAfter.width > 0 && canvasAfter.height > 0 && canvasAfter.height !== canvasBefore[1] && pauseBox.ok && await noPageOverflow(page), JSON.stringify({ canvasBefore, canvasAfter, pauseBox }));

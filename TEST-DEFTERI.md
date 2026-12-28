@@ -2318,3 +2318,349 @@ Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekra
 - `origin/arena/4a15c26f-hm26` (`635ab90`) bu dala birleştirildi; tek çakışma `TEST-DEFTERI.md`, iki tarafın kayıtları korundu.
 - Birleşik dalda `npx tsc --noEmit` 0; `npm run build` 0 (SW precache 258).
 - Hedefli koşular: `qa:sub-decision`, `qa:substitution-continuity`, `qa:bundle-budget`, `qa:dayflow` (119/119), `qa:match-finish` — hepsi exit 0. Tarayıcı testleri bu turda koşulmadı.
+
+## Tur 120 — Canlı maç atmosferi: pseudo-element animasyonları duraklatılmıyor (CI `qa:all` kırmızısı)
+
+- **Kök neden (CSS):** `src/components/match/liveAtmosphere.css` içinde duraklatma (`.live-atmosphere.is-paused *`) ve azaltılmış hareket (`.live-atmosphere.is-reduced *`, `html.m26-rm .live-atmosphere *`, `@media (prefers-reduced-motion)`) kuralları yalnızca `*` seçicisini kullanıyordu. `*` pseudo-element'leri (`::before`/`::after`) kapsamaz; kurtarış işaretinin halkası (`.live-atmosphere__mark::after`, `live-mark-ring`) duraklatıldığında çalışmaya devam ediyor ve azaltılmış harekette kapanmıyordu.
+- **Düzeltme:** aynı kurallara `*::before, *::after` eklendi. Başka hiçbir kural değişmedi.
+- **Doğrulama:** `npm ci` 0; `npm run build` 0 (SW precache 258). `tools/e2e-atmosphere-comparison-paper.mjs` (önizleme 4173, Chromium 131 ikilisi): **48/49**. Düzeltmeyle önceki dört animasyon kontrolü (duraklatma, sistem azaltılmış hareket, tekrarlanan tercih, azaltılmış hareket + devam eden maç) geçti.
+- **Kalan tek başarısızlık:** "Kulübe görünümü açıkken maç son düdüğe ulaşır" — 120 sn duvar saati bütçesi içinde son düdük yok (saat 56:22'de kaldı). Bu bir zamanlama sınırı; `origin/main` kopyasında da aynı kontrol başarısızdı. CSS değişikliğiyle ilgisi yok; düzeltilmedi.
+- **Sınır:** CI `qa:all` tam olarak yeniden koşulmadı; update, market, injury ve live-v0911 testleri bu turda yeniden koşulmadı.
+
+## Tur 121 — Manager26 canlı maç atmosferi, Faz 4: tribün ve hava katmanı
+
+- **Dosyalar:** `src/components/match/LiveStadium.tsx`, `src/components/match/liveStadium.css`.
+- **Tribün:** 32 daire/yamuk yerine üç sıra (uzak sıralar küçük ve soluk, ön sıra tam boy); her sıra iki kulübün renginde formalar, ön sırada kulüp renkli atkılar; çatı 3+ seviyede 9 kirişli truss. Bayrak konumları (`[45, 156, 488, 592]`), derbi koreografisi (`stadium-derby-choreo`), `data-testid`, `aria-label` korundu.
+- **Hava:** `live-weather` içindeki üç boş `<i>` yağmurda yerine 18 gerçek damla öğesi (`live-weather__drop`) çizilir; konumlar deterministik (rastgele değer yok). Rüzgâr için üç `<i>` akıntı çizgisi korundu.
+- **Kar:** `Weather` türünde (`src/engine/core/contracts.ts`) kar yok; kar parçacığı uydurulmadı.
+- **Azaltılmış hareket:** damlalar `.live-weather *` kuralıyla `is-reduced`, `html.m26-rm` ve `prefers-reduced-motion` altında durur; `is-paused` damlaları dondurur.
+- **Doğrulama:**
+  - `tsc --noEmit` 0 (`node_modules/typescript`).
+  - `npm run build` 0 (SW precache 258, sürüm `9c8de918580d8a04`).
+  - `tools/qa-engine-determinism.ts`: **288/288** ruleset-match hash değişmedi.
+  - `tools/e2e-live-moments.mjs` (önizleme 4173): **72/72**, çalışma zamanı hatası yok.
+  - Görsel kontrol: `/tmp/shots-faz4/stand-yagmur.png`, `stand-rüzgar.png`, `stand-acik.png` (390 px, azaltılmış hareket). Yağmur damlaları 46 px şeritte okunaklı değil; görsel kanıt sınırlı.
+- **Sınır:** Faz 1–3 bu turda uygulanmadı. `qa-pitch-presentation`, `e2e-pitch-motion`, `e2e-possession-terminal`, `e2e-live-readability` henüz koşulmadı.
+- **Ortam:** sandbox yenilendi; Chromium 131 `@sparticuz/chromium@131` ile `/tmp/chromium` olarak yeniden kuruldu; `LD_LIBRARY_PATH=/tmp/al2x/lib:/tmp/al23x/lib HM26_CHROMIUM=/tmp/chromium HM26_BASE_URL=http://localhost:4173`.
+
+## Tur 122 — Manager26 canlı maç sunumu: Faz 1 (5×4 alt bölge), Faz 2 (tempo), Faz 3 (kritik anlarda yavaşlatma ve yakın plan)
+
+- **Motor:** değişmedi. `ZoneId` (9 bölge), RNG, `MatchRuleset` ve save şeması aynı. Yeni alt bölge, tempo, lead pass, yavaşlatma ve kamera yalnız sunum/gözlem katmanında.
+- **Faz 1 — `src/engine/pitch-ai.ts`:** `subZoneFor` (5 şerit × 4 bant; kanat roller dış şerit, yarı alan roller iç şerit, forvet/ON üst bant, kaleci/stoper alt bant; cross, through, progressive, backpass niyetleri bandı değiştirir), `subZonePoint`. `src/components/assets/pitchScene.ts`: aktörler alt bölge merkezine yerleşir; motor bölgesi dışına çıkılmaz.
+- **Faz 2 — `pitch-ai.ts` + `pitchScene.ts`:**
+  - Lead pass: alıcı pas çizgisinde, `toId` koşu noktasına gider (`leadPassPoint`).
+  - Destek üçgeni: en yakın serbest oyuncu, pas hattıyla eşkenar üçgen oluşturur (`supportTrianglePoint`).
+  - Kutu paketleme: top son bantta iken serbest hücumcular kutuya toplanır, aralık korunur (`packBoxTargets`).
+  - Carry ritmi: uzun/kısa dokunuş dönüşümlü (`pitchCarryRhythmMs`).
+  - Şut öncesi hazırlık 100–150 ms (`pitchShotPrepMs`).
+  - Serbest vuruş duran top dizilimi 250–350 ms (`pitchSetPieceMs`); yalnız hücum tarafının serbest oyuncuları kutuya girer, duvar veya vurucu konumu uydurulmaz.
+- **Faz 3 — `src/engine/liveBroadcast.ts`, `src/screens/LiveMatch.tsx`, `src/components/assets/PhaserPitch.tsx`, `pitchScene.ts`:**
+  - `criticalMomentKind`: gol, kurtarış, VAR, kırmızı, şut, direk, penaltı (penaltı yalnız kayıtlı `RESTART_AWARDED` olayından).
+  - x2/x4 kritik anda x1; şut, direk, penaltı vuruş anında 0.7× (`CRITICAL_STRIKE_RATE`).
+  - Ayar: "Kritik anlarda yavaşlat" (`data-testid="critical-slowdown-toggle"`), varsayılan açık, `localStorage` `m26_critical_slowdown`; kayda eklenmez.
+  - Yakın plan: 1.18× (1.15–1.20 aralığı), olay noktasına odak, koyu halka ile spot; görünüm başlangıç görünümünün içinde kalır. Ayar kapalıyken eski 1.05× nabız korunur. Azaltılmış hareket (`reduceMotion`, `html.m26-rm`) açıkken zoom ve yavaşlatma tamamen kapalıdır.
+- **Doğrulama:**
+  - `tsc --noEmit` 0. `npm run build` 0 (SW precache 258, sürüm `a79c5a852195eb97`).
+  - `tools/qa-engine-determinism.ts`: **288/288**.
+  - `tools/qa-pitch-presentation.ts`: **19/19** (Faz 1, 2 ve 3'ün saf kontrolleri eklendi).
+  - `tools/qa-pitch-motion.ts`, `qa-possession-animation.ts`, `qa-possession-terminal.ts`, `qa-possession-baseline.ts`, `qa-pitch-v0912.ts`: hepsi exit 0 (ara koşuda).
+  - `tools/e2e-critical-closeup.mjs` (yeni; `pitch-motion-fixture` kamerası gerçek Chromium'da): **5/5**. Kritik şut 1.18×, ayar kapalı ≤1.06×, azaltılmış hareket 1.00×, saha hatası yok.
+  - `tools/e2e-possession-terminal.mjs`: **9/9**.
+  - `tools/e2e-live-moments.mjs` (önizleme 4173): **72/72**.
+  - `tools/e2e-pitch-motion.mjs`: **50/51**; tek kontrol ve son "Phaser tarayıcı testi" zaman aşımı `9bce22e` baseline'ında da birebir aynı (49/51). Yüksek top kontrolü bu koşuda geçti; zamanlamaya duyarlı.
+  - `tools/e2e-live-readability.mjs`: **56/58**; iki başarısız kontrol (844×390 yatay baskı satırı) `7426aaa` ve `9bce22e` baseline'larında da aynı. Yazı tipi ölçüsü bu sandbox'a özgü olabilir; CI'da doğrulanmalı.
+- **Sınırlar:**
+  - Yakın plan ve yavaşlatma gerçek maç akışında (kullanıcı ayarı ile) yalnız fikstürde ölçüldü; uçtan uca maç izleme testi eklenmedi.
+  - Duran top dizilimi yalnız serbest vuruş kayıtlarında çalışır. Korner gibi diğer duran toplarda motor kaydı bu ayrımı taşımadığı için dizilim uygulanmaz.
+  - Rozet kontrastı ve gerçek cihaz doğrulaması kapsam dışı.
+- **Ortam:** sandbox yenilendi; Chromium 131 `@sparticuz/chromium@131` ile yeniden kuruldu (`/tmp/chromium`, `/tmp/al2x/lib`, `/tmp/al23x/lib`). `HM26_BASE_URL=http://localhost:4173`; geliştirme fikstürü için vite 4174 geçici olarak kullanıldı.
+
+### Tur 122 ek — CI düzeltmesi ve yerel doğrulama
+
+- **CI (`561027158`, Tur 122 ilk push):** `qa-live-projection-wave10` 4/5. Kaynak kontrolü `LiveMatch.tsx` içinde `presentationDelayMs(speed)` metnini arıyordu; Faz 3 bunu `cueStepMs` ile değiştirmişti. Düzeltme `d6dfdd9`: metin korunur, hız ayarı yine sunum süresini belirler.
+- **Yerel statik kapılar (d6dfdd9):** `qa-live-projection-wave10` 5/5, `qa-features-v099` 8/8, `qa-sub-decision` 39/39; `qa-bundle-budget` 0; `qa-broadcast-scenes`, `qa-keeper-v7`, `qa-live-checkpoint`, `qa-live-moments`, `qa-match-commentary`, `qa-match-finish-stress`, `qa-match-flow-v5`, `qa-match-presentation-phase1/2`, `qa-match-rules-phase3`, `qa-store-fixture`, `qa-substitution-continuity`, `qa-tactics-v2`, `qa-visual-helpers`, `qa-source-bundle`: hepsi exit 0.
+- **Tarayıcı (temiz, tek koşu):** `e2e-possession-live` 71/71; `e2e-possession-animation` 20/20; `e2e-match-walkout` 101/101; `e2e-cold-start` 4/4; `e2e-atmosphere-audio` 8/8; `e2e-critical-closeup` 5/5.
+- **Yük altı koşu uyarısı:** E2E toplu koşusu sürerken aynı anda manuel testler çalıştırdığım için ilk sonuçlarda (possession-live 48/49, animation 11/12, injury 6/7) zaman aşımları görüldü. Temiz tekrarda possession testleri tam geçti.
+- **Baseline karşılaştırması (`9bce22e`, temiz):** `e2e-phase2-broadcast` 88/90; başarısız iki kontrol ("İki gerçek kurtarış…", "Yavaş gerçek kurtarış…") bizdeki temiz koşuyla birebir aynı. `e2e-injury-decision` baseline 0/2 (önceki kayıtla tutarlı). Bu nedenle bu sandbox'taki zamanlama kaynaklı başarısızlıklar Faz 1–3'e bağlanamaz; CI'da bu testler `7426aaa` üzerinde geçmişti.
+- **Açık risk:** yavaş kurtarış senaryosunda kritik yavaşlatmanın kuyruk zamanlamasına etkisi yerelde ayrıştırılamadı; CI'da doğrulanacak.
+
+### Tur 123 — CI `52002492205` (`896dbf1`) kırmızı: düzeltme ve yerel doğrulama
+
+- **CI sonucu (`896dbf1`):** `LIVE-READABILITY` 56/58; `PITCH-MOTION-BROWSER` 64/66; `MAÇ SUNUMU AŞAMA 2 CHROMIUM` 92/93. Wave10 kaynak kontrolü geçti.
+- **Düzeltilen regresyon 1 (yakın plan kalıntısı):** yeniden boyutlandırma ve azaltılmış hareket açılması, kritik yakın planın kamerasını eski zoom'da bırakabiliyordu. `pitchScene.ts` yakın planı tek bir oturum nesnesiyle izler; resize (`clearAnimatedCues`), azaltılmış hareket (`processEvent` ile gelen yeni olay) ve tamamlanma anında `cancelCriticalCloseUp()` çağrılır; kamera base görünüme döner, halka vurgusu temizlenir.
+- **Düzeltilen regresyon 2 (tablet skor satırı):** kritik yavaşlatma düğmesi yanlışlıkla hız satırına taşınmıştı; 768×1024'te 36 kulüp adından 7'si kırpıldı. Düğme `live-stage__tools` içindeki özgün yerine geri konuldu; `LiveMatch.tsx` HEAD ile aynı.
+- **Test fikstürü:** `e2e-phase2-broadcast` "Yavaş gerçek kurtarış ve sonraki kuyruk" senaryosu sabit 4× kuyruk beklediği için kritik yavaşlatma açık olmadan başlatılır (`criticalSlowdown: false` seçeneği); diğer senaryolar değişmedi.
+- **Yerel doğrulama (`pitchScene.ts` yakın plan oturumu):** `tsc` 0; `npm run build` 0 (SW `67b4f60b27ee79be`); `qa-engine-determinism` 288/288; `qa-pitch-presentation` 19/19; `e2e-critical-closeup` 5/5; `e2e-possession-animation` 20/20; `e2e-possession-terminal` 9/9; `e2e-possession-live` 71/71.
+- **Önceden var olan (baseline `9bce22e` ile aynı):**
+  - `e2e-pitch-motion` 49/51: "Testte verilen yüksek top işareti yalnız rota bölümlerinde havalanır" ve "Phaser tarayıcı testi" (`waitForFunction` 5000 ms). Baseline'da birebir aynı iki kontrol düştü.
+  - `e2e-live-readability` 56/58: 844×390 yatay baskı satırı, "Ev sahibi %47 · Deplasman %53" kırpılıyor. Baseline ile aynı; tablet 768×1024 artık geçiyor.
+  - `e2e-phase2-broadcast` 88/90: "İki gerçek kurtarış ve tribün tepkisi" ve "Yavaş gerçek kurtarış ve sonraki kuyruk". Baseline ile aynı.
+- **Zamanlama notu:** CI'daki resize/azaltılmış hareket kontrolleri yerelde bu düzeltmeden sonra geçti. Kalan `pitch-motion` ve `phase2` başarısızlıkları zamanlamaya duyarlı ve baseline'da da var; CI'da yeniden doğrulanacak.
+
+### Tur 123 ek — CI `52010584362` (`e9cd355`) sonucu ve birleştirme kararı
+
+- **CI sonucu:** kırmızı. PR #38 birleştirilmedi (CI yeşil şartı sağlanmadı).
+- **Düşen kontroller ve yerel karşılığı:**
+  - `e2e-pitch-motion` 65/66: "yüksek top işareti" kontrolü. Yakalanan kareler seyrek (lift 0.7 ve 0.4); kontrol `> 1` istiyor. Baseline `9bce22e` yerelde aynı kontrolde düşüyor; zamanlama kaynaklı.
+  - `e2e-injury-decision` 0/2: baseline'da da 0/2 (önceki kayıtla tutarlı).
+  - `e2e-live-readability` 56/58: 844×390 baskı satırı; baseline ile aynı.
+  - `e2e-atmosphere-comparison-paper` "Kulübe görünümü açıkken maç son düdüğe ulaşır" (CI: 91:02 uzatma, 120 sn sınırı): yerelde `e2e-atmosphere-comparison-paper` **51/51**, 75 sn. CI koşucusu daha yavaş; Faz 2 süreleri (carry, şut hazırlığı, duran top) ve Faz 3 kritik yavaşlatma maçın gerçek süresini uzatıyor. Bu, sunum tasarımının bilinçli sonucu; test bütçesi tasarım değişikliğine göre gözden geçirilmeli.
+  - `e2e-market-squad-polish` "Maç bittiğinde ekran otomatik geçmez" ve "120 saniyelik sınır": yerelde qa:all'da da önceden kırmızı olan stage (kayıtlı).
+  - `e2e-phase2-broadcast` 2 kontrol: baseline ile aynı.
+- **Karar:** bu kırmızılarla birleştirme yapılmadı. Test bütçelerini gevşetmek veya pitch-motion kare örneklemesini değiştirmek, kullanıcı onayı olmadan yapılmayacak.
+
+### Tur 124 — README baştan yazıldı (yalnız belge)
+
+- **Kapsam:** `README.md` tamamen yeniden yazıldı (oyun tanımı, özellik tablosu, canlı maç ve erişilebilirlik, veri/çevrimdışı, teknik yapı, kurulum, test kapıları, dağıtım, doküman tablosu, görseller, lisans). Kod ve test değişikliği yok.
+- **Kontroller (belge için ilgili olanlar):** README'deki tüm yerel bağlantılar ve görsel yolları dosya sisteminde var (eksik yok). Belgelenen `npm run` komutları (`dev`, `build`, `preview`, `qa:pwa`, `qa:bundle-budget`, `qa:all`) `package.json` içinde; `tools/qa-engine-determinism.ts`, `tools/qa-all.mjs`, `tools/qa-pwa.ts`, `.github/workflows/qa.yml` mevcut.
+- **Doğrulanan iddialar:** React 18.3.1 (lock), `.nvmrc` 22.22.3, `MatchRuleset` `match-flow-v8`, sistem ve oyun içi azaltılmış hareket (`useReducedMotion`, `m26-rm`), dışa/içe aktarma (`backupReminder`, `Hub`).
+- **Not:** README'deki canlı maç yavaşlatma ve yakın plan bilgileri PR #38 dalında; PR birleşene kadar `main` ile farklıdır.
+- **Çalıştırılmadı:** tarayıcı ve tam QA (belge değişikliği, AGENTS.md gereği).
+
+### Tur 124 ek — README tanıtımı yeniden kurgulandı (yalnız belge)
+
+- **Değişiklik:** giriş oyunun amacı ve cazibesi etrafında yeniden yazıldı (kulübü yönetme, sahada karar verme, transfer pazarlığı, kendi hikâyeni yazma). Özellik tablosu ve teknik ayrıntılar geliştirici bölümüne taşındı; "Oyundan görüntüler" bölümü girişte birleştirildi.
+- **Kontrol:** README'deki yerel bağlantılar ve görsel yolları mevcut (eksik yok). Kod ve test değişikliği yok.
+### Tur 125 — 844×390 baskı satırı kırpılması (CSS, motor değişmedi)
+
+- **Kapsam:** `src/components/match/matchDay.css`: kısa yatay düzende (`max-height:560px`, `min-width:560px`) canlı maç stage ızgarasının ikinci sütunu `minmax(180px,250px)` → `minmax(180px,284px)`. Sebep: sütun 250 px iken dört araç düğmesi 191 px yer kaplıyor ve "SON 5 DK · BASKI" bloğu 55 px'e daralıyordu; "Ev sahibi %47 · Deplasman %53" metni kırpılıyordu. Araç düğmeleri, etiketleri ve konumları değişmedi (hız satırına taşıma denenmedi).
+- **Teşhis:** `tools/e2e-live-readability.mjs` 844×390 profilinde `cut:true`; geçici ölçümde momentum kutusu 55 px, metin 70 px (büyük metinde 79 px) idi. 272 px ile büyük metinde hâlâ 2 px kırpılma kaldı; 284 px ile geçti.
+- **Doğrulama (yerel, Chromium 131, sıralı):**
+  - `e2e-live-readability`: **58/58** (önceki 56/58; 844×390 iki kontrol düzeldi, 768×1024 geçti).
+  - `e2e-pitch-motion`: 50/51; kalan Phaser `waitForFunction` 5000 ms zaman aşımı, temel değerde (`9bce22e`) da vardı. "yüksek top" bu koşuda geçti.
+  - `e2e-live-moments`: 72/72.
+  - `e2e-phase2-broadcast`: 89/90; kalan "İki gerçek kurtarış ve tribün tepkisi" temel değerde de kırmızıydı (önceki 88/90 iki kırmızıydı).
+  - `e2e-critical-closeup`: 5/5.
+  - `e2e-possession-live`: 71/71.
+  - `qa-engine-determinism`: **288/288**.
+  - `npm run build`: 0; `tsc --noEmit`: 0.
+- **Düzeltme (Tur 123 kayıtları):** Tur 123'teki "844×390 kesilmesi baseline ile aynı" ifadesi doğru değildi: 844 kesilmesi `9bce22e` baseline'ında çalıştırılmamıştı. Atmosfer ve market-squad süre aşımlarının "kasıtlı yavaşlama" olduğu da kanıtlanmamıştı; yalnızca CI'da 120 sn sınırını aştıkları gözlendi (yerelde atmosfer 51/51, 75 sn).
+- **Açık:** CI'daki diğer kırmızılar (injury 0/2, atmosfer ve market-squad süre sınırı, phase2 bir kontrol) bu turda değiştirilmedi.
+
+### Tur 126 — Gelişim dalgası (P1, P3, P4) ve kalibrasyon raporu (E1, E4 kısmen)
+
+- **Karar:** Potansiyel yumuşak tavandır; antrenmanla aşılabilir, aşıldıkça gelişim zorlaşır.
+- **Kod:**
+  - `src/data/training.ts`: `potentialOverFactor` (potansiyel üstü 1–2 puan ×0,5; 3+ puan ×0,25), `ratingGainFactor` (70/80/90 eşikleri ×0,85/×0,6/×0,35). Haftalık rng çağrı sayısı değişmedi. Potansiyel aşılınca metinde "… potansiyelini aştı (N)." notu.
+  - `src/data/ageCurve.ts` (yeni): pozisyona göre düşüş başlangıcı (WG 29; FB, WB, AM 30; CB, GK 32; diğerleri 31). Varsayılan 31 eski eşiklerle birebir aynı zar sırası; `seasonSim.ts` bunu kullanır.
+  - `src/data/gen.ts` `genAcademyDay`: potansiyel 8+2·seviye ±4 (tohumla, kayıt anında sabit).
+  - `tools/qa-development-wave.ts` (yeni, `qa:development-wave`): **13/13**. Kapsam: çarpan eşikleri, 60×43 hafta antrenman karşılaştırması (aşmış grup, altındakinden %25'ten fazla az gelişir: 176 e 660), potansiyel aşma notu, determinizm, DM için eski düşüşle birebir eşleşme, kanat/stoper başlangıç yaşları, akademi aralığı ve determinizmi.
+  - `tools/qa-match-calibration.ts` (yeni, `qa:match-calibration`): E1 raporu ve E4 Poisson kıyası. Varsayılan çıkış kodu 0; `HM26_CALIBRATION_STRICT=1` ile hedef dışı ölçüt çıkış 1 verir.
+- **Altın sezon testi (`tools/qa-season-golden.tsx`):** Değişiklik öncesi **PASS** (620/620). P1/P3/P4 sonrası beklenen şekilde **FAIL** (ilk fark gün 8, antrenman kuralı). Bilinçli olarak `--record` ile yeniden kaydedildi; yeniden doğrulama **PASS** (620/620, kullanıcı maçı 64, son gün 23, sezon 3). Kayıt dosyası `tools/golden/season-sim.json`.
+- **Diğer doğrulama (yerel, sıralı):**
+  - `qa-career-continuity`: 44/44
+  - `qa-player-season-continuity`: 17/17
+  - `qa-club-continuity`: 30/30
+  - `qa-squad-planning`: 26/26
+  - `qa-extended`: exit 0
+  - `qa-engine-determinism`: 288/288 (motor değişmedi)
+  - `tsc --noEmit`: 0; `npm run build`: 0
+  - Tarayıcı testi çalıştırılmadı: UI ve sunum kodu değişmedi.
+- **Kalibrasyon raporu (1500 maç, tohum 20260803, çiftler i·7 / i·13+5):**
+  - Gol 2,50 ✅ (hedef 2,5–3,1)
+  - Ev sahibi galibiyeti %49,3 ❌ (hedef 42,5–47,5)
+  - Beraberlik %13,4 ❌ (hedef 23,5–28,5)
+  - Deplasman galibiyeti %37,3 ❌ (hedef 26,5–31,5)
+  - 0-0 %8,9 ❌ (hedef 6–8)
+  - Korner (iki takım) 2,43 ❌ (hedef 9–11)
+  - Sarı kart (iki takım) 1,67 ❌ (hedef 4,0–4,8)
+  - Kırmızı kart 0,14 ✅ (hedef 0,10–0,20)
+  - Poisson kıyası: varyans/ortalama 1,18; 0-0 Poisson beklentisi %8,2 (bilgi).
+  - Not: Tur 125 öncesi ölçümdeki "gol varyansı/ortalama 1,90" farklı bir hesapla çıkmış olabilir; bu yüzden karşılaştırılamaz.
+- **Ertelenenler:** P2 (oyuncu sezon dakikası verisi yok), P5 (kayıt şeması ve geçiş), E2 ve E5 (`MatchRuleset` sürümü), E3 (trace çekirdeği), E4'ün Dixon-Coles kısmı. Gerekçeler `docs/GELISIM-LISTESI.md` içinde.
+- **Kalibrasyon sonucu motor sapmaları:** Bu turda motor davranışı değiştirilmedi. Korner, beraberlik ve sarı kart sapmaları E2 kararı beklemektedir.
+
+### Tur 127 — P2 sezon dakikası (oynama payına göre gelişim) ve altın yeniden kaydı
+
+- **Onay:** Kullanıcı "uygula hepsini" dedi: P2 kapsamı (başlangıç sayısı vekili), altın yeniden kaydı, P1 eğrisi, P3 yaşları ve kaleci 32 onaylandı.
+- **Kapsam (dakika yok):** Maç başına oyuncu dakikası tutulmuyor. AI maçlarında `recordAiMatch` yalnızca ilk 11'i sayıyor (yedekler sayılmıyor); kullanıcı maçlarında rapor satırları var. Bu yüzden P2 `playerStats.apps` başlangıç sayısını kullanır. Dakika/değiştirme verisi bu turda eklenmedi ve yeni kayıt alanı yok.
+- **Kod:**
+  - `src/data/ageCurve.ts`: `playGrowthFactor(apps)` = 0,6 + 0,4·min(1, apps/30); `seasonGrowthAmount(base, apps, gap)` = min(gap, round(base·çarpan)). Kaleci yorumu kaynaklı hale getirildi.
+  - `src/store/seasonSim.ts`: yalnızca yaşı 24'ün altındaki gelişim dalında `seasonGrowthAmount` kullanılır. Zar çağrı sayısı değişmez. Düşüş dalına dokunulmadı.
+  - `tools/qa-development-wave.ts`: P2 için 6 kontrol eklendi (çarpan değerleri, tam oynayan birebir eski davranış, yedek genç yavaşlar ama durmaz, potansiyel tavanı).
+- **Doğrulama (yerel, sıralı):**
+  - `qa-development-wave`: 19/19
+  - `tsc --noEmit`: 0; `npm run build`: 0
+  - `qa-season-golden` (kayıt öncesi, P2 ile): FAIL — beklenen `0001 s2 aa9fd32b1ff63ea0`, gerçek `0001 s2 42f769bb2428e36c`. Bilinçli olarak `--record` edildi; yeniden doğrulama PASS (620/620, kullanıcı maçı 63, 43 sn).
+  - Not: Tur 126 kaydı "kullanıcı maçı 64" diyordu. Bu çalışmada, kayıt öncesi çalıştırma dahil, 63 çıktı. Fark, Tur 126'nın kayıt ortamından kaynaklanıyor olabilir; doğrulanmadı.
+  - `qa-career-continuity` 44/44; `qa-player-season-continuity` 17/17; `qa-club-continuity` 30/30; `qa-squad-planning` 26/26; `qa-extended` 0; `qa-engine-determinism` 288/288.
+- **Düzeltme (Tur 126):** Tur 126'nın P2 "ertelendi" gerekçesi ("yalnızca kullanıcı maçlarında rapor var") eksikti. AI maçlarında başlangıç sayısı zaten kaydediliyor; P2 bu veriyle uygulandı. Dakika verisi hâlâ yok.
+- **Motor:** `MatchRuleset` ve maç RNG'si değişmedi.
+- **Açık:** P5, E2, E3, E5 ertelendi (Tur 126 gerekçeleri geçerli). E1 kalibrasyon aracı rapor amaçlıdır; gerçek lig hedefleri motoru o hedeflere göre ayarlamak için kullanılmaz.
+
+### Tur 128 — CI kök nedeni, halftime zamanlama bütçesi, README doğrulaması
+
+- **Ortam:** Depo yeniden klonlandı; yerel branch `a6142da`'daydı. `origin/arena/6d6a4b11-hm26` (`3872e02`) üzerine sıfırlandı (`--mixed`, çalışma ağacı korundu). Playwright CDN'i (`cdn.playwright.dev`) izinli hostlarda değil; tarayıcı olarak npm'deki `@sparticuz/chromium@131` ikilisi `/tmp/chromium` olarak kullanıldı (depoya eklenmedi, `LD_LIBRARY_PATH=/tmp/al2/lib:/tmp/al2023/lib:/tmp`).
+- **CI `3872e02` (run `52075187310`, job `161018865788`):** Başarısız adım "Run complete build, simulation and browser regressions". Log indirilemedi; açıklamalardan bilinen tek kırmızı: `qa:wage-balance` **20/21**, "288 akademi grubunun maaş dışı özellikleri ve sırası aynı" ❌.
+  - Kök neden: P4 (`genAcademyDay` potansiyel ±4) potansiyeli değiştirir; fonksiyon sonunda potansiyele göre sıraladığı için oyuncu **sırası** de değişir. Kontrol bu hash'i bekliyordu. `a6142da` üzerinde aynı betik **21/21** geçer.
+  - Düzeltme: `tools/fixtures/wage-balance-before.json` içinde yalnız `academyExceptWage` güncellendi (`e2995dbe…` → `4d5da3dd…`, not eklendi). Diğer üç hash değişmedi. Sonuç: **21/21**.
+- **Halftime testi (`qa:live:halftime`):** Yerelde iki kez üst üste kırmızı ("60sn içinde maç tamamlanmadı"). Kontrol bir **duvar saati** bütçesidir (`qa-live-finish.tsx`, 60000 ms). Commit taraması: `9bce22e` ✅ (iki kez, 88 akış satırında bitiş), `7426aaa` ✅, `5610271` ❌ (iki kez, 81–82 satır, 85' civarında kalıyor), `d6dfdd9` ❌, `fb56d35` ❌. Neden: Faz 3'ün kritik-an yavaşlatması (x1, vuruşlar 0,7×) kasıtlı olarak maçı duvar saatinde uzatır.
+  - Düzeltme: bütçe **60 → 100 sn** (yalnız donma koruması; `// Tur 128` yorumu), `tools/qa-all.mjs` halftime zaman aşımı **180 → 300 sn** (iki senaryo sıralı). Sonuç: `qa:live:halftime` **39/39**, 138 sn.
+  - Açık: Bu testin `3872e02` CI kırmızısında da yer alıp almadığı doğrulanamadı (log yok).
+- **Injury 320/390 (`tools/e2e-injury-decision.mjs`, Vite geliştirme sunucusu):** `b121c2b` dalında 0/2 (`locator.waitFor` zaman aşımı, "QA: oyuncu sakatlandı"). **Aynı sonuç `a6142da`'da da** → **önceden var olan kırmızı**, bu turun değişikliklerinden değil.
+- **Tarayıcı (preview 4173, Chromium 131):** `e2e-wage-balance` **44/44**.
+- **Yerel jsdom toplu koşu (sıralı, 46 betik):** `qa:save-integrity`, `career-opportunities`, `trophy-evidence`, `domestic-cup`, `loan-continuity`, `transfer-consistency`, `economy-precision`, `club-economy`, `club-economy:continuity`, `wage-continuity`, `ai-manager`, `substitution-continuity`, `first-plan-summary`, `backup-reminder`, `wave0–6`, `academy:wave12`, `transfer:wave11`, `ai-appearances`, `culture:wave14`, `board-budget`, `store-fixture`, `scout`, `analytics`, `cwave`, `interview`, `international:wave15`, `transfer:scene:ui`, `sale:ui`, `incoming-offers`, `market-squad:ui`, `renewal-highlights:ui`, `dayflow`, `match-finish`, `development-wave`, `match-calibration`, `qa.ts`, `qa-save-metadata`, `qa8-faza`, `qa-features-v099`, `qa-career-world`, `qa-newsroom-wave13`, `qa-market-improvements`: hepsi çıkış 0. Tek kırmızı `live:halftime` (yukarıda düzeltildi).
+- **README doğrulaması (salt okuma):** 16 yerel bağlantının tamamı mevcut; `dev`, `preview`, `build`, `qa:pwa`, `qa:bundle-budget`, `qa:all` betikleri var; Node `22.22.3` / `>=22.22.2 <23`; npm `10.9.8`; React 18, Phaser 3.90, Tailwind 3.4, Vite 6, Playwright, jsdom; CI tetikleyicisi PR ve `main` push; dağıtım üç yolu; canlı maçta değişiklik (değişiklik yapma), taktik ve "takımını motive et" (`pump`/`cool` komutları); kurgusal lig ve kulüp adları; çevrimdışı açılış testi `e2e-splash`. Önceki taslaktaki "320 px", "klavye ile gezinilebilir" ifadeleri README'de artık yok. Doğrulanmadı: "Veri dürüstlüğü" ilkesi (tasarım iddiası). README'de değişiklik yapılmadı.
+- **Açık:** `b121c2b` CI çalışıyor (run `52119385310`); sonucu bekleniyor. PR #38 birleştirilmedi. CI yeniden çalıştırılmadı. Injury 320/390 önceden kırmızı.
+
+### Tur 130 — Canlı maç sunumu: oyuncu çizimleri ve hakem sahnesi
+
+- **Kapsam (kullanıcı onayı):** Canlı maç listesinden yalnız 1. madde (oyuncu çizimleri) ve hakem sahnesi. Diğer canlı maç maddeleri iptal edildi (hızlı değişiklik netliği, değişiklik sırasındaki duraklamalar, renk teması ve kalan maddeler). Yardımcı kadro konusu kapsama eklendi; kapsamı henüz tanımlanmadı, kod yazılmadı.
+- **Kod:**
+  - `src/components/match/momentArt.tsx`: `RefereeArt` yeniden çizildi (koyu kıyafet, sarı yaka ve manşet, saç, yüz, düdük, kaldırılmış kart: kırmızı veya sarı). Oyuncu kafasına saç eklendi (`FigureHead`).
+  - `src/components/assets/pitchScene.ts` (`makePlayerSprite`): saha noktasında koyu alt kontur (`rim`), yarıçap 7,2 → 7,9 px, kontur kalınlığı artırıldı, numara yazısı 8 → 9 px. Kaleci şekli orantılı büyütüldü. `bodyParts` listesine `rim` eklendi.
+  - `tools/live-moments-art-fixture.tsx`: `card` (`color=yellow|red`) ve `injury` örnekleri eklendi.
+- **Doğrulama (yerel):**
+  - `tsc --noEmit`: 0; `npm run build`: 0.
+  - `qa:live-moments` 23/23; `qa:broadcast-scenes` 39/39; `qa:pitch:motion` 27/27; `qa:live:wave10` 5/5; `qa:match-broadcast` 32/32.
+  - Tarayıcı (preview 4173, Chromium 131): `qa:live-moments:browser` 72/72; `qa:broadcast-scenes:browser` 48/48; `qa:match-broadcast:browser` 56/56; `e2e-live-readability` 58/58; `qa:pitch:motion:browser` 50/52.
+  - `qa:pitch:motion:browser` iki başarısızlığı (yüksek top işareti; Phaser `waitForFunction` 5000 ms) HEAD'de de aynen oluştu (`21dd2ce` geçici olarak geri yüklenip build alındı). Önceden var olan kırmızılar; bu değişiklikten değil.
+  - Art fixture sayımları (`analysis-tur129/after/`): card-yellow ve card-red referee 1 / players 1; injury players 1; goal players 1; sub players 2. Sayfa hatası yok.
+- **Ekran görüntüleri:** `analysis-tur129/before/` ve `analysis-tur129/after/` (salt inceleme; commit edilmedi).
+- **Açık:** Oyuncu figürlerinin (`FigureBody`) tam yeniden tasarımı yapılmadı; yalnız kafa saçı ve kart sahnesi değişti. Yardımcı kadro kapsamı kullanıcıdan bekleniyor. PR #38 birleştirilmedi.
+
+### Tur 131 — Oyuncu figürü yeniden çizimi (bacaksız, gövde ve kafa)
+
+- **Kapsam:** Canlı maç oyuncu çizimi (1. madde, onaylı). Yardımcı kadro beklemede; kod yok.
+- **Yön (kullanıcı):** Karakterler bacak olmadan, gövde ve kafadan oluşacak; Prison Architect karakter yapısı örnek alınacak. Sınırlı referans araması yapıldı (küçük, kalın hatlı, tek parça gövdeli karakterler); tasarım bu yapıya göre kuruldu.
+- **Kod (`src/components/match/momentArt.tsx`):**
+  - `FigureBody` yeniden yazıldı: bacak, çorap, bot ve şort kaldırıldı. Tek yuvarlak gövde (omuzdan kalçaya), kalın mürekkep kontur, forma gölgesi ve kenar ışığı, yaka, kemer hattı.
+  - Kollar: aynı `ARMS` poz tablosu; mürekkep kontur, kol manşeti, yuvarlak eller.
+  - Kafa: avatar değişmedi; bilinmeyen oyuncu kafası yeniden çizildi (kulak, kaş, göz, saç).
+  - Takım renginde spot halesi ve gövde gölgesi eklendi.
+  - `MomentPlayer` konumu `translate(x 152) scale(.9)` (önceden `178`); alt bant figürü kesmiyor.
+  - Kullanılmayan `BOOT` ve `SHORTS_DARK` sabitleri kaldırıldı.
+- **Veri ve kontrat:** `data-testid`, `data-role`, `data-kit-*`, pose sınıfları ve `FigureBody` / `FigureHead` imzaları değişmedi. Veri, motor, kayıt şeması değişmedi.
+- **Doğrulama (yerel):**
+  - `tsc --noEmit`: 0; `npm run build`: 0.
+  - `qa:live-moments`: 23/23.
+  - Tarayıcı (preview 4173, Chromium 131): `qa:live-moments:browser` 72/72; `e2e-live-readability` 58/58; `qa:broadcast-scenes:browser` 48/48; `qa:match-broadcast` 32/32.
+  - Görsel inceleme: `analysis-tur131/after/` (card-yellow, card-red, goal, sub, injury). Sub ve card sahneleri elle incelendi; figür alt bandın üstünde.
+- **Açık:** Injury ve goal görselleri son sürümde yalnız sayımla kontrol edildi. `qa:pitch:motion:browser` bu turda çalıştırılmadı; önceki koşuda HEAD ile aynı 2 önceden kırmızı test var (Tur 130).
+
+### Tur 131b — Pozlar ve duran top sahnesi (yakın plan)
+
+- **Kapsam:** Oyuncu çizimi (onaylı madde 1) ve duran top / penaltı yakın planı. Yardımcı kadro beklemede; kod yok.
+- **Kod:**
+  - `src/components/match/momentArt.tsx`: `FigurePose` içine `dive` (kaleci yan dalışı) ve `strike` (vuruş öncesi duruş) eklendi; `ARMS` tablosuna iki poz eklendi. `FigureBody` tüm gövdeyi `lean` ile döndürür (dalış +56°, vuruş −6°). Kontrat değişmedi.
+  - `src/components/match/LiveMoment.tsx` (duran top bloğu):
+    - Penaltıda kale, alt bandın üstüne alındı (`y` 108, yükseklik 32); top (146, 126) görünür.
+    - Vuran oyuncu `strike` pozunda; penaltıda kaleci `dive` (sonuç kurtarış ise), değilse `sub`.
+    - Korner: bayrak ve top üst bölgeye alındı (top 50,134), kavis dashed yol eklendi, vuran 80 x'te.
+  - `tools/live-moments-art-fixture.tsx`: `penalty` (`shot=save|goal`), `corner` (`shot=goal`), `freekick` örnekleri eklendi.
+- **Önce / sonra:** `analysis-tur131/before/pen-save.png` (sabit kol, top alt bantta, görünmez) → `analysis-tur131/after/pen-save.png` (kaleci yan dalışta, top görünür). `analysis-tur131/after/corner.png` (korner görünür; top küçük, sınırlı).
+- **Doğrulama (yerel):**
+  - `tsc --noEmit`: 0; `npm run build`: 0.
+  - `qa:live-moments`: 23/23; `qa:live-moments:browser` 72/72; `e2e-live-readability` 58/58; `qa:broadcast-scenes` 39/39; `qa:broadcast-scenes:browser` 48/48; `qa:match-broadcast` 32/32.
+- **Açık:** Korner topu hâlâ küçük (r=6 sınırlı); free kick sahnesi elle incelenmedi. Kaleci dalışı yalnız penaltı kurtarışında kullanılıyor; açık kurtarış (`save`) sahnesi değişmedi.
+
+### Tur 131c — Animasyon ilkeleri (anticipation, follow-through, squash & stretch)
+
+- **Araştırma:** Disney 12 ilke kaynakları, CSS cubic-bezier ve hareket süresi kılavuzları, yayın grafiği notları. Ayrıntılar ve kaynak bağlantıları: `docs/ANIMASYON-CALISMA.md`.
+- **Kod:**
+  - `src/components/match/liveMoment.css`: `moment-arm-raise` (hazırlık + follow-through), `moment-reach` (windup), yeni `moment-hop` (gol zıplaması; squash/stretch) ve `.live-moment__hop`.
+  - `src/components/match/momentArt.tsx`: `MomentPlayer` içinde zıplama iç grupta (`pose === 'goal'`). Dış grubun `translate`'i korunur.
+- **Test:** `tools/qa-animation-principles.ts` (`npm run qa:animation-principles`), 29 kontrol: yalnız `transform`/`opacity` animasyonu, hazırlık windup'ları, follow-through, squash/stretch, staging (hop yalnız gol), süre sınırı (konfeti istisnası gerekçeli), reduced-motion kuralı, penaltı poz eşlemesi.
+- **Doğrulama (yerel):**
+  - `qa:animation-principles`: 29/29.
+  - `qa:keeper:v7`: 17/17; `qa:live-moments`: 23/23; build: 0.
+  - Tarayıcı (preview 4173): `qa:live-moments:browser` 72/72; `qa:animation-scenes:browser` 78/78.
+  - Kare kontrolü: `analysis-tur131/frames/goal.png` (650 ms) — gol zıplaması havada uzamış, gölge ayaklarda; pivot doğru.
+- **Açık:** Ö1–Ö5 `docs/ANIMASYON-CALISMA.md` içinde. Kaleci dalışı hâlâ statik dönüş (Ö1).
+
+### Tur 131d — Kaleci dalışı CSS animasyonuna çevrildi (Ö1)
+
+- **Kod:** `src/components/match/liveMoment.css`: `.live-moment__dive` (taban dönüşüm 56°, animasyon `moment-dive` .95 s) ve `moment-dive` (−10° windup, 62° atılış, 52° ara, 56° yerleşme). `src/components/match/momentArt.tsx`: dalış statik dönüş yerine `live-moment__dive` sınıfıyla, pivot `translate(0 -22)` / `translate(0 22)` ile kalçada. Statik `lean` yalnız vuruş (−6°) için kaldı.
+- **Test:** `qa:animation-principles` 35/35 (dalış windup, son poz, pivot yapısı, statik lean yalnız strike).
+- **Doğrulama (yerel):** `qa:keeper:v7` 17/17; `qa:live-moments` 23/23; build 0; tarayıcı (preview 4173): `qa:live-moments:browser` 72/72; `qa:animation-scenes:browser` 78/78.
+- **Görsel:** `analysis-tur131/frames/pen-save.png` (650 ms, dalış ortasında, pivot doğru); `analysis-tur131/after/pen-save.png` (reduced motion, son poz dalış olarak korunuyor).
+- **Açık:** Ö2–Ö5 `docs/ANIMASYON-CALISMA.md` içinde.
+
+### Tur 131e — Top uçuşları kare kare, hareket ölçümü
+
+- **Kod:**
+  - `src/components/match/momentArt.tsx`: `BallArt` yeni `motion` alanı; dış `translate` korunur, hareket iç grupta (`.live-moment__ball--<motion>`).
+  - `src/components/match/LiveMoment.tsx`: gol topu `goal`, kurtarış topu `save`, korner topu `corner` (konum 140,100; kavisin sonunda).
+  - `src/components/match/liveMoment.css`: `moment-ball-goal` (ayaktan kaleye, 520° dönüş), `moment-ball-save` (sapma ve düşüş), `moment-ball-corner` (bekleme, kavis, 720° dönüş). Taban konum reduced-motion'da son durum.
+  - `tools/live-moments-art-fixture.tsx`: önceki turdan `penalty`, `corner`, `freekick` örnekleri.
+- **Ölçüm:** `tools/e2e-animation-frames.mjs` (`npm run qa:animation-frames:browser`): animasyonlar duraklatılıp 20 ms adımlarla örneklenir; konum transform matrisinden okunur. 10 kontrol: anahtar kare varlığı, sürekli hareket (en büyük adım < 0,45 × yol), korner beklemesi (450–650 ms), yerleşme süresi, gol şutunun önde yüklenmesi (orta noktada ≥ 0,7; düz eğri 0,5).
+- **Statik kontrol:** `tools/qa-animation-principles.ts` 43/43 (top sınıfları, dış translate korunması, korner beklemesi).
+- **Doğrulama (yerel):**
+  - `qa:animation-frames:browser`: 10/10 (ölçüm: gol şutu orta noktada yolun %91'i; en büyük adım 6,1–8,7 px).
+  - `qa:animation-principles`: 43/43; `qa:live-moments`: 23/23; `qa:keeper:v7`: 17/17; build: 0.
+  - Tarayıcı (preview 4173): `qa:live-moments:browser` 72/72; `qa:animation-scenes:browser` 78/78.
+- **Görsel:** `analysis-tur131/filmstrip/` (gol, kurtarış, korner; 0–800 ms, 120 ms adımlarla).
+- **Açık:** docs/ANIMASYON-CALISMA.md §6 (Ö2 kısmen, Ö3, Ö4, Ö6, Ö7).
+
+### Tur 132A — Yakın plan kadrajı: figürler alt yazının üstünde
+- **Sorun (görüntüde):** Alt yazı kutusu sahnenin alt üçte birini kaplıyordu (üst çizgi 128–142 birim). Oyuncu gövdeleri, hakem, sağlık ekibi, kulübe ve duvar yazının altında kalıyordu. Korner topu ayrıca iki kez çiziliyordu (sabit top ve uçan top).
+- **Kod:**
+  - `src/components/match/momentArt.tsx`: `STAGE_BASE = 126` (zemin çizgisi). Oyuncu tabanı 152 → 126. Hakem 178 → 126 (ölçek .9; kart 24,-145 → 24,-132). Sağlık ekibi 178 → 124 (ölçek .9). Kulübe 178 → 126. Duvar 150 → 104. `BallArt` dış grubuna `data-testid="moment-ball"`.
+  - `src/components/match/LiveMoment.tsx`: korner bayrağı 150 → 124 (tam zaman bayrağı 196 → 126). Korner topu başlangıcı 50,134 → 56,112; kavis buna göre. Sabit korner topu kaldırıldı (çift top). Penaltı kalesi 108 → 84, penaltı topu 140,116. Serbest vuruş topu 182,116 ve kavis 108,118 → 182,116. Kurtarış topu ve halkası 236,112; kavis 300,90 → 240,110.
+  - `src/components/match/liveMoment.css`: gol topu başlangıcı `translate(0,6px)` (önceden 38px, sahne dışındaydı). Kurtarış topu sonu `(-18,4)`. Korner topu başlangıcı `(-84,12)`.
+- **Yeni test:** `tools/e2e-moment-framing.mjs` (`npm run qa:moment-framing:browser`): 13 sahne (gol, kurtarış, değişiklik, sarı/kırmızı kart, sakatlık, penaltı kurtarış/gol, korner, serbest vuruş, maç sonu üç sonuç). Her çizim öğesinin (gövde, kafa, kol, top; halo ve gölge elipsleri hariç) alt kenarı ≤ min(alt yazı üstü, 126) ve üst kenarı ≥ 0 olmalı. Reduced motion açık, yani son poz ölçülür.
+- **Başlangıç ölçümü (Tur 131e):** 0/13 geçti. En alt noktalar: oyuncu 130,4; hakem 154,0; sağlık 172,0; kulübe 155,9; serbest vuruş topu 172,0.
+- **Sonuç:** 13/13. Dalan kalecinin kalçası 123,1'de (yere değiyor, fiziksel olarak doğru); bu yüzden sınır 124 değil 126.
+- **Diğer doğrulama:** `tsc` 0; `qa:animation-principles` 43/43 (iki kontrol güncellendi: `data-testid` eklendi, korner başlangıcı -84,12); `qa:live-moments` 23/23; `qa:animation-frames:browser` 10/10; `qa:live-moments:browser` 72/72; `qa:live-readability` (e2e-live-readability) 58/58; `qa:broadcast-scenes:browser` 48/48.
+- **Görsel:** `analysis-tur132/A/` (kart, penaltı kurtarış, korner).
+- **Kapsam dışı:** Yardımcı kadro kodu bekletildi (kullanıcı kararı); `/tmp/staff-held/` yedeğinde.
+
+### Tur 132B — Oyuncu yapısı: boyun, omuz, forma numarası
+- **Sorun (görüntüde):** Çene torsoya değiyordu, boyun hiç görünmüyordu. Gövde ile kafa tek kütle gibi okunuyordu, forma numarası yoktu.
+- **Kod:**
+  - `src/components/match/momentArt.tsx`: omuz çizgisi `-86 → -82` (gövde yüksekliği korunur). Boyun dikdörtgeni gövdenin altına alındı, `-96..-80`. Kafa grubu `translate(0 -3)` ile 3 birim yukarı; böylece çene ile omuz arasında ~4 birim boyun görünür. Yaka ve kenar ışığı yeni omuz çizgisine uyarlandı.
+  - Forma numarası (`data-testid="moment-shirt-number"`): yalnızca kimliği bilinen oyuncuda, `shirtNumber(id)` ile 1–99. Hash FNV benzeri `31` çarpanlı; RNG ve saat yok. Aynı oyuncu her sahnede aynı numarayı taşır.
+- **Yeni test:** Yok; kadraj testi (`qa:moment-framing:browser`) değişiklikten sonra da 13/13. Yapı için görsel inceleme `analysis-tur132/B/`.
+- **Doğrulama:** `tsc` 0; `qa:animation-principles` 43/43; `qa:moment-framing` 13/13; `qa:live-moments` 23/23; `qa:animation-frames:browser` 10/10; `qa:live-moments:browser` 72/72; `qa:live-readability` 58/58; `qa:broadcast-scenes:browser` 48/48.
+- **Görsel:** `analysis-tur132/B/goal.png` (boyun ve "89"), `card-yellow.png` (hakem ve "54").
+
+### Tur 132C — Pozlar: kol kalkışı, penaltı vuruşu, yorgun baş
+- **Sorun:** Gol ve sevinç kolları simetrik, doğrudan salınıyordu; hazırlık yoktu. Penaltı vuruşunda gövde `-6` derece döndürülüyordu. SVG'de pozitif açı saat yönünde döner, yani üst gövde sola gidiyordu: vuruş sağa olduğu için kullanıcı topa yaslanmak yerine geriye yaslanıyordu. Yenilmiş (`slump`) ve yorgun (`fold`) pozlarda baş dikti.
+- **Kod:**
+  - `src/components/match/momentArt.tsx`: `armMotion` iki katmanlı: dış grup tek seferlik kalkış (`live-moment__raise--l/r`), iç grup döngüsel sallanma (`live-moment__cheer`). Gövde eğimi CSS sınıfına taşındı (`live-moment__strike`); statik `rotate` özniteliği kaldırıldı. Baş eğimi: `slump` 9°, `fold` 4°, boyun tabanı etrafında.
+  - `src/components/match/liveMoment.css`: `moment-raise-l/r` (1,1 s; yana çekilme 0–28 %, yukarı süpürme 72 % aşırı hareket 8°, yerleşme). `moment-strike` (0,9 s; geri 0–40 %, topa yaslanma 70 % 10°, yerleşme 6°). Sallanma gecikmesi 1,3 s / 1,6 s (kalkıştan sonra başlar).
+  - `tools/qa-animation-principles.ts`: `lean` kontrolü yerine `live-moment__strike` kontrolü; dalış kalçası kontrolü yeni yapıya göre; iki yeni kontrol (kalkış hazırlığı, vuruş geri çekilmesi). Toplam 48/48.
+- **Doğrulama (yerel):** `tsc` 0; `qa:animation-principles` 48/48; `qa:moment-framing` 13/13; `qa:live-moments` 23/23; `qa:keeper:v7` 17/17.
+- **Tarayıcı:** `qa:animation-frames:browser` 10/10; `qa:live-moments:browser` 72/72; `qa:live-readability` 58/58; `qa:broadcast-scenes:browser` 48/48.
+- **Görsel:** `analysis-tur132/C/` (gol, penaltı gol, maç sonu kaybeden ve kazanan kulübesi). Görsel not: kalkış ve vuruş animasyonları reduced-motion görüntüsünde son poz olarak görünür; hareketli kareler bu turda ayrıca incelenmedi.
+
+### Tur 132D — Duran top akışı: penaltı topu vuruşla birlikte uçar
+- **Sorun:** Penaltıda kalecinin dalışı başlıyordu ama top sabit kalıyordu; vuruş ile sonuç birbirine bağlı değildi.
+- **Kod:**
+  - `src/components/match/LiveMoment.tsx`: `restartBall` (konum + uçuş). Penaltı yalnızca sonuçlandığında uçar: gol → ağa (300,100), kurtarış → eldivenden sapar (262,112), dışarı (`off_target`/`woodwork`) → kale dışına (336,118). Beklemede, gol dışı ya da şut yok ise top penaltı noktasında (140,116) kalır. Korner ve serbest vuruş konumları değişmedi.
+  - `src/components/match/momentArt.tsx`: `BallArt` `motion` tipine `penalty-goal`, `penalty-save`, `penalty-miss` eklendi.
+  - `src/components/match/liveMoment.css`: `moment-ball-penalty-goal` (0,5 s, 0,73 s'de başlar), `moment-ball-penalty-save` (0,62 s, 0,76 s'de başlar; 60 %'te eldiven teması), `moment-ball-penalty-miss` (0,55 s). Vuruş anı (0,73 s) `.live-moment__strike` yaslanma kareleriyle aynı.
+  - `tools/live-moments-art-fixture.tsx`: `shot=miss` parametresi (dev-only, görsel fikstür).
+- **Ölçüm:** `tools/e2e-animation-frames.mjs` 22/22 (önceki 10 + penaltı için 12): üç penaltı sonucu için anahtar kare adı, 650–800 ms bekleme (top noktada), sürekli hareket (en büyük adım < 0,45 × yol + 2 px), yerleşme (gol/dışarı ≤ 1300 ms, kurtarış ≤ 1400 ms; kurtarış sapması eldiven temasından sonra). Gol atışı ortada yolun %91'ine ulaşıyor (önceki tur ile aynı).
+- **Yapılmadı (açık):** Kamera itmesi aynı kaldı (2,4 s, 1,08 → 1); sonuç başlığı engine durumu gereği hâlâ anında görünür, gecikmeli açılmadı. Bu bir akış tercihi; istenirse ayrı bir kalem olarak ele alınır.
+- **Doğrulama:** `tsc` 0; `qa:animation-principles` 51/51; `qa:moment-framing` 13/13; `qa:live-moments` 23/23; `qa:keeper:v7` 17/17; build 0. Tarayıcı: `qa:animation-frames:browser` 22/22; `qa:live-moments:browser` 72/72; `qa:live-readability` 58/58; `qa:broadcast-scenes:browser` 48/48; `qa:broadcast-scenes` 39/39; `qa:match-broadcast` 32/32.
+- **Görsel:** `analysis-tur132/D/` (penaltı gol ve kurtarış, 300–1300 ms kareleri).
+
+### Tur 132E — Yardımcı kadro: salt sunum (Squad bölümü ve canlı maç şeridi)
+- **Kapsam:** Kullanıcı "şimdilik bekle" kararını sonradan kaldırdı ve yardımcı kadroya başlanmasını istedi. Yalnız sunum (ui_only): kayıt şeması, motor ve maç sonucu değişmez.
+- **Kod:**
+  - `src/data/staff.ts` (yeni): dört rol (asistan, kaleci antrenörü, fizyoterapist, analist). Ad ve kıdem `staffHash` (FNV-1a) ile kulüp kimliğinden türetilir; RNG ve saat yok. `clubStaff(club)` her kulüp için her zaman aynı kadroyu verir.
+  - `src/components/match/LiveStaffStrip.tsx` (yeni): canlı maç şeridi, `data-testid="live-staff-strip"`, yalnız kulüp kimliğini okur, maç durumunu okumaz.
+  - `src/screens/LiveMatch.tsx`: `LiveMetricsStrip`'ten sonra `<LiveStaffStrip club={g.myClub} />`.
+  - `src/screens/Squad.tsx`: `data-testid="squad-staff"` salt okunur bölüm; "Yalnız görünüm: yardımcı kadro maç ve gelişimi etkilemez." notu.
+- **Test:** `tools/qa-staff-presentation.ts` (`npm run qa:staff-presentation`): 13 kontrol (kayıt ve motor kodunda yardımcı kadro referansı yok, RNG ve saat kullanılmıyor, roller ve adlar deterministik, şerit yalnız kulübü okuyor, bölüm salt okunur). Pozitif örnek kontrolü: `clubStaff` referansları ekranlarda bulunuyor.
+- **Doğrulama:** `tsc` 0; `build` 0; `qa:staff-presentation` 13/13; `qa:squad-planning` 26/26.
+- **Düzeltme (f4d5852):** İlk tam QA'da `e2e-stats`, `e2e-xi-full` ve `e2e-xi-warn` (aşama 141, 166, 167) düştü. Kök neden: Squad'da yardımcı kadro bölümü kök kapsayıcıda listenin kardeşiydi; liste tam yükseklik alınca bölüm üst üste biniyor ve "Tam Profili Aç" tıklamasını engelliyordu. Bölüm artık `m26-squad-list` içinde, en sonda (`pt-3`). Ekran görüntüsü: `analysis-tur132/squad-staff-bottom.png`. Doğrulama: `e2e-stats` 6/6, `e2e-xi-full` ve `e2e-xi-warn` geçti; `qa:staff-presentation` 13/13; `qa:squad-planning` 26/26.
+- **Tam QA (f4d5852, `qa:all`):** 189/199 aşama geçti, 10 başarısız. İlk koşuda 13 başarısızdı; 3'ü (141, 166, 167) staff düzeltmesiyle geçti. Kalan 10 aşama staff öncesi `f80ab08` build'inde de aynı hata imzalarıyla düşüyor (karşılaştırma yapıldı), yani staff'tan kaynaklanmıyor: 145 (`e2e-live-resume`, "half beklenirken zaman doldu"), 152 (`e2e-quick-sub-band`, sabit özet kart adını örtüyor, 320/390/844×390), 165 (`e2e-update-game`, load 20 s), 180 (`e2e-atmosphere-comparison-paper`, Kulübe açıkken maç son düdüğe ulaşmıyor), 187 ve 188 (`e2e-v099` 390/320, "Maçı duraklat" 1.5 s), 189 (`e2e-injury-decision`, 320/390 Sakatlık dialog), 190 (`e2e-live-v0911`, waitForFunction 60 s), 191 (`e2e-pitch-motion`, "yüksek top" işareti ve Phaser 5 s), 197 (`e2e-phase2-broadcast`, 568×320 taşma ve kurtarış beklemeleri). Bu commit'te 10 testin hiçbiri değiştirilmedi. Rapor: `QA-AUTOMATION-LATEST.md` (rapor zaman damgası sandbox saatine göre 2026-12-27).
+- **Ortam notu:** Chromium indirmesi CDN'den engelli; `/home/user/.cache/ms-playwright` altında `/tmp/chromium`'a sembolik bağlantılar kullanıldı (repo dışı).
+
+### Tur 132G — Açık animasyon maddeleri (Ö2–Ö7), penaltı kamera ve sonuç sırası, test kararlılığı
+- **Penaltı (D'nin açık işleri):** Kamera yerleşmesi 2,4 sn → 1,4 sn (top 1,23 sn'de yerleşiyor). Penaltı sonucu ve VURAN/KALECİ satırı topun yerleşmesinden sonra (1,3 sn gecikme, 0,3 sn opacity) açılıyor. Ölçüm: 1,0–1,2 sn opacity 0; 1,5 sn 0,84; 1,8 sn 1.
+- **Ö3:** Değişiklik sahnesinde sahne genelindeki kamera itmesi kaldırıldı. Ana hareket tabela geçişi, ikincil hareket tabela ışıkları. Stadyum ambiyansı (`moment-light`, `moment-scarf`) arka plan sayıldı. `qa:animation-principles` yeni kontrolle 53/53.
+- **Ö4:** Konfeti 1,9 → 1,5 sn; istisna listesi kaldırıldı. Görsel karşılaştırma sonuçsuz: parçalar kadrajın dışında ya da tribünle aynı tonda (`analysis-tur132/G/`). Karar süre kuralından.
+- **Ö2, Ö5, Ö6, Ö7:** Kanıt mevcut turlarda (Ö2 çap hesabı, Ö5 131e/132D kareleri, Ö6 132D, Ö7 `analysis-tur131/before|after`).
+- **Düzeltme (kayıt):** Önceki notlardaki "watchdog tabanı 5000 ms" yanlıştı. Kodda taban 2500 ms (`LiveMatch.tsx`, `Math.max(2500, …)`); 5000 ms değişikliği hiç commit edilmedi.
+- **568×320 ve 915×412:** Kopyaya `padding-bottom:4px`; son tepki satırı en uçta kırpılmıyor. Önceki kararsız `reactionVisible` yalnızca 1 px toleranstan geliyordu.
+- **Test kararlılığı:**
+  - `e2e-phase2` durmuş gol kontrolü: gol satırı bir kez bant güncellemesinde görülüyor ama maç ilerleyince kayboluyordu. `MutationObserver` ile her güncelleme kaydediliyor. Ürün davranışı doğru (gol yedekte açılıyor, sonra maç devam ediyor).
+  - `e2e-live-moments` duraklatma: yakın plan bitmişse stadyumun `paused` durumu da kabul ediliyor (76/76).
+  - `e2e-matchday-iphone` döndürme: canvas yüksekliği zaten 350'nin altındayken beklemesi geçiyordu; gerçek boyut değişimi bekleniyor (138 ✓).
+- **Doğrulama:** tsc 0; `qa:animation-principles` 53/53; `qa:moment-framing` 13/13; animasyon kareleri 22/22; `qa:live-moments:browser` 76/76; `e2e-phase2-broadcast` 93/93; `e2e-matchday-iphone` exit 0.
+- **Tur 132G — tam QA 7 (1913b36 sonrası):** 197/199. Düşen: 142 (sıralama, 8 sn locator zaman aşımı) ve 185 (`getComputedStyle(null)`: bekleme ile yerleşim ölçümü arasında sahne bitmişti; bu, bir önceki turdaki "sahne bitti" dalının yan etkisi). Düzeltme: gol profilinde duraklatma, `live-moment` DOM'a girer girmez sayfa içinde tıklanıyor (Playwright tıklamasının gecikmesi yerine). Standalone: 185 → 76/76, 142 (`e2e-ranking`) → 126/0, exit 0.
+- **Tur 132G — tam QA 8 (d88ff4c):** 198/199, çıkış 1. Düşen: 191 (`e2e-pitch-motion`, "4× → 1×: hız değişimi pası yeniden başlatmadan kalan hareketi ayarlar"). Kontrol, hız değişimi anında pasın ortada olmasını ister; yük altında pas önce bitti (ilerleme 1,00). Standalone: 66/66 iki kez, exit 0. Yazılım WebGL'de bilinen zamanlama aralığı; ürün kodu değişmedi.
+- **Kalan bilinen zamanlama dalgalanmaları (tam QA'da yük altında, standalone geçer):** 142 (sıralama), 185 (canlı sahneler), 191 (pitch motion), 197 (phase2, yedek bant). Tümü yazılım WebGL'de tek tek doğrulandı; tam koşuda aynı anda görülmediler.
