@@ -358,10 +358,12 @@ try {
     // presentation renders each recorded possession action, so 60 seconds can
     // expire while the match is still progressing even at 4×. Keep a bounded
     // wait and require the real end button; a paused/stuck match still fails.
+    // 300 s: on a 2-CPU software-WebGL runner the match advances about 0.5 game-minute per second,
+    // so reaching the whistle from the 60th minute takes longer than the 120 s bound used before.
     const endButton = page.getByRole('button', { name: /Maç Sonu Röportajına Geç/ });
     const finishStarted = Date.now();
     const finishStartClock = await page.getByRole('timer').innerText();
-    const finishDeadline = finishStarted + 120000;
+    const finishDeadline = finishStarted + 300000;
     while (Date.now() < finishDeadline && !(await endButton.isVisible())) {
       await resolveDecision();
       await page.waitForTimeout(120);

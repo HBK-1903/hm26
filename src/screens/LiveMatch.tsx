@@ -235,7 +235,9 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   // Do not block a career if a chunk, canvas, or device fails to initialise.
   useEffect(() => {
     if (pitchStatus !== 'loading') return;
-    const timeout = window.setTimeout(() => setPitchStatus('fallback'), 4000);
+    // 12 s: Phaser's chunk and first scene boot can exceed 4 s on slow or software-rendered devices;
+    // a canvas that is still booting must not be replaced by the text fallback. Still bounded.
+    const timeout = window.setTimeout(() => setPitchStatus('fallback'), 12000);
     return () => window.clearTimeout(timeout);
   }, [pitchStatus]);
   const legacyHalfPending = useRef(!!savedView && !savedView.teamTalkPromptShown

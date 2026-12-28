@@ -329,9 +329,10 @@ try {
   const endButton = page.getByRole('button', { name: /Maç Sonu Röportajına Geç/ });
   // A full real match can exceed the former 80s limit even at 4×: recorded
   // possession routes must finish before the next step. Use the same bounded
-  // 120s budget as the atmosphere regression; do not skip or fast-finish it.
+  // 300s budget as the atmosphere regression (2-CPU software-WebGL runner: about 0.5 game-minute per second);
+  // do not skip or fast-finish it.
   const start = Date.now(), startClock = await page.getByRole('timer').innerText();
-  while (!(await endButton.isVisible()) && Date.now() - start < 120_000) {
+  while (!(await endButton.isVisible()) && Date.now() - start < 300_000) {
     const choices = ['Sessiz kal', 'Dönüşünü bekle', 'Devam Et'];
     for (const label of choices) {
       const button = page.getByRole('dialog').getByRole('button', { name: new RegExp(label) }).first();

@@ -115,6 +115,9 @@ try {
       && Number(await stand.getAttribute('data-upgrades')) === 1 && await stand.getAttribute('data-weather') === selected.weather);
     check(`${profile.name}: geri yüklenen sıfır dizili eski olay sahne olarak tekrarlanmaz`, await page.getByTestId('live-moment').count() === 0);
     await watch(page); await start(page); await waitMoment(page, 'goal');
+    // Pause as soon as the close-up is observed: the checks below take real time on a software-rendered runner,
+    // and the close-up can finish before a later pause. Records stay in __momentWatch while paused.
+    await pause(page);
     const records = await observed(page), goal = records.moments.find((m) => m.kind === 'goal');
     const rawGoal = selected.raw.find((event) => event.kind === 'goal');
     check(`${profile.name}: gol yakın planı ancak anlatım ve gerçek skor göründükten sonra`, goal?.stageKind === 'goal' && goal.stageText !== 'Atak sonuçlanıyor…'
@@ -122,7 +125,6 @@ try {
       && selected.core.some((fact) => fact.type === 'GOAL_CONFIRMED' && fact.scorerId === goal.actors[0]?.id && fact.minute === rawGoal.minute));
     if (!profile.reduce) check(`${profile.name}: uçuşta gol sahnesi ve yeni skor henüz görünmez`, records.inflight.length > 0 && records.inflight.every((row) => row.scene !== 'goal'
       && row.score === `Skor ${selected.beforeScore[0]} - ${selected.beforeScore[1]}`));
-    await pause(page);
     await page.waitForFunction(() => document.querySelector('[data-testid="live-moment"]')?.getAttribute('data-motion') === (document.querySelector('[data-testid="live-stadium"]')?.getAttribute('data-motion') === 'reduced' ? 'reduced' : 'paused'));
     const layout = await page.evaluate(() => {
       const r = (selector) => { const box = document.querySelector(selector)?.getBoundingClientRect(); return box && { left: box.left, right: box.right, top: box.top, bottom: box.bottom, width: box.width, height: box.height }; };
