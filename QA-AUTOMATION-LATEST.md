@@ -1,5 +1,5 @@
 # HM26 — Sıralı Otomatik QA
-**Çalıştırma:** 2026-12-28T19:02:30.396Z
+**Çalıştırma:** 2026-12-28T21:37:39.025Z
 **Sonuç:** 198/199 geçti · 1 başarısız
 | # | Aşama | Sonuç |
 |---:|---|---|
@@ -193,17 +193,17 @@
 | 188 | Market filters and live tactic flow E2E (320px) | ✅ PASS |
 | 189 | Injury treatment and return E2E (320px home, 390px away) | ✅ PASS |
 | 190 | Live scorebug, feed, accessible Phaser pitch and action E2E (v0.9.12) | ✅ PASS |
-| 191 | Deterministic Phaser motion and pause E2E | ✅ PASS |
+| 191 | Deterministic Phaser motion and pause E2E | ❌ FAIL |
 | 192 | Phaser possession animation and motion controls E2E | ✅ PASS |
 | 193 | Real live possession, interruptions and recovery E2E | ✅ PASS |
 | 194 | Production offline possession and checkpoint E2E | ✅ PASS |
 | 195 | Recorded highlight playback E2E (phase 1) | ✅ PASS |
 | 196 | Recorded live match presentation E2E (phase 1) | ✅ PASS |
-| 197 | Ordered broadcast, checkpoints and fallback E2E (phase 2) | ❌ FAIL |
+| 197 | Ordered broadcast, checkpoints and fallback E2E (phase 2) | ✅ PASS |
 | 198 | Genuine current-rules possession, live cues, analysis, quick result and archive E2E (phase 3) | ✅ PASS |
 | 199 | PWA offline shell + cached bundles E2E (v0.9.12) | ✅ PASS |
 ## Bulgular ve açık işler
-- **Bu koşudaki testler:** başarısız aşamalar: Ordered broadcast, checkpoints and fallback E2E (phase 2).
+- **Bu koşudaki testler:** başarısız aşamalar: Deterministic Phaser motion and pause E2E.
 - **Otomasyon düzeltmesi:** eski E2E betiklerindeki :3001 adresleri ortak `HM26_BASE_URL` ile :4173 preview adresine alındı; yeniden koşuda ilgili akışlar geçti.
 - **Tarayıcı ortamı:** Chromium indirme ve paylaşımlı sistem kütüphanelerini kontrol etme/kurma adımları ile launch smoke testi otomasyona eklendi.
 - **Ek kapsam:** maç çekirdeği, klasik röportajlar, transfer/akademi/kulüp kültürü/uluslararası kupa ve ek arayüz testleri de artık bu sıraya dahildir.
@@ -238,7 +238,7 @@ transforming...
 ✓ 239 modules transformed.
 rendering chunks...
 computing gzip size...
-dist/index.html                                 5.74 kB │ gzip:   1.65 kB
+dist/index.html                                 5.74 kB │ gzip:   1.64 kB
 dist/assets/Club-CvignvRH.css                   2.73 kB │ gzip:   1.02 kB
 dist/assets/Placeholder-RmCNXecC.css            2.89 kB │ gzip:   1.02 kB
 dist/assets/Market-AO9ZSYtF.css                 3.76 kB │ gzip:   1.21 kB
@@ -246,35 +246,35 @@ dist/assets/Newsroom-B40AOe05.css               4.64 kB │ gzip:   1.50 kB
 dist/assets/MatchHighlights-tlUcOPX-.css        7.81 kB │ gzip:   2.17 kB
 dist/assets/useTransferSpeech-CUSBXjFz.css     19.61 kB │ gzip:   4.61 kB
 dist/assets/index-C09j9WoN.css                 68.95 kB │ gzip:  14.32 kB
-dist/assets/MatchPrep-DYoIkyWE.css            103.66 kB │ gzip:  19.54 kB
-dist/assets/pressProfile-AbJhksWb.js            0.47 kB │ gzip:   0.36 kB
-dist/assets/ExpandableRecords-Bvkuk-Ug.js       0.65 kB │ gzip:   0.45 kB
+dist/assets/MatchPrep-v46SoRfN.css            103.78 kB │ gzip:  19.57 kB
+dist/assets/pressProfile-CbVXuj4S.js            0.47 kB │ gzip:   0.35 kB
+dist/assets/ExpandableRecords-DowosYpS.js       0.65 kB │ gzip:   0.45 kB
 dist/assets/positionLabels-CWuAT_jw.js          0.70 kB │ gzip:   0.37 kB
-dist/assets/ExpandableRanking-fbuAGsEY.js       2.32 kB │ gzip:   1.00 kB
+dist/assets/ExpandableRanking-DuNSOoQa.js       2.32 kB │ gzip:   1.00 kB
 dist/assets/atmosphere-pzkTMnXL.js              2.54 kB │ gzip:   1.44 kB
-dist/assets/squadInsights-Dh87NEtW.js           2.64 kB │ gzip:   1.40 kB
-dist/assets/charts-Bsyio9Ko.js                  3.17 kB │ gzip:   1.31 kB
+dist/assets/squadInsights-BN6JNByT.js           2.64 kB │ gzip:   1.40 kB
+dist/assets/charts-9CbhSphQ.js                  3.17 kB │ gzip:   1.31 kB
 dist/assets/analytics-B7wgWVhA.js               3.51 kB │ gzip:   1.34 kB
-dist/assets/Stadium-D4h_b3Za.js                 3.87 kB │ gzip:   1.53 kB
-dist/assets/Inbox-CJISFpct.js                   5.20 kB │ gzip:   2.05 kB
-dist/assets/newsroom-DHD31paS.js                6.67 kB │ gzip:   3.14 kB
-dist/assets/squadPlanning-6aB6XwI2.js          12.03 kB │ gzip:   4.87 kB
-dist/assets/MatchHighlights-ChebyvFU.js        20.77 kB │ gzip:   7.58 kB
-dist/assets/Wizard-Ioi6_fXm.js                 22.43 kB │ gzip:   7.13 kB
-dist/assets/Placeholder-DZJBPB28.js            24.30 kB │ gzip:   8.00 kB
-dist/assets/Comps-DWrk1zqk.js                  24.74 kB │ gzip:   6.84 kB
-dist/assets/Newsroom-lEr1LitF.js               26.10 kB │ gzip:   7.95 kB
-dist/assets/useTransferSpeech-0iVIaL1g.js      27.53 kB │ gzip:   8.18 kB
-dist/assets/Tactics-Dy1H8pz_.js                30.96 kB │ gzip:   9.54 kB
-dist/assets/StatsHub-BNliYVLm.js               32.52 kB │ gzip:   8.89 kB
-dist/assets/Squad-DFyTvR1R.js                  33.73 kB │ gzip:  10.26 kB
-dist/assets/Club-CbyZAShu.js                   39.20 kB │ gzip:  12.56 kB
-dist/assets/Market-BOTbTeWz.js                102.63 kB │ gzip:  28.08 kB
-dist/assets/MatchPrep-D1wDvLq2.js             255.21 kB │ gzip:  79.23 kB
-dist/assets/index-4_ZgI4Gj.js                 650.32 kB │ gzip: 215.82 kB
-dist/assets/PhaserPitch--g2F1TJr.js         1,527.76 kB │ gzip: 354.62 kB
-✓ built in 12.01s
-SW precache: 258 dosya, sürüm c8d7cb9663335a2d
+dist/assets/Stadium-CObgi7I0.js                 3.87 kB │ gzip:   1.53 kB
+dist/assets/Inbox-C5HUdkJe.js                   5.20 kB │ gzip:   2.05 kB
+dist/assets/newsroom-BW3SHZa6.js                6.67 kB │ gzip:   3.14 kB
+dist/assets/squadPlanning-B5p_WHAQ.js          12.03 kB │ gzip:   4.87 kB
+dist/assets/MatchHighlights-BbDj0GzD.js        20.77 kB │ gzip:   7.58 kB
+dist/assets/Wizard-CnIhMtA6.js                 22.43 kB │ gzip:   7.12 kB
+dist/assets/Placeholder-Cd6NzB1O.js            24.30 kB │ gzip:   8.00 kB
+dist/assets/Comps-_Jvfl3nI.js                  24.74 kB │ gzip:   6.84 kB
+dist/assets/Newsroom--2S4g6Yz.js               26.10 kB │ gzip:   7.96 kB
+dist/assets/useTransferSpeech-Vbu0CSY-.js      27.53 kB │ gzip:   8.18 kB
+dist/assets/Tactics-BvVsSAh2.js                30.96 kB │ gzip:   9.54 kB
+dist/assets/StatsHub-BGd7CoK7.js               32.52 kB │ gzip:   8.89 kB
+dist/assets/Squad-Bg0eLSQI.js                  33.73 kB │ gzip:  10.26 kB
+dist/assets/Club-BJFnumE-.js                   39.20 kB │ gzip:  12.56 kB
+dist/assets/Market-9ZJ_A0WH.js                102.63 kB │ gzip:  28.08 kB
+dist/assets/MatchPrep-vzRB1lq1.js             255.34 kB │ gzip:  79.27 kB
+dist/assets/index-COI1_7n_.js                 650.32 kB │ gzip: 215.82 kB
+dist/assets/PhaserPitch-Dfc9qQt_.js         1,527.76 kB │ gzip: 354.62 kB
+✓ built in 10.88s
+SW precache: 258 dosya, sürüm cdce1a621cbeec58
 ```
 ## 4. Bundle budget: cold-start JS/CSS, entry, lazy Phaser and Wizard split
 Exit: 0
@@ -291,8 +291,8 @@ PASS  Phaser/saha JS (gzip, lazy)           343.8 KB  (sınır 370 KB)
 PASS  soğuk açılış CSS (gzip)                13.9 KB  (sınır 40 KB)
 PASS  Phaser soğuk açılışta yüklenmiyor  hayır
 
-Soğuk açılış dosyaları: index-4_ZgI4Gj.js
-Soğuk açılış CSS: index-C09j9WoN.css · index-4_ZgI4Gj.js
+Soğuk açılış dosyaları: index-COI1_7n_.js
+Soğuk açılış CSS: index-C09j9WoN.css · index-COI1_7n_.js
 
 PAKET-BÜTÇESI: 6/6
 ```
@@ -370,7 +370,7 @@ Exit: 0
 
 Stderr:
 ```text
-(node:312477) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:729439) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 [save] Yedek içe aktarılamadı: DOMException [QuotaExceededError]: quota
@@ -439,7 +439,7 @@ CAREER-CONTINUITY: 44/44
 
 Stderr:
 ```text
-(node:312645) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:729582) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
@@ -486,7 +486,7 @@ CLUB-CONTINUITY: 30/30 geçti
 
 Stderr:
 ```text
-(node:312960) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:729908) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
@@ -529,7 +529,7 @@ SQUAD-PLANNING: 26/26 geçti
 
 Stderr:
 ```text
-(node:313079) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:730051) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
@@ -586,7 +586,7 @@ CAREER-OPPORTUNITIES: 17/17 geçti
 
 Stderr:
 ```text
-(node:313289) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:730297) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
@@ -611,7 +611,7 @@ TROPHY-EVIDENCE: 8/8 geçti
 
 Stderr:
 ```text
-(node:313359) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:730414) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
@@ -682,7 +682,7 @@ DOMESTIC-CUP: 54/54 geçti
 
 Stderr:
 ```text
-(node:313478) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:730522) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
@@ -716,7 +716,7 @@ LOAN-CONTINUITY: 17/17 geçti
 
 Stderr:
 ```text
-(node:313647) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:730726) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
@@ -782,7 +782,7 @@ PLAYER-SEASON-CONTINUITY: 17/17 geçti
 
 Stderr:
 ```text
-(node:313895) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:730961) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
@@ -813,7 +813,7 @@ ECONOMY-PRECISION: 14/14 geçti
 
 Stderr:
 ```text
-(node:314014) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:731165) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
@@ -891,7 +891,7 @@ CLUB-ECONOMY-CONTINUITY: 34/34 geçti
 
 Stderr:
 ```text
-(node:314212) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:731338) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
@@ -956,7 +956,7 @@ WAGE-CONTINUITY: 17/17
 
 Stderr:
 ```text
-(node:314410) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:731572) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
@@ -1150,7 +1150,7 @@ CINEMATIC-ACTION-GUARD: 15 geçti, 0 başarısız
 
 Stderr:
 ```text
-(node:315267) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:732536) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
@@ -1182,391 +1182,391 @@ TAP version 13
 # Subtest: accepts an empty ledger and complete units
 ok 1 - accepts an empty ledger and complete units
   ---
-  duration_ms: 4.99483
+  duration_ms: 5.5862
   type: 'test'
   ...
 # Subtest: accepts a complete ledger through the CLI
 ok 2 - accepts a complete ledger through the CLI
   ---
-  duration_ms: 36.24884
+  duration_ms: 35.190835
   type: 'test'
   ...
 # Subtest: text preflight ignores structural characters and escapes inside strings
 ok 3 - text preflight ignores structural characters and escapes inside strings
   ---
-  duration_ms: 39.208822
+  duration_ms: 42.371031
   type: 'test'
   ...
 # Subtest: text preflight enforces structural cardinality limits
 ok 4 - text preflight enforces structural cardinality limits
   ---
-  duration_ms: 60.387653
+  duration_ms: 80.602862
   type: 'test'
   ...
 # Subtest: text preflight rejects malformed structural truncation cleanly
 ok 5 - text preflight rejects malformed structural truncation cleanly
   ---
-  duration_ms: 0.321338
+  duration_ms: 0.244898
   type: 'test'
   ...
 # Subtest: derives collision-free canonical IDs from exact UTF-8 references
 ok 6 - derives collision-free canonical IDs from exact UTF-8 references
   ---
-  duration_ms: 0.702172
+  duration_ms: 0.737962
   type: 'test'
   ...
 # Subtest: rejects noncanonical, duplicate, and colliding IDs
 ok 7 - rejects noncanonical, duplicate, and colliding IDs
   ---
-  duration_ms: 1.397298
+  duration_ms: 1.113874
   type: 'test'
   ...
 # Subtest: requires canonical references to be own properties
 ok 8 - requires canonical references to be own properties
   ---
-  duration_ms: 0.41585
+  duration_ms: 0.513355
   type: 'test'
   ...
 # Subtest: rejects aliases for one semantic tuple
 ok 9 - rejects aliases for one semantic tuple
   ---
-  duration_ms: 8.170752
+  duration_ms: 7.383485
   type: 'test'
   ...
 # Subtest: requires lexicographic order
 ok 10 - requires lexicographic order
   ---
-  duration_ms: 0.600758
+  duration_ms: 0.676166
   type: 'test'
   ...
 # Subtest: validates assignment block maps
 ok 11 - validates assignment block maps
   ---
-  duration_ms: 0.483351
+  duration_ms: 0.457788
   type: 'test'
   ...
 # Subtest: requires owned artifacts for local checks and null artifacts for source checks
 ok 12 - requires owned artifacts for local checks and null artifacts for source checks
   ---
-  duration_ms: 1.635699
+  duration_ms: 1.545645
   type: 'test'
   ...
 # Subtest: requires canonical lowercase filesystem-safe agent IDs
 ok 13 - requires canonical lowercase filesystem-safe agent IDs
   ---
-  duration_ms: 0.364275
+  duration_ms: 0.38646
   type: 'test'
   ...
 # Subtest: enforces state evidence
 ok 14 - enforces state evidence
   ---
-  duration_ms: 2.197345
+  duration_ms: 1.976219
   type: 'test'
   ...
 # Subtest: archives prior evidence when a critic assigns a fresh owner
 ok 15 - archives prior evidence when a critic assigns a fresh owner
   ---
-  duration_ms: 0.700856
+  duration_ms: 0.559102
   type: 'test'
   ...
 # Subtest: preserves candidate provenance when reassignment must be deferred
 ok 16 - preserves candidate provenance when reassignment must be deferred
   ---
-  duration_ms: 0.336656
+  duration_ms: 0.208922
   type: 'test'
   ...
 # Subtest: rejects reassignment owner reuse and evidence mixing
 ok 17 - rejects reassignment owner reuse and evidence mixing
   ---
-  duration_ms: 3.036352
+  duration_ms: 1.785061
   type: 'test'
   ...
 # Subtest: rejects unsafe paths and malformed fingerprints
 ok 18 - rejects unsafe paths and malformed fingerprints
   ---
-  duration_ms: 0.491822
+  duration_ms: 0.593559
   type: 'test'
   ...
 # Subtest: rejects format, default-ignorable, and invalid-scalar prose
 ok 19 - rejects format, default-ignorable, and invalid-scalar prose
   ---
-  duration_ms: 0.832554
+  duration_ms: 0.950235
   type: 'test'
   ...
 # Subtest: quotes input-derived controls in direct validation errors
 ok 20 - quotes input-derived controls in direct validation errors
   ---
-  duration_ms: 0.644733
+  duration_ms: 0.679325
   type: 'test'
   ...
 # Subtest: quotes input-derived controls in CLI validation errors
 ok 21 - quotes input-derived controls in CLI validation errors
   ---
-  duration_ms: 32.569644
+  duration_ms: 35.030923
   type: 'test'
   ...
 # Subtest: returns a generic syntax error without parser-supplied controls
 ok 22 - returns a generic syntax error without parser-supplied controls
   ---
-  duration_ms: 28.409567
+  duration_ms: 28.877042
   type: 'test'
   ...
 # Subtest: does not reflect controls from a failed CLI input path
 ok 23 - does not reflect controls from a failed CLI input path
   ---
-  duration_ms: 33.088182
+  duration_ms: 36.221581
   type: 'test'
   ...
 # Subtest: rejects invalid UTF-8 through the CLI
 ok 24 - rejects invalid UTF-8 through the CLI
   ---
-  duration_ms: 30.532162
+  duration_ms: 32.389941
   type: 'test'
   ...
 # Subtest: rejects a FIFO through the CLI without blocking
 ok 25 - rejects a FIFO through the CLI without blocking
   ---
-  duration_ms: 33.632895
+  duration_ms: 31.946044
   type: 'test'
   ...
 # Subtest: rejects a symlink through the CLI
 ok 26 - rejects a symlink through the CLI
   ---
-  duration_ms: 31.923743
+  duration_ms: 29.271313
   type: 'test'
   ...
 # Subtest: rejects deeply nested input without recursion failure
 ok 27 - rejects deeply nested input without recursion failure
   ---
-  duration_ms: 34.980359
+  duration_ms: 32.80826
   type: 'test'
   ...
 # Subtest: rejects multi-megabyte nesting under a constrained Node heap
 ok 28 - rejects multi-megabyte nesting under a constrained Node heap
   ---
-  duration_ms: 107.223835
+  duration_ms: 90.813315
   type: 'test'
   ...
 # Subtest: caps malformed 10000-unit validation output
 ok 29 - caps malformed 10000-unit validation output
   ---
-  duration_ms: 48.087099
+  duration_ms: 46.07117
   type: 'test'
   ...
 # Subtest: rejects malformed top-level data and excessive unit counts
 ok 30 - rejects malformed top-level data and excessive unit counts
   ---
-  duration_ms: 0.978743
+  duration_ms: 0.946305
   type: 'test'
   ...
 # Subtest: accepts a canonical ID derived from near-maximum multibyte references
 ok 31 - accepts a canonical ID derived from near-maximum multibyte references
   ---
-  duration_ms: 46.983823
+  duration_ms: 43.462404
   type: 'test'
   ...
 # Subtest: schema is an actual top-level array with exactly three branches
 ok 32 - schema is an actual top-level array with exactly three branches
   ---
-  duration_ms: 1.487724
+  duration_ms: 1.375705
   type: 'test'
   ...
 # Subtest: accepts a producer-shaped findings document through the CLI
 ok 33 - accepts a producer-shaped findings document through the CLI
   ---
-  duration_ms: 38.334525
+  duration_ms: 36.360407
   type: 'test'
   ...
 # Subtest: accepts empty output and each complete branch
 ok 34 - accepts empty output and each complete branch
   ---
-  duration_ms: 7.012616
+  duration_ms: 7.332082
   type: 'test'
   ...
 # Subtest: allows a one-line finding trace
 ok 35 - allows a one-line finding trace
   ---
-  duration_ms: 0.474639
+  duration_ms: 0.531549
   type: 'test'
   ...
 # Subtest: rejects empty required content
 ok 36 - rejects empty required content
   ---
-  duration_ms: 6.019638
+  duration_ms: 6.219295
   type: 'test'
   ...
 # Subtest: preserves exact payload and replacement-code strings
 ok 37 - preserves exact payload and replacement-code strings
   ---
-  duration_ms: 1.162318
+  duration_ms: 1.084273
   type: 'test'
   ...
 # Subtest: rejects invalid scalars and whitespace, control, format, or default-ignorable prose
 ok 38 - rejects invalid scalars and whitespace, control, format, or default-ignorable prose
   ---
-  duration_ms: 37.089673
+  duration_ms: 35.245756
   type: 'test'
   ...
 # Subtest: quotes input-derived controls in direct validation values and paths
 ok 39 - quotes input-derived controls in direct validation values and paths
   ---
-  duration_ms: 1.235802
+  duration_ms: 1.126569
   type: 'test'
   ...
 # Subtest: rejects line zero
 ok 40 - rejects line zero
   ---
-  duration_ms: 1.130369
+  duration_ms: 0.918438
   type: 'test'
   ...
 # Subtest: does not treat inherited or Object-prototype properties as schema properties
 ok 41 - does not treat inherited or Object-prototype properties as schema properties
   ---
-  duration_ms: 0.862773
+  duration_ms: 0.941754
   type: 'test'
   ...
 # Subtest: oneOf requires exactly one passing branch
 ok 42 - oneOf requires exactly one passing branch
   ---
-  duration_ms: 0.206672
+  duration_ms: 0.210053
   type: 'test'
   ...
 # Subtest: rejects duplicate fingerprints and unique array entries
 ok 43 - rejects duplicate fingerprints and unique array entries
   ---
-  duration_ms: 0.677129
+  duration_ms: 0.628827
   type: 'test'
   ...
 # Subtest: uses canonical Set uniqueness for structured entries at the array limit
 ok 44 - uses canonical Set uniqueness for structured entries at the array limit
   ---
-  duration_ms: 4.528726
+  duration_ms: 4.021723
   type: 'test'
   ...
 # Subtest: bounds canonical uniqueness keys and Set storage
 ok 45 - bounds canonical uniqueness keys and Set storage
   ---
-  duration_ms: 38.555829
+  duration_ms: 34.40007
   type: 'test'
   ...
 # Subtest: requires findings to be sorted by fingerprint
 ok 46 - requires findings to be sorted by fingerprint
   ---
-  duration_ms: 0.978016
+  duration_ms: 0.782867
   type: 'test'
   ...
 # Subtest: rejects severity above demonstrated impact
 ok 47 - rejects severity above demonstrated impact
   ---
-  duration_ms: 0.626346
+  duration_ms: 2.145417
   type: 'test'
   ...
 # Subtest: rejects unsafe source paths
 ok 48 - rejects unsafe source paths
   ---
-  duration_ms: 29.457131
+  duration_ms: 10.293989
   type: 'test'
   ...
 # Subtest: accepts legitimate Unicode source paths and prose
 ok 49 - accepts legitimate Unicode source paths and prose
   ---
-  duration_ms: 0.939345
+  duration_ms: 0.7675
   type: 'test'
   ...
 # Subtest: CLI rejects input above the byte limit without an exception trace
 ok 50 - CLI rejects input above the byte limit without an exception trace
   ---
-  duration_ms: 43.549045
+  duration_ms: 35.488573
   type: 'test'
   ...
 # Subtest: CLI rejects invalid UTF-8 without replacement or an exception trace
 ok 51 - CLI rejects invalid UTF-8 without replacement or an exception trace
   ---
-  duration_ms: 28.821574
+  duration_ms: 30.928608
   type: 'test'
   ...
 # Subtest: quotes input-derived controls in CLI validation errors
 ok 52 - quotes input-derived controls in CLI validation errors
   ---
-  duration_ms: 35.197155
+  duration_ms: 36.758967
   type: 'test'
   ...
 # Subtest: returns a generic syntax error without parser-supplied controls
 ok 53 - returns a generic syntax error without parser-supplied controls
   ---
-  duration_ms: 37.424278
+  duration_ms: 30.303909
   type: 'test'
   ...
 # Subtest: does not reflect controls from a failed CLI input path
 ok 54 - does not reflect controls from a failed CLI input path
   ---
-  duration_ms: 37.759827
+  duration_ms: 29.154596
   type: 'test'
   ...
 # Subtest: CLI rejects lone-surrogate prose without changing payload semantics
 ok 55 - CLI rejects lone-surrogate prose without changing payload semantics
   ---
-  duration_ms: 40.519955
+  duration_ms: 35.866412
   type: 'test'
   ...
 # Subtest: CLI rejects Unicode format controls in source paths
 ok 56 - CLI rejects Unicode format controls in source paths
   ---
-  duration_ms: 38.987375
+  duration_ms: 33.25719
   type: 'test'
   ...
 # Subtest: CLI rejects a FIFO without blocking
 ok 57 - CLI rejects a FIFO without blocking
   ---
-  duration_ms: 38.797102
+  duration_ms: 33.628739
   type: 'test'
   ...
 # Subtest: CLI rejects a symlink without following it
 ok 58 - CLI rejects a symlink without following it
   ---
-  duration_ms: 31.612522
+  duration_ms: 31.221359
   type: 'test'
   ...
 # Subtest: CLI rejects input above the nesting-depth limit without an exception trace
 ok 59 - CLI rejects input above the nesting-depth limit without an exception trace
   ---
-  duration_ms: 31.193171
+  duration_ms: 30.822871
   type: 'test'
   ...
 # Subtest: CLI rejects an oversized array without an exception trace
 ok 60 - CLI rejects an oversized array without an exception trace
   ---
-  duration_ms: 31.856253
+  duration_ms: 33.251406
   type: 'test'
   ...
 # Subtest: checks pattern and branch invariants
 ok 61 - checks pattern and branch invariants
   ---
-  duration_ms: 1.205018
+  duration_ms: 1.162344
   type: 'test'
   ...
 # Subtest: rejects unsupported and malformed schema keywords
 ok 62 - rejects unsupported and malformed schema keywords
   ---
-  duration_ms: 0.317149
+  duration_ms: 0.267156
   type: 'test'
   ...
 # Subtest: caps malformed 1000-finding validation output
 ok 63 - caps malformed 1000-finding validation output
   ---
-  duration_ms: 37.665024
+  duration_ms: 40.523508
   type: 'test'
   ...
 # Subtest: caps amplified in-limit findings output under a constrained Node heap
 ok 64 - caps amplified in-limit findings output under a constrained Node heap
   ---
-  duration_ms: 241.146543
+  duration_ms: 263.186104
   type: 'test'
   ...
 # Subtest: keeps shared helpers aligned with the coverage-ledger validator
 ok 65 - keeps shared helpers aligned with the coverage-ledger validator
   ---
-  duration_ms: 2.304792
+  duration_ms: 2.382387
   type: 'test'
   ...
 1..65
@@ -1577,7 +1577,7 @@ ok 65 - keeps shared helpers aligned with the coverage-ledger validator
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 1606.838507
+# duration_ms 1563.373843
 ```
 ## 32. Agency development role installation checks (not independent agents)
 Exit: 0
@@ -3296,7 +3296,7 @@ Exit: 0
 
 Stderr:
 ```text
-(node:333001) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:753637) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
@@ -3564,7 +3564,7 @@ TRANSFER-SCENE-UI: 68/68
 
 Stderr:
 ```text
-(node:333290) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:753949) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
@@ -3627,7 +3627,7 @@ SALE-FLOW: 46/46 geçti
 
 Stderr:
 ```text
-(node:333458) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:754116) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
@@ -3651,7 +3651,7 @@ INCOMING-OFFERS: 7/7 geçti
 
 Stderr:
 ```text
-(node:333675) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:754320) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
@@ -3764,7 +3764,7 @@ MARKET-SQUAD-POLISH: 96/96 geçti
 
 Stderr:
 ```text
-(node:333794) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:754463) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
@@ -3861,7 +3861,7 @@ Exit: 0
 
 Stderr:
 ```text
-(node:334158) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:754850) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
@@ -3932,7 +3932,7 @@ Exit: 0
 
 Stderr:
 ```text
-(node:334415) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:755054) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
@@ -3999,7 +3999,7 @@ Kariyer sahneleri: 50/50 geçti.
 
 Stderr:
 ```text
-(node:334592) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:755258) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 Warning: Encountered two children with the same key, `0`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version.
@@ -4199,7 +4199,7 @@ DALGA7-ATMOSFER-UI: PASS
 
 Stderr:
 ```text
-(node:334928) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:755666) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
@@ -4230,7 +4230,7 @@ DALGA2-TAKTIK-UI: PASS
 
 Stderr:
 ```text
-(node:335047) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:755809) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 Warning: `ReactDOMTestUtils.act` is deprecated in favor of `React.act`. Import `act` from `react` instead of `react-dom/test-utils`. See https://react.dev/warnings/react-dom-test-utils for more info.
@@ -4260,7 +4260,7 @@ DALGA3-KADRO-UI: PASS (kadro)
 
 Stderr:
 ```text
-(node:335124) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:755891) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 Warning: `ReactDOMTestUtils.act` is deprecated in favor of `React.act`. Import `act` from `react` instead of `react-dom/test-utils`. See https://react.dev/warnings/react-dom-test-utils for more info.
@@ -4289,7 +4289,7 @@ DALGA5-MACGUNU-UI: PASS
 
 Stderr:
 ```text
-(node:335236) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:756034) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 Warning: `ReactDOMTestUtils.act` is deprecated in favor of `React.act`. Import `act` from `react` instead of `react-dom/test-utils`. See https://react.dev/warnings/react-dom-test-utils for more info.
@@ -5473,7 +5473,7 @@ DALGA6-TAKIM-UI: PASS
 
 Stderr:
 ```text
-(node:354216) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+(node:779622) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
 --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tools/qa-live-loader.mjs", pathToFileURL("./"));'
 (Use `node --trace-warnings ...` to show where the warning was created)
 Warning: `ReactDOMTestUtils.act` is deprecated in favor of `React.act`. Import `act` from `react` instead of `react-dom/test-utils`. See https://react.dev/warnings/react-dom-test-utils for more info.
@@ -6141,8 +6141,8 @@ Exit: 0
 Exit: 0
 
 ```text
-ℹ️  [desktop] splash'a kadar 221 ms · FCP — ms · LCP — ms · DCL 87 ms · load 87 ms · JS 1 dosya, 210.8 KB aktarıldı
-✅ [desktop] splash 20 sn içinde görünür | 221 ms
+ℹ️  [desktop] splash'a kadar 282 ms · FCP — ms · LCP — ms · DCL 81 ms · load 81 ms · JS 1 dosya, 210.8 KB aktarıldı
+✅ [desktop] splash 20 sn içinde görünür | 282 ms
 ✅ soğuk açılışta Phaser istenmiyor
 ✅ Kadro/Taktik/Piyasa/Merkez gezintisinde Phaser istenmiyor
 ✅ uygulama hatası yok
@@ -6153,8 +6153,8 @@ COLD-START-BROWSER: 4/4
 Exit: 0
 
 ```text
-ℹ️  [midrange] splash'a kadar 2506 ms · FCP 1096 ms · LCP 1124 ms · DCL 542 ms · load 542 ms · JS 1 dosya, 210.8 KB aktarıldı
-✅ [midrange] splash 20 sn içinde görünür | 2506 ms
+ℹ️  [midrange] splash'a kadar 2617 ms · FCP 1036 ms · LCP 1068 ms · DCL 544 ms · load 546 ms · JS 1 dosya, 210.8 KB aktarıldı
+✅ [midrange] splash 20 sn içinde görünür | 2617 ms
 ✅ soğuk açılışta Phaser istenmiyor
 ✅ Kadro/Taktik/Piyasa/Merkez gezintisinde Phaser istenmiyor
 ✅ uygulama hatası yok
@@ -6942,7 +6942,7 @@ Exit: 0
 ✅ Geçici uzun etiket testinden sonra gerçek kayıt bilgisi geri gelir
 ✅ Azaltılmış hareket seçiminde açılışta çalışan animasyon yoktur
 ✅ Önceden yüklenmiş üretim uygulaması ve yerel logo çevrimdışı açılır | {"offline":true,"controlled":true,"loaded":true,"src":"/assets/brand/HM26_Seffaf.webp","cached":true}
-✅ Çevrimdışı kayıt yuvası ve kulüp bilgisi görülebilir | Denizli Yeşilova SK 2026–27 · 1. Gün · Geçiş Dönemi · KZP 45 Açılış Testi · Son kayıt: 28 Ara 19:28 ⋯
+✅ Çevrimdışı kayıt yuvası ve kulüp bilgisi görülebilir | Denizli Yeşilova SK 2026–27 · 1. Gün · Geçiş Dönemi · KZP 45 Açılış Testi · Son kayıt: 28 Ara 22:03 ⋯
 ✅ Çevrimdışı hızlı devam aynı yerel kariyeri açar
 ✅ Üretim açılış ve çevrimdışı akışında tarayıcı hatası yok
 ✅ Kaydedilmiş büyük yazı, yüksek kontrast ve hareket tercihi ilk açılışta uygulanır | {"first":{"motion":true,"contrast":true,"textSize":"buyuk","animations":0},"font":16.875}
@@ -7018,7 +7018,7 @@ Exit: 0
 ✅ Öneri dışı seçimde yedek kartı yeni çıkış için önerilmiş gibi sunulmaz; eski öneri ikincil ve açık etiketle kalır | {"bench":["Uyumsuz","Öneri Demir Keskin içindi"],"pitch":["ÖNERİLEN"]}
 ✅ Saha oyuncusu değişince yedeklerin mevki uyumu yeni göreve göre anında güncellenir (kelime + ikon + erişilebilir ad) | Ilgaz Horoz yerine · görev: Kaleci — 1 doğal · 0 yakın · 8 uyumsuz
 ✅ Önerilen çifte dönülünce bağ ve tahmin geri gelir; arada hiçbir komut oluşmaz
-✅ Bant: Onayla'ya çift dokunuş tek SUB_REQUEST üretir ve alttaki denetime düşmez | {"commands":["SUB_REQUEST"],"dialogs":["Kenar Talimatı"],"tapGapMs":203}
+✅ Bant: Onayla'ya çift dokunuş tek SUB_REQUEST üretir ve alttaki denetime düşmez | {"commands":["SUB_REQUEST"],"dialogs":["Kenar Talimatı"],"tapGapMs":186}
 ✅ Onaydan sonra değişiklik sırada görünür; sıradaki iki kart kilitli ve "Sırada" etiketli, masa boş seçimle açılır | {"queued":"Sıradaki değişiklikler · Henüz sahaya uygulanmadı; aynı durakta işlenecek.#11 Demir Keskin  yerine  Uygar KaraerÇıkan · Doğal mevki: Kanat · Maç görevi: KanatGiren · Doğal mevki: Santrfor","availability":"Kullanılabilir değişiklik hakkı: 4 · Uygulanmayı bekleyen: 1 · Kalan durak: 3"}
 ✅ Masa · bant 390: tarayıcı hatası yok
 ✅ Normal açılış: kimse seçili değil, Onayla kapalı, özet tam olarak "Önce sahadan çıkacak oyuncuyu seç." der | Önce sahadan çıkacak oyuncuyu seç.
@@ -7026,7 +7026,7 @@ Exit: 0
 ✅ Saha oyuncusu seçilince yedeklerin mevki uyumu (Doğal / Yakın / Uyumsuz) görünür; Onayla hâlâ kapalı | ["Uyumsuz","Uyumsuz","Doğal","Uyumsuz","Uyumsuz","Uyumsuz","Uyumsuz","Uyumsuz","Uyumsuz"]
 ✅ Elle seçilen çift için tahmin üretilmez; özet seçilen iki oyuncunun kendi verisini gösterir | {"state":"pair","suggestedPair":"false","outId":"denizli_yesilova_GK_0","inId":"denizli_yesilova_WB_0","text":"ÇIKAN\n#1 Ilgaz Horoz\nGörev: Kaleci\n6.6 maç notu\n%95 kondisyon\nGİREN\nBaran Uçar\nDoğal mevki: Kanat bek\nUyumsuz\n· Kaleci görevi\nGEN 73\n%80 giriş kondisyonu\nForm 87 · Maç ritmi 79","shown":true,"outName":"#1 Ilgaz Horoz","outRating":"6.6","outFitness":"%95","inName":"Baran Uçar","inGen":"73","inFitness":"%80","estimate":null}
 ✅ Önerilen yedek elle seçilince öneri işareti korunur ve garanti gibi sunulmaz | Akıllı öneri çifti · tahmini takım profili: hücum +0.6, savunma +0.0 (tahmindir, garanti değildir)
-✅ Sekme masası: Onayla'ya çift dokunuş tek SUB_REQUEST üretir; ikinci dokunuş alttaki sekmeyi (Maç Günlüğü) açmaz | {"commands":["SUB_REQUEST"],"dialogs":[],"tapGapMs":213}
+✅ Sekme masası: Onayla'ya çift dokunuş tek SUB_REQUEST üretir; ikinci dokunuş alttaki sekmeyi (Maç Günlüğü) açmaz | {"commands":["SUB_REQUEST"],"dialogs":[],"tapGapMs":273}
 ✅ Masa · elle seçim 390: tarayıcı hatası yok
 ✅ İptal sonrası sıradan açılış ön-seçim taşımaz ve komut üretmez
 ✅ Masa · İptal: tarayıcı hatası yok
@@ -7651,7 +7651,7 @@ Seçilen aday: Cemal Mense Serbest · Kanat · 33 yaş Yerli oyuncu Ücret refer
 ✅ 320 px yıldız fotoğrafı doğru oyuncuyla panele sığar ve numarasızdır | {"left":31,"right":289,"width":258,"inner":320,"available":320}
 ✅ Kısa fotoğraf flaşı biter ve yıldız karesi açık kalır
 ✅ 320 px ekranda sunucu altyazısı kesilmeden ve sahneyle birlikte görünür | {"left":0,"right":320,"text":"Sunucu↻ DinleAtla🔊 Ses açık“Yıldız transferimizi taraftarımızın önünde karşılıyoruz.”"}
-✅ Üretim servis çalışanı etkin | {"active":true,"caches":["hm26-v015-c8d7cb9663335a2d"]}
+✅ Üretim servis çalışanı etkin | {"active":true,"caches":["hm26-v015-cdce1a621cbeec58"]}
 ✅ Eski sürüm medyası ve 53 ses çevrimdışı önbellekten açılıyor | 56/56
 ✅ 53 MP3 çevrimdışıyken tarayıcı tarafından çözümleniyor | 53/53
 ✅ Çevrimdışıyken taraftar mesajı seçilen oyuncu sesi ve kendi altyazısıyla oynar
@@ -7719,7 +7719,7 @@ Exit: 0
 ✅ 320 px transfer pazarlığı tam ekran ve erişilebilir diyalogdur | {"width":320,"height":720,"documentWidth":320,"overlay":{"left":0,"right":320,"top":0,"bottom":720,"width":320,"height":720},"scene":{"left":0,"right":320,"top":58,"bottom":302.9375,"width":320,"height":244.9375},"subtitle":{"left":0,"right":320,"top":302.9375,"bottom":398.9375,"width":320,"height":96},"panel":{"left":0,"right":320,"top":398.9375,"bottom":720,"width":320,"height":321.0625}}
 ✅ Masa ve gerçek iki karakter kendine özgü kulüp odasında geniş açıda birlikte görünür
 ✅ Sahne gerçek oyuncuyu ve rakip kulübü kullanır
-✅ Kısa ekranda görüşme etiketi, yüzler ve masa birbirini örtmez | {"heading":{"left":10,"right":131.671875,"top":62,"bottom":98.1875},"actors":[{"left":104.390625,"right":152,"top":102.45220947265625,"bottom":160.04644775390625},{"left":168,"right":215.609375,"top":101.15480041503906,"bottom":159.43966674804688}],"desk":{"left":22.390625,"right":297.609375,"top":140.734375,"bottom":158.734375},"caption":{"left":10,"right":310,"top":162.3125,"bottom":184.8125},"labels":["none","none"]}
+✅ Kısa ekranda görüşme etiketi, yüzler ve masa birbirini örtmez | {"heading":{"left":10,"right":131.671875,"top":62,"bottom":98.1875},"actors":[{"left":104.390625,"right":152,"top":102.45271301269531,"bottom":160.04669189453125},{"left":168,"right":215.609375,"top":101.15492248535156,"bottom":159.43972778320312}],"desk":{"left":22.390625,"right":297.609375,"top":140.734375,"bottom":158.734375},"caption":{"left":10,"right":310,"top":162.3125,"bottom":184.8125},"labels":["none","none"]}
 ✅ Sert replikte kamera menajere yumuşakça yaklaşır; teklif kontrolü yerindedir
 ✅ Yakınlaşma kendiliğinden geniş kadraja döner, oyun aşaması değişmez
 ✅ Satıcının gerçek yanıtında kamera temsilciye yaklaşır
@@ -7750,7 +7750,7 @@ Exit: 0
 ✅ 390 px koyu temada röportaj ve bütün seçenekler taşmaz | {"width":390,"height":844,"documentWidth":390,"overlay":{"left":0,"right":390,"top":0,"bottom":844,"width":390,"height":844},"scene":{"left":0,"right":390,"top":58,"bottom":348.8125,"width":390,"height":290.8125},"subtitle":{"left":0,"right":390,"top":348.8125,"bottom":484.5625,"width":390,"height":135.75},"panel":{"left":0,"right":390,"top":484.5625,"bottom":783,"width":390,"height":298.4375}}
 ✅ Ana ses kapalıyken yerel ses çalmaz ve altyazı korunur
 ✅ Kısa ekranda altyazı okunabilir ve karar alanı ulaşılabilir kalır | {"b":{"width":320,"height":480,"documentWidth":320,"overlay":{"left":0,"right":320,"top":0,"bottom":480,"width":320,"height":480},"scene":{"left":0,"right":320,"top":58,"bottom":188.8125,"width":320,"height":130.8125},"subtitle":{"left":0,"right":320,"top":188.8125,"bottom":300.8125,"width":320,"height":112},"panel":{"left":0,"right":320,"top":300.8125,"bottom":419,"width":320,"height":118.1875}},"subtitleScrollable":true,"optionCount":1,"subtitleInfo":{"scrollHeight":135,"clientHeight":111,"overflowY":"auto"}}
-✅ Kısa röportajda başlık karakter yüzlerini ve etiketleri kapatmaz | {"heading":{"left":10,"right":141.078125,"top":64,"bottom":100.59375},"actors":[{"left":104.390625,"right":152,"top":105.0599594116211,"bottom":162.65505981445312},{"left":168,"right":215.609375,"top":103.76467895507812,"bottom":162.04928588867188}],"labels":["none","none"]}
+✅ Kısa röportajda başlık karakter yüzlerini ve etiketleri kapatmaz | {"heading":{"left":10,"right":141.078125,"top":64,"bottom":100.59375},"actors":[{"left":104.390625,"right":152,"top":105.05883026123047,"bottom":162.654541015625},{"left":168,"right":215.609375,"top":103.76530456542969,"bottom":162.04957580566406}],"labels":["none","none"]}
 ✅ Uzun stat adı kısa röportajda yüzleri örtmez | {"facesClear":true,"nowrap":true}
 ✅ Dikey ve yatay ekranlarda röportaj yüzleri, omuzları, mikrofon ve kameraman görünür | [{"width":320,"height":480,"noOverflow":true,"facesVisible":true,"shouldersVisible":true,"mic":true,"camera":true},{"width":320,"height":720,"noOverflow":true,"facesVisible":true,"shouldersVisible":true,"mic":true,"camera":true},{"width":360,"height":640,"noOverflow":true,"facesVisible":true,"shouldersVisible":true,"mic":true,"camera":true},{"width":390,"height":844,"noOverflow":true,"facesVisible":true,"shouldersVisible":true,"mic":true,"camera":true},{"width":540,"height":720,"noOverflow":true,"facesVisible":true,"shouldersVisible":true,"mic":true,"camera":true},{"width":568,"height":320,"noOverflow":true,"facesVisible":true,"shouldersVisible":true,"mic":true,"camera":true},{"width":844,"height":390,"noOverflow":true,"facesVisible":true,"shouldersVisible":true,"mic":true,"camera":true},{"width":860,"height":480,"noOverflow":true,"facesVisible":true,"shouldersVisible":true,"mic":true,"camera":true},{"width":915,"height":412,"noOverflow":true,"facesVisible":true,"shouldersVisible":true,"mic":true,"camera":true},{"width":1280,"height":800,"noOverflow":true,"facesVisible":true,"shouldersVisible":true,"mic":true,"camera":true}]
 ✅ Azaltılmış hareket ve sessizlikte mikrofon cevabı gösterir, kamera ve ekip sabittir | {"shot":"wide","target":"manager","micTransition":"none","crewAnimation":"none","speaking":"none"}
@@ -7806,7 +7806,7 @@ Exit: 0
 ✅ 390px sahadan ve yedekten seçilen oyuncuların ayrıntıları okunur | 13.03 / 12.66:1
 ✅ 390px gece konsolu simgeleri tema ne olursa olsun açık kalır
 ✅ 390px yakalanmamış tarayıcı hatası yok
-✅ 320px dolu ev/deplasman tablosu klavyeyle son sütununa kayar | {"before":{"width":270,"scroll":390},"after":{"left":120,"max":120,"focused":true}}
+✅ 320px dolu ev/deplasman tablosu klavyeyle son sütununa kayar | {"before":{"width":270,"scroll":390},"after":{"left":119,"max":120,"focused":true}}
 
 THEME-UI BROWSER: 43/43 geçti (320px + 390px)
 ```
@@ -7940,62 +7940,62 @@ Exit: 0
 Exit: 0
 
 ```text
-✅ Sonucu Kaydet — Ana Merkez, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":103,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":2126.10000000149,"hash":"#hub","prevented":true,"settled":true}}
-✅ Sonucu Kaydet — Ana Merkez, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":2126.10000000149,"hash":"#hub","prevented":true,"settled":true}
+✅ Sonucu Kaydet — Ana Merkez, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":41,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":2172.10000000149,"hash":"#hub","prevented":true,"settled":true}}
+✅ Sonucu Kaydet — Ana Merkez, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":2172.10000000149,"hash":"#hub","prevented":true,"settled":true}
 ✅ Sonucu Kaydet — Ana Merkez, 0 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":6,"reports":1,"checkpoint":false}
 ✅ Sonucu Kaydet — Ana Merkez, 0 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":6,"reports":1,"errors":[]}
-✅ Sonucu Kaydet — Ana Merkez, 150 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":221,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":919.7999999970198,"hash":"#hub","prevented":true,"settled":true}}
-✅ Sonucu Kaydet — Ana Merkez, 150 ms: ikinci dokunuş yeni ekranda yakalanır | {"elapsed":221,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":919.7999999970198,"hash":"#hub","prevented":true,"settled":true}}
+✅ Sonucu Kaydet — Ana Merkez, 150 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":244,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":925.6999999992549,"hash":"#hub","prevented":true,"settled":true}}
+✅ Sonucu Kaydet — Ana Merkez, 150 ms: ikinci dokunuş yeni ekranda yakalanır | {"elapsed":244,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":925.6999999992549,"hash":"#hub","prevented":true,"settled":true}}
 ✅ Sonucu Kaydet — Ana Merkez, 150 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":6,"reports":1,"checkpoint":false}
 ✅ Sonucu Kaydet — Ana Merkez, 150 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":6,"reports":1,"errors":[]}
-✅ Sonucu Kaydet — Ana Merkez, 380 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":384,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":1182,"hash":"#hub","prevented":true,"settled":true}}
-✅ Sonucu Kaydet — Ana Merkez, 380 ms: ikinci dokunuş yeni ekranda yakalanır | {"elapsed":384,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":1182,"hash":"#hub","prevented":true,"settled":true}}
+✅ Sonucu Kaydet — Ana Merkez, 380 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":380,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":1184.199999999255,"hash":"#hub","prevented":true,"settled":true}}
+✅ Sonucu Kaydet — Ana Merkez, 380 ms: ikinci dokunuş yeni ekranda yakalanır | {"elapsed":380,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":1184.199999999255,"hash":"#hub","prevented":true,"settled":true}}
 ✅ Sonucu Kaydet — Ana Merkez, 380 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":6,"reports":1,"checkpoint":false}
 ✅ Aynı konuma 600 ms sonrasındaki bilinçli dokunuş Kadro’yu açar
 ✅ Sonucu Kaydet — Ana Merkez, 380 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":6,"reports":1,"errors":[]}
 
 Kaydet ve Günü Bitir →, 0 ms: bağımsız kayıt 1/5
-✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":46,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":767.2000000029802,"hash":"#hub","prevented":true,"settled":true}}
-✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":767.2000000029802,"hash":"#hub","prevented":true,"settled":true}
+✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":150,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":840,"hash":"#hub","prevented":true,"settled":true}}
+✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":840,"hash":"#hub","prevented":true,"settled":true}
 ✅ Kaydet ve Günü Bitir →, 0 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":7,"reports":1,"checkpoint":false}
 ✅ Kaydet ve Günü Bitir →, 0 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":7,"reports":1,"errors":[]}
 
 Kaydet ve Günü Bitir →, 0 ms: bağımsız kayıt 2/5
-✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":38,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":946.3999999985099,"hash":"#hub","prevented":true,"settled":true}}
-✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":946.3999999985099,"hash":"#hub","prevented":true,"settled":true}
+✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":146,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":880.1000000014901,"hash":"#hub","prevented":true,"settled":true}}
+✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":880.1000000014901,"hash":"#hub","prevented":true,"settled":true}
 ✅ Kaydet ve Günü Bitir →, 0 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":7,"reports":1,"checkpoint":false}
 ✅ Kaydet ve Günü Bitir →, 0 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":7,"reports":1,"errors":[]}
 
 Kaydet ve Günü Bitir →, 0 ms: bağımsız kayıt 3/5
-✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":149,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":946.1000000014901,"hash":"#hub","prevented":true,"settled":true}}
-✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":946.1000000014901,"hash":"#hub","prevented":true,"settled":true}
+✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":153,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":1137.1000000014901,"hash":"#hub","prevented":true,"settled":true}}
+✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":1137.1000000014901,"hash":"#hub","prevented":true,"settled":true}
 ✅ Kaydet ve Günü Bitir →, 0 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":7,"reports":1,"checkpoint":false}
 ✅ Kaydet ve Günü Bitir →, 0 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":7,"reports":1,"errors":[]}
 
 Kaydet ve Günü Bitir →, 0 ms: bağımsız kayıt 4/5
-✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":30,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":908.8999999985099,"hash":"#hub","prevented":true,"settled":true}}
-✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":908.8999999985099,"hash":"#hub","prevented":true,"settled":true}
+✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":151,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":879.8000000007451,"hash":"#hub","prevented":true,"settled":true}}
+✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":879.8000000007451,"hash":"#hub","prevented":true,"settled":true}
 ✅ Kaydet ve Günü Bitir →, 0 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":7,"reports":1,"checkpoint":false}
 ✅ Kaydet ve Günü Bitir →, 0 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":7,"reports":1,"errors":[]}
 
 Kaydet ve Günü Bitir →, 0 ms: bağımsız kayıt 5/5
-✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":151,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":925.6999999992549,"hash":"#hub","prevented":true,"settled":true}}
-✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":925.6999999992549,"hash":"#hub","prevented":true,"settled":true}
+✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":30,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":821.9000000022352,"hash":"#hub","prevented":true,"settled":true}}
+✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":821.9000000022352,"hash":"#hub","prevented":true,"settled":true}
 ✅ Kaydet ve Günü Bitir →, 0 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":7,"reports":1,"checkpoint":false}
 ✅ Kaydet ve Günü Bitir →, 0 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":7,"reports":1,"errors":[]}
-✅ Kaydet ve Günü Bitir →, 150 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":323,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":1138.800000000745,"hash":"#hub","prevented":true,"settled":true}}
-✅ Kaydet ve Günü Bitir →, 150 ms: ikinci dokunuş yeni ekranda yakalanır | {"elapsed":323,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":1138.800000000745,"hash":"#hub","prevented":true,"settled":true}}
+✅ Kaydet ve Günü Bitir →, 150 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":244,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":924.8000000007451,"hash":"#hub","prevented":true,"settled":true}}
+✅ Kaydet ve Günü Bitir →, 150 ms: ikinci dokunuş yeni ekranda yakalanır | {"elapsed":244,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":924.8000000007451,"hash":"#hub","prevented":true,"settled":true}}
 ✅ Kaydet ve Günü Bitir →, 150 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":7,"reports":1,"checkpoint":false}
 ✅ Kaydet ve Günü Bitir →, 150 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":7,"reports":1,"errors":[]}
-✅ Kaydet ve Günü Bitir →, 380 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":382,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":1183.5999999977648,"hash":"#hub","prevented":true,"settled":true}}
-✅ Kaydet ve Günü Bitir →, 380 ms: ikinci dokunuş yeni ekranda yakalanır | {"elapsed":382,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":1183.5999999977648,"hash":"#hub","prevented":true,"settled":true}}
+✅ Kaydet ve Günü Bitir →, 380 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":383,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":1275.4000000022352,"hash":"#hub","prevented":true,"settled":true}}
+✅ Kaydet ve Günü Bitir →, 380 ms: ikinci dokunuş yeni ekranda yakalanır | {"elapsed":383,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":1275.4000000022352,"hash":"#hub","prevented":true,"settled":true}}
 ✅ Kaydet ve Günü Bitir →, 380 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":7,"reports":1,"checkpoint":false}
 ✅ Kaydet ve Günü Bitir →, 380 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":7,"reports":1,"errors":[]}
-✅ Farklı konumdaki bilinçli dokunuş beklemeden Piyasa’yı açar | {"delta":401.3999999985099,"log":[{"target":"Sonucu Kaydet — Ana Merkez","surface":"report","detail":2,"x":105,"y":599,"time":750,"hash":"#matchPrep","prevented":false,"settled":true},{"target":"Piyasa","surface":"hub","detail":1,"x":271,"y":601,"time":1151.3999999985099,"hash":"#hub","prevented":false,"settled":true}],"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#market"},"errors":[]}
-✅ Dokunmayla kayıttan sonraki yeni klavye onayı anında çalışır | {"delta":293.5,"log":[{"target":"Sonucu Kaydet — Ana Merkez","surface":"report","detail":2,"x":105,"y":599,"time":704,"hash":"#matchPrep","prevented":false,"settled":true},{"target":"Kadro","surface":"hub","detail":0,"x":0,"y":0,"time":997.5,"hash":"#hub","prevented":false,"settled":true}],"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#squad"},"errors":[]}
+✅ Farklı konumdaki bilinçli dokunuş beklemeden Piyasa’yı açar | {"delta":353.5999999977648,"log":[{"target":"Sonucu Kaydet — Ana Merkez","surface":"report","detail":2,"x":105,"y":599,"time":735.3000000007451,"hash":"#matchPrep","prevented":false,"settled":true},{"target":"Piyasa","surface":"hub","detail":1,"x":271,"y":601,"time":1088.8999999985099,"hash":"#hub","prevented":false,"settled":true}],"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#market"},"errors":[]}
+✅ Dokunmayla kayıttan sonraki yeni klavye onayı anında çalışır | {"delta":175.39999999850988,"log":[{"target":"Sonucu Kaydet — Ana Merkez","surface":"report","detail":2,"x":105,"y":599,"time":838.9000000022352,"hash":"#matchPrep","prevented":false,"settled":true},{"target":"Kadro","surface":"hub","detail":0,"x":0,"y":0,"time":1014.3000000007451,"hash":"#hub","prevented":false,"settled":true}],"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#squad"},"errors":[]}
 ✅ Tarayıcı geri işlemi eski dokunma korumasını temizler | {"prevented":false,"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#matchPrep"},"errors":[]}
-✅ Sonucu Kaydet — Ana Merkez: basılı Enter/Boşluk engellenir, yeni tuş gecikmeden çalışır | {"heldBlocked":true,"freshKey":"Enter","state":{"day":6,"reports":1,"checkpoint":false,"hash":"#squad"},"log":[{"target":"Sonucu Kaydet — Ana Merkez","surface":"report","detail":0,"x":0,"y":0,"time":770.8000000007451,"hash":"#matchPrep","prevented":false,"settled":true},{"target":"Kadro","surface":"hub","detail":0,"x":0,"y":0,"time":1199,"hash":"#hub","prevented":false,"settled":true}],"errors":[]}
-✅ Kaydet ve Günü Bitir →: basılı Enter/Boşluk engellenir, yeni tuş gecikmeden çalışır | {"heldBlocked":true,"freshKey":"Space","state":{"day":7,"reports":1,"checkpoint":false,"hash":"#squad"},"log":[{"target":"end-day-after-match","surface":"report","detail":0,"x":0,"y":0,"time":1073.2000000029802,"hash":"#matchPrep","prevented":false,"settled":true},{"target":"Kadro","surface":"hub","detail":0,"x":0,"y":0,"time":2724.300000000745,"hash":"#hub","prevented":false,"settled":true}],"errors":[]}
+✅ Sonucu Kaydet — Ana Merkez: basılı Enter/Boşluk engellenir, yeni tuş gecikmeden çalışır | {"heldBlocked":true,"freshKey":"Enter","state":{"day":6,"reports":1,"checkpoint":false,"hash":"#squad"},"log":[{"target":"Sonucu Kaydet — Ana Merkez","surface":"report","detail":0,"x":0,"y":0,"time":673.0999999977648,"hash":"#matchPrep","prevented":false,"settled":true},{"target":"Kadro","surface":"hub","detail":0,"x":0,"y":0,"time":1158.199999999255,"hash":"#hub","prevented":false,"settled":true}],"errors":[]}
+✅ Kaydet ve Günü Bitir →: basılı Enter/Boşluk engellenir, yeni tuş gecikmeden çalışır | {"heldBlocked":true,"freshKey":"Space","state":{"day":7,"reports":1,"checkpoint":false,"hash":"#squad"},"log":[{"target":"end-day-after-match","surface":"report","detail":0,"x":0,"y":0,"time":1189.9000000022352,"hash":"#matchPrep","prevented":false,"settled":true},{"target":"Kadro","surface":"hub","detail":0,"x":0,"y":0,"time":2872.2000000029802,"hash":"#hub","prevented":false,"settled":true}],"errors":[]}
 
 46/46 maç raporu geçişi kontrolü geçti (Chromium; fiziksel iOS testi değil).
 ```
@@ -8003,69 +8003,64 @@ Kaydet ve Günü Bitir →, 0 ms: bağımsız kayıt 5/5
 Exit: 0
 
 ```text
-✅ Sonucu Kaydet — Ana Merkez, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":209,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":2678.900000002235,"hash":"#hub","prevented":true,"settled":true}}
-✅ Sonucu Kaydet — Ana Merkez, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":2678.900000002235,"hash":"#hub","prevented":true,"settled":true}
+✅ Sonucu Kaydet — Ana Merkez, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":51,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":2559.699999999255,"hash":"#hub","prevented":true,"settled":true}}
+✅ Sonucu Kaydet — Ana Merkez, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":2559.699999999255,"hash":"#hub","prevented":true,"settled":true}
 ✅ Sonucu Kaydet — Ana Merkez, 0 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":6,"reports":1,"checkpoint":false}
 ✅ Sonucu Kaydet — Ana Merkez, 0 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":6,"reports":1,"errors":[]}
-✅ Sonucu Kaydet — Ana Merkez, 150 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":371,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":1267.199999999255,"hash":"#hub","prevented":true,"settled":true}}
-✅ Sonucu Kaydet — Ana Merkez, 150 ms: ikinci dokunuş yeni ekranda yakalanır | {"elapsed":371,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":1267.199999999255,"hash":"#hub","prevented":true,"settled":true}}
+✅ Sonucu Kaydet — Ana Merkez, 150 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":550,"second":{"target":"Kadro","surface":"hub","detail":1,"x":105,"y":599,"time":1473,"hash":"#hub","prevented":true,"settled":true}}
+✅ Sonucu Kaydet — Ana Merkez, 150 ms: ikinci dokunuş yeni ekranda yakalanır | {"elapsed":550,"second":{"target":"Kadro","surface":"hub","detail":1,"x":105,"y":599,"time":1473,"hash":"#hub","prevented":true,"settled":true}}
 ✅ Sonucu Kaydet — Ana Merkez, 150 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":6,"reports":1,"checkpoint":false}
 ✅ Sonucu Kaydet — Ana Merkez, 150 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":6,"reports":1,"errors":[]}
-✅ Sonucu Kaydet — Ana Merkez, 380 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":382,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":1220.3999999985099,"hash":"#hub","prevented":true,"settled":true}}
-✅ Sonucu Kaydet — Ana Merkez, 380 ms: ikinci dokunuş yeni ekranda yakalanır | {"elapsed":382,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":1220.3999999985099,"hash":"#hub","prevented":true,"settled":true}}
+✅ Sonucu Kaydet — Ana Merkez, 380 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":396,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":1181.4000000022352,"hash":"#hub","prevented":true,"settled":true}}
+✅ Sonucu Kaydet — Ana Merkez, 380 ms: ikinci dokunuş yeni ekranda yakalanır | {"elapsed":396,"second":{"target":"Kadro","surface":"hub","detail":3,"x":105,"y":599,"time":1181.4000000022352,"hash":"#hub","prevented":true,"settled":true}}
 ✅ Sonucu Kaydet — Ana Merkez, 380 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":6,"reports":1,"checkpoint":false}
 ✅ Aynı konuma 600 ms sonrasındaki bilinçli dokunuş Kadro’yu açar
 ✅ Sonucu Kaydet — Ana Merkez, 380 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":6,"reports":1,"errors":[]}
 
 Kaydet ve Günü Bitir →, 0 ms: bağımsız kayıt 1/5
-✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":76,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":1042.8999999985099,"hash":"#hub","prevented":true,"settled":true}}
-✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":1042.8999999985099,"hash":"#hub","prevented":true,"settled":true}
+✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":51,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":770.9000000022352,"hash":"#hub","prevented":true,"settled":true}}
+✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":770.9000000022352,"hash":"#hub","prevented":true,"settled":true}
 ✅ Kaydet ve Günü Bitir →, 0 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":7,"reports":1,"checkpoint":false}
 ✅ Kaydet ve Günü Bitir →, 0 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":7,"reports":1,"errors":[]}
 
 Kaydet ve Günü Bitir →, 0 ms: bağımsız kayıt 2/5
-✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":175,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":1038,"hash":"#hub","prevented":true,"settled":true}}
-✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":1038,"hash":"#hub","prevented":true,"settled":true}
+✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":248,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":1158.199999999255,"hash":"#hub","prevented":true,"settled":true}}
+✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":1158.199999999255,"hash":"#hub","prevented":true,"settled":true}
 ✅ Kaydet ve Günü Bitir →, 0 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":7,"reports":1,"checkpoint":false}
 ✅ Kaydet ve Günü Bitir →, 0 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":7,"reports":1,"errors":[]}
 
 Kaydet ve Günü Bitir →, 0 ms: bağımsız kayıt 3/5
-✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":260,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":1117.4000000022352,"hash":"#hub","prevented":true,"settled":true}}
-✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":1117.4000000022352,"hash":"#hub","prevented":true,"settled":true}
+✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":136,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":886.8999999985099,"hash":"#hub","prevented":true,"settled":true}}
+✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":886.8999999985099,"hash":"#hub","prevented":true,"settled":true}
 ✅ Kaydet ve Günü Bitir →, 0 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":7,"reports":1,"checkpoint":false}
 ✅ Kaydet ve Günü Bitir →, 0 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":7,"reports":1,"errors":[]}
 
 Kaydet ve Günü Bitir →, 0 ms: bağımsız kayıt 4/5
-✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":474,"second":{"target":"Piyasa","surface":"hub","detail":1,"x":294,"y":599,"time":1390.4000000022352,"hash":"#hub","prevented":true,"settled":true}}
-✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":1,"x":294,"y":599,"time":1390.4000000022352,"hash":"#hub","prevented":true,"settled":true}
+✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":142,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":886,"hash":"#hub","prevented":true,"settled":true}}
+✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":886,"hash":"#hub","prevented":true,"settled":true}
 ✅ Kaydet ve Günü Bitir →, 0 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":7,"reports":1,"checkpoint":false}
 ✅ Kaydet ve Günü Bitir →, 0 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":7,"reports":1,"errors":[]}
 
 Kaydet ve Günü Bitir →, 0 ms: bağımsız kayıt 5/5
-✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":174,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":940.8999999985099,"hash":"#hub","prevented":true,"settled":true}}
-✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":940.8999999985099,"hash":"#hub","prevented":true,"settled":true}
+✅ Kaydet ve Günü Bitir →, 0 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":155,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":900.1999999992549,"hash":"#hub","prevented":true,"settled":true}}
+✅ Kaydet ve Günü Bitir →, sıfır aralık: ara aşamada hazırlık eylemi açılmaz | {"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":900.1999999992549,"hash":"#hub","prevented":true,"settled":true}
 ✅ Kaydet ve Günü Bitir →, 0 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":7,"reports":1,"checkpoint":false}
 ✅ Kaydet ve Günü Bitir →, 0 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":7,"reports":1,"errors":[]}
-✅ Kaydet ve Günü Bitir →, 150 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":402,"second":{"target":"Piyasa","surface":"hub","detail":1,"x":294,"y":599,"time":1192.699999999255,"hash":"#hub","prevented":true,"settled":true}}
-✅ Kaydet ve Günü Bitir →, 150 ms: ikinci dokunuş yeni ekranda yakalanır | {"elapsed":402,"second":{"target":"Piyasa","surface":"hub","detail":1,"x":294,"y":599,"time":1192.699999999255,"hash":"#hub","prevented":true,"settled":true}}
+✅ Kaydet ve Günü Bitir →, 150 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":192,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":1091,"hash":"#hub","prevented":true,"settled":true}}
+✅ Kaydet ve Günü Bitir →, 150 ms: ikinci dokunuş yeni ekranda yakalanır | {"elapsed":192,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":1091,"hash":"#hub","prevented":true,"settled":true}}
 ✅ Kaydet ve Günü Bitir →, 150 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":7,"reports":1,"checkpoint":false}
 ✅ Kaydet ve Günü Bitir →, 150 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":7,"reports":1,"errors":[]}
-✅ Kaydet ve Günü Bitir →, 380 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":386,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":1198.5999999977648,"hash":"#hub","prevented":true,"settled":true}}
-✅ Kaydet ve Günü Bitir →, 380 ms: ikinci dokunuş yeni ekranda yakalanır | {"elapsed":386,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":1198.5999999977648,"hash":"#hub","prevented":true,"settled":true}}
+✅ Kaydet ve Günü Bitir →, 380 ms: sonuç bir kez işlenir, doğru gün ve Merkez korunur | {"state":{"day":7,"reports":1,"checkpoint":false,"hash":"#hub"},"summaryVisible":false,"elapsed":381,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":1235,"hash":"#hub","prevented":true,"settled":true}}
+✅ Kaydet ve Günü Bitir →, 380 ms: ikinci dokunuş yeni ekranda yakalanır | {"elapsed":381,"second":{"target":"Piyasa","surface":"hub","detail":3,"x":294,"y":599,"time":1235,"hash":"#hub","prevented":true,"settled":true}}
 ✅ Kaydet ve Günü Bitir →, 380 ms: sonuç ve gün gerçek IndexedDB yuvasında kalıcı | {"day":7,"reports":1,"checkpoint":false}
 ✅ Kaydet ve Günü Bitir →, 380 ms: yeniden açmada maç ve oyuncu istatistikleri yinelenmez | {"day":7,"reports":1,"errors":[]}
-✅ Farklı konumdaki bilinçli dokunuş beklemeden Piyasa’yı açar | {"delta":378.30000000074506,"log":[{"target":"Sonucu Kaydet — Ana Merkez","surface":"report","detail":2,"x":105,"y":599,"time":778,"hash":"#matchPrep","prevented":false,"settled":true},{"target":"Piyasa","surface":"hub","detail":1,"x":271,"y":601,"time":1156.300000000745,"hash":"#hub","prevented":false,"settled":true}],"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#market"},"errors":[]}
-✅ Dokunmayla kayıttan sonraki yeni klavye onayı anında çalışır | {"delta":418,"log":[{"target":"Sonucu Kaydet — Ana Merkez","surface":"report","detail":2,"x":105,"y":599,"time":899.3000000007451,"hash":"#matchPrep","prevented":false,"settled":true},{"target":"Kadro","surface":"hub","detail":0,"x":0,"y":0,"time":1317.300000000745,"hash":"#hub","prevented":false,"settled":true}],"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#squad"},"errors":[]}
+✅ Farklı konumdaki bilinçli dokunuş beklemeden Piyasa’yı açar | {"delta":309.29999999701977,"log":[{"target":"Sonucu Kaydet — Ana Merkez","surface":"report","detail":2,"x":105,"y":599,"time":841.9000000022352,"hash":"#matchPrep","prevented":false,"settled":true},{"target":"Piyasa","surface":"hub","detail":1,"x":271,"y":601,"time":1151.199999999255,"hash":"#hub","prevented":false,"settled":true}],"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#market"},"errors":[]}
+✅ Dokunmayla kayıttan sonraki yeni klavye onayı anında çalışır | {"delta":207,"log":[{"target":"Sonucu Kaydet — Ana Merkez","surface":"report","detail":2,"x":105,"y":599,"time":865.3000000007451,"hash":"#matchPrep","prevented":false,"settled":true},{"target":"Kadro","surface":"hub","detail":0,"x":0,"y":0,"time":1072.300000000745,"hash":"#hub","prevented":false,"settled":true}],"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#squad"},"errors":[]}
 ✅ Tarayıcı geri işlemi eski dokunma korumasını temizler | {"prevented":false,"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#matchPrep"},"errors":[]}
-✅ Sonucu Kaydet — Ana Merkez: basılı Enter/Boşluk engellenir, yeni tuş gecikmeden çalışır | {"heldBlocked":true,"freshKey":"Enter","state":{"day":6,"reports":1,"checkpoint":false,"hash":"#squad"},"log":[{"target":"Sonucu Kaydet — Ana Merkez","surface":"report","detail":0,"x":0,"y":0,"time":692.8000000007451,"hash":"#matchPrep","prevented":false,"settled":true},{"target":"Kadro","surface":"hub","detail":0,"x":0,"y":0,"time":1109.5,"hash":"#hub","prevented":false,"settled":true}],"errors":[]}
-✅ Kaydet ve Günü Bitir →: basılı Enter/Boşluk engellenir, yeni tuş gecikmeden çalışır | {"heldBlocked":true,"freshKey":"Space","state":{"day":7,"reports":1,"checkpoint":false,"hash":"#squad"},"log":[{"target":"end-day-after-match","surface":"report","detail":0,"x":0,"y":0,"time":879.6000000014901,"hash":"#matchPrep","prevented":false,"settled":true},{"target":"Kadro","surface":"hub","detail":0,"x":0,"y":0,"time":2556.5,"hash":"#hub","prevented":false,"settled":true}],"errors":[]}
+✅ Sonucu Kaydet — Ana Merkez: basılı Enter/Boşluk engellenir, yeni tuş gecikmeden çalışır | {"heldBlocked":true,"freshKey":"Enter","state":{"day":6,"reports":1,"checkpoint":false,"hash":"#squad"},"log":[{"target":"Sonucu Kaydet — Ana Merkez","surface":"report","detail":0,"x":0,"y":0,"time":697.8000000007451,"hash":"#matchPrep","prevented":false,"settled":true},{"target":"Kadro","surface":"hub","detail":0,"x":0,"y":0,"time":1004.6000000014901,"hash":"#hub","prevented":false,"settled":true}],"errors":[]}
+✅ Kaydet ve Günü Bitir →: basılı Enter/Boşluk engellenir, yeni tuş gecikmeden çalışır | {"heldBlocked":true,"freshKey":"Space","state":{"day":7,"reports":1,"checkpoint":false,"hash":"#squad"},"log":[{"target":"end-day-after-match","surface":"report","detail":0,"x":0,"y":0,"time":1198.300000000745,"hash":"#matchPrep","prevented":false,"settled":true},{"target":"Kadro","surface":"hub","detail":0,"x":0,"y":0,"time":2847,"hash":"#hub","prevented":false,"settled":true}],"errors":[]}
 
 46/46 maç raporu geçişi kontrolü geçti (Chromium, React StrictMode; fiziksel iOS testi değil).
-```
-
-Stderr:
-```text
-⚠️ Sonucu Kaydet — Ana Merkez, 150 ms: gerçek dokunuş koruma süresi dışında kaldı; IndexedDB ve yeniden açma sağlam, temiz fikstürle yeniden deneniyor | {"elapsed":640,"second":{"target":"Kadro","surface":"hub","detail":1,"x":105,"y":599,"time":1468.300000000745,"hash":"#hub","prevented":false,"settled":true},"attempt":1,"state":{"day":6,"reports":1,"checkpoint":false,"hash":"#squad"},"summaryVisible":false,"errors":[]}
 ```
 ## 177. Market potential, rotation and sale negotiation E2E
 Exit: 0
@@ -8131,7 +8126,7 @@ Exit: 0
 ✅ Kayıtlı maç varken yedeklemeye erişilebilir
 ✅ Yedeklemeden dönünce maç aynı kayıt noktasında sürer
 ✅ Yedeklemeden sonra canlı günlük de korunur
-✅ Maç bittiğinde ekran otomatik geçmez, kullanıcıyı bekler | başlangıç=0:00 1. YARI; süre=132696 ms
+✅ Maç bittiğinde ekran otomatik geçmez, kullanıcıyı bekler | başlangıç=1:02 1. YARI; süre=134027 ms
 ✅ Son düdükten sonra canlı günlük incelenebilir
 ✅ Gerçek maç sonunda röportajın kendi çizimli tüneli açılır
 ✅ Canlı maç raporunda özet kullanıcı açana kadar başlamaz
@@ -8273,7 +8268,7 @@ Exit: 0
 ✅ Gerçek oyuncu değişikliği sonrası kulübe isimleri güncellenir
 ✅ Gerçek motor gol/kurtarış/kart ürettiğinde kulübe ve tribün tepki verir | goal · celebrate
 ✅ Tepki yalnız gerçek olay türü ve metniyle gösterilir
-✅ Duraklatma maç saatini ve animasyon sahnesini dondurur | [{"state":"paused","time":33.27900000046924},{"state":"paused","time":33.27900000046924},{"state":"paused","time":33.27900000046924}]
+✅ Duraklatma maç saatini ve animasyon sahnesini dondurur | [{"state":"paused","time":150.08200000223582},{"state":"paused","time":150.08200000223582},{"state":"paused","time":150.08200000223582}]
 ✅ 320 px olay kartını kenar talimatı düğmesi örtmez | {"cardReceivesHit":true,"buttonInConsole":true}
 ✅ Kenar talimatı simgesi koyu zeminde okunaklı | kontrast=5.91
 ✅ Son tepkiler açılabilir ve gerçek maç olayını korur
@@ -8285,7 +8280,7 @@ Exit: 0
 ✅ 390 px olay kartını kenar talimatı düğmesi örtmez | {"cardReceivesHit":true,"buttonInConsole":true}
 ✅ Devam düğmesi maç saatini yeniden çalıştırır
 ✅ Azaltılmış hareket maç devam ederken de sahne animasyonlarını kapalı tutar | ilk=0; son=0
-✅ Kulübe görünümü açıkken maç son düdüğe ulaşır | başlangıç=8:31 1. YARI; süre=151161 ms
+✅ Kulübe görünümü açıkken maç son düdüğe ulaşır | başlangıç=8:31 1. YARI; süre=164868 ms
 ✅ Son düdükte sahne ve saat durur; röportaj kendiliğinden açılmaz
 ✅ Röportaj yalnız kullanıcının düğmesiyle açılır
 ✅ Tarayıcıda yakalanmamış uygulama hatası yok
@@ -8304,8 +8299,8 @@ Exit: 0
 ✅ Fizik seçimi sahnenin gerçek çalışmasını değiştirir
 ✅ Zekâ seçimi sahnenin gerçek çalışmasını değiştirir
 ✅ Teknik seçimi sahnenin gerçek çalışmasını değiştirir
-✅ Seçili teknik çalışmasında oyuncu gerçekten hareket eder | matrix(1, 0, 0, 1, 0.0541125, -0.0208125) → matrix(1, 0, 0, 1, 30.1728, -11.6049)
-✅ Tesis duraklatılınca animasyon gerçekten durur | matrix(1, 0, 0, 1, 37.1508, -14.2888) → matrix(1, 0, 0, 1, 37.1508, -14.2888)
+✅ Seçili teknik çalışmasında oyuncu gerçekten hareket eder | matrix(1, 0, 0, 1, 0, 0) → matrix(1, 0, 0, 1, 27.8573, -10.7144)
+✅ Tesis duraklatılınca animasyon gerçekten durur | matrix(1, 0, 0, 1, 34.831, -13.3965) → matrix(1, 0, 0, 1, 34.831, -13.3965)
 ✅ Yoğunluk seçimi hız ve kayıtlı odağa yansır
 ✅ İşletim sisteminin azaltılmış hareket tercihi tesisi durdurur
 ✅ 390 px tesis panel dışına taşmaz | {"width":390,"scrollWidth":390,"left":20,"right":370,"elWidth":350,"dialogLeft":0,"dialogRight":390}
@@ -8323,7 +8318,7 @@ Exit: 0
 ✅ Çevrimdışı müze koyu temada görünür ve kayıtları değiştirmez
 ✅ Geliş sahnesi izlenmeden de maç başlatma seçeneği korunur
 ✅ Deplasmanda takım otobüsü gerçek ev sahibi stadyumuna gelir
-✅ Otobüs sahnede gerçekten ilerler | -240 → -230.77
+✅ Otobüs sahnede gerçekten ilerler | -239.99 → -229.16
 ✅ Duraklatma otobüsü ve dekoru dondurur
 ✅ Sürgü otobüsü park eder, iki kapıyı açar ve gerçek altı oyuncuyu gösterir
 ✅ 320 px geliş sahnesi panele sığar | {"width":320,"scrollWidth":320,"left":20,"right":300,"elWidth":280,"dialogLeft":0,"dialogRight":320}
@@ -8392,7 +8387,7 @@ Exit: 0
 ✅ 390px: sürgü aynı ana dönünce sahnenin tüm katmanları aynı kareyi gösterir
 ✅ 390px: son kare altı gerçek oyuncuyu, açık kapıyı ve giriş aşamasını gösterir
 ✅ 390px: seçilen oyuncuların adları görünür, sahne maç başlatmaz
-✅ Oynarken yeniden oynatma zamanı sıfırlar ve sıfırdan devam eder | 414 → 14
+✅ Oynarken yeniden oynatma zamanı sıfırlar ve sıfırdan devam eder | 416 → 13
 ✅ Arka sekmede animasyon durur ve kendiliğinden devam etmez
 ✅ Sistem azaltılmış hareketi son kareyi sabitler ve oynatmayı kapatır
 ✅ Azaltılmış harekette sürgüyle seçilen kare de sabit kalır
@@ -8665,7 +8660,7 @@ Exit: 0
 ✅ Antrenmandaki üç figür gerçek kadro listesindeki oyuncularla eşleşir
 ✅ Bacaklar ve kollar ayrı hareket katmanlarına sahip
 ✅ Antrenman figürü seçili çalışmada gerçekten hareket ediyor
-✅ Durdur figürleri ve uzuv animasyonlarını dondurur | {"beforePause":{"actor":{"transform":"matrix(1, 0, 0, 1, 47.9999, -18.4615)","matrix":[1,0,0,1,47.9999,-18.4615],"css":"paused","play":"paused","time":516.6779999990565},"leg":{"transform":"matrix(0.993218, 0.11627, -0.11627, 0.993218, 0, 0)","matrix":[0.993218,0.11627,-0.11627,0.993218,0,0],"css":"paused","play":"paused","time":516.6779999990565}},"afterPause":{"actor":{"transform":"matrix(1, 0, 0, 1, 47.9999, -18.4615)","matrix":[1,0,0,1,47.9999,-18.4615],"css":"paused","play":"paused","time":516.6779999990565},"leg":{"transform":"matrix(0.993218, 0.11627, -0.11627, 0.993218, 0, 0)","matrix":[0.993218,0.11627,-0.11627,0.993218,0,0],"css":"paused","play":"paused","time":516.6779999990565}}}
+✅ Durdur figürleri ve uzuv animasyonlarını dondurur | {"beforePause":{"actor":{"transform":"matrix(1, 0, 0, 1, 51.7775, -19.9144)","matrix":[1,0,0,1,51.7775,-19.9144],"css":"paused","play":"paused","time":550.0730000013076},"leg":{"transform":"matrix(0.989515, 0.144428, -0.144428, 0.989515, 0, 0)","matrix":[0.989515,0.144428,-0.144428,0.989515,0,0],"css":"paused","play":"paused","time":550.0730000013076}},"afterPause":{"actor":{"transform":"matrix(1, 0, 0, 1, 51.7775, -19.9144)","matrix":[1,0,0,1,51.7775,-19.9144],"css":"paused","play":"paused","time":550.0730000013076},"leg":{"transform":"matrix(0.989515, 0.144428, -0.144428, 0.989515, 0, 0)","matrix":[0.989515,0.144428,-0.144428,0.989515,0,0],"css":"paused","play":"paused","time":550.0730000013076}}}
 ✅ Antrenman duraklatıldığı yerden devam eder
 ✅ Beş gerçek antrenman odağı kendi ekipmanını gösterir
 ✅ İki oyunculuk pas çalışması olmayan üçüncü oyuncuya pas uydurmaz
@@ -8852,7 +8847,7 @@ Exit: 0
 E2E-LIVE-V0913: 24/24 geçti
 ```
 ## 191. Deterministic Phaser motion and pause E2E
-Exit: 0
+Exit: 1
 
 ```text
 ✅ Durdurulmuş başlangıçta 22 oyuncu köşeden gelmeden doğru yerde | oyuncu=22 duraklatıldı=true
@@ -8861,7 +8856,7 @@ Exit: 0
 ✅ Asenkron React açılışı duraklatılmışken iki takımı da çizer | {"red":1262,"blue":1291}
 ✅ React sahası temizlenince kontrollü saha açık kalır
 ✅ Kayıtlı bölge mevcut taşıyıcıyla çakışınca yeniden solma başlamaz ve işaret bir kez çözülür | çözüm=1, solma=null, taşıyıcı=home:home-8
-✅ Aynı gerçek sahibi hareket ederken top bütün ara karelerde yanında kalır | kare=21, x=74.6 → 245.4
+✅ Aynı gerçek sahibi hareket ederken top bütün ara karelerde yanında kalır | kare=20, x=74.6 → 245.4
 ✅ Top deseni taşıyıcıyla sahada hareket ettiği karelerde döner
 ✅ Top sahibi ve hareket hedefi güncel motor verisinden çizilir
 ✅ Yeni sahibin konumuna nötr geçiş görünmez karede yapılır; uydurma pas çizilmez | kare=4, ilk yeni taşıyıcı=1, opaklık=0
@@ -8869,10 +8864,10 @@ Exit: 0
 ✅ Maç duraklatılınca top ve oyuncu animasyonları gerçekten donar
 ✅ Duraklatılmış maçta top deseninin dönüşü de donar
 ✅ Devam edilince donmuş hareket kaldığı yerden sürer
-✅ 1× ve 4× taşıyıcı/top hareketi seçilen hıza uyumlu | 1× ilerleme=0.01 süre=550ms; 4× süre=77ms x=76.1
+✅ 1× ve 4× taşıyıcı/top hareketi seçilen hıza uyumlu | 1× ilerleme=0.16 süre=550ms; 4× süre=77ms x=74.9
 ✅ 1× → 4× (hareket ortası): taşıyıcı hız değişiminde yeniden başlamaz, top ve duraklama senkrondur | ölçek=7.14, durdu=true
 ✅ 4× → 1× (ilk kare öncesi): taşıyıcı hız değişiminde yeniden başlamaz, top ve duraklama senkrondur | ölçek=0.14, durdu=true
-✅ 4× top değişiminde deplasman sahibi doğru yönde izlenir; sıçrama görünmez | kare=4, ilk taşıyıcı=1
+✅ 4× top değişiminde deplasman sahibi doğru yönde izlenir; sıçrama görünmez | kare=6, ilk taşıyıcı=2
 ✅ Sahibi bilinmeyen top gerçek takımın bölgesinde kalır; geçiş oyuncu veya pas uydurmaz | kare=4, ilk değişim=1, kontroller={"knownSource":true,"noFinalCarrier":true,"finalX":true,"finalY":true,"moved":true,"invisibleMove":true,"noIntermediateBall":true,"noCarrierFrames":true}, önce={"x":245.44000000000003,"y":93.14399999999999}, kareler=[{"ball":{"x":245.44000000000003,"y":93.14399999999999},"alpha":1,"carrier":null},{"ball":{"x":216.95999999999998,"y":179.52},"alpha":0,"carrier":null},{"ball":{"x":216.95999999999998,"y":179.52},"alpha":0,"carrier":null},{"ball":{"x":216.95999999999998,"y":179.52},"alpha":1,"carrier":null}]
 ✅ Sakat oyuncuya top ve sahip vurgusu bağlanmaz
 ✅ Oyundan atılmış oyuncuya top ve sahip vurgusu bağlanmaz
@@ -8883,28 +8878,28 @@ Exit: 0
 ✅ Değişiklikte yeni oyuncu (0,0) yerine kendi yuvasında belirir
 ✅ Değişen oyuncu sahadan çıkınca eski sahiplik veya yeni oyuncuya uydurma sahiplik kalmaz
 ✅ Yeni oyuncu ancak motor onu bildirince top sahibi olur
-✅ Kayıtlı rotaya ilgisiz başlangıç yalnız sıfır opaklıkta taşınır; sonra kayıtlı iz başlar | ilk yer değiştirme=1, kare=13
+✅ Kayıtlı rotaya ilgisiz başlangıç yalnız sıfır opaklıkta taşınır; sonra kayıtlı iz başlar | ilk yer değiştirme=2, kare=14
 ✅ Önceki olay rotasında daha sonraki motor sahibi sahip olarak vurgulanmaz
 ✅ Gol bandı, ağ ve yayın çözümü kayıtlı yolun sonundan önce gelmez
-✅ Testte verilen yüksek top işareti yalnız rota bölümlerinde havalanır | [{"progress":0,"lift":0,"rebasing":true},{"progress":0,"lift":0,"rebasing":true},{"progress":0,"lift":0,"rebasing":true},{"progress":0,"lift":0,"rebasing":false},{"progress":0.07,"lift":10.2,"rebasing":false},{"progress":0.21,"lift":24.4,"rebasing":false},{"progress":0.38,"lift":17.1,"rebasing":false},{"progress":0.49,"lift":1.6,"rebasing":false},{"progress":0.5,"lift":0,"rebasing":false},{"progress":0.6,"lift":14.4,"rebasing":false},{"progress":0.84,"lift":20.9,"rebasing":false},{"progress":0.98,"lift":3.3,"rebasing":false},{"progress":1,"lift":0,"rebasing":false}]
+✅ Testte verilen yüksek top işareti yalnız rota bölümlerinde havalanır | [{"progress":0,"lift":0,"rebasing":true},{"progress":0,"lift":0,"rebasing":true},{"progress":0,"lift":0,"rebasing":true},{"progress":0,"lift":0,"rebasing":true},{"progress":0,"lift":0,"rebasing":false},{"progress":0.01,"lift":1,"rebasing":false},{"progress":0.27,"lift":24.8,"rebasing":false},{"progress":0.28,"lift":24.4,"rebasing":false},{"progress":0.38,"lift":16.8,"rebasing":false},{"progress":0.5,"lift":0,"rebasing":false},{"progress":0.5,"lift":0.6,"rebasing":false},{"progress":0.73,"lift":24.9,"rebasing":false},{"progress":0.78,"lift":24.7,"rebasing":false},{"progress":1,"lift":0,"rebasing":false}]
 ✅ Kale ağı top ulaşmadan tepki vermez
 ✅ Metin olayı devam eden top yolunu kesmez; replik motor verisini değiştirmez
 ✅ Top kaleye ulaşınca doğru ev sahibi kale ağında tepki oluşur
 ✅ Olay bitince top arada güncellenen en son gerçek sahibine döner | {"x":245.44000000000003,"y":217.32}
 ✅ Deplasman golünde ağ efekti diğer kalede görünür
 ✅ Sonraki pozisyonda pas izi yeniden görünür | opacity=1.00
-✅ 1×: geri pasın gerçek izi topla ilerler ve kayıtlı bölgede tamamlanır | bölüm=288ms, ara kare=4
-✅ 2×: geri pasın gerçek izi topla ilerler ve kayıtlı bölgede tamamlanır | bölüm=169ms, ara kare=2
+✅ 1×: geri pasın gerçek izi topla ilerler ve kayıtlı bölgede tamamlanır | bölüm=288ms, ara kare=5
+✅ 2×: geri pasın gerçek izi topla ilerler ve kayıtlı bölgede tamamlanır | bölüm=169ms, ara kare=3
 ✅ 4×: geri pasın gerçek izi topla ilerler ve kayıtlı bölgede tamamlanır | bölüm=150ms, ara kare=2
 ✅ 1× → 4×: hız değişimi pası yeniden başlatmadan kalan hareketi ayarlar | ilerleme=0.13, süre=288→150ms, ölçek=1.92, durdu=true, kareler=0.00,0.00,0.00,0.00,0.13
-✅ 4× → 1×: hız değişimi pası yeniden başlatmadan kalan hareketi ayarlar | ilerleme=0.44, süre=150→288ms, ölçek=0.52, durdu=true, kareler=0.00,0.00,0.00,0.00,0.44
+❌ 4× → 1×: hız değişimi pası yeniden başlatmadan kalan hareketi ayarlar | ilerleme=1.00, süre=150→150ms, ölçek=0.22, durdu=true, kareler=0.00,0.00,0.00,0.00,1.00
 ✅ Kare gözlemcisi anlık azaltılmış harekette sahte ara kare üretmez | kareler=1.00
 ✅ 1× → 4×: rota başlangıcı hız ve duraklatmaya uyar, golü erkenden çözmez | ölçek=4.50, durdu=true
 ✅ 4× → 1×: rota başlangıcı hız ve duraklatmaya uyar, golü erkenden çözmez | ölçek=0.22, durdu=true
 ✅ Pres işareti yalnız kayıtlı tek bölgede, geri pastan farklı biçimde oluşur
 ✅ Sonraki olay başlayınca önceki presin bölge ve etiket işaretleri taşınmaz
 ✅ Gol işareti ve ağ top kayıtlı son bölgeye varmadan oluşmaz
-✅ Duraklatma gol izini ve topu dondurur, gol bandını erkenden göstermez | {"trail":[0.33211814568300896,0.33211814568300896],"ball":[{"x":74.56,"y":220.47223164241726},{"x":74.56,"y":220.47223164241726}]}
+✅ Duraklatma gol izini ve topu dondurur, gol bandını erkenden göstermez | {"trail":[0.3332572974149222,0.3332572974149222],"ball":[{"x":74.56,"y":220.0295481661819},{"x":74.56,"y":220.0295481661819}]}
 ✅ Devamda gol izi kaldığı yerden tamamlanır, gol bandı ve ağ gerçek son bölgede görünür
 ✅ Gol dışı olay bandı, iz ve top duraklatılınca aynı karede kalır
 ✅ Az hareket seçeneğinde olay bandı ve bölge vurgusu statiktir
@@ -8922,19 +8917,26 @@ Exit: 0
 ✅ Duraklatılmış React sahası pencere boyutuna hemen uyum sağlar
 ✅ Tarayıcıda yakalanmamış saha hatası yok
 
-PITCH-MOTION-BROWSER: 66/66
+PITCH-MOTION-BROWSER: 65/66
+```
+
+Stderr:
+```text
+--- önizleme sunucusu logu (son satırlar) ---
+➜  Local:   http://localhost:4173/
+  ➜  Network: http://169.254.0.21:4173/
 ```
 ## 192. Phaser possession animation and motion controls E2E
 Exit: 0
 
 ```text
-✅ 1×: gerçek Phaser karelerinde üç eylem ve kayıtlı oyuncular sırayı korur | kare=22, sıra=0→1→2
+✅ 1×: gerçek Phaser karelerinde üç eylem ve kayıtlı oyuncular sırayı korur | kare=20, sıra=0→1→2
 ✅ 1×: pas gerçekten topla ilerler; taşıma aynı oyuncunun hemen önünde kalır | pas karesi=2, taşıma karesi=3; uçuş=0.00/1.00,0.17/1.00,0.17/1.00
 ✅ 2×: gerçek Phaser karelerinde üç eylem ve kayıtlı oyuncular sırayı korur | kare=16, sıra=0→1→2
 ✅ 2×: pas gerçekten topla ilerler; taşıma aynı oyuncunun hemen önünde kalır | pas karesi=2, taşıma karesi=3; uçuş=0.00/1.00,0.17/1.00,0.17/1.00
 ✅ 4×: gerçek Phaser karelerinde üç eylem ve kayıtlı oyuncular sırayı korur | kare=16, sıra=0→1→2
 ✅ 4×: pas gerçekten topla ilerler; taşıma aynı oyuncunun hemen önünde kalır | pas karesi=2, taşıma karesi=3; uçuş=0.00/1.00,0.17/1.00,0.17/1.00
-✅ Deplasmanda gerçek zincir ters hücum yönünde ve top aynı taşıyıcının önündedir | taşıma karesi=3
+✅ Deplasmanda gerçek zincir ters hücum yönünde ve top aynı taşıyıcının önündedir | taşıma karesi=4
 ✅ 1× → 4×: pas ortasında duraklatma ve hız değişimi konumu korur, devamda bir kez tamamlanır | kare=8, ilerleme=0.50, ölçek=2, durdu=true, hızlandı=true, ilerledi=true, çözüm=1; pause=false/true, ilerleme=0.500/0.500/0.500, top=[{"x":160,"y":326.75093333333336},{"x":160,"y":326.75093333333336}]; kareler=0.00,0.00,0.00,0.00,0.00,0.50,0.50,1.00
 ✅ 4× → 1×: pas ortasında duraklatma ve hız değişimi konumu korur, devamda bir kez tamamlanır | kare=8, ilerleme=0.50, ölçek=0.5, durdu=true, hızlandı=true, ilerledi=true, çözüm=1; pause=false/true, ilerleme=0.500/0.500/0.500, top=[{"x":160,"y":326.75093333333336},{"x":160,"y":326.75093333333336}]; kareler=0.00,0.00,0.00,0.00,0.00,0.50,0.50,1.00
 ✅ Azaltılmış harekette zincir oynatılmaz; kayıtlı son bölge statik ve işaret çözülmüş kalır
@@ -8961,7 +8963,7 @@ Exit: 0
 ✅ silent: gerçek skor korunur, zincir için ses veya kutlama uydurulmaz
 ✅ silent: oyuncu konumlarının temsili olduğu görünür ve ekran taşmaz
 ✅ silent: zincir bitmeden sonraki motor adımı ilerlemez | []
-✅ silent: gerçek Phaser kareleri kaydedilmiş oyuncuları ve tüm eylemleri sırayla gösterir | sıra=0→1→2→3→4→5, kare=39
+✅ silent: gerçek Phaser kareleri kaydedilmiş oyuncuları ve tüm eylemleri sırayla gösterir | sıra=0→1→2→3→4→5, kare=38
 ✅ 390px 1× event: gerçek motor zinciri Phaser'a bir kez ulaşır ve duraklatılır | seed=82000, eylem=4, sıra=1
 ✅ event: günlük ve kayıt yalnız gerçek motor olaylarını içerir; zincir kayıt şemasına eklenmez
 ✅ event: Phaser'a gerçek aktör ve bölgeler aynı sırada, yalnız bir kez teslim edilir
@@ -8974,14 +8976,14 @@ Exit: 0
 ✅ silent: gerçek skor korunur, zincir için ses veya kutlama uydurulmaz
 ✅ silent: oyuncu konumlarının temsili olduğu görünür ve ekran taşmaz
 ✅ StrictMode silent: zincir bitmeden sonraki motor adımı ilerlemez | []
-✅ silent: gerçek Phaser kareleri kaydedilmiş oyuncuları ve tüm eylemleri sırayla gösterir | sıra=0→1→2→3→4→5, kare=35
+✅ silent: gerçek Phaser kareleri kaydedilmiş oyuncuları ve tüm eylemleri sırayla gösterir | sıra=0→1→2→3→4→5, kare=34
 ✅ 390px 1× event: gerçek motor zinciri Phaser'a bir kez ulaşır ve duraklatılır | seed=82000, eylem=4, sıra=1
 ✅ event: günlük ve kayıt yalnız gerçek motor olaylarını içerir; zincir kayıt şemasına eklenmez
 ✅ event: Phaser'a gerçek aktör ve bölgeler aynı sırada, yalnız bir kez teslim edilir
 ✅ event: gerçek skor korunur, zincir için ses veya kutlama uydurulmaz
 ✅ event: oyuncu konumlarının temsili olduğu görünür ve ekran taşmaz
 ✅ event: zincir bitmeden sonraki motor adımı ilerlemez | []
-✅ event: gerçek Phaser kareleri kaydedilmiş oyuncuları ve tüm eylemleri sırayla gösterir | sıra=0→1→2→3, kare=27
+✅ event: gerçek Phaser kareleri kaydedilmiş oyuncuları ve tüm eylemleri sırayla gösterir | sıra=0→1→2→3, kare=23
 ✅ 320px 1× silent: gerçek motor zinciri Phaser'a bir kez ulaşır ve duraklatılır | seed=82000, eylem=6, sıra=1
 ✅ silent: günlük ve kayıt yalnız gerçek motor olaylarını içerir; zincir kayıt şemasına eklenmez
 ✅ silent: Phaser'a gerçek aktör ve bölgeler aynı sırada, yalnız bir kez teslim edilir
@@ -8997,14 +8999,14 @@ Exit: 0
 ✅ silent: gerçek skor korunur, zincir için ses veya kutlama uydurulmaz
 ✅ silent: oyuncu konumlarının temsili olduğu görünür ve ekran taşmaz
 ✅ silent: zincir bitmeden sonraki motor adımı ilerlemez | []
-✅ silent: gerçek Phaser kareleri kaydedilmiş oyuncuları ve tüm eylemleri sırayla gösterir | sıra=0→1→2→3→4→5, kare=30
+✅ silent: gerçek Phaser kareleri kaydedilmiş oyuncuları ve tüm eylemleri sırayla gösterir | sıra=0→1→2→3→4→5, kare=32
 ✅ 390px 4× event: gerçek motor zinciri Phaser'a bir kez ulaşır ve duraklatılır | seed=82000, eylem=4, sıra=1
 ✅ event: günlük ve kayıt yalnız gerçek motor olaylarını içerir; zincir kayıt şemasına eklenmez
 ✅ event: Phaser'a gerçek aktör ve bölgeler aynı sırada, yalnız bir kez teslim edilir
 ✅ event: gerçek skor korunur, zincir için ses veya kutlama uydurulmaz
 ✅ event: oyuncu konumlarının temsili olduğu görünür ve ekran taşmaz
 ✅ event: zincir bitmeden sonraki motor adımı ilerlemez | []
-✅ event: gerçek Phaser kareleri kaydedilmiş oyuncuları ve tüm eylemleri sırayla gösterir | sıra=0→1→2→3, kare=20
+✅ event: gerçek Phaser kareleri kaydedilmiş oyuncuları ve tüm eylemleri sırayla gösterir | sıra=0→1→2→3, kare=19
 ✅ Gerçek gol (finish): motorun pas zinciri sahaya bir kez ve kayıtlı aktörlerle gelir | seed=82000, eylem=3
 ✅ Gerçek gol (finish): zincir bitmeden eski skor/günlük korunur ve gol sesi verilmez
 ✅ Gerçek gol (finish): pas ortasında duraklama golü açıklamaz ve hash'i korur
@@ -9034,7 +9036,7 @@ Exit: 0
 
 ```text
 ✅ Üretim sürümünde normal hareket ve gerçek v8 maç kaydı açıktır
-✅ Ağ kapalıyken üretim Phaser sahası gerçek maçın pas/taşıma zincirini alır ve duraklar | adım=1, eylem=1, tür=info
+✅ Ağ kapalıyken üretim Phaser sahası gerçek maçın pas/taşıma zincirini alır ve duraklar | adım=3, eylem=1, tür=info
 ✅ Çevrimdışı gerçek adım mevcut IndexedDB şemasında saklanır
 ✅ Çevrimdışı yenileme aynı hash ve duraklamayı korur; eski pas zinciri tekrarlanmaz
 ✅ Üretim/çevrimdışı pas kontrolünde yakalanmamış tarayıcı hatası yok
@@ -9051,9 +9053,9 @@ Exit: 0
 ✅ Tek olayın kayıtlı rotası ve topu gerçekten oynar
 ✅ Olay vurgusu yalnız kayıtlı rota üzerindeki hareketli topu izler
 ✅ Tek olay duraklatılınca top ve rota aynı karede kalır
-✅ Duraklatma yayın çerçevesini ve top vurgusunu da dondurur | commit={"progress":0.135,"point":"translate(27.292409421759288 74.22142995012342)","ring":"4.036260786699201","focus":{"time":199.9579999975394,"state":"paused","pending":true,"css":"paused"}}, çerçeve={"before":{"time":216.65799999753955,"state":"paused","pending":false},"after":{"time":216.65799999753955,"state":"paused","pending":false},"css":"paused"}, halka=4.036260786699201 → 4.036260786699201
+✅ Duraklatma yayın çerçevesini ve top vurgusunu da dondurur | commit={"progress":0.136,"point":"translate(27.321176322912116 74.19074525556042)","ring":"4.040838961220854","focus":{"time":199.9189999991562,"state":"paused","pending":true,"css":"paused"}}, çerçeve={"before":{"time":216.71899999915613,"state":"paused","pending":false},"after":{"time":216.71899999915613,"state":"paused","pending":false},"css":"paused"}, halka=4.040838961220854 → 4.040838961220854
 ✅ Tek olay yeniden başa sarmadan kaldığı yerden devam eder
-✅ Son olay duraklatma sonrası kalan süresini kullanır | 575 ms
+✅ Son olay duraklatma sonrası kalan süresini kullanır | 584 ms
 ✅ Tek olay bitince ekran açık kalır ve son kare görünür
 ✅ Tek olay tamamlandıktan sonra tekrar baştan oynatılabilir
 ✅ Arka sekmede animasyon durur
@@ -9107,7 +9109,7 @@ Exit: 0
 AŞAMA 1 CANLI TARAYICI: 23/23
 ```
 ## 197. Ordered broadcast, checkpoints and fallback E2E (phase 2)
-Exit: 1
+Exit: 0
 
 ```text
 ✅ 320 px gerçek adımda ilk kurtarış tek başına sahaya ve anlatıma çıkar | seed=1000, save → chance → info
@@ -9156,7 +9158,7 @@ Exit: 1
 ✅ Duraklatılmış gerçek rota bitmez; skor ve kaydedilmiş önek sabit kalır
 ✅ Canlı lig tablosu da henüz sunulmuş eski skordan hesaplanır
 ✅ Gerçek IndexedDB yenilemesi uçuşta tek golü şema eklemeden ve eski skorla kurtarır
-✅ Yenilenen ve hızlandırılan rota gerçekten bitince skor, gerçek gol anlatımı ve sesi bir kez açılır | [{"score":"Skor 0 - 0","sequence":0,"resolved":0,"kind":null,"text":"SU düşük tempoda oyun kuruyor.","reaction":"","pending":"1"},{"score":"Skor 0 - 0","sequence":1,"resolved":0,"kind":"goal","text":"Atak sonuçlanıyor…","reaction":"","pending":"0"},{"score":"Skor 0 - 0","sequence":1,"resolved":1,"kind":"goal","text":"Atak sonuçlanıyor…","reaction":"","pending":"0"},{"score":"Skor 1 - 0","sequence":1,"resolved":1,"kind":"goal","text":"GOL! Tabelayı değiştiren isim Canberk Döndü. Asist: İbrahim Tanrıkulu. Skor perdesi açıldı.","reaction":"Oyuncu · canlandırma: “Öndeyiz, dikkatli olalım!”","pending":"0"}]
+✅ Yenilenen ve hızlandırılan rota gerçekten bitince skor, gerçek gol anlatımı ve sesi bir kez açılır | [{"score":"Skor 0 - 0","sequence":0,"resolved":0,"kind":null,"text":"SU düşük tempoda oyun kuruyor.","reaction":"","pending":"1"},{"score":"Skor 0 - 0","sequence":0,"resolved":0,"kind":null,"text":"Atak sonuçlanıyor…","reaction":"","pending":"0"},{"score":"Skor 0 - 0","sequence":1,"resolved":0,"kind":"goal","text":"Atak sonuçlanıyor…","reaction":"","pending":"0"},{"score":"Skor 0 - 0","sequence":1,"resolved":1,"kind":"goal","text":"Atak sonuçlanıyor…","reaction":"","pending":"0"},{"score":"Skor 1 - 0","sequence":1,"resolved":1,"kind":"goal","text":"GOL! Tabelayı değiştiren isim Canberk Döndü. Asist: İbrahim Tanrıkulu. Skor perdesi açıldı.","reaction":"Oyuncu · canlandırma: “Öndeyiz, dikkatli olalım!”","pending":"0"}]
 ✅ 320 px gol sonrası isimlendirilmemiş oyuncu canlandırması anlatımla birlikte kırpılmadan görünür | {"overflow":false,"lineClamped":false,"contentFits":true,"lineVisible":true,"bottom":655,"consoleTop":661,"focusable":true,"width":320,"rects":{"stage":{"x":10,"y":547,"width":300,"height":108,"top":547,"right":310,"bottom":655,"left":10},"copy":{"x":69,"y":554,"width":184,"height":94,"top":554,"right":253,"bottom":648,"left":69},"text":{"x":69,"y":554,"width":184,"height":57.1875,"top":554,"right":253,"bottom":611.1875,"left":69},"reaction":{"x":69,"y":614.1875,"width":184,"height":22.5,"top":614.1875,"right":253,"bottom":636.6875,"left":69}},"scroll":{"top":0,"height":94,"client":94},"shrink":{"text":"0","reaction":"0"}}
 ✅ Görünmüş golün aynı oyuncu canlandırması maç günlüğünde açıkça etiketlenir
 ✅ 568×320 yatay ekranda saha ve kontroller korunur; uzun yazı klavyeyle kaydırılabilir | {"width":568,"height":320,"overflow":false,"focus":true,"lineClamped":false,"atEnd":true,"reactionVisible":true,"text":"GOL! Tabelayı değiştiren isim Canberk Döndü. Asist: İbrahim Tanrıkulu. Skor perdesi açıldı.","bottom":260,"consoleTop":266,"pitchWidth":82.34375,"pitchHeight":101.515625,"buttonWidth":44,"buttonHeight":44,"buttonInBand":true,"buttonClickable":true,"scroll":{"top":26,"height":90,"client":64}}
@@ -9169,15 +9171,15 @@ Exit: 1
 ✅ Kurtarış sonrası yenilemede gol kuyruğu ve eski skor korunur | bekleyen=2/2
 ✅ Kalan gerçek gol ve skoru kendi sırasında, tek gol sesiyle sunulur | sahneler=[{"step":15,"sequence":2,"kind":"goal","text":"GOL! Kornerde Serkan Kabadayı skoru değiştirdi. Asist: Reha Okur. Bu golle maçın kilidi açıldı."}], sesler=[{"kind":"goal","sequence":"2"}], hash=6ef26017/6ef26017, adım=15/15, ihlal=[]
 ✅ Yavaş gerçek kurtarış tamamlanmadan aynı adımdaki sonraki olay ve gol gösterilmez | seed=1006, rota=R-D/C-D/R-D/R-M/C-M/R-M/R-A, {"step":15,"pending":2,"sequence":1,"resolved":0,"slowed":true,"lifecycle":[]}
-✅ Kurtarış rotasından sonra gerçek kuyruk kayıt sırasıyla devam eder | {"target":1,"violations":[],"lifecycle":[{"action":"resolve","sequence":1,"time":6210.60000000149,"progress":1,"size":[182,251]},{"action":"resolve","sequence":2,"time":6241.900000002235,"progress":1,"size":[182,251]},{"action":"resolve","sequence":3,"time":6400.400000002235,"progress":1,"size":[182,251]}]}
+✅ Kurtarış rotasından sonra gerçek kuyruk kayıt sırasıyla devam eder | {"target":1,"violations":[],"lifecycle":[{"action":"resolve","sequence":1,"time":6511.099999997765,"progress":1,"size":[182,251]},{"action":"resolve","sequence":2,"time":6556,"progress":1,"size":[182,251]},{"action":"resolve","sequence":3,"time":6724.39999999851,"progress":1,"size":[182,251]}]}
 ✅ 4× gerçek geri pas yavaş sahada bitmeden sonraki motor adımı başlamaz | seed=80000, hedef adım=9, {"step":9,"sequence":1,"resolved":0,"slowed":true,"lifecycle":[]}
-✅ Gerçek rota tamamlanınca yayın beklemeden devam eder; saha yedeğe düşmez | {"target":1,"violations":[],"lifecycle":[{"action":"resolve","sequence":1,"time":4366.5,"progress":1,"size":[164,225]}]}
+✅ Gerçek rota tamamlanınca yayın beklemeden devam eder; saha yedeğe düşmez | {"target":1,"violations":[],"lifecycle":[{"action":"resolve","sequence":1,"time":4527.199999999255,"progress":1,"size":[164,225]}]}
 ✅ Çözümlenmeyen gol dışı saha işareti sonraki motor adımını bekletir | seed=80000, adım=9/9
 ✅ Duraklatma saha zaman aşımını da durdurur
 ✅ Çözülemeyen gol dışı işaret zaman aşımında yedeğe geçer ve kariyeri kilitlemez
 ✅ Kaydedilmiş rotası olmayan gerçek gol azaltılmış harekette kilitlenmeden duyurulur | seed=1004
 ✅ Phaser yüklenemeyince gerçek gol metin yedeğinde duyurulur ve maç kilitlenmez
-❌ Hazır ama gol işaretini kaybeden saha süre sınırında yedeğe geçer ve gerçek golü açar | {"expected":"GOL! İbrahim Tanrıkulu skoru değiştirdi. Asist: Canberk Döndü. Skor perdesi açıldı.","text":"SARI KART\n19′\n\nSarı kart: İbrahim Tanrıkulu. Hakemin gösterdiği kart sarı.\n\nOyuncu · canlandırma: “Daha dikkatli, haydi!”","goalSounds":1}
+✅ Hazır ama gol işaretini kaybeden saha süre sınırında yedeğe geçer ve gerçek golü açar | {"expected":"GOL! İbrahim Tanrıkulu skoru değiştirdi. Asist: Canberk Döndü. Skor perdesi açıldı.","goalLineSeen":true,"goalSounds":1}
 ✅ Son düdük öncesindeki gerçek gol beklerken röportaj ve yeni skor açılmaz
 ✅ Son gol sunulur, düdükten sonra kariyer ve röportaj kullanıcı devamını bekler | seed=1305
 ✅ Devre konuşması ve skorbug sonraki golden önce doğru ilk yarı skorunu gösterir | seed=1225, devre 0-0, motor 0-1
@@ -9204,14 +9206,7 @@ Exit: 1
 ✅ Saha paketi yüklenemese de yedek görünüm gerçek olayları sırayla oynatır
 ✅ Aşama 2 Chromium akışlarında yakalanmamış uygulama hatası yok
 
-MAÇ SUNUMU AŞAMA 2 CHROMIUM: 92/93
-```
-
-Stderr:
-```text
---- önizleme sunucusu logu (son satırlar) ---
-➜  Local:   http://localhost:4173/
-  ➜  Network: http://169.254.0.21:4173/
+MAÇ SUNUMU AŞAMA 2 CHROMIUM: 93/93
 ```
 ## 198. Genuine current-rules possession, live cues, analysis, quick result and archive E2E (phase 3)
 Exit: 0
