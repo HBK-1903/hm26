@@ -2661,3 +2661,4 @@ Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekra
   - `e2e-live-moments` duraklatma: yakın plan bitmişse stadyumun `paused` durumu da kabul ediliyor (76/76).
   - `e2e-matchday-iphone` döndürme: canvas yüksekliği zaten 350'nin altındayken beklemesi geçiyordu; gerçek boyut değişimi bekleniyor (138 ✓).
 - **Doğrulama:** tsc 0; `qa:animation-principles` 53/53; `qa:moment-framing` 13/13; animasyon kareleri 22/22; `qa:live-moments:browser` 76/76; `e2e-phase2-broadcast` 93/93; `e2e-matchday-iphone` exit 0.
+- **Tur 132G — tam QA 7 (1913b36 sonrası):** 197/199. Düşen: 142 (sıralama, 8 sn locator zaman aşımı) ve 185 (`getComputedStyle(null)`: bekleme ile yerleşim ölçümü arasında sahne bitmişti; bu, bir önceki turdaki "sahne bitti" dalının yan etkisi). Düzeltme: gol profilinde duraklatma, `live-moment` DOM'a girer girmez sayfa içinde tıklanıyor (Playwright tıklamasının gecikmesi yerine). Standalone: 185 → 76/76, 142 (`e2e-ranking`) → 126/0, exit 0.
