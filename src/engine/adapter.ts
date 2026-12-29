@@ -47,6 +47,17 @@ export function shotLogToDemo(shots: readonly EngineShot[]): ShotDot[] {
   });
 }
 
+/** Kanat/merkez hücum sayımı şut haritasından: x 35–65 dışı kanat. Motor sayaçları (wideAtt/centralAtt) artırılmadığı için sunumda kullanılır. */
+export function laneCountsFromShots(shots: readonly Pick<ShotDot, 'side' | 'x'>[]): { wideH: number; wideA: number; centralH: number; centralA: number } {
+  const out = { wideH: 0, wideA: 0, centralH: 0, centralA: 0 };
+  for (const shot of shots) {
+    const wing = Math.abs(shot.x - 50) > 15;
+    if (shot.side === 'home') { if (wing) out.wideH++; else out.centralH++; }
+    else if (wing) out.wideA++; else out.centralA++;
+  }
+  return out;
+}
+
 export function matchEngineToDemo(res: MatchResult, evidence?: MatchCommentaryEvidence): DemoMatchResult & { engine: MatchResult } {
   const events = projectNarratedMatchEvents(matchEventsToDemo(res.events), evidence);
   const shotsLog = shotLogToDemo(res.shotsLog ?? []);

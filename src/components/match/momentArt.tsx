@@ -263,7 +263,7 @@ export const VarScreenArt: React.FC<{ id: string; confirmed: boolean }> = ({ id,
   <path d="M90 115H270M90 80H270" stroke="#d8efe2" strokeWidth="1" opacity=".3" />
   <path d="M180 34V130" stroke="#d8efe2" strokeWidth="1" opacity=".3" />
   <path d="M82 34h11M82 34v11M278 34h-11M278 34v11M82 130h11M82 130v-11M278 130h-11M278 130v-11" stroke="#f1d88f" strokeWidth="2" fill="none" />
-  <g className="live-moment__stamp">
+  <g className="live-moment__stamp" data-testid={confirmed ? undefined : 'moment-cancel-stamp'}>
     <rect x="110" y="58" width="140" height="48" rx="6" fill="#0c1f25d9" stroke="#e8d79d" strokeWidth="1.8" transform="rotate(-3 180 82)" />
     <text x="180" y="80" textAnchor="middle" fill="#f4e4b4" fontSize="17" fontWeight="900" letterSpacing="4" transform="rotate(-3 180 82)">VAR</text>
     <rect x="96" y="110" width="168" height="18" rx="3" fill={confirmed ? '#1f6b49' : '#7a2c22'} stroke={confirmed ? '#a9ecc9' : '#ffd3b9'} strokeWidth="1.2" transform="rotate(-3 180 119)" />

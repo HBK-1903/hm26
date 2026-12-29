@@ -2772,3 +2772,33 @@ Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekra
 - `moment-hold` (maç bekletme) gerçek maç akışında tarayıcıda doğrulanmadı; yalnız kod incelemesi ve derleme.
 - Gol kutlaması ve yayın bandı Tur 136'da kod düzeyinde; görsel kare doğrulaması yapılmadı.
 - Tam `qa:all` çalıştırılmadı (kullanıcı talimatı).
+
+### Tur 137 devamı (arena/f7b65d24-hm26): çift damga, şut haritasından kanat sayımı, tarayıcı kontrolleri
+
+**Kod değişiklikleri**
+- VAR çift damga giderildi: `LiveMoment.tsx` içindeki ikinci damga kaldırıldı; `momentArt.tsx` içindeki mevcut `live-moment__stamp` grubuna `data-testid="moment-cancel-stamp"` (yalnız iptalde) eklendi. Tek damga, tek "GOL İPTAL" plakası.
+- Bulgu 4 (kanat/merkez sayaçları) — motor sayaçları **artırılmadı**. Gerekçe: `wideAttH`/`centralAttH` `tactics.ts` üzerinden AI taktik kararına giriyor; artırmak maç sonuçlarını ve kaydedilmiş maçların devam sonuçlarını değiştirir (deterministik kayıt kuralı). Yerine: `src/engine/adapter.ts` içinde `laneCountsFromShots` (x 35–65 dışı = kanat). `MatchReport.tsx` (kanat/merkez oranı, plan kanıtı, öneri kartı kanıtı) artık sayaç yerine bu değeri okur. Canlı ekrandaki şut haritası zaten `2300c59`'da bu yöntemle.
+- `tools/qa-lane-counts.ts` (yeni): 4 kontrol.
+- `subDecision.ts:201` ("Tahmindir, garanti değildir.") **korundu**: `qa-sub-decision.ts:168` ekran okuyucu cümlesinin garanti olmadığını söylemesini, `e2e-quick-sub-band.mjs:282,364` bunu beklemekte. Kaldırmak test beklentisini değiştirmek demekti.
+
+**Doğrulama**
+- `npm run build` → 0 (`/tmp/build9.log`, son kaynak değişikliklerinden sonra).
+- `npx tsc --noEmit -p .` → 0 (`/tmp/tsc10.log`).
+- `tools/qa-live-moments.ts` → 25/25.
+- `tools/qa-animation-principles.ts` → 56/56.
+- `tools/qa-lane-counts.ts` → 4/4.
+- `tools/e2e-live-readability.mjs` → 58/58.
+- `tools/e2e-pitch-heat-late.mjs` → 17/17, 0 sayfa hatası.
+- `tools/e2e-live-moments.mjs` (`env.sh` ile) → 16/17 kontrol, sonra aynı `getComputedStyle(null)` yarış hatası (`.live-moment__caption p`, sahne bittikten sonra yerleşim ölçümü). Ledger'a göre HEAD'de de var; test mantığı gevşetilmedi. **Açık.**
+- VAR karesi (Vite dev, `broadcast-scenes-art-fixture`, animasyon zamanı sabitlendi): 500 ms gol sahnesi (opaklık 1, VAR 0); 1700 ms ve 2600 ms VAR ekranı + tek "GOL İPTAL" plakası. Sayfa hatası yok. (`analysis-tur137/var-frame-*.png`)
+- Tactics alt kaydırma (862×722, gerçek kapsayıcı `flex-1 overflow-y-auto`, scrollTop=1032): statik üst blok (`shrink-0`, 258 px) içeriğin üstünde duruyor; ekran görüntüsünde içerik örtülmüyor. Otomatik tarama "örtülü" 7 düğme bildirdi, ancak örtüşen öğeler başlık metinleriydi; gerçek bir örtüşme doğrulanmadı. Yan çekmece (yedek kartları) açılıp kontrol edilmedi. **Açık.**
+- Splash "Başla" (`analysis-tur136/splash-wizard.mjs`): düğme x 288–574, eylem alanı x 216–646 → kenar boşluğu tamam. Hata yok.
+- Wizard: `TB ₺18.000 M` biçimi; kulüp başlığı okunabilir (`analysis-tur136/wizard-club.png`, görüntülendi).
+
+**Açık / bilinen görsel sorunlar**
+- Eksik glif kutuları (`▯`): Wizard kart satırlarında "22 oyunu" önünde, Tactics'te "%60 uyum" önünde. Bir ikon karakteri yazı tipinde yok; düzeltilmedi.
+- Tactics slot etiketi `text-[7.5px]` (`Tactics.tsx:355`): düşük kontrast/boyut bulgusu; düzeltilmedi, kullanıcıya bildirildi.
+- Canlı sahne etiketleri (bulgu 3: gösterge, GOL topu, korner) canlı maçta tarayıcıda yeniden kontrol edilmedi.
+- "2. ve 3. açıklama cümleleri" satırları bulunamadı.
+- MatchPrep "03 Savunma Planı" sekmesi bu turda tarayıcıda kontrol edilmedi.
+- Tam `qa:all` çalıştırılmadı (kullanıcı talimatı).

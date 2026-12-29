@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import { DemoFixture, TacticPlan, MatchSuggestionDecision } from '../types';
 import { useGame, DemoMatchResult } from '../store/game';
+import { laneCountsFromShots } from '../engine/adapter';
 import { Card, Btn, Seg, Sheet } from '../components/ui/kit';
 import { MatchHighlights } from '../components/match/MatchHighlights';
 import { MatchAwardCeremony } from '../components/match/MatchAwardCeremony';
@@ -43,12 +44,14 @@ export const MatchReport: React.FC<{ result: DemoMatchResult; fixture: DemoFixtu
   const oppRows = Object.entries(rows).filter(([id]) => g.clubOfPlayer(id) && g.clubOfPlayer(id) !== g.myClub.id);
   const award = selectMatchAward(result, g.clubOfPlayer, g.playerOf);
   const motmName = award ? (award.player?.name ?? 'Oyuncu') : '—';
+  // Kanat/merkez: motor sayaçları artırılmadığı için şut haritasından hesaplanır.
+  const lanes = laneCountsFromShots(result.shotsLog ?? []);
   const corridor = (wide: number, central: number) => {
     const tot = Math.max(1, wide + central);
     return { c: Math.round((central / tot) * 100), w: Math.round((wide / tot) * 100) };
   };
-  const myCorridor = corridor(mine === 'home' ? result.wideH : result.wideA, mine === 'home' ? result.centralH : result.centralA);
-  const oppCorridor = corridor(mine === 'home' ? result.wideA : result.wideH, mine === 'home' ? result.centralA : result.centralH);
+  const myCorridor = corridor(mine === 'home' ? lanes.wideH : lanes.wideA, mine === 'home' ? lanes.centralH : lanes.centralA);
+  const oppCorridor = corridor(mine === 'home' ? lanes.wideA : lanes.wideH, mine === 'home' ? lanes.centralA : lanes.centralH);
   // Maçın xG çiftinden Poisson beklentisi (mevcut arşiv alanları, yeni şema yok)
   const expectation = expectedMatchPoints(result.xgHome, result.xgAway);
   const myXp = mine === 'home' ? expectation.homeXp : expectation.awayXp;
@@ -67,8 +70,8 @@ export const MatchReport: React.FC<{ result: DemoMatchResult; fixture: DemoFixtu
     possessionFor: myPoss,
     pressWinsFor: mine === 'home' ? result.pressWinsH : result.pressWinsA,
     pressWinsAgainst: mine === 'home' ? result.pressWinsA : result.pressWinsH,
-    wideFor: mine === 'home' ? result.wideH : result.wideA,
-    centralFor: mine === 'home' ? result.centralH : result.centralA,
+    wideFor: mine === 'home' ? lanes.wideH : lanes.wideA,
+    centralFor: mine === 'home' ? lanes.centralH : lanes.centralA,
     expectedPoints: myXp,
     actualPoints: actualPts,
   });
@@ -115,7 +118,7 @@ export const MatchReport: React.FC<{ result: DemoMatchResult; fixture: DemoFixtu
               </Card>
               <PlanEvidenceCard evidence={planEvidence} />
               {suggestion && (
-                <MatchSuggestionCard decision={suggestion} evidence={{ mySide: mine, wideH: result.wideH, wideA: result.wideA, pressWinsH: result.pressWinsH, pressWinsA: result.pressWinsA, shotsH: result.shotsH, shotsA: result.shotsA }} />
+                <MatchSuggestionCard decision={suggestion} evidence={{ mySide: mine, wideH: lanes.wideH, wideA: lanes.wideA, pressWinsH: result.pressWinsH, pressWinsA: result.pressWinsA, shotsH: result.shotsH, shotsA: result.shotsA }} />
               )}
               <div className="grid grid-cols-3 gap-2">
                 {[

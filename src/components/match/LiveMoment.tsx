@@ -90,10 +90,6 @@ export const LiveMoment: React.FC<{
       </g>}
       {moment.kind === 'var' && <g className={moment.decision === 'overturned' ? 'live-moment__phase live-moment__phase--var' : undefined}>
         <VarScreenArt id={gid} confirmed={moment.decision === 'confirmed'} />
-        {moment.decision === 'overturned' && <g className="live-moment__stamp" data-testid="moment-cancel-stamp">
-          <rect x="104" y="80" width="152" height="36" rx="6" fill="#120b0b" fillOpacity=".55" stroke="#e25b4f" strokeWidth="3" transform="rotate(-7 180 98)" />
-          <text x="180" y="104" textAnchor="middle" fontSize="20" fontWeight="900" fill="#ff8a7e" fontFamily="system-ui,sans-serif" transform="rotate(-7 180 98)">GOL İPTAL</text>
-        </g>}
       </g>}
       {moment.kind === 'card' && <g>
         <RefereeArt id={gid} x={70} color={moment.color} />
