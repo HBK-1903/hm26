@@ -2830,3 +2830,30 @@ Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekra
 - Slot etiketi 7.5 px (kontrast/boyut): 8 px çakışma getiriyor; düzeltme için etiket düzeninin yeniden tasarlanması gerekir.
 - `subDecision.ts:201` "Tahmindir, garanti değildir." korundu (test ve ekran okuyucu gereksinimi).
 - Motor sayaçları (`wideAttH` vb.) artırılmadı; kanat/merkez artık şut haritasından (`laneCountsFromShots`).
+
+### Tur 137 dördüncü tur (arena/f7b65d24-hm26): açık maddeler ve PR #39 birleştirme hazırlığı
+
+**Değişiklikler**
+- `tools/e2e-live-moments.mjs` (yerleşim yarışı): duraklatma tıklamasından önce sahnenin atla düğmesine odak veriliyor. Ürünün kendi kuralı: odaklı sahnenin zamanlayıcısı donar (`LiveMoment`/`LiveMatch` zamanlayıcı etkisi). Önceki hata: kısa gol sahnesi, duraklatma tıklaması gelmeden bitiyordu (`getComputedStyle(null)`). Hiçbir beklenti gevşetilmedi.
+- Aynı dosya, odak bloğu (`Odaklı sahne…`): sabit 3200 ms bekleme yerine gerçek motor adımının ilerlemesi beklenmeye başlandı (`waitForFunction`, 15 s). Üç koşul (sahne var, atla düğmesi odakta, motor adımı arttı) aynen korunuyor.
+- `src/screens/Tactics.tsx` slot etiketi: 8 px (+ `leading-[1.05]`) → GK/CB 4×3 çakışma; 8 px (+ `max-w-[50px]`) → FB/CB 3×42 çakışma. İkisi de geri alındı; dosya HEAD ile aynı (`git diff` boş).
+
+**Denemeler ve sonuçlar (`e2e-live-moments`, `env.sh` ile, 5 koşu)**
+- K1 (odak eklendi, sabit bekleme): 32 kontrol geçti, odak bloğunda `Odaklı sahne…` düştü, sonra `getAttribute` zaman aşımı. Kayıt: `/tmp/t13-moments.log`.
+- K2 (adım beklemeli): aynı kontrol düştü. Kayıt: `/tmp/t13-moments2.log`.
+- K3 (tanı çıktılı, odak bloğu geçti): `count=1, active=moment-skip, step 7→11`, çıkış 0.
+- K4 (tanı çıktılı): `count=1, active=moment-skip, step 13→14`, çıkış 0.
+- K5 (tanı çıktılı): **76/76**, çıkış 0. Kayıt: `/tmp/t13-diag3.log`.
+- Sonuç: odak bloğu koşulların çoğunda geçiyor, ara sıra düşüyor (5 koşuda 2 başarısızlık; düşen koşular 34 kontrolde kesiliyor). Kök neden kesin değil. Düşmenin nedeni tanı çıktısıyla yakalanamadı. **Kararsız (flaky), açık.**
+- Tanı satırları son sürümden çıkarıldı (`grep DIAG` → 0). Son dosya tanısız sürüm.
+
+**Doğrulama (son durum)**
+- `npx tsc --noEmit -p .` → 0 (`/tmp/tsc13.log`).
+- `npm run build` → 0 (`/tmp/build15.log`).
+- `tools/e2e-live-moments.mjs` son dosya: yukarıdaki koşular (K5 tanılı, K1–K4 tanılı ve tanısız karışık).
+
+**Yapılmayanlar / bulunamayanlar**
+- Slot etiketi (7.5 px): 8 px yerleşim çakışması üretiyor. Düzeltme için etiket düzeninin yeniden tasarlanması gerekir; kullanıcı kararı.
+- "2. ve 3. açıklama" kart satırları: `src/components/match` ve `Tactics.tsx` içinde bulunamadı. `SubDecisionParts.tsx:126` görünür "(tahmindir, garanti değildir)" notu ve `subDecision.ts:201` bu turda korundu (test bağımlılığı).
+- Korner yerleşimi (canlı saha): karede korner olmadığından tarayıcıda doğrulanmadı.
+- Motor sayaçları: artırılmadı (kanat/merkez şut haritasından).
