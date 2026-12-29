@@ -30,7 +30,7 @@ export const LiveMoment: React.FC<{
   const opponentKit = side === 'home' ? colors.away : colors.home;
   const resultLabel = moment.kind === 'fulltime' ? moment.outcome === 'win' ? 'GALİBİYET' : moment.outcome === 'loss' ? 'MAĞLUBİYET' : 'BERABERLİK' : '';
   const heading = moment.kind === 'goal' ? 'GOL' : moment.kind === 'save' ? 'KURTARIŞ' : moment.kind === 'sub' ? 'OYUNCU DEĞİŞİKLİĞİ'
-    : moment.kind === 'var' ? 'VAR İNCELEMESİ' : moment.kind === 'card' ? moment.color === 'red' ? 'KIRMIZI KART' : 'SARI KART'
+    : moment.kind === 'var' ? (moment.decision === 'overturned' ? 'GOL İPTAL' : 'VAR İNCELEMESİ') : moment.kind === 'card' ? moment.color === 'red' ? 'KIRMIZI KART' : 'SARI KART'
       : moment.kind === 'injury' ? 'SAĞLIK EKİBİ' : moment.kind === 'penalty' ? 'PENALTI'
         : moment.kind === 'setpiece' ? moment.restart === 'corner' ? 'KORNER' : 'SERBEST VURUŞ' : 'SON DÜDÜK';
   const score = 'score' in moment ? `${home.short} ${moment.score.home} – ${moment.score.away} ${away.short}` : null;
@@ -84,7 +84,17 @@ export const LiveMoment: React.FC<{
         <CornerFlagArt x={334} y={STAGE_BASE} color={colors.away.fill} />
         <FullTimeBench id={gid} outcome={moment.outcome} kit={kit} />
       </g>}
-      {moment.kind === 'var' && <VarScreenArt id={gid} confirmed={moment.decision === 'confirmed'} />}
+      {moment.kind === 'var' && moment.decision === 'overturned' && <g className="live-moment__phase live-moment__phase--goal">
+        <MomentGoal id={gid} x={128} y={92} w={104} h={26} />
+        <BallArt id={gid} x={182} y={112} r={5} motion="goal" />
+      </g>}
+      {moment.kind === 'var' && <g className={moment.decision === 'overturned' ? 'live-moment__phase live-moment__phase--var' : undefined}>
+        <VarScreenArt id={gid} confirmed={moment.decision === 'confirmed'} />
+        {moment.decision === 'overturned' && <g className="live-moment__stamp" data-testid="moment-cancel-stamp">
+          <rect x="104" y="80" width="152" height="36" rx="6" fill="#120b0b" fillOpacity=".55" stroke="#e25b4f" strokeWidth="3" transform="rotate(-7 180 98)" />
+          <text x="180" y="104" textAnchor="middle" fontSize="20" fontWeight="900" fill="#ff8a7e" fontFamily="system-ui,sans-serif" transform="rotate(-7 180 98)">GOL İPTAL</text>
+        </g>}
+      </g>}
       {moment.kind === 'card' && <g>
         <RefereeArt id={gid} x={70} color={moment.color} />
         <MomentPlayer id={gid} actor={moment.actor} x={250} kit={kit} pose="card" label="Kart gören" />
@@ -119,7 +129,7 @@ export const LiveMoment: React.FC<{
       {moment.kind === 'sub' ? <p><span>ÇIKAN · {moment.outgoing?.name ?? 'Oyuncu bilgisi yok'}</span><span>GİREN · {moment.incoming?.name ?? 'Oyuncu bilgisi yok'}</span></p>
         : moment.kind === 'fulltime' ? <p>{score}</p>
           : moment.kind === 'goal' || moment.kind === 'save' ? <p><span>{moment.actor?.name ?? 'Oyuncu bilgisi yok'}</span><span>{score}</span></p>
-            : moment.kind === 'var' ? <p><span>{moment.decision === 'confirmed' ? 'Gol onaylandı' : 'Gol iptal edildi'}</span><span>{score}</span></p>
+            : moment.kind === 'var' ? <p><span>{moment.decision === 'confirmed' ? 'Gol onaylandı' : moment.reason === 'offside' ? 'Ofsayt · gol iptal' : 'Gol iptal edildi'}</span><span>{score}</span></p>
               : moment.kind === 'card' || moment.kind === 'injury' ? <p><span>{moment.actor?.name ?? 'Oyuncu bilgisi yok'}</span><span>{moment.kind === 'injury' ? 'Sağlık müdahalesi' : moment.color === 'red' ? 'Kırmızı kart' : 'Sarı kart'}</span></p>
                 : setPiece && <><p><span>KULLANAN · {setPiece.taker?.name ?? 'Oyuncu bilgisi yok'}</span><span className={setPiece.outcome && setPiece.restart === 'penalty' ? 'live-moment__result--late' : undefined}>{setPiece.outcome ? RESULT_LABELS[setPiece.outcome] : 'VURUŞ BEKLENİYOR'}</span></p>
                   {setPiece.phase === 'resolved' && <div className={`live-moment__details${setPiece.restart === 'penalty' ? ' live-moment__result--late' : ''}`}><span>{setPiece.shooter && setPiece.shooter.id !== setPiece.taker?.id ? `VURAN · ${setPiece.shooter.name}` : ''}</span>

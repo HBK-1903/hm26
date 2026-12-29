@@ -14,11 +14,12 @@ type Resolution = Extract<CoreMatchEvent, { type: 'SHOT_RESOLVED' }>;
 type Substitution = Extract<CoreMatchEvent, { type: 'SUBSTITUTION' }>;
 type Restart = Extract<CoreMatchEvent, { type: 'RESTART_AWARDED' }>;
 type RestartType = Restart['restartType'];
+type Disallowed = Extract<CoreMatchEvent, { type: 'GOAL_DISALLOWED' }>;
 
 export type MatchMoment =
   | { kind: 'goal' | 'save'; minute: number; side: MatchSide | null; actor: PlayerRef | null; score: Score }
   | { kind: 'sub'; minute: number; side: MatchSide; outgoing: PlayerRef | null; incoming: PlayerRef | null }
-  | { kind: 'var'; minute: number; side: MatchSide; decision: 'confirmed' | 'overturned'; score: Score }
+  | { kind: 'var'; minute: number; side: MatchSide; decision: 'confirmed' | 'overturned'; score: Score; reason?: 'offside' }
   | { kind: 'card'; minute: number; side: MatchSide; color: 'yellow' | 'red'; actor: PlayerRef | null }
   | { kind: 'injury'; minute: number; side: MatchSide; actor: PlayerRef | null }
   | { kind: 'penalty' | 'setpiece'; minute: number; side: MatchSide; restart: RestartType; phase: 'awarded' | 'resolved';
@@ -151,7 +152,9 @@ function varMoment(event: DemoMatchEvent, evidence: MomentEvidence): MatchMoment
     const resolution = uniqueResolution(evidence.coreEvents, shotId);
     if (reviews.length !== 1 || disallowed.length !== 1 || confirmed || resolution?.outcome !== 'goal'
         || resolution.second !== second) return null;
-    return { kind: 'var', minute: event.minute, side, decision: 'overturned', score: { ...evidence.visibleScore } };
+    const disallowedFact = disallowed[0] as Disallowed;
+    const offside = disallowedFact.reason === 'offside';
+    return { kind: 'var', minute: event.minute, side, decision: 'overturned', score: { ...evidence.visibleScore }, ...(offside ? { reason: 'offside' as const } : {}) };
   }
   // A reviewed-and-confirmed goal is a goal row in the current engine. Its
   // score/scene are still withheld until the goal route has been revealed.

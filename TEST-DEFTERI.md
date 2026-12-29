@@ -2745,3 +2745,30 @@ Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekra
 - `tools/e2e-live-moments.mjs` → kararsız. HEAD'de de `getComputedStyle(null)` ile düştü (aynı hata). Değişiklikli koşuda ayrıca `Odaklı sahne…` ve `getAttribute` zaman aşımı görüldü. Pre-existing kararsızlık olarak kaydedildi.
 - Tarayıcıda görsel doğrulama yapılmadı: gol kutlaması, oyuncu bandı, yayın alt bandı ve ekran geçişi sadece derleme ve test koşularıyla doğrulandı; kare incelemesi yapılmadı.
 - Tam `qa:all` çalıştırılmadı (kullanıcı talimatı).
+
+### Tur 137 (arena/f7b65d24-hm26): VAR ofsayt iptali sunumu ve maç bekletme (kısmi)
+
+**Kod değişiklikleri (commit öncesi çalışma ağacı)**
+- `src/engine/liveMoments.ts`: `kind: 'var'` anına `reason?: 'offside'` eklendi; değer `GOAL_DISALLOWED` olayından okunur. Motor, RNG ve kayıt şeması değişmedi.
+- `src/components/match/LiveMoment.tsx`: iptal edilen gol için başlık `GOL İPTAL`; sahne iki faz: önce gol anı (`MomentGoal` + `BallArt`), sonra VAR ekranı ve `moment-cancel-stamp` damgası. Alt satır ofsayt ise `Ofsayt · gol iptal`.
+- `src/components/match/liveMoment.css`: faz geçişleri (`moment-phase-out/in`), damga animasyonu; hareket azaltılmışsa gol fazı `display:none`.
+- `src/screens/LiveMatch.tsx`: `holdsMatch` — gol, iptal VAR ve kırmızı kart sahnesi görünürken (odak sahnede değilken) motor adımı ilerlemez. `data-testid="moment-hold"` "Sahne bitince maç devam eder" metni. Motor sonuçları değişmez; yalnızca sunum zamanlaması beklemeye alınır.
+- `src/data/glossary.ts`: "Sahne" terimi, gol/VAR iptali/kırmızı kart sahnelerinin maçı beklettiğini, diğerlerinin beklemediğini yazar.
+- `tools/qa-live-moments.ts`: eski kontrol adı "VAR iptali … kutlanmaz" → "VAR kanıtı olmayan iptal satırı … gol sahnesi olmaz" (mantık aynı). Yeni olumlu kontroller: ofsayt iptali `kind:'var'`, `decision:'overturned'`, `reason:'offside'`; tek VAR satırı şartı.
+
+**Doğrulama**
+- `npm run build` → 0 (`/tmp/build8.log`), VAR değişikliğinden sonra.
+- `npx tsc --noEmit -p .` → 0 (son çalıştırma).
+- `npx tsx tools/qa-live-moments.ts` → ilk koşu 23/23; yeni olumlu kontrollerden sonra 25/25.
+- `npx tsx tools/qa-animation-principles.ts` → 56/56.
+- `tools/e2e-live-moments.mjs` → koşu 1: 30/31, 1280-desktop yerleşim bloğunda `getComputedStyle(null)` (`.live-moment__caption p` bulunamadı; sahne bitmiş olabilir). Ledger Tur 136'da HEAD'de aynı hatanın görüldüğünü kaydeder; bu turda düzeltilmedi (test mantığı gevşetilmedi). Koşu 2: `browserType.launch` hatası — `env.sh` kaynaklanmadan çalıştırıldığı için, operatör hatası; tekrarlanmadı.
+- `tools/e2e-pitch-heat-late.mjs` → 17/17, 0 sayfa hatası (önceki turda 17/17 idi; bu sefer exit 0).
+- `tools/e2e-live-readability.mjs` → 58/58.
+- Görsel (`analysis-tur137/var-timeline.mjs`, 390 px, koyu tema, Vite dev, `broadcast-scenes-art-fixture`): VAR iptali karesinde VAR ekranı ve damga görünür, sayfa hatası yok. Hareket azaltma açıkken de damga görünür.
+
+**Açık sorunlar (düzeltilmedi)**
+- Çift damga: `VarScreenArt` içindeki kırmızı "GOL İPTAL" plakası ile yeni `moment-cancel-stamp` aynı mesajı iki kez gösteriyor. Bir tanesi kaldırılmalı.
+- Gol fazı kareleri yakalanmadı: 900 ms karesinde gol sahnesi değil VAR ekranı görünüyor. Faz zamanlaması veya fixture'ın animasyon başlangıcı doğrulanmadı. Gol → iptal sırası henüz görsel olarak kanıtlanmadı.
+- `moment-hold` (maç bekletme) gerçek maç akışında tarayıcıda doğrulanmadı; yalnız kod incelemesi ve derleme.
+- Gol kutlaması ve yayın bandı Tur 136'da kod düzeyinde; görsel kare doğrulaması yapılmadı.
+- Tam `qa:all` çalıştırılmadı (kullanıcı talimatı).

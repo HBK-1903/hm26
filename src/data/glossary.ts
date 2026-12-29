@@ -14,7 +14,7 @@ export const GLOSSARY: GlossarySection[] = [
       { term: 'Korner', meaning: 'Rakibin kendi kale çizgisinden çıkardığı top sonrası kullanılan köşe vuruşu.' },
       { term: 'Isı haritası', short: 'Isı', meaning: 'Topun en çok bulunduğu bölgeleri renkle gösterir. Açma veya kapatma tercihin saklanır.' },
       { term: 'Tribün', meaning: 'Kulübe ve tribüne bakış. Atmosfer görünümüne geçer; maç akışını değiştirmez.' },
-      { term: 'Sahne', meaning: 'Gol, kart, değişiklik gibi önemli olayları kısa bir canlandırmayla gösterir. Kapatılabilir; maç akışını durdurmaz.' },
+      { term: 'Sahne', meaning: 'Gol, kart, değişiklik gibi önemli olayları kısa bir canlandırmayla gösterir. Gol, VAR iptali ve kırmızı kart sahnesi bitene kadar maç bekler; diğer sahneler maçı durdurmaz. Sahneleri kapatabilirsin.' },
       { term: 'Yavaşlat', meaning: 'Kritik anlarda olay akışını yavaşlatır. Kapatılabilir.' },
       { term: 'Kenardan talimat', meaning: 'Maç sırasında takıma kısa bir talimat verme. Sonuçlarını maç motoru hesaplar.' },
       { term: 'Maç masası', meaning: 'Değişiklik, taktik, kadro ve maç günlüğünün açıldığı panel.' },

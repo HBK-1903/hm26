@@ -556,6 +556,11 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   }, [pitchCueWaiting, activeCue, silentPitchCue, paused, checkpointReady, checkpointError, loopError, decision, showTeamTalk,
     showSubPicker, showTacticPicker, activeTab, phase, speed, cueSpeed, cueStrikeScale, session]);
 
+  // Gol, VAR iptali ve kırmızı kart sahnesi açıkken maç sahne bitene kadar bekler. Sahneye odaklanmak (klavye) maçı durdurmaz.
+  const holdsMatch = momentsEnabled && !!activeMoment && !momentFocused && (activeMoment.value.kind === 'goal'
+    || (activeMoment.value.kind === 'var' && activeMoment.value.decision === 'overturned')
+    || (activeMoment.value.kind === 'card' && activeMoment.value.color === 'red'));
+
   // Advance exactly one recorded cue at a time. The next engine step cannot
   // run until this batch has finished and the last boundary was saved. The
   // fraction of the current dwell survives pause, modal, write retry and speed
@@ -563,7 +568,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   useEffect(() => {
     const blocked = paused || document.hidden || !checkpointReady || checkpointError || loopError !== null
       || !!decision || showTeamTalk || showSubPicker || showTacticPicker || activeTab === 'subs'
-      || pitchStatus === 'loading' || phase !== 'live';
+      || pitchStatus === 'loading' || phase !== 'live' || holdsMatch;
     if (blocked || goalInFlight || (done && !terminalPending)) return;
     const duration = Math.ceil(liveBroadcastDwellMs(activeCue?.raw, cueSpeed, session.getCoreEvents(), session.getElapsedSeconds()) / cueStrikeScale);
     const start = Date.now();
@@ -617,7 +622,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
       if (!fired) dwellProgress.current = Math.min(1, dwellProgress.current + Math.max(0, Date.now() - start) / duration);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tick, activeCue, pendingCount, goalInFlight, pitchCueWaiting, paused, done, terminalPending, speed, cueSpeed, cueStrikeScale, reducedMotion, checkpointReady, checkpointError,
+  }, [holdsMatch, tick, activeCue, pendingCount, goalInFlight, pitchCueWaiting, paused, done, terminalPending, speed, cueSpeed, cueStrikeScale, reducedMotion, checkpointReady, checkpointError,
     loopError, decision, showTeamTalk, showSubPicker, showTacticPicker, activeTab, pitchStatus, phase]);
 
   // Kurtarma: motoru kalan dakikaları simüle ederek güvenle bitir ve rapora geç
@@ -1068,6 +1073,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
             </div>
           </div>
           <div className="live-pitch-space">{Pitch}</div>
+          {holdsMatch && !blockingMatch && <p className="live-moment-hold" data-testid="moment-hold">Sahne bitince maç devam eder</p>}
           {activeMoment && momentsEnabled && !blockingMatch && <div className="live-moment-layer">
             <LiveMoment moment={activeMoment.value} sceneKey={activeMoment.key} home={home} away={away} paused={visualPaused} reducedMotion={reducedMotion}
               onFocusChange={setMomentFocused} onSkip={(keyboard) => { setActiveMoment(null); setMomentFocused(false); if (keyboard) momentToggleRef.current?.focus(); }} />
