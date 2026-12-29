@@ -18,6 +18,7 @@ import { deterministicReplayHash } from '../src/engine/core/commandLog';
 import { audio } from '../src/audio/engine';
 import { broadcastScore, halftimeScoreFromFacts, possessionTraceForEvent } from '../src/engine/liveBroadcast';
 import { momentForRevealedEvent } from '../src/engine/liveMoments';
+import { toStadiumPoint } from '../src/engine/pitch-ai';
 
 const broadcastSounds: { kind: string; sequence: string | null }[] = [];
 let audioObserved = false;
@@ -118,6 +119,18 @@ function Shell() {
     slowBroadcastPitchApplied: () => slowBroadcastPitchApplied,
     // A ready scene may also stop resolving a non-goal cue entirely. The
     // broadcast must eventually use its fallback instead of trapping a career.
+    // QA-only: bir sonraki saha olayını yutar (saha asla çözülmez → izleyici geri dönüşü tetikler); sonra normale döner.
+    armPitchStallOnce: async () => {
+      const { PitchScene } = await import('../src/components/assets/PhaserPitch');
+      const prototype = PitchScene.prototype as any;
+      const original = prototype.processEvent;
+      let armed = true;
+      prototype.processEvent = function (event: unknown) {
+        if (armed) { armed = false; return; }
+        return original.call(this, event);
+      };
+      return true;
+    },
     armStalledPossessionPitch: async () => {
       const { PitchScene } = await import('../src/components/assets/PhaserPitch');
       const prototype = PitchScene.prototype as any;
@@ -445,6 +458,31 @@ function Shell() {
     },
     // Find a real short-window shot imbalance so browser checks can exercise
     // both the factual observation and the user's suggestion preference.
+    // QA-only: a real engine session stepped to a late minute with the heat
+    // volume the live screen would have accumulated (one sample per engine step).
+    seedLateMatch: async (minute: number = 81) => {
+      const fixture = g.nextFixture;
+      if (!fixture || fixture.day !== g.career.day) throw new Error('No match today');
+      const home = clubById(fixture.homeId), away = clubById(fixture.awayId);
+      const side = fixture.homeId === g.career.clubId ? 'home' : 'away';
+      const session = new MatchSession(buildEngineInput({ homeClub: home, awayClub: away,
+        homeSquad: g.squads[home.id], awaySquad: g.squads[away.id],
+        homeTactic: side === 'home' ? g.tactics[0] : aiDefaultTactic(home, away), awayTactic: side === 'away' ? g.tactics[0] : undefined,
+        seed: 83000, settings: g.career.settings, userSide: side, challengeClubId: g.career.clubId, riskIds: g.riskPlayIds ?? [] }));
+      const heatSamples: { x: number; y: number; side: 'home' | 'away' }[] = [];
+      while (!session.done && session.getMinute() < minute) {
+        session.step();
+        const ball = session.getBallState();
+        heatSamples.push({ ...toStadiumPoint(ball.owner, { x: ball.x, y: ball.y }), side: ball.owner });
+      }
+      const view: LiveMatchViewState = { events: matchEventsToDemo(session.getEvents()), speed: 'x4', paused: true, activeTab: 'pitch', pitchView: 'pitch',
+        heatEnabled: false, heatTeam: 'all', heatSamples: heatSamples.slice(-1200), showTouchline: false, showTeamTalk: false, teamTalkPromptShown: false,
+        crowdShoutUsed: false, decision: null, lastDecisionShown: '', showSubPicker: false, showTacticPicker: false, coachFired: [45, 75, 90],
+        phase: 'live', interviewChoice: null, managerSuspendedAtStart: false, managerCards: 0 };
+      const checkpoint = makeLiveCheckpoint(session, fixture, g.seasonNo, 0, view);
+      if (!await g.saveLiveCheckpoint(checkpoint)) throw new Error('Could not save late-match checkpoint');
+      return { minute: session.getMinute(), samples: heatSamples.length, stateHash: checkpoint.stateHash };
+    },
     seedLiveAnalysis: async () => {
       const fixture = g.nextFixture;
       if (!fixture || fixture.day !== g.career.day) throw new Error('No match today');

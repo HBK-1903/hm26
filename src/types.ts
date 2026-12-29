@@ -130,7 +130,7 @@ export interface TacticPlan {
 export type Screen =
   | 'hub' | 'squad' | 'tactics' | 'market' | 'club' | 'comps'
   | 'inbox' | 'careerProfile' | 'settings' | 'backup' | 'stats' | 'newsroom'
-  | 'matchPrep' | 'liveMatch' | 'matchReport';
+  | 'matchPrep' | 'liveMatch' | 'matchReport' | 'glossary';
 
 /** P2.2: rakibe özgü tek öneri kararı. Yalnız aynı gün/ev/deplasman maçına ve aynı plana uygulanır. */
 export type MatchSuggestionKind = 'wingSqueeze' | 'highPress' | 'deepBlock';

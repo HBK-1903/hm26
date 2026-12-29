@@ -33,10 +33,18 @@ const before = JSON.stringify({ facts, events, players, score: evidence.visibleS
 const g = moment(goal);
 check('Gerçek onaylı gol, doğru oyuncu/takım ve yalnız görünen skoru taşır', g?.kind === 'goal' && g.actor?.id === 'h1' && g.actor.name === 'Ali Aksoy' && equal(g.score, { home: 1, away: 0 }));
 check('Projeksiyon ham kayıtları ve görünen skoru değiştirmez', before === JSON.stringify({ facts, events, players, score: evidence.visibleScore }));
-check('VAR iptali, iptal outcome, çelişkili çekirdek veya sıfır skor kutlanmaz',
+check('VAR kanıtı olmayan iptal satırı, çelişkili çekirdek veya sıfır skor gol sahnesi olmaz',
   !moment({ ...goal, text: 'Gol iptal edildi.' }) && !moment({ ...goal, anim: { ...goal.anim!, outcome: 'overturned' } })
   && !moment(goal, { coreEvents: [...facts, { type: 'GOAL_DISALLOWED', id: 'no', shotId: 'goal', side: 'home', reason: 'offside', minute: 10, second: 600 }] })
   && !moment(goal, { visibleScore: { home: 0, away: 0 } }) && !moment(goal, { coreEvents: [] }));
+const offsideRow: DemoMatchEvent = { minute: 10, kind: 'var', side: 'home', text: 'VAR incelemesi: ofsayt, gol iptal edildi.' };
+const offsideFacts = [...facts.filter((f) => f.type !== 'GOAL_CONFIRMED'),
+  { type: 'VAR_REVIEW_STARTED', id: 'off-review', side: 'home', shotId: 'goal', reason: 'offside', second: 600, minute: 10 },
+  { type: 'VAR_DECISION', id: 'off-decision', side: 'home', shotId: 'goal', decision: 'overturned', second: 600, minute: 10 },
+  { type: 'GOAL_DISALLOWED', id: 'off-disallowed', shotId: 'goal', side: 'home', reason: 'offside', minute: 10, second: 600 }] as CoreMatchEvent[];
+const offside = moment(offsideRow, { coreEvents: offsideFacts, events: [offsideRow] }) as any;
+check('Ofsayt iptali gol gibi sunulur ve gol sahnesi olarak kutlanmaz', offside?.kind === 'var' && offside.decision === 'overturned' && offside.reason === 'offside' && offside.score.home === 1 && offside.score.away === 0);
+check('Ofsayt iptali yalnız VAR kaydı tek ise üretilir', (moment(offsideRow, { coreEvents: offsideFacts, events: [offsideRow, offsideRow] }) as any) === null);
 const unknownGoal = moment({ ...goal, scorerId: undefined }, { events: [{ ...goal, scorerId: undefined }] });
 check('Eksik oyuncu kimliği veya aynı gol satırının iki kopyası isim uydurmaz', unknownGoal?.kind === 'goal' && unknownGoal.actor === null
   && (moment(goal, { events: [goal, { ...goal }] }) as any)?.actor === null);

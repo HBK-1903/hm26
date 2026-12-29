@@ -264,3 +264,9 @@ html.m26-light { scrollbar-color: #b9ab8c #f4ead3; }
   .m26-compact-short { gap: .5rem !important; }
   .m26-compact-short > * { flex-shrink: 0; }
 }
+
+/* Ekran geçişi: 150 ms hafif yukarı süzülme (yalnız opaklık ve transform). Dolgu "backwards": bitince kalıcı transform bırakmaz, sabit katmanlar bozulmaz. */
+@keyframes m26-screen-in { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:none; } }
+.m26-screen-enter { animation:m26-screen-in 150ms ease-out backwards; }
+html.m26-rm .m26-screen-enter { animation:none; }
+@media (prefers-reduced-motion: reduce) { .m26-screen-enter { animation:none; } }

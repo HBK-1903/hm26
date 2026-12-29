@@ -26,6 +26,7 @@ const StatsHub = lazyWithRecovery(() => import('./StatsHub').then((m) => ({ defa
 const NewsroomScreen = lazyWithRecovery(() => import('./Newsroom').then((m) => ({ default: m.NewsroomScreen })), 'newsroom', ScreenChunkFallback);
 const InboxScreen = lazyWithRecovery(() => import('./Inbox').then((m) => ({ default: m.InboxScreen })), 'inbox', ScreenChunkFallback);
 const PlaceholderScreen = lazyWithRecovery(() => import('./Placeholder').then((m) => ({ default: m.PlaceholderScreen })), 'placeholder', ScreenChunkFallback);
+const GlossaryScreen = lazyWithRecovery(() => import('./Glossary').then((m) => ({ default: m.GlossaryScreen })), 'glossary', ScreenChunkFallback);
 const MatchPrep = lazyWithRecovery(() => import('./MatchPrep').then((m) => ({ default: m.MatchPrep })), 'matchPrep', ScreenChunkFallback);
 
 const NAV: { id: Screen | 'more'; label: string; icon: string }[] = [
@@ -40,6 +41,7 @@ const MORE_MENU: { id: Screen; label: string; icon: string }[] = [
   { id: 'comps', label: 'Müsabakalar', icon: 'comps' },
   { id: 'newsroom', label: 'Basın Odası', icon: 'news' },
   { id: 'stats', label: 'İstatistik', icon: 'chart' },
+  { id: 'glossary', label: 'Sözlük', icon: 'info' },
 
   { id: 'careerProfile', label: 'Kariyer Profili', icon: 'profile' },
   { id: 'settings', label: 'Ayarlar', icon: 'settings' },
@@ -48,7 +50,7 @@ const MORE_MENU: { id: Screen; label: string; icon: string }[] = [
 const MORE_IDS: string[] = MORE_MENU.map((m) => m.id);
 
 // v0.8.3 RISK-01: tarayıcı geri/ileri için yalnızca kalıcı ekranlar geçmişe yazılır (liveMatch/matchReport geçici)
-const NAV_SCREENS = new Set<Screen>(['hub', 'squad', 'tactics', 'market', 'club', 'comps', 'stats', 'inbox', 'careerProfile', 'settings', 'backup', 'matchPrep', 'newsroom']);
+const NAV_SCREENS = new Set<Screen>(['hub', 'squad', 'tactics', 'market', 'club', 'comps', 'stats', 'inbox', 'careerProfile', 'settings', 'backup', 'matchPrep', 'newsroom', 'glossary']);
 const UNSAVED_MATCH_WARNING = 'Maçın son kaydedilen noktasına daha sonra dönebilirsin. Kayıt sürüyorsa veya hatalıysa son değişiklikler kaybolabilir. Bu ekrandan ayrılmak istiyor musun?';
 
 // PWA kısayolları (#squad, #market …) ve yenileme sonrası derin link: bilinmeyen hash güvenle Merkez'e düşer
@@ -356,6 +358,7 @@ export const AppShell: React.FC<{ pendingScreen: Screen | null; setPendingScreen
         {/* FIX P0/3: ekran-seviye hata sınırı — bölüm çökerse hub canlı kalır */}
         <ScreenBoundary key={current} screenName={current} onBackToHub={() => { setPendingScreen('hub'); setScreen('hub'); }}>
           <Suspense fallback={<ScreenLoading />}>
+          <div key={current} className="m26-screen-enter h-full min-h-0">
           {current === 'hub' && <Hub go={go} onOpenWeekly={() => go('newsroom', 'weekly')} />}
           {joblessClubScreen && <div className="p-4"><div className="rounded-xl border border-line bg-surface p-4"><h2 className="text-primary font-bold">Henüz kulübün yok</h2><p className="text-secondary text-[13px] mt-2">Kadro, taktik, piyasa ve kulüp kararları yeni bir teklif kabul edene kadar kapalıdır. Son kulübünün projeleri kendi takviminde sürer.</p><Btn variant="amber" className="w-full mt-3" onClick={() => go('hub')}>İş tekliflerine dön</Btn></div></div>}
           {!joblessClubScreen && current === 'squad' && <SquadScreen goXI={goXI} goMarket={() => go('market')} />}
@@ -365,9 +368,11 @@ export const AppShell: React.FC<{ pendingScreen: Screen | null; setPendingScreen
           {current === 'comps' && <CompsScreen />}
           {current === 'inbox' && <InboxScreen go={go} />}
           {current === 'stats' && <StatsHub />}
+          {current === 'glossary' && <GlossaryScreen />}
           {current === 'newsroom' && <NewsroomScreen initialTab={newsInitialTab} />}
           {current === 'matchPrep' && <MatchPrep go={go} onEndDay={endDayFromMatch} onMatchSessionChange={setMatchInProgress} onResultSaved={(origin) => { postMatchTransition.current = { origin }; }} />}
           {(current === 'careerProfile' || current === 'settings' || current === 'backup') && <PlaceholderScreen id={current} />}
+          </div>
           </Suspense>
         </ScreenBoundary>
       </div>

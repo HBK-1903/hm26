@@ -145,11 +145,11 @@ export const FigureBody: React.FC<{ id: string; kit: ArtKit; pose: FigurePose; a
     const a = arms[side];
     const elbow = a[1], hand = a[2];
     const parts = <g>
-      <path d={pathThrough(a.slice(0, 2))} stroke={OUTLINE_INK} strokeWidth="13.4" strokeLinecap="round" fill="none" />
-      <path d={pathThrough(a.slice(0, 2))} stroke={kit.fill} strokeWidth="10.6" strokeLinecap="round" fill="none" />
-      <path d={`M${elbow.join(' ')}L${hand.join(' ')}`} stroke={OUTLINE_INK} strokeWidth="9.6" strokeLinecap="round" fill="none" />
-      <path d={`M${elbow.join(' ')}L${hand.join(' ')}`} stroke={keeper ? '#e7ecdc' : skin} strokeWidth="6.4" strokeLinecap="round" fill="none" />
-      <circle cx={hand[0]} cy={hand[1]} r={keeper ? 7.2 : 5.4} fill={handFill} stroke={OUTLINE_INK} strokeWidth="2" />
+      <path d={pathThrough(a.slice(0, 2))} stroke={OUTLINE_INK} strokeWidth="9.4" strokeLinecap="round" fill="none" />
+      <path d={pathThrough(a.slice(0, 2))} stroke={kit.fill} strokeWidth="7.2" strokeLinecap="round" fill="none" />
+      <path d={`M${elbow.join(' ')}L${hand.join(' ')}`} stroke={OUTLINE_INK} strokeWidth="7" strokeLinecap="round" fill="none" />
+      <path d={`M${elbow.join(' ')}L${hand.join(' ')}`} stroke={keeper ? '#e7ecdc' : skin} strokeWidth="4.6" strokeLinecap="round" fill="none" />
+      <circle cx={hand[0]} cy={hand[1]} r={keeper ? 5.6 : 4.4} fill={handFill} stroke={OUTLINE_INK} strokeWidth="1.5" />
     </g>;
     const motion = armMotion(side);
     if (!motion) return <g key={side}>{parts}</g>;
@@ -165,25 +165,23 @@ export const FigureBody: React.FC<{ id: string; kit: ArtKit; pose: FigurePose; a
   const headTilt = pose === 'slump' ? 9 : pose === 'fold' ? 4 : 0;
   const leanClass = diving ? 'live-moment__dive' : pose === 'strike' ? 'live-moment__strike' : undefined;
   // One rounded body from shoulders to hip: no legs. The ink contour is drawn first, then the kit on top.
-  const TORSO = 'M-16-82Q0-86 16-82L23-75Q25-58 23-42Q22-27 12-24L-12-24Q-22-27 -23-42Q-25-58 -23-75Z';
+  // Jersey: sloped shoulders, a tapered waist and a straight hem. The collar dips into a V (see below).
+  const TORSO = 'M-7-84L-19-80Q-22-78 -21-70L-21-62Q-20-50 -15-42L-14-27L14-27L15-42Q20-50 21-62L21-70Q22-78 19-80L7-84Q0-81 -7-84Z';
   return <g>
-    {/* Kit-coloured spotlight pool behind the figure: the team colour reads from across the stadium. */}
-    <ellipse cx="0" cy="-58" rx="38" ry="50" fill={kit.outline} opacity=".1" />
-    <ellipse cx="0" cy="-58" rx="24" ry="34" fill={kit.outline} opacity=".08" />
     <ellipse cy="-21" rx="26" ry="5" fill={`url(#${id}-contact)`} />
     {/* Pivot at the hips: move the origin up, rotate, move it back. The same pattern as the arms. */}
     <g transform="translate(0 -22)"><g className={leanClass}><g transform="translate(0 22)">
     <rect x="-4.5" y="-96" width="9" height="16" rx="3" fill={skin} stroke={OUTLINE_INK} strokeWidth="1.8" />
-    <path d={TORSO} fill={OUTLINE_INK} stroke={OUTLINE_INK} strokeWidth="5" strokeLinejoin="round" />
+    <path d={TORSO} fill={OUTLINE_INK} stroke={OUTLINE_INK} strokeWidth="3" strokeLinejoin="round" />
     <path d={TORSO} fill={kit.fill} />
     <path d={TORSO} fill={`url(#${id}-shade)`} />
     {/* Rim light on the lit (left) shoulder. */}
-    <path d="M-16-82Q-22-78 -23-75Q-25-58 -23-42" fill="none" stroke="#fff4cf" strokeOpacity=".5" strokeWidth="1.6" strokeLinecap="round" />
-    <path d="M-7-82Q0-74 7-82" fill="none" stroke={kit.outline} strokeWidth="3" strokeLinecap="round" />
+    <path d="M-19-80Q-22-77 -21-70Q-20-50 -15-42" fill="none" stroke="#fff4cf" strokeOpacity=".45" strokeWidth="1.4" strokeLinecap="round" />
+    <path d="M-7-84L0-75L7-84" fill="none" stroke={kit.outline} strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" />
     {/* Shirt number: a deterministic number from the player id, so the same player always wears the same number. */}
     {actor && <text x="0" y="-52" textAnchor="middle" fill={kit.outline} fontSize="15" fontWeight="900" stroke={OUTLINE_INK} strokeWidth=".8" paintOrder="stroke" aria-hidden="true" data-testid="moment-shirt-number">{shirtNumber(actor.id)}</text>}
-    <path d="M-21-40H21" stroke={OUTLINE_INK} strokeWidth="4.2" strokeLinecap="round" opacity=".6" />
-    <path d="M-21-41.5H21" stroke={kit.outline} strokeWidth="2.2" strokeLinecap="round" />
+    <path d="M-14.5-30H14.5" stroke={OUTLINE_INK} strokeWidth="2.2" strokeLinecap="round" opacity=".55" />
+    <path d="M-14.5-31H14.5" stroke={kit.outline} strokeWidth="1.2" strokeLinecap="round" />
     {armGroup('l')}
     {armGroup('r')}
     {/* The head sits 3 units higher than the body line, which leaves a visible neck between chin and shoulders.
@@ -265,7 +263,7 @@ export const VarScreenArt: React.FC<{ id: string; confirmed: boolean }> = ({ id,
   <path d="M90 115H270M90 80H270" stroke="#d8efe2" strokeWidth="1" opacity=".3" />
   <path d="M180 34V130" stroke="#d8efe2" strokeWidth="1" opacity=".3" />
   <path d="M82 34h11M82 34v11M278 34h-11M278 34v11M82 130h11M82 130v-11M278 130h-11M278 130v-11" stroke="#f1d88f" strokeWidth="2" fill="none" />
-  <g className="live-moment__stamp">
+  <g className="live-moment__stamp" data-testid={confirmed ? undefined : 'moment-cancel-stamp'}>
     <rect x="110" y="58" width="140" height="48" rx="6" fill="#0c1f25d9" stroke="#e8d79d" strokeWidth="1.8" transform="rotate(-3 180 82)" />
     <text x="180" y="80" textAnchor="middle" fill="#f4e4b4" fontSize="17" fontWeight="900" letterSpacing="4" transform="rotate(-3 180 82)">VAR</text>
     <rect x="96" y="110" width="168" height="18" rx="3" fill={confirmed ? '#1f6b49' : '#7a2c22'} stroke={confirmed ? '#a9ecc9' : '#ffd3b9'} strokeWidth="1.2" transform="rotate(-3 180 119)" />

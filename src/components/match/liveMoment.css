@@ -102,3 +102,21 @@
 @keyframes moment-confetti { 0% { transform:translateY(0) rotate(0); opacity:0; } 15% { opacity:.95; } 100% { transform:translateY(215px) rotate(260deg); opacity:0; } }
 .live-moment__save-ring { transform-box:fill-box; transform-origin:center; animation:moment-ring .9s ease-out .35s both; }
 @keyframes moment-ring { from { transform:scale(.4); opacity:.9; } to { transform:scale(2.6); opacity:0; } }
+
+/* Yayın alt bandı: takım renginde dikey vurgu, keskin olay başlığı ve sağda dakika rozeti. */
+.live-moment__caption { border-left:4px solid var(--moment-accent,#e9ce8c); }
+.live-moment__caption > div:first-child b { font:900 14px/1.1 system-ui,sans-serif; letter-spacing:.06em; text-transform:uppercase; color:#fff4cf; }
+.live-moment__caption > div:first-child span { flex:none; padding:2px 9px; border:1px solid #e9ce8c66; border-radius:999px; background:#0b1f18cc; color:#ffdc90; font:900 11px/1.2 system-ui,sans-serif; font-variant-numeric:tabular-nums; }
+/* Gol ve kart anında kartın üst kenarından süzülen kısa renk şeridi (yalnız hareket açıkken render edilir). */
+.live-moment__strip { position:absolute; left:0; right:0; top:-3px; height:3px; pointer-events:none; background:linear-gradient(90deg,transparent,var(--moment-accent,#fff4cf) 30%,#fff4cf 60%,transparent); animation:moment-strip .9s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes moment-strip { from { transform:translateY(-10px); opacity:0; } to { transform:translateY(0); opacity:1; } }
+
+/* VAR iptali: önce gol anı, sonra VAR ekranı ve "GOL İPTAL" damgası. Hareket kapalıyken gol anı gizlenir, son hal (VAR ekranı + damga) gösterilir. */
+.live-moment__phase--goal { animation:moment-phase-out .35s ease-in 1.2s both; }
+.live-moment__phase--var { animation:moment-phase-in .35s ease-out 1.3s both; }
+.live-moment__stamp { animation:moment-stamp .32s cubic-bezier(.2,.8,.2,1) 1.9s both; transform-box:fill-box; transform-origin:center; }
+@keyframes moment-phase-out { from { opacity:1; } to { opacity:0; } }
+@keyframes moment-phase-in { from { opacity:0; } to { opacity:1; } }
+.live-moment.is-reduced .live-moment__phase--goal, html.m26-rm .live-moment__phase--goal { display:none; }
+@media(prefers-reduced-motion:reduce) { .live-moment__phase--goal { display:none; } }
+.live-moment-hold { position:absolute; z-index:3; top:8px; left:50%; transform:translateX(-50%); margin:0; padding:3px 10px; border-radius:999px; background:#0b1f18d9; border:1px solid #e9ce8c66; color:#ffe2a0; font:800 10.5px/1.2 system-ui,sans-serif; letter-spacing:.03em; pointer-events:none; white-space:nowrap; }

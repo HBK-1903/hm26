@@ -53,7 +53,6 @@ import { SubPickerFlow } from '../components/match/LiveSubPicker';
 import { liveMatchRating } from '../components/match/subDecision';
 import { eventMarker } from '../components/match/eventMarker';
 import { LiveSpeedControls, LiveMetricsStrip, FullTimeBanner, TeamTalkSheet, TouchlineControls, ScoreDigit, LiveStatusDot } from '../components/match/LiveMatchParts';
-import { LiveStaffStrip } from '../components/match/LiveStaffStrip';
 import { XgTimeline, LiveShotMap } from '../components/match/LiveMatchCharts';
 import { LiveEventFeed } from '../components/match/LiveEventFeed';
 import { matchPositionDetails } from '../components/match/matchPositionDetails';
@@ -228,6 +227,8 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
     setPitchStatus(available ? 'ready' : 'fallback');
     if (!available) setPitchStalled(true);
   }, []);
+  // Oyuncu isterse sahayı yeniden kurar; otomatik geri dönüş yoktur (duraklatma/ısı tercihi saha kurmaz).
+  const retryPitch = useCallback(() => { setPitchStalled(false); setPitchStatus('loading'); }, []);
   const onPitchPresented = useCallback((sequence: number) => { pitchDeliveredSequence.current = Math.max(pitchDeliveredSequence.current, sequence); }, []);
   const onPitchResolved = useCallback((sequence: number) => {
     if (activePitchSequenceRef.current === sequence) setResolvedPitchSequence(sequence);
@@ -555,6 +556,11 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   }, [pitchCueWaiting, activeCue, silentPitchCue, paused, checkpointReady, checkpointError, loopError, decision, showTeamTalk,
     showSubPicker, showTacticPicker, activeTab, phase, speed, cueSpeed, cueStrikeScale, session]);
 
+  // Gol, VAR iptali ve kırmızı kart sahnesi açıkken maç sahne bitene kadar bekler. Sahneye odaklanmak (klavye) maçı durdurmaz.
+  const holdsMatch = momentsEnabled && !!activeMoment && !momentFocused && (activeMoment.value.kind === 'goal'
+    || (activeMoment.value.kind === 'var' && activeMoment.value.decision === 'overturned')
+    || (activeMoment.value.kind === 'card' && activeMoment.value.color === 'red'));
+
   // Advance exactly one recorded cue at a time. The next engine step cannot
   // run until this batch has finished and the last boundary was saved. The
   // fraction of the current dwell survives pause, modal, write retry and speed
@@ -562,7 +568,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   useEffect(() => {
     const blocked = paused || document.hidden || !checkpointReady || checkpointError || loopError !== null
       || !!decision || showTeamTalk || showSubPicker || showTacticPicker || activeTab === 'subs'
-      || pitchStatus === 'loading' || phase !== 'live';
+      || pitchStatus === 'loading' || phase !== 'live' || holdsMatch;
     if (blocked || goalInFlight || (done && !terminalPending)) return;
     const duration = Math.ceil(liveBroadcastDwellMs(activeCue?.raw, cueSpeed, session.getCoreEvents(), session.getElapsedSeconds()) / cueStrikeScale);
     const start = Date.now();
@@ -616,7 +622,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
       if (!fired) dwellProgress.current = Math.min(1, dwellProgress.current + Math.max(0, Date.now() - start) / duration);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tick, activeCue, pendingCount, goalInFlight, pitchCueWaiting, paused, done, terminalPending, speed, cueSpeed, cueStrikeScale, reducedMotion, checkpointReady, checkpointError,
+  }, [holdsMatch, tick, activeCue, pendingCount, goalInFlight, pitchCueWaiting, paused, done, terminalPending, speed, cueSpeed, cueStrikeScale, reducedMotion, checkpointReady, checkpointError,
     loopError, decision, showTeamTalk, showSubPicker, showTacticPicker, activeTab, pitchStatus, phase]);
 
   // Kurtarma: motoru kalan dakikaları simüle ederek güvenle bitir ve rapora geç
@@ -723,9 +729,12 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   }, [activeCue, currentEvent, rawCurrentEvent, paused, done, terminalPending, decision, showTeamTalk, showSubPicker, showTacticPicker,
     activeTab, checkpointReady, checkpointError, loopError, clockMinute, mySide, session]);
 
-  const checkpointNotice = <div data-testid="live-checkpoint-status" role={checkpointError ? 'alert' : 'status'} className={`matchday-checkpoint ${checkpointError ? 'matchday-checkpoint--error' : ''}`}>
-    {checkpointError ? <><span>Maçın son durumu kaydedilemedi; akış durduruldu. Yenilersen son güvenli noktaya dönersin.</span> <button type="button" onClick={() => setCheckpointRetry((n) => n + 1)}>Tekrar dene</button>{onBackup && <button type="button" onClick={onBackup}>Yedekleme</button>}</> : <><i aria-hidden="true" />{checkpointReady ? 'Maç ilerlemesi kaydedildi.' : 'Maç ilerlemesi kaydediliyor…'}</>}
-  </div>;
+  // Kayıt durumu oyuncuya gösterilmez: yalnızca hata görünür. Sağlıklı durum ekran okuyucuya duyurulur.
+  const checkpointNotice = checkpointError
+    ? <div data-testid="live-checkpoint-status" role="alert" className="matchday-checkpoint matchday-checkpoint--error">
+      <span>Maçın son durumu kaydedilemedi; akış durduruldu. Yenilersen son güvenli noktaya dönersin.</span> <button type="button" onClick={() => setCheckpointRetry((n) => n + 1)}>Tekrar dene</button>{onBackup && <button type="button" onClick={onBackup}>Yedekleme</button>}
+    </div>
+    : <div data-testid="live-checkpoint-status" role="status" className="sr-only">{checkpointReady ? 'Maç ilerlemesi kaydedildi.' : 'Maç ilerlemesi kaydediliyor…'}</div>;
 
   // Not: düdükten sonra otomatik geçiş YOK. Kullanıcı ekranı incelemeye devam eder.
   if (phase === 'interview' && finResult) {
@@ -784,16 +793,16 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
     <div className="live-stadium-shell">
       <LiveStadium home={home} away={away} identity={stadium} paused={visualPaused} reducedMotion={reducedMotion} />
       <div className="live-pitch-frame" data-testid="matchday-pitch-frame">
-        {pitchStalled ? <PitchFallback onReady={onPitchReady} /> :
+        {/* Takım lejantı ve şematik etiket sahanın dışında, çerçevenin üst/alt şeridinde durur (oynanan alanı kapatmaz). */}
+        <div className="live-pitch__team-legend flex gap-2 rounded-md bg-[#102219]/85 px-1.5 py-1 text-[8px] font-black text-[#fff8e5] pointer-events-none" aria-label={`Sahadaki takım renkleri: ${home.name} ve ${away.name}${pitchColors.alternateAway ? ', deplasman ikinci forması' : ''}`}>
+          {([[home.name, pitchColors.home], [away.name, pitchColors.away]] as const).map(([name, color], index) => <span key={`${name}-${index}`} className="flex min-w-0 items-center gap-1"><i className="w-2.5 h-2.5 rounded-full border" style={{ background: color.fill, borderColor: color.outline }} /><b title={name} className="live-pitch__team-name">{name}</b></span>)}
+        </div>
+        {pitchStalled ? <PitchFallback onReady={onPitchReady} onRetry={retryPitch} /> :
           <Suspense fallback={<div className={`w-full h-full rounded-2xl bg-[#234d32] ${reducedMotion ? '' : 'animate-pulse'}`} />}>
             <PhaserPitch event={pitchEvent} homeDots={homeDots} awayDots={awayDots} runtime={pitchRuntime} momentum={momentum} weather={stadium?.weather} heatPoints={heatSamples} heatEnabled={heatEnabled} heatTeam={heatTeam}
               paused={pitchPaused} completed={done && !terminalPending} reduceMotion={reducedMotion} stepMs={cueStepMs} criticalFocus={criticalSlowdown}
               onReady={onPitchReady} onEventPresented={onPitchPresented} onEventResolved={onPitchResolved} playOnReady={activePitchSequence > pitchDeliveredSequence.current} />
           </Suspense>}
-        <div className="live-pitch__team-legend absolute top-1.5 left-2 flex gap-2 rounded-md bg-[#102219]/85 px-1.5 py-1 text-[8px] font-black text-[#fff8e5] pointer-events-none" aria-label={`Sahadaki takım renkleri: ${home.name} ve ${away.name}${pitchColors.alternateAway ? ', deplasman ikinci forması' : ''}`}>
-          {([[home.name, pitchColors.home], [away.name, pitchColors.away]] as const).map(([name, color], index) => <span key={`${name}-${index}`} className="flex min-w-0 items-center gap-1"><i className="w-2.5 h-2.5 rounded-full border" style={{ background: color.fill, borderColor: color.outline }} /><b title={name} className="live-pitch__team-name">{name}</b></span>)}
-        </div>
-        <div className="absolute bottom-1 right-2 rounded bg-[#102219]/85 px-1.5 py-1 text-[8px] font-bold text-[#fff8e5] pointer-events-none">ŞEMATİK · KONUMLAR TEMSİLİ</div>
         <LiveWeather weather={stadium.weather} paused={visualPaused} reducedMotion={reducedMotion} />
         {paused && (!done || terminalPending) && <div className="live-pitch-paused"><span><GameIcon id="pause" className="inline-block w-3 h-3 align-[-1px] mr-1.5" />DURAKLATILDI</span></div>}
       </div>
@@ -940,8 +949,6 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
     }
   }
   projectedTable.sort((a, b) => b.pts - a.pts || (b.gf - b.ga) - (a.gf - a.ga) || b.gf - a.gf);
-  const wideH = liveStats.wideAttH, wideA = liveStats.wideAttA;
-  const centralH = liveStats.centralAttH, centralA = liveStats.centralAttA;
   const shotChannels = (side: 'home' | 'away') => {
     const own = shotLog.filter((shot) => shot.side === side);
     const count = { left: 0, center: 0, right: 0 };
@@ -953,6 +960,8 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   const decisionMoment = decision && activeCue && matchesDecision(activeCue.raw) && activeMoment?.key === `cue-${activeCue.sequence}`
     && (activeMoment.value.kind === 'var' || activeMoment.value.kind === 'card' || activeMoment.value.kind === 'injury') ? activeMoment : null;
   const closeConsole = () => {
+    // Saha sekmesine dönüş, takılmış bir sahayı yeniden kurmanın açık yoludur.
+    if (pitchStalled) retryPitch();
     setActiveTab('pitch');
   };
   const openConsole = (tab: ConsoleTab) => {
@@ -1014,10 +1023,9 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
         </div>
       </header>
       {checkpointNotice}
-      {initialBroadcast.status === 'ambiguous' && <div role="status" className="px-3 py-1 text-[10px] text-secondary">Yeniden açılan son adımın yayın sırası kesinleştirilemedi; motorun tüm olayları maç sonu raporunda korunur.</div>}
+      {initialBroadcast.status === 'ambiguous' && <div role="status" className="px-3 py-1 text-[10px] text-secondary">Yeniden açılan son adım tam doğrulanamadı; tüm olaylar maç sonu raporunda korunur.</div>}
       {/* Barlar, saha jetonları ve baskı çubuğuyla aynı forma renklerini kullanır (benzer formalar ayrışır). */}
       <LiveMetricsStrip stats={liveStats} colors={{ home: pitchColors.home.fill, away: pitchColors.away.fill }} />
-      <LiveStaffStrip club={g.myClub} />
       {loopError !== null && (
         <div role="alert" className="px-3 py-2.5 bg-danger/15 border-b border-danger/60 shrink-0">
           <p className="text-danger text-[11px] font-bold mb-2">Maç akışı beklenmedik bir sorun nedeniyle durdu. Maç kaybolmadan buradan bitirebilirsin.</p>
@@ -1028,9 +1036,9 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
         </div>
       )}
       {lastGoal && <div role="status" aria-live="polite" className="live-match__goal">
-        <b><GameIcon id="ball" className="inline-block w-3.5 h-3.5 align-[-2px] mr-1" />GOL · {lastGoal.minute}′</b><span>{scorerName ?? lastGoal.text}{assisterName ? ` · Asist: ${assisterName}` : ''}</span>
+        <b><GameIcon id="ball" className="live-match__goal-ball inline-block w-3.5 h-3.5 align-[-2px] mr-1" />GOL · {lastGoal.minute}′</b><span>{scorerName ?? lastGoal.text}{assisterName ? ` · Asist: ${assisterName}` : ''}</span>
       </div>}
-      {!done && tiredAny && canSubstitute && <button type="button" className="live-match__fitness-alert" onClick={() => openConsole('subs')}><GameIcon id="alert" className="inline-block w-3.5 h-3.5 align-[-2px] mr-1" />Kondisyon düşüyor <span>· Değişikliği değerlendir <GameIcon id="external" className="inline-block w-3 h-3 align-[-1px]" /></span></button>}
+      {!done && tiredAny && canSubstitute && <button type="button" className="live-match__fitness-alert" onClick={() => openConsole('subs')}><GameIcon id="alert" className="inline-block w-3.5 h-3.5 align-[-2px] mr-1" />Yorgunluk ({clockMinute}′) <span>· Değişiklik Önerisi <GameIcon id="external" className="inline-block w-3 h-3 align-[-1px]" /></span></button>}
 
       <main className="live-workspace">
         <aside className="live-side live-side--left" aria-label="Maç bilgileri">
@@ -1045,12 +1053,8 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
         </aside>
         <section id="match-panel-pitch" role="tabpanel" aria-label="Canlı Saha" className="live-stage">
           <div className="live-stage__bar">
-            <div className="live-momentum" aria-label="Son beş dakika momentum">
-              <div><span>SON 5 DK <b> / </b> BASKI</span><strong className="num" aria-label={`Son beş dakika baskı oranı: ev sahibi ${home.name} yüzde ${momentum}, deplasman ${away.name} yüzde ${100 - momentum}`}>Ev sahibi{'\u00a0'}%{momentum} <i>·</i> Deplasman{'\u00a0'}%{100 - momentum}</strong></div>
-              <div className="live-momentum__track"><i style={{ width: `${momentum}%`, background: pitchColors.home.fill }} /><i style={{ width: `${100 - momentum}%`, background: pitchColors.away.fill }} /></div>
-            </div>
             <div className="live-stage__tools">
-              <button type="button" onClick={() => setHeatEnabled((value) => !value)} aria-label={heatEnabled ? 'Isı Haritası Açık' : 'Isı Haritası'} aria-pressed={heatEnabled} className={heatEnabled ? 'is-active' : ''}><GameIcon id="heat" className="inline-block w-3.5 h-3.5 align-[-2px]" /> <span>Isı</span></button>
+              <button type="button" onClick={() => { setHeatEnabled((value) => !value); if (pitchStalled) retryPitch(); }} aria-label={heatEnabled ? 'Isı Haritası Açık' : 'Isı Haritası'} aria-pressed={heatEnabled} className={heatEnabled ? 'is-active' : ''}><GameIcon id="heat" className="inline-block w-3.5 h-3.5 align-[-2px]" /> <span>Isı</span></button>
               <button type="button" onClick={() => setPitchView('atmosphere')} aria-label="Kulübe & Tribün" aria-pressed={pitchView === 'atmosphere'}><GameIcon id="crowd" className="inline-block w-3.5 h-3.5 align-[-2px]" /> <span>Tribün</span>{reaction && <i aria-label="Yeni tepki" className="inline-block w-1.5 h-1.5 rounded-full bg-current" />}</button>
               <button ref={momentToggleRef} type="button" data-testid="moment-toggle" aria-label={momentsEnabled ? 'Maç sahnelerini kapat' : 'Maç sahnelerini aç'} aria-pressed={momentsEnabled}
                 title={momentsEnabled ? 'Maç sahnelerini kapat' : 'Maç sahnelerini aç'} className={momentsEnabled ? 'is-active' : ''}
@@ -1069,6 +1073,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
             </div>
           </div>
           <div className="live-pitch-space">{Pitch}</div>
+          {holdsMatch && !blockingMatch && <p className="live-moment-hold" data-testid="moment-hold">Sahne bitince maç devam eder</p>}
           {activeMoment && momentsEnabled && !blockingMatch && <div className="live-moment-layer">
             <LiveMoment moment={activeMoment.value} sceneKey={activeMoment.key} home={home} away={away} paused={visualPaused} reducedMotion={reducedMotion}
               onFocusChange={setMomentFocused} onSkip={(keyboard) => { setActiveMoment(null); setMomentFocused(false); if (keyboard) momentToggleRef.current?.focus(); }} />
@@ -1087,10 +1092,8 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
           <span className="live-side__eyebrow">TEKNİK ALAN <i>/</i> CANLI</span>
           <div className="live-side__plan"><span>SAHADAKİ PLAN</span><strong>{currentPlan?.name ?? '—'}</strong><b className="num">{currentPlan?.formation ?? '—'}</b></div>
           <div className="live-side__facts"><div><span>KULLANILABİLİR DEĞİŞİKLİK{pendingSubs.length ? ` · ${pendingSubs.length} SIRADA` : ''}</span><b className="num">{availableSubs} <small>/ 5</small></b></div><div><span>ORT. KONDİSYON</span><b className="num">%{ownFitness}</b></div></div>
-          {tiredAny && <p className="live-side__warning">Kondisyon düşüyor. Oyuncu değişikliğini değerlendirebilirsin.</p>}
           <button type="button" className="live-side__action" disabled={!canSubstitute} onClick={() => openConsole('subs')}>Değişiklik yap <span><GameIcon id="external" className="inline-block w-3 h-3 align-[-1px]" /></span></button>
           <button type="button" className="live-side__action live-side__action--quiet" disabled={done} onClick={() => setShowTouchline(true)}>Kenardan talimat ver <span><GameIcon id="external" className="inline-block w-3 h-3 align-[-1px]" /></span></button>
-          <p className="live-side__note">Maç ilerlemesi güvenli noktalarda kaydedilir. Son düdükten sonra ne zaman devam edeceğine sen karar verirsin.</p>
         </aside>
       </main>
 
@@ -1156,16 +1159,19 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
               })}
             </div>
             <div className="rounded-xl border border-line bg-surface p-3">
-              <h3 className="text-[11px] text-primary font-bold mb-2">Kanat / merkez atakları · motor sayacı</h3>
+              {/* Kanat/merkez oranı kayıtlı şut haritasından hesaplanır. Motor sayaçları (wideAtt ve centralAtt alanları) bu sürümde artırılmıyor; sayaçlar AI taktik kararına girdiği için burada kullanılmaz. */}
+              <h3 className="text-[11px] text-primary font-bold mb-2">Kanat / merkez şutları</h3>
               {(['home', 'away'] as const).map((side) => {
                 const club = side === 'home' ? home : away;
-                const wide = side === 'home' ? wideH : wideA;
-                const center = side === 'home' ? centralH : centralA;
-                const total = wide + center;
+                const channels = shotChannels(side);
+                const wide = channels.left + channels.right;
+                const total = wide + channels.center;
                 const wingPct = total ? Math.round(wide / total * 100) : 0;
                 return <div key={side} className="mb-2 last:mb-0">
-                  <div className="flex justify-between gap-2 text-[9px] text-secondary"><span title={club.name} className="max-w-[40%] truncate">{club.name}</span><span>Kanat {wingPct}% · Merkez {100 - wingPct}% <span className="text-muted">({total} hücum)</span></span></div>
-                  <div className="h-2 rounded-full overflow-hidden bg-elevated flex mt-1"><div style={{ width: `${wingPct}%`, background: club.color1 }} /><div style={{ width: `${100 - wingPct}%`, background: club.color2 }} /></div>
+                  <div className="flex justify-between gap-2 text-[9px] text-secondary"><span title={club.name} className="max-w-[40%] truncate">{club.name}</span>{total
+                    ? <span>Kanat {wingPct}% · Merkez {100 - wingPct}% <span className="text-muted">({total} şut)</span></span>
+                    : <span className="text-muted">Henüz şut yok</span>}</div>
+                  <div className="h-2 rounded-full overflow-hidden bg-elevated flex mt-1"><div style={{ width: `${wingPct}%`, background: club.color1 }} /><div style={{ width: `${total ? 100 - wingPct : 0}%`, background: club.color2 }} /></div>
                 </div>;
               })}
             </div>

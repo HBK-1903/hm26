@@ -119,6 +119,9 @@ try {
     // and the close-up can finish before a later pause. Records stay in __momentWatch while paused.
     // Pause as soon as the close-up is on screen. A Playwright click can lag past a short scene under software WebGL.
     await page.waitForFunction(() => !!document.querySelector('[data-testid="live-moment"]'), undefined, { timeout: 15000 }).catch(() => {});
+    // Focusing the scene's own skip control freezes its timer (product rule: a focused scene holds).
+    // Without it, a short close-up can end between the observation and the pause click under software WebGL.
+    await page.getByTestId('moment-skip').focus().catch(() => {});
     await page.getByRole('button', { name: 'Maçı duraklat', exact: true }).evaluate((button) => button.click());
     const records = await observed(page), goal = records.moments.find((m) => m.kind === 'goal');
     const rawGoal = selected.raw.find((event) => event.kind === 'goal');
@@ -188,7 +191,8 @@ try {
     await seed(page, 'goal'); await resume(page); await watch(page); await start(page); await waitMoment(page, 'goal');
     await page.getByTestId('moment-skip').focus();
     const beforeStep = Number(await page.getByTestId('matchday-live').getAttribute('data-engine-step'));
-    await page.waitForTimeout(3200);
+    // Wait for the real engine step instead of a fixed 3.2 s sleep: the next cue's dwell varies under software WebGL.
+    await page.waitForFunction((before) => Number(document.querySelector('[data-testid="matchday-live"]')?.getAttribute('data-engine-step')) > before, beforeStep, { timeout: 15000 }).catch(() => {});
     check('Odaklı sahne kaybolmaz, klavye odağı korunur ve maç sahne yüzünden durmaz', await page.getByTestId('live-moment').count() === 1
       && await page.evaluate(() => document.activeElement?.getAttribute('data-testid')) === 'moment-skip'
       && Number(await page.getByTestId('matchday-live').getAttribute('data-engine-step')) > beforeStep);

@@ -336,13 +336,13 @@ const StepClub: React.FC<{ leagueTab: LeagueId; setLeagueTab: (l: LeagueId) => v
                 <div className="text-secondary text-[11.5px] mt-0.5">{c.city} · Kuruluş {c.founded} · {c.stadium} ({(c.capacity / 1000).toFixed(0)}B)</div>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 text-[11px]">
                   <span className="text-muted">Güç <b className="text-primary num">{c.strength}</b></span>
-                  <span className="text-muted">TB <b className="text-amber num">₺{c.transferBudget}M</b></span>
+                  <span className="text-muted">TB <b className="text-amber num">₺{c.transferBudget.toFixed(3)} M</b></span>
                   <span className="text-muted">Hedef: <b className="text-primary">{c.boardGoal}</b></span>
                 </div>
                 {/* v0.4.1: mini kadro özeti */}
                 {(() => { const sq = previewSquad(c); return (
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-[10.5px] text-muted">
-                    <span>👥 {sq.count} oyuncu</span>
+                    <span>{sq.count} oyuncu</span>
                     <span>· Yaş ort. <b className="text-secondary num">{sq.avgAge}</b></span>
                     <span>· Yabancı <b className="text-secondary num">{sq.foreign}</b></span>
                     <span>· Akademi <b className="text-secondary num">{c.facilities.academy}/5</b></span>
@@ -366,15 +366,15 @@ const StepBrief: React.FC<{ club: NonNullable<ReturnType<typeof CLUBS.find>>; dr
       <div className="absolute bottom-2.5 left-3.5 right-3.5 flex items-end gap-2.5">
         <Crest club={club} size={50} variant="full" />
         <div className="min-w-0">
-          <div className="font-display text-primary text-lg leading-tight truncate">{club.name}</div>
-          <div className="text-secondary text-[11.5px]">{club.city} · {LEAGUES[club.league].name} · Est. {club.founded}</div>
+          <div className="font-display text-[#fff8e5] text-lg leading-tight truncate [text-shadow:0_1px_2px_rgba(0,0,0,.75)]">{club.name}</div>
+          <div className="text-[#e6eadf] text-[11.5px] [text-shadow:0_1px_2px_rgba(0,0,0,.75)]">{club.city} · {LEAGUES[club.league].name} · Est. {club.founded}</div>
         </div>
       </div>
     </div>
     <div className="grid grid-cols-3 gap-2 mt-3">
       {[
         ['Kadro Gücü', `${club.strength}`, ''],
-        ['Transfer Bütçesi', `₺${club.transferBudget}M`, ''],
+        ['Transfer Bütçesi', `₺${club.transferBudget.toFixed(3)} M`, ''],
         ['Aylık Maaş Tavanı', `₺${(startingWageBudgetB(club) / 1000).toFixed(3)}M`, ''],
       ].map(([k, v]) => (
         <div key={k} className="bg-surface rounded-xl border border-line/60 p-2.5 text-center">

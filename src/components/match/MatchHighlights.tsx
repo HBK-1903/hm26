@@ -213,7 +213,7 @@ export const MatchHighlights: React.FC<{
           aria-label={`${moment.minute}. dakika ${LABELS[moment.kind]}${moment.side ? ` ${moment.side === 'home' ? home.short : away.short}` : ''}`}
           onClick={() => goTo(i)}><b><HighlightIcon kind={moment.kind} /></b><span>{moment.minute}′</span></button>)}
       </div>
-      <p className="highlights__note">Topun çizimi yalnızca kaydedilen bölgeler arasındaki temsili rotadır. Oynatma sen başlatmadıkça ilerlemez; maçın sonucunu değiştirmez.</p>
+      <p className="highlights__note">Oynatma yalnızca sen başlattığında ilerler.</p>
     </>}
   </section>;
 };

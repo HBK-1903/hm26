@@ -212,7 +212,7 @@ export const TacticsScreen: React.FC<{ pendingXI?: Player | null; onClearXI?: ()
           </button>
         </div>
         {/* §5.8: 5 taktik plan şeridi */}
-        <div className="flex gap-1.5 overflow-x-auto no-scrollbar" aria-label="Taktik planları">
+        <div className="flex flex-wrap gap-1.5" aria-label="Taktik planları">
           {g.tactics.map((_, i) => (
             <button key={i} aria-pressed={i === planIdx} onClick={() => { setArm(null); setSlotPick(null); setBenchPick(null); setAvailabilityWarning(null); setPlanIdx(i); onPlanChange?.(i); }} className={`shrink-0 min-h-[44px] px-3 rounded-lg text-[11px] font-bold border ${i === planIdx ? 'text-amber border-amber/60 bg-amber/10' : 'text-muted border-line bg-surface'}`}>
               {PLAN_SLOTS[i]}
@@ -229,10 +229,10 @@ export const TacticsScreen: React.FC<{ pendingXI?: Player | null; onClearXI?: ()
             <span
               className="flex items-center gap-1 rounded-full border px-2 py-1"
               style={{ borderColor: familiarity.percent >= 85 ? 'rgba(74,222,128,.55)' : familiarity.percent >= 70 ? 'rgba(243,198,78,.55)' : 'rgba(239,68,68,.55)' }}
-              title={`${familiarity.fresh ? `Yeni ${plan.formation} dizilisi — ilk ${3 - familiarity.matches} maç alışma dönemi` : `${plan.formation} formasyonunda ${familiarity.matches} maç`} · ${cohesionTitle}`}
+              title={`${familiarity.fresh ? `Yeni ${plan.formation} dizilişi — ilk ${3 - familiarity.matches} maç alışma dönemi` : `${plan.formation} formasyonunda ${familiarity.matches} maç`} · ${cohesionTitle}`}
               data-cohesion-chip
             >
-              <span className="text-[11px]">🌟</span>
+              <span className="text-[11px] text-amber" aria-hidden="true">★</span>
               <span className="num text-[11px] font-extrabold text-primary">%{familiarity.percent}</span>
               <span className="text-[9px] text-muted font-semibold">uyum</span>
               {cohesionPct && <span className={`num text-[9.5px] font-extrabold ${cohesionPct.startsWith('+') ? 'text-ok' : 'text-danger'}`}>{cohesionPct}%</span>}
@@ -242,7 +242,7 @@ export const TacticsScreen: React.FC<{ pendingXI?: Player | null; onClearXI?: ()
           </span>
         </div>
         {familiarity.fresh && (
-          <p className="text-warn text-[10px] mt-1.5 leading-snug">Yeni {plan.formation} dizilisi: takımın alışması için {3 - familiarity.matches} maç daha var; uyum maç oynadıkça %99’a tırmanır.</p>
+          <p className="text-warn text-[10px] mt-1.5 leading-snug">Yeni {plan.formation} dizilişi: takımın alışması için {3 - familiarity.matches} maç daha var; uyum maç oynadıkça %99’a tırmanır.</p>
         )}
       </div>
 
@@ -324,8 +324,8 @@ export const TacticsScreen: React.FC<{ pendingXI?: Player | null; onClearXI?: ()
             return (
               
               <button key={i} data-lineup-id={player?.id} data-slot-index={i} data-slot-group={assignedGroup} data-compat={compatible ? '1' : undefined} onClick={() => onSlotTap(i)}
-                className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center justify-center gap-[3px] min-w-[64px] min-h-[48px]"
-                style={{ left: `${slot.x}%`, top: `${slot.y}%` }}
+                className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center justify-center gap-[3px] min-w-[56px] min-h-[48px]"
+                style={{ left: `${Math.min(86, Math.max(14, slot.x))}%`, top: `${slot.y}%` }}
                 aria-label={player ? `${player.name} · Doğal mevki: ${positionLabel(player.group)} · Maç yuvası: ${positionLabel(assignedGroup)} · ${player.ratings.gen} genel, kondisyon %${player.fitness} değiştir${oop ? ' — mevki uyumsuzluğu' : ''}` : `Yuva ${i + 1} boş`}
                 aria-pressed={picked}>
                 <span data-fit={fit?.tone ?? 'green'} className={`relative w-[29px] h-[29px] rounded-full flex items-center justify-center text-[11px] font-extrabold num ${fit?.pulse && !reduceMotion ? 'animate-pulse' : ''}`}
@@ -350,9 +350,9 @@ export const TacticsScreen: React.FC<{ pendingXI?: Player | null; onClearXI?: ()
                   {isCaptain && <span className="absolute -bottom-1 -left-1.5 text-[7px] font-bold text-amber bg-black/70 rounded px-0.5">©</span>}
                   {isPenalty && <span className="absolute -bottom-1 -right-1.5 text-[7px] font-bold text-primary bg-black/70 rounded px-0.5">P</span>}
                 </span>
-                <span className={`flex flex-col items-center leading-[1.15] px-[5px] py-[3px] rounded border max-w-[72px] ${picked ? 'border-amber text-amber' : 'border-[#37634e] text-white'}`} style={{ background: '#08241bee' }}>
-                  <span className="text-[9px] font-semibold max-w-[66px] truncate">{name || '—'}</span>
-                  {player && <span data-slot-gen={player.ratings.gen} title={`Doğal mevki: ${positionLabel(player.group)} · Maç yuvası: ${positionLabel(assignedGroup)}`} className="num text-[7.5px] font-extrabold text-amber/95 mt-px leading-tight">Doğal {positionShortLabel(player.group)} · Yuva {positionShortLabel(assignedGroup)} · {player.ratings.gen}★</span>}
+                <span className={`flex flex-col items-center leading-[1.15] px-[3px] py-[3px] rounded border max-w-[46px] ${picked ? 'border-amber text-amber' : 'border-[#37634e] text-white'}`} style={{ background: '#08241bee' }}>
+                  <span className="text-[8.5px] font-semibold max-w-[42px] truncate">{name || '—'}</span>
+                  {player && <span data-slot-gen={player.ratings.gen} title={`Doğal mevki: ${positionLabel(player.group)} · Maç yuvası: ${positionLabel(assignedGroup)}`} className="num text-[7.5px] font-extrabold text-[#ffe2a0] mt-px leading-tight">Doğal {positionShortLabel(player.group)} · Yuva {positionShortLabel(assignedGroup)} · {player.ratings.gen}★</span>}
                 </span>
               </button>
             );

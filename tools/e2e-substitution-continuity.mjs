@@ -307,7 +307,7 @@ try {
     check('Motor reddi açık seçicide erişilebilir hata gösterir; seçim kaybolmaz', /Değişiklik alınamadı/.test(await drawer.getByRole('alert').innerText()) && await drawer.isVisible() && commands(await acknowledged(page), 'SUB_REQUEST').length === 0);
     await drawer.getByRole('button', { name: 'Onayla', exact: true }).click(); await acknowledged(page);
     drawer = await openDesk(page);
-    check('Sıradaki çıkan ve giren oyuncular yeniden seçilemez; hak sayacı 4 gösterir', await drawer.locator(`[data-sub-out-id="${outId}"]`).isDisabled() && await drawer.locator(`[data-sub-in-id="${inId}"]`).isDisabled() && /hakkı:\s*4/.test(await drawer.getByTestId('sub-availability').innerText()) && /bekleyen:\s*1/.test(await drawer.getByTestId('sub-availability').innerText()));
+    check('Sıradaki çıkan ve giren oyuncular yeniden seçilemez; hak sayacı 4 gösterir', await drawer.locator(`[data-sub-out-id="${outId}"]`).isDisabled() && await drawer.locator(`[data-sub-in-id="${inId}"]`).isDisabled() && /4\s*Hak/.test(await drawer.getByTestId('sub-availability').innerText()) && /1\s*Sırada/.test(await drawer.getByTestId('sub-availability').innerText()));
     await drawer.getByRole('button', { name: 'İptal', exact: true }).click();
     for (let i = 1; i < 5; i++) {
       drawer = await openDesk(page);
@@ -317,7 +317,7 @@ try {
     }
     const queued = await acknowledged(page);
     await reloadResume(page); const restored = await acknowledged(page); drawer = await openDesk(page);
-    check('Beş farklı istek IndexedDB yenilemesinden sonra korunur; kullanılabilir hak sıfırdır', commands(restored, 'SUB_REQUEST').length === 5 && restored.commandHash === queued.commandHash && (await model(page)).pending.length === 5 && /hakkı:\s*0/.test(await drawer.getByTestId('sub-availability').innerText()) && await drawer.locator('[data-sub-out-id][disabled]').count() === 5 && await drawer.locator('[data-sub-in-id][disabled]').count() === 5 && await drawer.getByRole('button', { name: 'Onayla', exact: true }).isDisabled());
+    check('Beş farklı istek IndexedDB yenilemesinden sonra korunur; kullanılabilir hak sıfırdır', commands(restored, 'SUB_REQUEST').length === 5 && restored.commandHash === queued.commandHash && (await model(page)).pending.length === 5 && /0\s*Hak/.test(await drawer.getByTestId('sub-availability').innerText()) && await drawer.locator('[data-sub-out-id][disabled]').count() === 5 && await drawer.locator('[data-sub-in-id][disabled]').count() === 5 && await drawer.getByRole('button', { name: 'Onayla', exact: true }).isDisabled());
     await drawer.getByRole('button', { name: 'İptal', exact: true }).click();
     const advanced = await advanceOne(page, restored.step), after = await model(page);
     check('Devamda beş istek tek durakta uygulanır ve motor hakkı sıfır olur', advanced.step > restored.step && after.subs === 0 && after.windows === 2 && after.pending.length === 0 && after.events.length === 5);
