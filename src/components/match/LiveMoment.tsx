@@ -113,7 +113,8 @@ export const LiveMoment: React.FC<{
       </g>}
     </svg>
     <button type="button" className="live-moment__skip" data-testid="moment-skip" aria-label="Bu sahneyi atla" onClick={(event) => onSkip(event.detail === 0)}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" /></svg></button>
-    <div className="live-moment__caption">
+    <div className="live-moment__caption" style={{ '--moment-accent': kit.fill } as React.CSSProperties}>
+      {!reducedMotion && (moment.kind === 'goal' || moment.kind === 'card') && <i className="live-moment__strip" aria-hidden="true" />}
       <div><b>{heading}</b><span>{moment.kind === 'fulltime' ? resultLabel : `${moment.minute}′ · ${club?.short ?? 'TAKIM BİLİNMİYOR'}`}</span></div>
       {moment.kind === 'sub' ? <p><span>ÇIKAN · {moment.outgoing?.name ?? 'Oyuncu bilgisi yok'}</span><span>GİREN · {moment.incoming?.name ?? 'Oyuncu bilgisi yok'}</span></p>
         : moment.kind === 'fulltime' ? <p>{score}</p>

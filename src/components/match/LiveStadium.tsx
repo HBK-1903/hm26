@@ -9,7 +9,7 @@ type Identity = ReturnType<typeof stadiumIdentity>;
 export const LiveStadium: React.FC<{ home: Club; away: Club; identity: Identity; paused: boolean; reducedMotion: boolean }> = ({ home, away, identity, paused, reducedMotion }) => {
   const style = { '--stand-home': home.color1, '--stand-home-trim': home.color2,
     '--stand-away': away.color1, '--stand-away-trim': away.color2 } as React.CSSProperties;
-  const description = `${identity.stadium}, kapasite ${identity.capacity.toLocaleString('tr-TR')} koltuk, stadyum seviyesi ${identity.level}. ${identity.weatherLabel}.${identity.derby ? ` ${identity.derbyName}.` : ''} Tribün çizimi temsildir; seyirci sayısı değildir.`;
+  const description = `${identity.stadium}, kapasite ${identity.capacity.toLocaleString('tr-TR')} koltuk, stadyum seviyesi ${identity.level}. ${identity.weatherLabel}.${identity.derby ? ` ${identity.derbyName}.` : ''}`;
   return <div className={`live-stadium${paused ? ' is-paused' : ''}${reducedMotion ? ' is-reduced' : ''}`} style={style}
     data-testid="live-stadium" data-stadium={identity.stadium} data-capacity={identity.capacity} data-level={identity.level}
     data-upgrades={identity.upgrades} data-derby={identity.derby ? 'true' : 'false'} data-weather={identity.weather}

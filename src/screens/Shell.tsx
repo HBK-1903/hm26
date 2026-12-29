@@ -358,6 +358,7 @@ export const AppShell: React.FC<{ pendingScreen: Screen | null; setPendingScreen
         {/* FIX P0/3: ekran-seviye hata sınırı — bölüm çökerse hub canlı kalır */}
         <ScreenBoundary key={current} screenName={current} onBackToHub={() => { setPendingScreen('hub'); setScreen('hub'); }}>
           <Suspense fallback={<ScreenLoading />}>
+          <div key={current} className="m26-screen-enter h-full min-h-0">
           {current === 'hub' && <Hub go={go} onOpenWeekly={() => go('newsroom', 'weekly')} />}
           {joblessClubScreen && <div className="p-4"><div className="rounded-xl border border-line bg-surface p-4"><h2 className="text-primary font-bold">Henüz kulübün yok</h2><p className="text-secondary text-[13px] mt-2">Kadro, taktik, piyasa ve kulüp kararları yeni bir teklif kabul edene kadar kapalıdır. Son kulübünün projeleri kendi takviminde sürer.</p><Btn variant="amber" className="w-full mt-3" onClick={() => go('hub')}>İş tekliflerine dön</Btn></div></div>}
           {!joblessClubScreen && current === 'squad' && <SquadScreen goXI={goXI} goMarket={() => go('market')} />}
@@ -371,6 +372,7 @@ export const AppShell: React.FC<{ pendingScreen: Screen | null; setPendingScreen
           {current === 'newsroom' && <NewsroomScreen initialTab={newsInitialTab} />}
           {current === 'matchPrep' && <MatchPrep go={go} onEndDay={endDayFromMatch} onMatchSessionChange={setMatchInProgress} onResultSaved={(origin) => { postMatchTransition.current = { origin }; }} />}
           {(current === 'careerProfile' || current === 'settings' || current === 'backup') && <PlaceholderScreen id={current} />}
+          </div>
           </Suspense>
         </ScreenBoundary>
       </div>

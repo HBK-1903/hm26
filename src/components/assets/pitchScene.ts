@@ -91,7 +91,6 @@ export interface PitchPresentationState {
 /** Phaser is presentation-only; the match session remains the source of truth. */
 export class PitchScene extends Phaser.Scene {
   private field!: Phaser.GameObjects.Graphics;
-  private schematicLabel!: Phaser.GameObjects.Text;
   private heatOverlay!: Phaser.GameObjects.Graphics;
   private heatPoints: HeatPoint[] = [];
   private heatEnabled = false;
@@ -178,7 +177,6 @@ export class PitchScene extends Phaser.Scene {
   create() {
     this.field = this.add.graphics().setDepth(0);
     // Honest micro label: the pitch is an illustrative schematic, not tracked player data.
-    this.schematicLabel = this.add.text(0, 0, 'ŞEMATİK SAHA', { fontFamily: 'system-ui, sans-serif', fontSize: '7px', fontStyle: '800', color: '#e5f0dc' }).setAlpha(0.72).setDepth(0.7).setResolution(this.pixelScale);
     this.heatOverlay = this.add.graphics().setDepth(0.6);
     this.trail = this.add.graphics().setDepth(1);
     this.dotLayer = this.add.container(0, 0).setDepth(2);
@@ -308,7 +306,7 @@ export class PitchScene extends Phaser.Scene {
     // an earlier event's finished marker or net over the next event.
     for (const object of this.cueObjects) {
       const kind = object.getData('cueKind') as string | undefined;
-      if (!kind || (!kind.startsWith('arrival-') && kind !== 'clearance-spark' && kind !== 'goal-net')) continue;
+      if (!kind || (!kind.startsWith('arrival-') && kind !== 'clearance-spark' && kind !== 'goal-net' && kind !== 'player-band')) continue;
       this.tweens.killTweensOf(object);
       object.destroy();
     }
@@ -352,7 +350,6 @@ export class PitchScene extends Phaser.Scene {
     if (!this.field) return;
     const d = this.dims();
     const { w, h, m } = d;
-    if (this.schematicLabel) this.schematicLabel.setPosition(m + 4, h - m + 6).setScale(Phaser.Math.Clamp(w / 300, 1, 1.4));
     drawPitchSurface(this.field, d, { tone: pitchGroundTone(this.weather), homeColor: this.homeDots ? Phaser.Display.Color.HexStringToColor(this.homeDots.color1).color : undefined, awayColor: this.awayDots ? Phaser.Display.Color.HexStringToColor(this.awayDots.color1).color : undefined });
   }
 
@@ -439,6 +436,9 @@ export class PitchScene extends Phaser.Scene {
     c.add([shadow, pressAura, halo, ...(keeperRing ? [keeperRing] : []), rim, disc, ...(band ? [band] : []), ring, label, card, fatigueMark, injuryBadge]);
     c.setData('playerId', p.id);
     c.setData('side', side);
+    c.setData('playerName', p.name);
+    c.setData('kitNumber', p.kitNumber ?? null);
+    c.setData('group', p.group);
     c.setData('disc', disc);
     c.setData('ring', ring);
     c.setData('ringFitness', p.fitness);
@@ -801,6 +801,39 @@ export class PitchScene extends Phaser.Scene {
     // preceding snapshot. Only a saved event route can justify a visible
     // flight; otherwise use a neutral fade to the current owner or zone.
     this.fadeBallTo(relocate, () => {}, false);
+  }
+
+  /** Gol anında golü atana en yakın 3 takım arkadaşı ~300 ms ona doğru koşar, sonra yerine döner (hareket açıkken). */
+  private celebrateGoal(side: 'home' | 'away', scorerId: string | undefined) {
+    const scorer = scorerId ? this.spriteById.get(scorerId) : undefined;
+    if (!scorer?.active) return;
+    const dist = (s: Phaser.GameObjects.Container) => Phaser.Math.Distance.Between(s.x, s.y, scorer.x, scorer.y);
+    const mates = [...this.spriteById.values()]
+      .filter((s) => s !== scorer && s.active && s.getData('side') === side && s.getData('group') !== 'GK' && this.tweens.getTweensOf(s).length === 0)
+      .sort((a, b) => dist(a) - dist(b))
+      .slice(0, 3);
+    for (const mate of mates) {
+      this.tweens.add({ targets: mate, x: mate.x + (scorer.x - mate.x) * 0.22, y: mate.y + (scorer.y - mate.y) * 0.22,
+        duration: 300, yoyo: true, hold: 120, ease: 'Sine.inOut' });
+    }
+  }
+
+  /** Gol veya kart anında oyuncunun üstünde sade bir yayın bandı (1,5 sn). Oyun alanını kapatmaz; ad ve forma no gerçek kayıttan gelir. */
+  private drawPlayerBand(sprite: Phaser.GameObjects.Container, label: string, color: number, reduced: boolean) {
+    const kit = sprite.getData('kitNumber') as number | null;
+    const surname = String(sprite.getData('playerName') ?? '').split(' ').slice(-1)[0] ?? '';
+    const text = this.add.text(0, 0, `${kit ? `#${kit} ` : ''}${surname} · ${label}`, {
+      fontFamily: 'system-ui, sans-serif', fontSize: '9px', fontStyle: '800', color: '#fff9ed',
+    }).setOrigin(0.5).setResolution(this.pixelScale);
+    const width = Math.min(this.logicalWidth() - 16, text.width + 16);
+    const plate = this.add.rectangle(0, 0, width, 15, 0x102820, 0.92).setStrokeStyle(1, color, 0.95);
+    const lift = 24 * Phaser.Math.Clamp(this.logicalWidth() / 300, 1, 1.55);
+    const band = this.trackCue(this.add.container(sprite.x, sprite.y - lift, [plate, text]).setDepth(8.4).setData('cueKind', 'player-band'));
+    const total = 1500;
+    if (reduced) { this.time.delayedCall(total, () => { if (band.active) band.destroy(); }); return; }
+    band.setAlpha(0);
+    this.tweens.add({ targets: band, alpha: 1, duration: 140, ease: 'Sine.out' });
+    this.tweens.add({ targets: band, alpha: 0, delay: total - 260, duration: 260, onComplete: () => { if (band.active) band.destroy(); } });
   }
 
   /** A brief net ripple on the goal actually scored, not a new match event. */
@@ -1255,6 +1288,11 @@ export class PitchScene extends Phaser.Scene {
     if (goalOnArrival) this.clearBadge(); else this.drawCueBadge(look, reduced);
     this.cueActors = actors;
     this.drawPlayers();
+    if (!reduced && ev.kind === 'goal' && (ev.side === 'home' || ev.side === 'away')) this.celebrateGoal(ev.side, actors[0]);
+    if (ev.kind === 'goal' || ev.kind === 'card') {
+      const bandSprite = actors[0] ? this.spriteById.get(actors[0]) : undefined;
+      if (bandSprite?.active) this.drawPlayerBand(bandSprite, ev.kind === 'goal' ? 'GOL' : 'KART', look?.color ?? 0xf6c653, reduced);
+    }
     const slowMotionCue = ev.kind === 'goal' || ev.kind === 'save' || ev.actionType === 'shot' || ev.actionType === 'volley' || ev.actionType === 'woodwork';
     if (slowMotionCue && !reduced && this.criticalFocus && pts.length > 0) {
       this.criticalCloseUp(pts[pts.length - 1]);

@@ -127,8 +127,8 @@ try {
         same(sample.beforeScore, sample.afterScore) && await page.getByLabel(`Skor ${sample.afterScore[0]} - ${sample.afterScore[1]}`).isVisible()
         && (await page.evaluate(() => window.__liveStore.broadcastSounds())).length === 0);
       const canvas = page.locator('[data-testid="live-phaser"] canvas');
-      check(`${mode}: oyuncu konumlarının temsili olduğu görünür ve ekran taşmaz`,
-        (await canvas.getAttribute('aria-label')).includes('temsili') && (await page.getByTestId('matchday-pitch-frame').innerText()).includes('KONUMLAR TEMSİLİ')
+      check(`${mode}: oyuncu konumlarının temsili olduğu erişilebilir adda yazar ve ekran taşmaz`,
+        (await canvas.getAttribute('aria-label')).includes('temsili') && !(await page.getByTestId('matchday-pitch-frame').innerText()).includes('ŞEMATİK')
         && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
       if (behavior === 'reload') {
         await page.reload({ waitUntil: 'domcontentloaded' });

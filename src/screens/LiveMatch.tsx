@@ -798,7 +798,6 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
               paused={pitchPaused} completed={done && !terminalPending} reduceMotion={reducedMotion} stepMs={cueStepMs} criticalFocus={criticalSlowdown}
               onReady={onPitchReady} onEventPresented={onPitchPresented} onEventResolved={onPitchResolved} playOnReady={activePitchSequence > pitchDeliveredSequence.current} />
           </Suspense>}
-        <div className="self-end mb-1 mr-2 rounded bg-[#102219]/85 px-1.5 py-1 text-[8px] font-bold text-[#fff8e5] pointer-events-none">ŞEMATİK · KONUMLAR TEMSİLİ</div>
         <LiveWeather weather={stadium.weather} paused={visualPaused} reducedMotion={reducedMotion} />
         {paused && (!done || terminalPending) && <div className="live-pitch-paused"><span><GameIcon id="pause" className="inline-block w-3 h-3 align-[-1px] mr-1.5" />DURAKLATILDI</span></div>}
       </div>
@@ -1034,7 +1033,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
       {lastGoal && <div role="status" aria-live="polite" className="live-match__goal">
         <b><GameIcon id="ball" className="live-match__goal-ball inline-block w-3.5 h-3.5 align-[-2px] mr-1" />GOL · {lastGoal.minute}′</b><span>{scorerName ?? lastGoal.text}{assisterName ? ` · Asist: ${assisterName}` : ''}</span>
       </div>}
-      {!done && tiredAny && canSubstitute && <button type="button" className="live-match__fitness-alert" onClick={() => openConsole('subs')}><GameIcon id="alert" className="inline-block w-3.5 h-3.5 align-[-2px] mr-1" />Kondisyon düşüyor <span>· Değişikliği değerlendir <GameIcon id="external" className="inline-block w-3 h-3 align-[-1px]" /></span></button>}
+      {!done && tiredAny && canSubstitute && <button type="button" className="live-match__fitness-alert" onClick={() => openConsole('subs')}><GameIcon id="alert" className="inline-block w-3.5 h-3.5 align-[-2px] mr-1" />Yorgunluk ({clockMinute}′) <span>· Değişiklik Önerisi <GameIcon id="external" className="inline-block w-3 h-3 align-[-1px]" /></span></button>}
 
       <main className="live-workspace">
         <aside className="live-side live-side--left" aria-label="Maç bilgileri">
@@ -1087,7 +1086,6 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
           <span className="live-side__eyebrow">TEKNİK ALAN <i>/</i> CANLI</span>
           <div className="live-side__plan"><span>SAHADAKİ PLAN</span><strong>{currentPlan?.name ?? '—'}</strong><b className="num">{currentPlan?.formation ?? '—'}</b></div>
           <div className="live-side__facts"><div><span>KULLANILABİLİR DEĞİŞİKLİK{pendingSubs.length ? ` · ${pendingSubs.length} SIRADA` : ''}</span><b className="num">{availableSubs} <small>/ 5</small></b></div><div><span>ORT. KONDİSYON</span><b className="num">%{ownFitness}</b></div></div>
-          {tiredAny && <p className="live-side__warning">Kondisyon düşüyor. Oyuncu değişikliğini değerlendirebilirsin.</p>}
           <button type="button" className="live-side__action" disabled={!canSubstitute} onClick={() => openConsole('subs')}>Değişiklik yap <span><GameIcon id="external" className="inline-block w-3 h-3 align-[-1px]" /></span></button>
           <button type="button" className="live-side__action live-side__action--quiet" disabled={done} onClick={() => setShowTouchline(true)}>Kenardan talimat ver <span><GameIcon id="external" className="inline-block w-3 h-3 align-[-1px]" /></span></button>
         </aside>

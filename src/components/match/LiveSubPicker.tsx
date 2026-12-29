@@ -80,7 +80,7 @@ export const SubPickerFlow: React.FC<{
   return (
     <div className="sub-desk m26-in">
       <div className="sub-desk__status">
-        <div className="sub-desk__counts" data-testid="sub-availability">Kullanılabilir değişiklik hakkı: <b>{subsLeft}</b> · Uygulanmayı bekleyen: <b>{pending.length}</b> · Kalan durak: <b>{windowsLeft}</b>{windowsLeft === 0 && canSubstitute ? ' · Bu anda değişiklik yapılabilir.' : ''}</div>
+        <div className="sub-desk__counts" data-testid="sub-availability"><b>{subsLeft}</b> Hak · <b>{windowsLeft}</b> Durak{pending.length > 0 ? <> · <b>{pending.length}</b> Sırada</> : ''}{windowsLeft === 0 && canSubstitute ? ' · Bu anda değişiklik yapılabilir.' : ''}</div>
         {hasMatchFlowV8(ruleset) && (
           <div className="sub-desk__meters" aria-hidden="true" data-testid="sub-ifab-meters">
             <div><div className="sub-desk__meter-label">Hak · {subsLeft}/5</div><div className="sub-desk__meter-track">{[0, 1, 2, 3, 4].map((i) => <i key={i} className={i < subsLeft ? 'is-on' : ''} />)}</div></div>
@@ -105,9 +105,8 @@ export const SubPickerFlow: React.FC<{
         <span className="sub-suggest__pair"><span>{resolved.out.player.name}</span><DeskIcon id="arrow" /><span className="sr-only"> yerine </span><span>{resolved.incoming.name}</span></span>
         <span className="sub-suggest__reason">Neden: <b>{SUB_REASON_LABEL[resolved.decision.reason]}</b></span>
         <span className="sub-suggest__line">Kondisyon: çıkan %{fitnessPercent(resolved.out.liveFitness)}, giren %{recEntry} · {recFit} mevki: doğal mevki {positionLabel(resolved.incoming.group)}, maç görevi {positionLabel(resolved.out.slotGroup)}.</span>
-        <span className="sub-suggest__line">Tahmini takım profili: hücum {formatProfileDelta(resolved.decision.attackChange)}, savunma {formatProfileDelta(resolved.decision.defenceChange)}.</span>
+        <span className="sub-suggest__line">Hücum {formatProfileDelta(resolved.decision.attackChange)} · Savunma {formatProfileDelta(resolved.decision.defenceChange)}</span>
         {staleFor && <span className="sub-suggest__stale" data-testid="sub-suggestion-stale">Bu öneri {staleFor} içindi; seçtiğin oyuncu için motor ayrı bir öneri hesaplamadı.</span>}
-        <span className="sub-suggest__note">Karar desteğidir: tahmin sonucu garanti etmez; değişiklik yalnızca onayla uygulanır.</span>
       </button> : canSubstitute && <p className="sub-desk__empty">Şu an belirgin bir uygun öneri yok; oyuncuları kendin seçebilirsin.</p>)}
       <section className="sub-desk__section">
         <h3 className="sub-desk__heading"><span><i aria-hidden="true">1</i>Sahadan çıkacak oyuncu</span></h3>

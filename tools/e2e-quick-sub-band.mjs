@@ -324,7 +324,7 @@ try {
     await shot(page, 'masa-390-bant-5-sirada');
     const queuedOut = desk.pitch.find((card) => card.id === suggestion.outId), queuedIn = desk.bench.find((card) => card.id === suggestion.inId);
     check('Onaydan sonra değişiklik sırada görünür; sıradaki iki kart kilitli ve "Sırada" etiketli, masa boş seçimle açılır',
-      !!desk.queued && desk.queued.includes(outSlot.name) && desk.queued.includes(inPlayer.name) && /bekleyen:\s*1/.test(desk.availability ?? '')
+      !!desk.queued && desk.queued.includes(outSlot.name) && desk.queued.includes(inPlayer.name) && /1\s*Sırada/.test(desk.availability ?? '')
       && queuedOut?.disabled && queuedOut.chips.includes('Sırada') && queuedIn?.disabled && queuedIn.chips.includes('Sırada')
       && [...desk.pitch, ...desk.bench].filter((card) => card.pressed).length === 0 && desk.confirmDisabled === true, JSON.stringify({ queued: desk.queued, availability: desk.availability }));
   });

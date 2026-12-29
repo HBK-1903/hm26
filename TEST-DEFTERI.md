@@ -2707,3 +2707,41 @@ Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekra
 - Tactics geometri ölçümü (önceki tur): 11 kart, 0 çakışma, 0 dışarı; sekme sağ kenarları ≤ 546 px (862 px).
 - Tam `qa:all` çalıştırılmadı (kullanıcı talimatı).
 - Çalıştırma notu: tüm testler yerel Vite (127.0.0.1) ve `HM26_CHROMIUM` ile.
+
+### Tur 136 (arena/f7b65d24-hm26, PR #39 üzerine): AI-slop temizliği, canlı pozisyon sunumu, ekran geçişi
+
+**Bölüm 1 — metin sadeleştirme**
+- Kaldırıldı: `LiveStadium` açıklamasındaki "Tribün çizimi temsildir; seyirci sayısı değildir." cümlesi.
+- Kaldırıldı: canlı saha üzerindeki `ŞEMATİK · KONUMLAR TEMSİLİ` rozeti (`LiveMatch.tsx`) ve `ŞEMATİK SAHA` yazısı (`pitchScene.ts`: alan, oluşturma, yerleşim). Saha `aria-label` içindeki "temsili" sözcüğü erişilebilirlik için korundu.
+- Kaldırıldı: `LiveSubPicker` öneri notu "Karar desteğidir…".
+- Kısaltıldı: değişiklik sayacı → `5 Hak · 3 Durak` (bekleyen varsa `· 1 Sırada`); öneri satırı → `Hücum +x · Savunma -y`.
+- Kısaltıldı: `MatchHighlights` alt notu → "Oynatma yalnızca sen başlattığında ilerler."
+- Değiştirildi: kondisyon uyarısı → `Yorgunluk (65′) · Değişiklik Önerisi`; yan paneldeki ikinci uyarı cümlesi kaldırıldı.
+- Bulunamadı (kod tabanında yok): `LiveMoment.tsx` içindeki "Temsili canlandırma · Maç akışını durdurmaz" satırı. Önceki turlarda kaldırılmış olmalı; değişiklik yapılmadı.
+- Test beklentileri (yalnız metin): `e2e-quick-sub-band` (`bekleyen: 1` → `1 Sırada`), `e2e-substitution-continuity` (`hakkı: N` → `N Hak`, ve `bekleyen` → `Sırada`), `e2e-possession-live` (`KONUMLAR TEMSİLİ` yerine `ŞEMATİK` yokluğu). Mantık gevşetilmedi.
+- Kalan: "Kartlardaki 2. ve 3. açıklama cümleleri" yalnız öneri kartında ele alındı; diğer kartlar gözden geçirilmedi.
+
+**Bölüm 2 — canlı pozisyon sunumu**
+- Gol kutlaması (`pitchScene.ts` `celebrateGoal`): golü atana en yakın 3 saha oyuncusu (kaleci hariç) ~300 ms ona doğru koşar, `yoyo` ile döner (toplam ~720 ms). Yalnız hareket açıkken; kaleci ve halihazırda tween'i olan oyuncular atlanır.
+- Oyuncu yayın bandı (`drawPlayerBand`): gol ve kart olaylarında oyuncunun üstünde `#10 Soyad · GOL` / `· KART`, 1,5 sn; hareket kapalıysa statik, aynı süre. Bir sonraki olayda temizlenir (`cueKind: player-band`). Ad ve forma no. sprite verisinden (`playerName`, `kitNumber`) gelir.
+- Yayın alt bandı (`liveMoment.css`): takım renginde sol vurgu çubuğu (`--moment-accent`), 14 px kalın başlık, dakika/kulüp rozeti pill biçiminde. Gol ve kart anında kartın üst kenarından süzülen şerit (`.live-moment__strip`) yalnız hareket açıkken render edilir.
+- Duran top 3 aşamalı akış: bu turda değiştirilmedi. Mevcut sahnede hazırlık/vuruş/sonuç fazları ve `moment-strike`/`dive` animasyonları zaten var. Yeni kare doğrulaması yapılmadı.
+- Kurtarış için oyuncu bandı eklenmedi: olay `actors` alanı kaleciyi değil vurucuyu taşıyor; etiket yanlış kişiye gider.
+
+**Bölüm 3 — akıcılık**
+- Ekran geçişi (`Shell.tsx`, `index.css`): aktif ekran içeriği `m26-screen-enter` ile 150 ms opaklık + 4 px yukarı süzülme alır. `backwards` dolgu: bitince kalıcı transform bırakmaz. `html.m26-rm` ve `prefers-reduced-motion` için animasyon kapalı.
+- Canlı ikincil paneller (`matchDay.css`): yan panel ayırıcı çizgileri %12 → %6; yan panel iç boşluğu biraz arttı.
+- Birincil odak (skor, saha, duraklat/değişiklik) değiştirilmedi.
+
+**Doğrulama**
+- `npx tsc --noEmit -p .` → 0 (son çalıştırma).
+- `npm run build` → 0 (`/tmp/build7.log`, 259 precache).
+- `tools/e2e-quick-sub-band.mjs` → exit 0.
+- `tools/e2e-live-readability.mjs` → exit 0.
+- `tools/e2e-substitution-continuity.mjs` → exit 0 (ilk koşuda 50/51: `bekleyen` beklentisi düzeltildi, sonra geçti).
+- `tools/e2e-possession-live.mjs` → exit 0.
+- `tools/e2e-pitch-heat-late.mjs` → 17/17.
+- `tools/e2e-pitch-motion.mjs` → kararsız. Üç koşuda da farklı kontroller düştü (2×/4× geri pas kare sayısı, "4× → 1×", "Pres işareti", "Gol dışı olay bandı"). **HEAD (değişiklik öncesi) ile yapılan iki koşuda da düştü** (bir koşu geçti, bir koşu "4× → 1×" ile düştü); `pitchScene.ts` HEAD'e döndürülüp koşulduğunda da düştü. Sonuç: test bu ortamda HEAD'de de kararsız; yeni değişikliklerin bu testi kalıcı bozduğu kanıtlanmadı, ama oran yükseldi (4 koşudan 3'ü değişiklikli ağaçta düştü, 3 koşudan 1'i HEAD'de düştü). Ayrıca aynı koşularda `ara kare=0` ile sayfa zamanlaması sorunu görülüyor.
+- `tools/e2e-live-moments.mjs` → kararsız. HEAD'de de `getComputedStyle(null)` ile düştü (aynı hata). Değişiklikli koşuda ayrıca `Odaklı sahne…` ve `getAttribute` zaman aşımı görüldü. Pre-existing kararsızlık olarak kaydedildi.
+- Tarayıcıda görsel doğrulama yapılmadı: gol kutlaması, oyuncu bandı, yayın alt bandı ve ekran geçişi sadece derleme ve test koşularıyla doğrulandı; kare incelemesi yapılmadı.
+- Tam `qa:all` çalıştırılmadı (kullanıcı talimatı).
