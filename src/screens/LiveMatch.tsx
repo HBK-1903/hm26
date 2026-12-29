@@ -53,7 +53,6 @@ import { SubPickerFlow } from '../components/match/LiveSubPicker';
 import { liveMatchRating } from '../components/match/subDecision';
 import { eventMarker } from '../components/match/eventMarker';
 import { LiveSpeedControls, LiveMetricsStrip, FullTimeBanner, TeamTalkSheet, TouchlineControls, ScoreDigit, LiveStatusDot } from '../components/match/LiveMatchParts';
-import { LiveStaffStrip } from '../components/match/LiveStaffStrip';
 import { XgTimeline, LiveShotMap } from '../components/match/LiveMatchCharts';
 import { LiveEventFeed } from '../components/match/LiveEventFeed';
 import { matchPositionDetails } from '../components/match/matchPositionDetails';
@@ -723,9 +722,12 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   }, [activeCue, currentEvent, rawCurrentEvent, paused, done, terminalPending, decision, showTeamTalk, showSubPicker, showTacticPicker,
     activeTab, checkpointReady, checkpointError, loopError, clockMinute, mySide, session]);
 
-  const checkpointNotice = <div data-testid="live-checkpoint-status" role={checkpointError ? 'alert' : 'status'} className={`matchday-checkpoint ${checkpointError ? 'matchday-checkpoint--error' : ''}`}>
-    {checkpointError ? <><span>Maçın son durumu kaydedilemedi; akış durduruldu. Yenilersen son güvenli noktaya dönersin.</span> <button type="button" onClick={() => setCheckpointRetry((n) => n + 1)}>Tekrar dene</button>{onBackup && <button type="button" onClick={onBackup}>Yedekleme</button>}</> : <><i aria-hidden="true" />{checkpointReady ? 'Maç ilerlemesi kaydedildi.' : 'Maç ilerlemesi kaydediliyor…'}</>}
-  </div>;
+  // Kayıt durumu oyuncuya gösterilmez: yalnızca hata görünür. Sağlıklı durum ekran okuyucuya duyurulur.
+  const checkpointNotice = checkpointError
+    ? <div data-testid="live-checkpoint-status" role="alert" className="matchday-checkpoint matchday-checkpoint--error">
+      <span>Maçın son durumu kaydedilemedi; akış durduruldu. Yenilersen son güvenli noktaya dönersin.</span> <button type="button" onClick={() => setCheckpointRetry((n) => n + 1)}>Tekrar dene</button>{onBackup && <button type="button" onClick={onBackup}>Yedekleme</button>}
+    </div>
+    : <div data-testid="live-checkpoint-status" role="status" className="sr-only">{checkpointReady ? 'Maç ilerlemesi kaydedildi.' : 'Maç ilerlemesi kaydediliyor…'}</div>;
 
   // Not: düdükten sonra otomatik geçiş YOK. Kullanıcı ekranı incelemeye devam eder.
   if (phase === 'interview' && finResult) {
@@ -1014,10 +1016,9 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
         </div>
       </header>
       {checkpointNotice}
-      {initialBroadcast.status === 'ambiguous' && <div role="status" className="px-3 py-1 text-[10px] text-secondary">Yeniden açılan son adımın yayın sırası kesinleştirilemedi; motorun tüm olayları maç sonu raporunda korunur.</div>}
+      {initialBroadcast.status === 'ambiguous' && <div role="status" className="px-3 py-1 text-[10px] text-secondary">Yeniden açılan son adım tam doğrulanamadı; tüm olaylar maç sonu raporunda korunur.</div>}
       {/* Barlar, saha jetonları ve baskı çubuğuyla aynı forma renklerini kullanır (benzer formalar ayrışır). */}
       <LiveMetricsStrip stats={liveStats} colors={{ home: pitchColors.home.fill, away: pitchColors.away.fill }} />
-      <LiveStaffStrip club={g.myClub} />
       {loopError !== null && (
         <div role="alert" className="px-3 py-2.5 bg-danger/15 border-b border-danger/60 shrink-0">
           <p className="text-danger text-[11px] font-bold mb-2">Maç akışı beklenmedik bir sorun nedeniyle durdu. Maç kaybolmadan buradan bitirebilirsin.</p>
@@ -1045,10 +1046,6 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
         </aside>
         <section id="match-panel-pitch" role="tabpanel" aria-label="Canlı Saha" className="live-stage">
           <div className="live-stage__bar">
-            <div className="live-momentum" aria-label="Son beş dakika momentum">
-              <div><span>SON 5 DK <b> / </b> BASKI</span><strong className="num" aria-label={`Son beş dakika baskı oranı: ev sahibi ${home.name} yüzde ${momentum}, deplasman ${away.name} yüzde ${100 - momentum}`}>Ev sahibi{'\u00a0'}%{momentum} <i>·</i> Deplasman{'\u00a0'}%{100 - momentum}</strong></div>
-              <div className="live-momentum__track"><i style={{ width: `${momentum}%`, background: pitchColors.home.fill }} /><i style={{ width: `${100 - momentum}%`, background: pitchColors.away.fill }} /></div>
-            </div>
             <div className="live-stage__tools">
               <button type="button" onClick={() => setHeatEnabled((value) => !value)} aria-label={heatEnabled ? 'Isı Haritası Açık' : 'Isı Haritası'} aria-pressed={heatEnabled} className={heatEnabled ? 'is-active' : ''}><GameIcon id="heat" className="inline-block w-3.5 h-3.5 align-[-2px]" /> <span>Isı</span></button>
               <button type="button" onClick={() => setPitchView('atmosphere')} aria-label="Kulübe & Tribün" aria-pressed={pitchView === 'atmosphere'}><GameIcon id="crowd" className="inline-block w-3.5 h-3.5 align-[-2px]" /> <span>Tribün</span>{reaction && <i aria-label="Yeni tepki" className="inline-block w-1.5 h-1.5 rounded-full bg-current" />}</button>
@@ -1090,7 +1087,6 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
           {tiredAny && <p className="live-side__warning">Kondisyon düşüyor. Oyuncu değişikliğini değerlendirebilirsin.</p>}
           <button type="button" className="live-side__action" disabled={!canSubstitute} onClick={() => openConsole('subs')}>Değişiklik yap <span><GameIcon id="external" className="inline-block w-3 h-3 align-[-1px]" /></span></button>
           <button type="button" className="live-side__action live-side__action--quiet" disabled={done} onClick={() => setShowTouchline(true)}>Kenardan talimat ver <span><GameIcon id="external" className="inline-block w-3 h-3 align-[-1px]" /></span></button>
-          <p className="live-side__note">Maç ilerlemesi güvenli noktalarda kaydedilir. Son düdükten sonra ne zaman devam edeceğine sen karar verirsin.</p>
         </aside>
       </main>
 

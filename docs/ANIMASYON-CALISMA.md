@@ -92,3 +92,21 @@ Top artık sahne sahne hareket ediyor. Her uçuş animasyonla (`liveMoment.css`)
 - **Değişiklik sahnesi (Ö3):** Sahne genelindeki kamera itmesi kaldırıldı; tek ana hareket tabela geçişi, ikincil hareket tabela ışıkları.
 - **Konfeti (Ö4):** 1,9 → 1,5 sn; `qa:animation-principles` istisnası kaldırıldı.
 - **Kanıt:** `analysis-tur132/G/` (konfeti eski/yeni, penaltı sonuç zamanlaması).
+
+## 8. Tur 134: "AI slop" incelemesi ve figür yapısı
+
+**Ne görüldü (1500 ms kareleri, `analysis-tur133/art/`):**
+- Gövde kalın, yuvarlatılmış bir kutuydu: omuz ve bel hattı yoktu, alt kısım yuvarlaktı.
+- Gövdenin arkasındaki takım renkli iki elips "ışık havuzu" olarak duruyordu; genel bir parıltı gibi okunuyordu.
+- Kontur (5 birim siyah) figürü ağırlaştırıyordu; kollar düz çubuk, eller büyük daireydi.
+- Kafa gövdeye bağlı değil gibi üstte yüzüyordu.
+
+**Yapılan:** Gövde yeniden çizildi (omuz eğimi, bel, düz etek, V yaka, göğüs çizgisi). Halo elipsleri kaldırıldı. Gövde konturu 5 → 3 birim. Kol ve el kalınlıkları ~%25 inceltildi. Yaka ve etek çizgisi forma renginde.
+
+**Hâlâ açık (sonraki tur):** Figür hâlâ geometrik bir kukla. Bacak yok (kamera açısında orta planda gizli), kol eklemleri tek parça. Bu kalıntılar tek tek düzeltilmeden bırakıldı; yeni bir "kafa-gövde-kol" modeli ayrı bir tur olarak ele alınacak.
+
+**Animasyon yapısı (gözden geçirme):**
+- Her sahne tek ana hareket taşır (kamera, kol, top). Kamera ile kol aynı anda hareket etmez.
+- Sürelerin tümü 1,5 s'nin altında; konfeti 1,5 s'ye indirildi.
+- Sonuç metni (gol/kurtarış) hareket bittikten sonra görünür; kaydırma değil opaklık geçişi kullanılır.
+- Sadece `transform` ve `opacity` animasyonları; azaltılmış hareket modunda son durum gösterilir.

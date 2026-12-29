@@ -81,19 +81,11 @@ const measure = (page) => page.evaluate(async () => {
       bar: r ? { width: Math.round(r.width), height: Math.round(r.height * 10) / 10, inside: r.left >= c.left - 0.5 && r.right <= c.right + 0.5 && r.bottom <= c.bottom + 0.5, overlaps,
         segments: [...bar.children].map((part) => Math.round(part.getBoundingClientRect().width)) } : null };
   });
-  const momentum = document.querySelector('.live-momentum strong');
-  const momentumCut = () => {
-    const range = document.createRange(); range.selectNodeContents(momentum);
-    const text = range.getBoundingClientRect(), box = momentum.getBoundingClientRect(), tools = document.querySelector('.live-stage__tools')?.getBoundingClientRect();
-    // One-line ellipsis shows as horizontal scroll; a clipped wrapped line as text taller than its box.
-    return momentum.scrollWidth > momentum.clientWidth + 1 || text.right > box.right + 1 || text.left < box.left - 1 || text.height > box.height + 6
-      || (!!tools && document.querySelector('.live-momentum').getBoundingClientRect().right > tools.left + 1);
-  };
   const band = document.querySelector('[aria-label="Son maç gelişmesi"]');
   return {
     clubs: CLUBS.length, cut, midWord, outside, headerHeight: Math.round(header.getBoundingClientRect().height),
     digits: digits.map((digit) => digit.textContent), digitContrast: digits.length ? Math.min(...digits.map((digit) => contrast(getComputedStyle(digit).color, getComputedStyle(header).backgroundColor))) : 0,
-    cells, momentum: momentum ? { text: momentum.textContent, cut: momentumCut() } : null,
+    cells, momentumPresent: !!document.querySelector('.live-momentum, [data-testid="live-staff-strip"]'),
     band: band ? { tone: band.dataset.kindTone ?? null, kind: band.dataset.broadcastKind ?? null, text: band.innerText, icon: !!band.querySelector('svg') } : null,
     overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
   };
@@ -123,7 +115,7 @@ try {
       check(`${name}: istatistik etiketi ≥${String(labelMin).replace('.', ',')} px, değeri ≥12 px ve değer ${valueLinesMax === 1 ? 'tek satırdadır' : 'en çok iki satırdadır'}`,
         m.cells.every((cell) => cell.labelPx >= labelMin && cell.valuePx >= 12 && cell.valueLines <= valueLinesMax) && ['BEKLENEN GOL (xG)', 'ŞUT', 'İSABETLİ ŞUT', 'KORNER'].every((label, index) => m.cells[index]?.label === label),
         JSON.stringify(m.cells.map((cell) => `${cell.labelPx}/${cell.valuePx}px ×${cell.valueLines}`)));
-      check(`${name}: baskı satırında iki yüzde de kırpılmadan görünür`, !!m.momentum && !m.momentum.cut && /Ev sahibi\s%\d+/.test(m.momentum.text) && /Deplasman\s%\d+/.test(m.momentum.text), JSON.stringify(m.momentum));
+      check(`${name}: oyuncu görünümünde baskı ve yardımcı kadro satırı yok`, !m.momentumPresent);
       check(`${name}: olay bandı golü metin + ikon + tonla adlandırır`, !!m.band && m.band.kind === 'goal' && m.band.tone === 'goal' && m.band.icon && /(^|\s)GOL(\s|$)/.test(m.band.text), JSON.stringify(m.band && { tone: m.band.tone, text: m.band.text.replace(/\s+/g, ' ').slice(0, 60) }));
       check(`${name}: yatay taşma ve tarayıcı hatası yok`, m.overflow <= 0 && errors.length === 0, `overflow=${m.overflow} ${errors.join(' | ')}`);
     } catch (error) {

@@ -1,5 +1,5 @@
 // Yardımcı kadro (Tur 131f) checks: deterministic, RNG-free, presentation only, and wired into Kadro and the live match.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { CLUBS } from '../src/data/clubs';
 import { clubStaff, STAFF_ROLES, staffHash } from '../src/data/staff';
@@ -56,15 +56,13 @@ const b = JSON.stringify(genSquad(club, 20260803));
 check('genSquad is unchanged by the staff module (same seed, same squad)', a === b);
 check('gen.ts does not import the staff module', !/data\/staff/.test(readFileSync('src/data/gen.ts', 'utf8')));
 
-// 8. Wiring: Kadro shows the section; the live match shows the strip beside the metrics strip.
+// 8. Wiring: Kadro shows the section; the live match does not show staff (player view).
 const squad = readFileSync('src/screens/Squad.tsx', 'utf8');
 check('Kadro ekranı yardımcı kadro bölümünü gösterir (data-testid="squad-staff", salt okunur)',
   /data-testid="squad-staff"/.test(squad) && /clubStaff\(g\.myClub\)/.test(squad));
 const live = readFileSync('src/screens/LiveMatch.tsx', 'utf8');
-check('canlı maç yardımcı kadro şeridini metrik şeridinin hemen altında gösterir',
-  /<LiveMetricsStrip[^\n]*\/>\s*\n\s*<LiveStaffStrip club=\{g\.myClub\} \/>/.test(live));
-check('LiveStaffStrip reads only the club (no match state)',
-  /LiveStaffStrip: React\.FC<\{ club: Pick<Club, 'id' \| 'name'> \}>/.test(readFileSync('src/components/match/LiveStaffStrip.tsx', 'utf8')));
+check('canlı maç yardımcı kadro şeridini göstermez (oyuncu görünümü sadeleştirildi)',
+  !/LiveStaffStrip|live-staff-strip/.test(live) && !existsSync('src/components/match/LiveStaffStrip.tsx'));
 
 console.log(`\n${pass}/${pass + fail} yardımcı kadro kontrolü geçti.`);
 if (fail > 0) process.exit(1);

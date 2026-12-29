@@ -2664,3 +2664,10 @@ Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekra
 - **Tur 132G — tam QA 7 (1913b36 sonrası):** 197/199. Düşen: 142 (sıralama, 8 sn locator zaman aşımı) ve 185 (`getComputedStyle(null)`: bekleme ile yerleşim ölçümü arasında sahne bitmişti; bu, bir önceki turdaki "sahne bitti" dalının yan etkisi). Düzeltme: gol profilinde duraklatma, `live-moment` DOM'a girer girmez sayfa içinde tıklanıyor (Playwright tıklamasının gecikmesi yerine). Standalone: 185 → 76/76, 142 (`e2e-ranking`) → 126/0, exit 0.
 - **Tur 132G — tam QA 8 (d88ff4c):** 198/199, çıkış 1. Düşen: 191 (`e2e-pitch-motion`, "4× → 1×: hız değişimi pası yeniden başlatmadan kalan hareketi ayarlar"). Kontrol, hız değişimi anında pasın ortada olmasını ister; yük altında pas önce bitti (ilerleme 1,00). Standalone: 66/66 iki kez, exit 0. Yazılım WebGL'de bilinen zamanlama aralığı; ürün kodu değişmedi.
 - **Kalan bilinen zamanlama dalgalanmaları (tam QA'da yük altında, standalone geçer):** 142 (sıralama), 185 (canlı sahneler), 191 (pitch motion), 197 (phase2, yedek bant). Tümü yazılım WebGL'de tek tek doğrulandı; tam koşuda aynı anda görülmediler.
+
+### Tur 134 (arena/f7b65d24-hm26): canlı ekran sadeleştirme ve sözlük
+
+- Canlı ekrandan kaldırıldı: "Maç ilerlemesi kaydedildi" notu (yalnızca ekran okuyucuya duyurulur, hata durumu görünür kalır), yardımcı kadro şeridi (`LiveStaffStrip.tsx` silindi), "SON 5 DK / BASKI" baskı çubuğu, kenar panelindeki kayıt notu, kart altyazısındaki "Temsili canlandırma · Maç akışını durdurmaz".
+- Sözlük ekranı eklendi (`src/screens/Glossary.tsx`, `src/data/glossary.ts`); "Daha" menüsünden açılır.
+- Figür gövdesi yeniden çizildi (halo ve kalın kontur kaldırıldı).
+- Doğrulama: tsc 0, build 0, `qa:staff-presentation` 12/12, `qa:animation-principles` 53/53, `qa:live-moments` 23/23, `e2e-matchday-iphone` 138/138 (ekran görüntüleri `analysis-tur134/iphone/`). Sözlük bileşeni SSR ile 4 bölüm / 34 terim olarak render edildi; tarayıcıda "Daha → Sözlük" akışı henüz doğrulanmadı (başlangıç ekranı yeni kariyer akışı gerektiriyor).
