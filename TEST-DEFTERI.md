@@ -2671,3 +2671,39 @@ Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekra
 - Sözlük ekranı eklendi (`src/screens/Glossary.tsx`, `src/data/glossary.ts`); "Daha" menüsünden açılır.
 - Figür gövdesi yeniden çizildi (halo ve kalın kontur kaldırıldı).
 - Doğrulama: tsc 0, build 0, `qa:staff-presentation` 12/12, `qa:animation-principles` 53/53, `qa:live-moments` 23/23, `e2e-matchday-iphone` 138/138 (ekran görüntüleri `analysis-tur134/iphone/`). Sözlük bileşeni SSR ile 4 bölüm / 34 terim olarak render edildi; tarayıcıda "Daha → Sözlük" akışı doğrulandı (yeni kariyer → Daha → Sözlük, `#glossary`, hata yok; `analysis-tur134/glossary.png`). Tam QA bu turda çalıştırılmadı (kullanıcı isteği).
+
+### Tur 135 (arena/f7b65d24-hm26): canlı saha, Tactics, Wizard, splash düzeltmeleri (862×722 canlı test)
+
+**Bulgu 1 — saha geri dönüşü (ısı + sekme + 80′+):**
+- Gerçek motor oturumu `window.__liveStore.seedLateMatch(81)` ile 81′'e ilerletildi (`tools/live-resume-fixture.tsx`, yalnız QA). Isı açık, konsol sekmeleri değişimi, kapatma.
+- Kök neden (kanıtlandı): saha bir olayı çözemezse `pitchStalled` kalıcı kilitleniyor; geri dönüş yalnız yeniden başlat düğmesiyle çıkıyordu. Isı kapatmak sahayı geri getirmiyordu (`armPitchStallOnce` ile yeniden üretildi; düzeltme öncesi "kurtarma" kontrolü başarısız).
+- Düzeltme: Isı düğmesi ve konsoldan saha sekmesine dönüş, takılı sahayı yeniden kurar (`retryPitch`). `drawHeatmap` `isActive()` ve sonlu nokta koruması ayrıca eklendi.
+- Dürüst not: özgün `drawHeatmap` sürümüyle (HEAD) aynı test 15/15 geçti; yani "Saha animasyonu yüklenemedi"nin canlıda tetiklenen tam çökme yolu bu ortamda yeniden üretilemedi. Kanıtlanan kusur kilitlenmedir; Phaser çökme yolu doğrulanmadı.
+- Test: `tools/e2e-pitch-heat-late.mjs` — düzeltme öncesi kurtarma kontrolü 1 başarısız (16/17), düzeltme sonrası **17/17**, pageerror 0. Sakatlık kararları gerçek seçenekle (Dönüşünü bekle) çözüldü; karar ekranı atlanmadı.
+- Çekmece: 390 px'de konsol çekmecesi sahayı ve alt sekme çubuğunu örtüyor; test yalnız konsol çekmecelerini kapatır.
+
+**Bulgu 2 — Tactics:** önceki turda ölçüldü (0 çakışma, 0 dışarı taşma, sekmeler ekranda). Sticky başlığın kaydırmalı kapsayıcıda yedek kartları örtüp örtmediği **doğrulanmadı**. "Doğal…" alt metninin kontrastı **göz ile doğrulanmadı** (ekran görüntüsünde okunur görünüyor).
+
+**Bulgu 3 — canlı etiketler:** açıklama, rozet ve kenar yerleşimi düzen harness'inde ölçüldü (lejant sahanın üstünde, rozet alanın dışında). GOL topu kontrastı ve ŞEMATİK köşe yerleşimi **tarayıcıda doğrulanmadı**.
+
+**Bulgu 4 — saya­çlar/select:** kanat/merkez ayrımı şut günlüğünden hesaplanıyor (`LiveMatch.tsx`, yalnız sunum); "Henüz şut yok" durumu eklendi. Motor sayaçları (`wideAttH` vb.) bu turda **değiştirilmedi**: sayaçlar `chooseAiTacticDecision`'a (`simulation.ts:346–349`) girdiği için artırılmaları AI taktik kararlarını ve maç sonuçlarını değiştirir (determinizm ve kayıtlı maç tekrarı etkilenir). Kullanıcı motor yolunu seçti; bu, ayrı ve açık onaylı bir iş olarak bırakıldı. Select yüksekliği (44 px) tarayıcıda **ölçülmedi**.
+
+**Bulgu 5 — küçük maddeler:**
+- Splash "Başla": eylem alanı yatay boşluğu 48 → 72 px; düğme x=288–574, köşe parantezinden ~22 px uzak (ölçüldü, `analysis-tur136/splash-wizard.mjs`).
+- Wizard bütçe biçimi: `₺18.000 M` — Hub ile birebir aynı biçim (kod incelemesi ve ekran görüntüsü). Wizard kulüp başlığı (stadyum görseli üstünde) **tarayıcıda görülmedi**.
+- MatchPrep "03 Savunma Planı": kaydırmalı kapsayıcı kaldırıldı (flex-wrap); **tarayıcıda doğrulanmadı**.
+
+**Doğrulama:**
+- `npx tsc --noEmit -p .` → 0 (son çalıştırma, splash CSS değişikliğinden sonra).
+- `npm run build` → 0 (run 6, 259 precache dosyası, splash değişikliğinden sonra; `/tmp/build6.log`).
+- `tools/qa-staff-presentation.ts` → 12/12.
+- `tools/qa-animation-principles.ts` → 53/53.
+- `tools/e2e-pitch-heat-late.mjs` → 17/17 (düzeltme öncesi 16/17, kurtarma kontrolü başarısız; HEAD drawHeatmap ile 15/15).
+- `tools/e2e-live-v0911.mjs` → 24/24.
+- `tools/e2e-possession-live.mjs` → exit 0.
+- `tools/e2e-live-readability.mjs` → exit 0.
+- `tools/e2e-v099.mjs` → 11/11 (390 px).
+- `tools/e2e-matchday-iphone.mjs` → 138/138.
+- Tactics geometri ölçümü (önceki tur): 11 kart, 0 çakışma, 0 dışarı; sekme sağ kenarları ≤ 546 px (862 px).
+- Tam `qa:all` çalıştırılmadı (kullanıcı talimatı).
+- Çalıştırma notu: tüm testler yerel Vite (127.0.0.1) ve `HM26_CHROMIUM` ile.

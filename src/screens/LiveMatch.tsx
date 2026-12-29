@@ -227,6 +227,8 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
     setPitchStatus(available ? 'ready' : 'fallback');
     if (!available) setPitchStalled(true);
   }, []);
+  // Oyuncu isterse sahayı yeniden kurar; otomatik geri dönüş yoktur (duraklatma/ısı tercihi saha kurmaz).
+  const retryPitch = useCallback(() => { setPitchStalled(false); setPitchStatus('loading'); }, []);
   const onPitchPresented = useCallback((sequence: number) => { pitchDeliveredSequence.current = Math.max(pitchDeliveredSequence.current, sequence); }, []);
   const onPitchResolved = useCallback((sequence: number) => {
     if (activePitchSequenceRef.current === sequence) setResolvedPitchSequence(sequence);
@@ -786,16 +788,17 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
     <div className="live-stadium-shell">
       <LiveStadium home={home} away={away} identity={stadium} paused={visualPaused} reducedMotion={reducedMotion} />
       <div className="live-pitch-frame" data-testid="matchday-pitch-frame">
-        {pitchStalled ? <PitchFallback onReady={onPitchReady} /> :
+        {/* Takım lejantı ve şematik etiket sahanın dışında, çerçevenin üst/alt şeridinde durur (oynanan alanı kapatmaz). */}
+        <div className="live-pitch__team-legend flex gap-2 rounded-md bg-[#102219]/85 px-1.5 py-1 text-[8px] font-black text-[#fff8e5] pointer-events-none" aria-label={`Sahadaki takım renkleri: ${home.name} ve ${away.name}${pitchColors.alternateAway ? ', deplasman ikinci forması' : ''}`}>
+          {([[home.name, pitchColors.home], [away.name, pitchColors.away]] as const).map(([name, color], index) => <span key={`${name}-${index}`} className="flex min-w-0 items-center gap-1"><i className="w-2.5 h-2.5 rounded-full border" style={{ background: color.fill, borderColor: color.outline }} /><b title={name} className="live-pitch__team-name">{name}</b></span>)}
+        </div>
+        {pitchStalled ? <PitchFallback onReady={onPitchReady} onRetry={retryPitch} /> :
           <Suspense fallback={<div className={`w-full h-full rounded-2xl bg-[#234d32] ${reducedMotion ? '' : 'animate-pulse'}`} />}>
             <PhaserPitch event={pitchEvent} homeDots={homeDots} awayDots={awayDots} runtime={pitchRuntime} momentum={momentum} weather={stadium?.weather} heatPoints={heatSamples} heatEnabled={heatEnabled} heatTeam={heatTeam}
               paused={pitchPaused} completed={done && !terminalPending} reduceMotion={reducedMotion} stepMs={cueStepMs} criticalFocus={criticalSlowdown}
               onReady={onPitchReady} onEventPresented={onPitchPresented} onEventResolved={onPitchResolved} playOnReady={activePitchSequence > pitchDeliveredSequence.current} />
           </Suspense>}
-        <div className="live-pitch__team-legend absolute top-1.5 left-2 flex gap-2 rounded-md bg-[#102219]/85 px-1.5 py-1 text-[8px] font-black text-[#fff8e5] pointer-events-none" aria-label={`Sahadaki takım renkleri: ${home.name} ve ${away.name}${pitchColors.alternateAway ? ', deplasman ikinci forması' : ''}`}>
-          {([[home.name, pitchColors.home], [away.name, pitchColors.away]] as const).map(([name, color], index) => <span key={`${name}-${index}`} className="flex min-w-0 items-center gap-1"><i className="w-2.5 h-2.5 rounded-full border" style={{ background: color.fill, borderColor: color.outline }} /><b title={name} className="live-pitch__team-name">{name}</b></span>)}
-        </div>
-        <div className="absolute bottom-1 right-2 rounded bg-[#102219]/85 px-1.5 py-1 text-[8px] font-bold text-[#fff8e5] pointer-events-none">ŞEMATİK · KONUMLAR TEMSİLİ</div>
+        <div className="self-end mb-1 mr-2 rounded bg-[#102219]/85 px-1.5 py-1 text-[8px] font-bold text-[#fff8e5] pointer-events-none">ŞEMATİK · KONUMLAR TEMSİLİ</div>
         <LiveWeather weather={stadium.weather} paused={visualPaused} reducedMotion={reducedMotion} />
         {paused && (!done || terminalPending) && <div className="live-pitch-paused"><span><GameIcon id="pause" className="inline-block w-3 h-3 align-[-1px] mr-1.5" />DURAKLATILDI</span></div>}
       </div>
@@ -942,8 +945,6 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
     }
   }
   projectedTable.sort((a, b) => b.pts - a.pts || (b.gf - b.ga) - (a.gf - a.ga) || b.gf - a.gf);
-  const wideH = liveStats.wideAttH, wideA = liveStats.wideAttA;
-  const centralH = liveStats.centralAttH, centralA = liveStats.centralAttA;
   const shotChannels = (side: 'home' | 'away') => {
     const own = shotLog.filter((shot) => shot.side === side);
     const count = { left: 0, center: 0, right: 0 };
@@ -955,6 +956,8 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   const decisionMoment = decision && activeCue && matchesDecision(activeCue.raw) && activeMoment?.key === `cue-${activeCue.sequence}`
     && (activeMoment.value.kind === 'var' || activeMoment.value.kind === 'card' || activeMoment.value.kind === 'injury') ? activeMoment : null;
   const closeConsole = () => {
+    // Saha sekmesine dönüş, takılmış bir sahayı yeniden kurmanın açık yoludur.
+    if (pitchStalled) retryPitch();
     setActiveTab('pitch');
   };
   const openConsole = (tab: ConsoleTab) => {
@@ -1029,7 +1032,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
         </div>
       )}
       {lastGoal && <div role="status" aria-live="polite" className="live-match__goal">
-        <b><GameIcon id="ball" className="inline-block w-3.5 h-3.5 align-[-2px] mr-1" />GOL · {lastGoal.minute}′</b><span>{scorerName ?? lastGoal.text}{assisterName ? ` · Asist: ${assisterName}` : ''}</span>
+        <b><GameIcon id="ball" className="live-match__goal-ball inline-block w-3.5 h-3.5 align-[-2px] mr-1" />GOL · {lastGoal.minute}′</b><span>{scorerName ?? lastGoal.text}{assisterName ? ` · Asist: ${assisterName}` : ''}</span>
       </div>}
       {!done && tiredAny && canSubstitute && <button type="button" className="live-match__fitness-alert" onClick={() => openConsole('subs')}><GameIcon id="alert" className="inline-block w-3.5 h-3.5 align-[-2px] mr-1" />Kondisyon düşüyor <span>· Değişikliği değerlendir <GameIcon id="external" className="inline-block w-3 h-3 align-[-1px]" /></span></button>}
 
@@ -1047,7 +1050,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
         <section id="match-panel-pitch" role="tabpanel" aria-label="Canlı Saha" className="live-stage">
           <div className="live-stage__bar">
             <div className="live-stage__tools">
-              <button type="button" onClick={() => setHeatEnabled((value) => !value)} aria-label={heatEnabled ? 'Isı Haritası Açık' : 'Isı Haritası'} aria-pressed={heatEnabled} className={heatEnabled ? 'is-active' : ''}><GameIcon id="heat" className="inline-block w-3.5 h-3.5 align-[-2px]" /> <span>Isı</span></button>
+              <button type="button" onClick={() => { setHeatEnabled((value) => !value); if (pitchStalled) retryPitch(); }} aria-label={heatEnabled ? 'Isı Haritası Açık' : 'Isı Haritası'} aria-pressed={heatEnabled} className={heatEnabled ? 'is-active' : ''}><GameIcon id="heat" className="inline-block w-3.5 h-3.5 align-[-2px]" /> <span>Isı</span></button>
               <button type="button" onClick={() => setPitchView('atmosphere')} aria-label="Kulübe & Tribün" aria-pressed={pitchView === 'atmosphere'}><GameIcon id="crowd" className="inline-block w-3.5 h-3.5 align-[-2px]" /> <span>Tribün</span>{reaction && <i aria-label="Yeni tepki" className="inline-block w-1.5 h-1.5 rounded-full bg-current" />}</button>
               <button ref={momentToggleRef} type="button" data-testid="moment-toggle" aria-label={momentsEnabled ? 'Maç sahnelerini kapat' : 'Maç sahnelerini aç'} aria-pressed={momentsEnabled}
                 title={momentsEnabled ? 'Maç sahnelerini kapat' : 'Maç sahnelerini aç'} className={momentsEnabled ? 'is-active' : ''}
@@ -1152,16 +1155,19 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
               })}
             </div>
             <div className="rounded-xl border border-line bg-surface p-3">
-              <h3 className="text-[11px] text-primary font-bold mb-2">Kanat / merkez atakları · motor sayacı</h3>
+              {/* Kanat/merkez oranı kayıtlı şut haritasından hesaplanır. Motor sayaçları (wideAtt ve centralAtt alanları) bu sürümde artırılmıyor; sayaçlar AI taktik kararına girdiği için burada kullanılmaz. */}
+              <h3 className="text-[11px] text-primary font-bold mb-2">Kanat / merkez şutları</h3>
               {(['home', 'away'] as const).map((side) => {
                 const club = side === 'home' ? home : away;
-                const wide = side === 'home' ? wideH : wideA;
-                const center = side === 'home' ? centralH : centralA;
-                const total = wide + center;
+                const channels = shotChannels(side);
+                const wide = channels.left + channels.right;
+                const total = wide + channels.center;
                 const wingPct = total ? Math.round(wide / total * 100) : 0;
                 return <div key={side} className="mb-2 last:mb-0">
-                  <div className="flex justify-between gap-2 text-[9px] text-secondary"><span title={club.name} className="max-w-[40%] truncate">{club.name}</span><span>Kanat {wingPct}% · Merkez {100 - wingPct}% <span className="text-muted">({total} hücum)</span></span></div>
-                  <div className="h-2 rounded-full overflow-hidden bg-elevated flex mt-1"><div style={{ width: `${wingPct}%`, background: club.color1 }} /><div style={{ width: `${100 - wingPct}%`, background: club.color2 }} /></div>
+                  <div className="flex justify-between gap-2 text-[9px] text-secondary"><span title={club.name} className="max-w-[40%] truncate">{club.name}</span>{total
+                    ? <span>Kanat {wingPct}% · Merkez {100 - wingPct}% <span className="text-muted">({total} şut)</span></span>
+                    : <span className="text-muted">Henüz şut yok</span>}</div>
+                  <div className="h-2 rounded-full overflow-hidden bg-elevated flex mt-1"><div style={{ width: `${wingPct}%`, background: club.color1 }} /><div style={{ width: `${total ? 100 - wingPct : 0}%`, background: club.color2 }} /></div>
                 </div>;
               })}
             </div>

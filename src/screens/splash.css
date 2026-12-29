@@ -178,3 +178,6 @@ html.m26-hc .m26-splash__button--secondary { color: #fff; border-color: #e4e6dd;
   .m26-splash__button, .m26-splash__button--primary { min-height: 44px; }
   .m26-splash__button--secondary { margin-top: 8px; }
 }
+
+/* The bottom ornament brackets sit at the screen corners; keep the actions clear of them. */
+.m26-splash .m26-splash-actions { padding-left:72px; padding-right:72px; } /* corner brackets sit at ~24px inset; button must clear them by >=14px */

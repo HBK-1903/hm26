@@ -13,6 +13,7 @@
 @keyframes stadium-fan { from { transform:rotate(-2deg); } to { transform:rotate(3deg) translateY(-1px); } }
 @keyframes stadium-flag { from { transform:skewY(-4deg); } to { transform:skewY(6deg); } }
 @keyframes stadium-choreo { from { opacity:.82; } to { opacity:1; } }
+.live-stadium-shell { min-width:min(320px, 100%); }
 .live-stadium-shell .live-pitch-frame { flex:1 1 auto; min-height:0; width:100%; height:auto; aspect-ratio:auto; border-radius:0 0 13px 13px; box-shadow:none; }
 .live-weather { position:absolute; inset:0; z-index:2; overflow:hidden; pointer-events:none; }
 .live-weather--yagmur { background:linear-gradient(140deg,#8cb6cc16,#0b26340c); }

@@ -357,12 +357,15 @@ export class PitchScene extends Phaser.Scene {
   }
 
   private drawHeatmap() {
-    if (!this.heatOverlay) return;
+    // A scene that is shutting down or was never created must not draw; a
+    // single malformed sample must not abort the whole frame.
+    if (!this.heatOverlay || !this.sys?.isActive()) return;
     this.heatOverlay.clear();
     if (!this.heatEnabled || !this.heatPoints.length) return;
     const bins = new Map<string, { x: number; y: number; count: number }>();
     for (const point of this.heatPoints) {
       if (this.heatTeam !== 'all' && this.heatTeam !== point.side) continue;
+      if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) continue;
       const cx = Math.max(0, Math.min(9, Math.floor(point.x / 10)));
       const cy = Math.max(0, Math.min(9, Math.floor(point.y / 10)));
       const key = `${cx}:${cy}`;
