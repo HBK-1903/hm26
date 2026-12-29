@@ -232,7 +232,7 @@ export const TacticsScreen: React.FC<{ pendingXI?: Player | null; onClearXI?: ()
               title={`${familiarity.fresh ? `Yeni ${plan.formation} dizilişi — ilk ${3 - familiarity.matches} maç alışma dönemi` : `${plan.formation} formasyonunda ${familiarity.matches} maç`} · ${cohesionTitle}`}
               data-cohesion-chip
             >
-              <span className="text-[11px]">🌟</span>
+              <span className="text-[11px] text-amber" aria-hidden="true">★</span>
               <span className="num text-[11px] font-extrabold text-primary">%{familiarity.percent}</span>
               <span className="text-[9px] text-muted font-semibold">uyum</span>
               {cohesionPct && <span className={`num text-[9.5px] font-extrabold ${cohesionPct.startsWith('+') ? 'text-ok' : 'text-danger'}`}>{cohesionPct}%</span>}

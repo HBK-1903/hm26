@@ -2802,3 +2802,31 @@ Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekra
 - "2. ve 3. açıklama cümleleri" satırları bulunamadı.
 - MatchPrep "03 Savunma Planı" sekmesi bu turda tarayıcıda kontrol edilmedi.
 - Tam `qa:all` çalıştırılmadı (kullanıcı talimatı).
+
+### Tur 137 üçüncü tur (arena/f7b65d24-hm26): açık maddeler — yalnız değişen parçalar
+
+**Kod değişiklikleri**
+- `src/screens/newcareer/Wizard.tsx`: kadro satırındaki `👥` emojisi kaldırıldı ("N oyuncu"). Bu ortamda emoji yazı tipi yok; kutu olarak görünüyordu.
+- `src/screens/Tactics.tsx`: uyum çipindeki `🌟` → `★` (`aria-hidden`, metin "uyum" ve `data-cohesion-chip`/`title` korundu).
+- `src/screens/Tactics.tsx` slot etiketi: 7.5 px → 8 px denendi; `leading-[1.05]` ile de GK/CB arasında 4×3 px çakışma kaldı → **7.5 px'e geri alındı**. Boyut sınırı bilinen durum.
+
+**Denenen ama uygulanmayan**
+- Tactics slot etiketi 8 px (iki ayrı deneme, `analysis-tur137/tactics-shot`): ilki 2 çakışma (GK_2/CB_0, CB_1), ikincisi 1 çakışma (4×3 px). Geri alındı.
+
+**Doğrulama (yalnız değişen parçalar; tam qa yok)**
+- `npm run build` → 0 (`/tmp/build12.log`, geri alma sonrası).
+- `npx tsc --noEmit -p .` → 0 (`/tmp/tsc12.log`).
+- `analysis-tur135/tactics-shot.mjs` (862×722): 11 kart, 0 çakışma, 0 dışarı (geri alma sonrası).
+- `analysis-tur136/splash-wizard.mjs`: `TB ₺18.000 M`, hata yok.
+- `tools/qa-wave2-tactics-ui.tsx` → exit 0, 14 kontrol, `DALGA2-TAKTIK-UI: PASS` (uyum çipi `data-cohesion-chip`/`title` testi dahil).
+- Tactics alt kaydırma (önceki turda): üst blok statik, içerik örtülmüyor. Bulunan "örtülü" düğmeler Tactics'in arka plan düğmeleriydi; modal arka planı bilerek örter.
+- Yedek çekmecesi (`analysis-tur137/bench-drawer.mjs`, 862×722): üst ve alt kaydırmada kartların merkezi kart içinde, örtülme yok. Ekran görüntüsü: `analysis-tur137/bench-drawer-bottom.png`. Bulgu 2'deki "sticky header yedek kartlarını örtüyor" **üretilemedi**; üst başlık sticky değil.
+- Canlı saha etiketleri (`analysis-tur137/live-labels.mjs`, Vite dev, `seedLateMatch(81)`): 862 px — gösterge (legend) y 260–280, saha canvas'ı y 280'den başlıyor → penaltı alanı üstüne binmiyor; GOL topu gol bandında (14×14). 390 px ölçümü alındı, hata yok. Korner bu karede yok: **korner yerleşimi doğrulanmadı**.
+- MatchPrep (`analysis-tur137/matchprep-tabs.mjs`, "Maç Merkezine Git"): 862 ve 390 px'te 5 plan düğmesinin tamamı grup kutusu içinde; "03 Savunma Planı" 505–626 (grup 505–813). Taşma yok. Hata yok.
+
+**Açık kalanlar**
+- `tools/e2e-live-moments.mjs` (`env.sh` ile): 16/17, sonra `getComputedStyle(null)` (`.live-moment__caption p`). Sahne, duraklatma ölçümünden önce bitebiliyor; test kendi yerleşim kontrolünü sahne yokken çalıştırıyor. Düzeltme test tasarımı kararı gerektiriyor (ölçümü sahne varken mi yapmalı, yoksa sahnesiz durumu ayrıca mı kontrol etmeli); test mantığı gevşetilmedi.
+- "2. ve 3. açıklama" kart satırları: `src/components/match` ve Tactics'te bulunamadı.
+- Slot etiketi 7.5 px (kontrast/boyut): 8 px çakışma getiriyor; düzeltme için etiket düzeninin yeniden tasarlanması gerekir.
+- `subDecision.ts:201` "Tahmindir, garanti değildir." korundu (test ve ekran okuyucu gereksinimi).
+- Motor sayaçları (`wideAttH` vb.) artırılmadı; kanat/merkez artık şut haritasından (`laneCountsFromShots`).

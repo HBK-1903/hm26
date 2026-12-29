@@ -342,7 +342,7 @@ const StepClub: React.FC<{ leagueTab: LeagueId; setLeagueTab: (l: LeagueId) => v
                 {/* v0.4.1: mini kadro özeti */}
                 {(() => { const sq = previewSquad(c); return (
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-[10.5px] text-muted">
-                    <span>👥 {sq.count} oyuncu</span>
+                    <span>{sq.count} oyuncu</span>
                     <span>· Yaş ort. <b className="text-secondary num">{sq.avgAge}</b></span>
                     <span>· Yabancı <b className="text-secondary num">{sq.foreign}</b></span>
                     <span>· Akademi <b className="text-secondary num">{c.facilities.academy}/5</b></span>
