@@ -352,7 +352,7 @@ export const TacticsScreen: React.FC<{ pendingXI?: Player | null; onClearXI?: ()
                 </span>
                 <span className={`flex flex-col items-center leading-[1.15] px-[3px] py-[3px] rounded border max-w-[46px] ${picked ? 'border-amber text-amber' : 'border-[#37634e] text-white'}`} style={{ background: '#08241bee' }}>
                   <span className="text-[8.5px] font-semibold max-w-[42px] truncate">{name || '—'}</span>
-                  {player && <span data-slot-gen={player.ratings.gen} title={`Doğal mevki: ${positionLabel(player.group)} · Maç yuvası: ${positionLabel(assignedGroup)}`} className="num text-[7.5px] font-extrabold text-[#ffe2a0] mt-px leading-tight">Doğal {positionShortLabel(player.group)} · Yuva {positionShortLabel(assignedGroup)} · {player.ratings.gen}★</span>}
+                  {player && <span data-slot-gen={player.ratings.gen} title={`Doğal mevki: ${positionLabel(player.group)} · Maç yuvası: ${positionLabel(assignedGroup)}`} className="num text-[8.5px] font-extrabold text-[#ffe2a0] mt-px leading-tight">Doğal {positionShortLabel(player.group)} · Yuva {positionShortLabel(assignedGroup)} · {player.ratings.gen}★</span>}
                 </span>
               </button>
             );

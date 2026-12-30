@@ -132,7 +132,7 @@ try {
       let suggestion = drawer.getByTestId('sub-ai-suggestion');
       await suggestion.waitFor();
       const recommendation = { out: await suggestion.getAttribute('data-out-player-id'), incoming: await suggestion.getAttribute('data-in-player-id'), text: await suggestion.innerText() };
-      check('Gerçek sakatlıkta öneri neden ve profil farklarıyla açıklanır', recommendation.out === seed.decision.playerId && /Sakatlık/.test(recommendation.text) && /hücum/.test(recommendation.text) && /savunma/.test(recommendation.text));
+      check('Gerçek sakatlıkta öneri neden ve profil farklarıyla açıklanır', recommendation.out === seed.decision.playerId && /Sakatlık/.test(recommendation.text) && /hücum/i.test(recommendation.text) && /savunma/i.test(recommendation.text));
       const confirm = drawer.getByRole('button', { name: 'Onayla', exact: true });
       check('Seçim yapılmadan onay devre dışıdır', await confirm.isDisabled());
       const portraitSafe = { top: 47, bottom: 34, left: 6, right: 6 };

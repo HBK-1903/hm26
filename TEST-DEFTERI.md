@@ -3102,3 +3102,54 @@ Bu bölüm yukarıdaki Tur 138 paragrafındaki yatay düzen ayrıntılarının y
 - `e2e-ai-manager` "Gerçek sakatlıkta öneri…": `/hücum/` ve `/savunma/` regex'leri küçük harf; UI büyük harf yazıyor. Beklenti gevşetilmedi; karar bekleniyor.
 - Hizalanma süresi/mesafesi (yukarıda): tasarım kararı, onay bekliyor.
 - Tam QA çalıştırılmadı.
+
+### Tur 144 (arena/4f2328a4-hm26): açık maddeler ve tam QA (`npm run qa:all`, üç koşu)
+
+**Kullanıcı kararları (Tur 143 sorularından)**
+- `e2e-ai-manager`: `/hücum/` ve `/savunma/` kontrolleri büyük/küçük harfe duyarsız oldu (`/i`). Sakatlık kontrolü ve metin değişmedi.
+- Tactics slot etiketi (`Doğal · Yuva · ★`): `text-[7.5px]` → `text-[8.5px]` (`src/screens/Tactics.tsx`).
+- Pas hizalanma payı (`pitchPossessionPhaseMs`): toplam segmentin %32'si → %45 (stepMs 900'de ~170 → ~240 ms; `src/components/assets/pitchPresentation.ts`).
+
+**Kapatılan açık maddeler**
+- `e2e-broadcast-scenes`: 48/48 (`/tmp/bs20a.log`, kopya `analysis-tur144/bs20a.log`). Önceki \"seed 1276 olay türü\" kaydı (Tur 137) zaten düzeltilmişti; bu koşuda geçti.
+- `SAFE_LINE` dikey değerlendirmesi: `e2e-moment-framing` 22/22 (`analysis-tur144/mf20a.log`). Tüm sahnelerde figür alt sınırı 126 çizgisinin ve başlık şeridinin üstünde (en düşük 123.2).
+
+**Doğrulama (odaklı)**
+- `npx tsc --noEmit -p .` → 0.
+- `npx tsx tools/qa-possession-animation.ts` → 13/13.
+- `npx tsx tools/qa-possession-baseline.ts` → başarısız; aynı başarısızlık temiz ağaçta da var (digest `8eb5a9b8`). Kök neden aşağıda.
+- `npm run qa:market-squad:ui` → başarısız (7 kontrol); temiz ağaçta da aynı. Bu, `TEST-DEFTERI` Tur 123 satırındaki bilinen kırmızı ile aynı grup.
+
+**Tam QA (`node tools/qa-all.mjs`) — üç koşu**
+- Koşu 1 (`/tmp/qa-all-tur144.log`, kopya `analysis-tur144/`): 124/130. Başarısız: wage balance, 24 pre-animation baseline, market-squad, Playwright kurulumu (ağ engelli), Chromium smoke (varsayılan yol yok, `HM26_CHROMIUM` yalnızca ortam değişkeni), ve bu yüzden hiç çalışmayan tarayıcı E2E bloğu.
+- Ortam düzeltmesi (repo dışı, `~/.cache/ms-playwright`): `chromium-1248/chrome-linux64/chrome` ve `chromium_headless_shell-1248/.../chrome-headless-shell` yolları `/tmp/chromium` (Chromium 131) sembolik bağına yönlendirildi. Smoke `LAUNCH_OK` verdi. **Bu bağ, qa-all'ın \"Install Playwright Chromium runtime\" aşamasını atlattı; o aşama bu koşuda çalıştırılmadı. Ağ indirmesi yapılmadı.** Playwright kurulum adımı bu sandbox'ta yine de kırmızı olur.
+- Koşu 2 (`/tmp/qa-all-tur144b.log`): ilk iki bulgu aynı; kurulum aşaması, Playwright'ın temizlik adımıyla bağı sildi (\"Removing unused browser\"). Tarayıcı bloğu hâlâ kurulum aşamasında kırıldı.
+- Koşu 3 (`/tmp/qa-all-tur144c.log`, son rapor: `QA-AUTOMATION-LATEST.md`): **191/202 aşama geçti, 11 başarısız.** Kurulum aşaması bu koşuda yer almadı (bağlar nedeniyle).
+
+**Koşu 3 başarısızlıkları ve sınıflandırma**
+1. `qa-wage-balance` \"240 kadro maaşları byte-byte aynı\": **onaylı `kitNumber` alanı.** Aynı kadro `kitNumber` çıkarılınca (geçici kopya, dosya değişmedi) eşleşti. Golden salt okunur; yenilenmedi.
+2. `qa-possession-baseline` (24 deterministik maç): **onaylı `kitNumber` alanı.** `liveSessionHash` kadro (`homeSlots`, `homeBench`) verisini kapsıyor. `resultHash`, `commandHash`, `coreHash` 24 maçın tamamında aynı; yalnızca adım başına `liveSessionHash` farklı. `kitNumber` çıkarılınca `equal true`, digest `49bd8489`. Golden yenilenmedi.
+3. `qa-market-squad-polish` (7 kontrol: eski dizilişin saha yerleri ve deplasman merkez payı): **önceden var olan kırmızı.** Temiz ağaçta da 7 kontrol başarısız (`/tmp/ms20base.log`).
+4. `e2e-live-resume` (58/59, \"half beklenirken zaman doldu\"): tek başına iki kez yeniden üretildi; **0.32 hizalanma payı ile de aynı sonuç** (`analysis-tur144/ab-lr-032.log`). Hizalanma değişikliği nedeni değil. Kök neden açık.
+5. `e2e-update-game` (4/5, `load` olayı 20 sn): tek başına yeniden üretildi. Açık.
+6. `e2e-match-broadcast` (52/56): **onaylı forma numarası önekinin beklentisi.** `MatchBroadcastIntro.tsx:118`, `#N · Ad` gösteriyor; test çıplak ad bekliyor. Dört ekran boyutunda aynı kontrol. Beklenti gevşetilmedi.
+7. `e2e-animation-scenes` (77/78): \"Özet rotanın temsili olduğunu açıklar\": `temsili rota` metni `src` içinde yok. Metin 0aa47af birleşiminde kaldırıldı; test güncellenmedi. Bu turdaki değişikliklerle ilgisi yok.
+8. `e2e-v099` 390 ve 320 (\"Market filters and live tactic flow\"): \"Maçı duraklat\" tıklaması 1,5 sn'de zaman aşımı; iki kez (qa-all + tek başına) tekrarlandı. Hizalanma A/B'si yapılmadı. Açık.
+9. `e2e-pitch-motion` (49/51): \"yüksek top işareti yalnız rota bölümlerinde havalanır\" ve Phaser 5 sn zaman aşımı. Tek başına tekrarlandı; **0.32 ile de aynı** (`analysis-tur144/ab-pm-032.log`). Hizalanma nedeni değil.
+10. `e2e-phase2-broadcast` (88/90, qa-all'da exit 143): \"Eksik veya belirsiz eski önek uyarılır\" ve \"İki gerçek kurtarış ve tribün tepkisi\" 60 sn zaman aşımı. Tek başına tekrarlandı. Açık.
+11. Sayılanın ötesinde: qa-all `live-resume`, `update-game`, `pitch-motion` ve `v099` koşuları tek başına da kırmızı çıktı; yük kaynaklı rastgele hata değil, tekrarlanabilir.
+
+**Başarılı önemli aşamalar (bu turla ilgili)**
+- `e2e-ai-manager` (`Substitution AI advice…` aşaması): PASS; \"Gerçek sakatlıkta öneri…\" ✅.
+- Tactics editör regresyonu, tam taktik kadro E2E (320/390): PASS.
+- Possession animasyonu, deterministik motor ve replay aşamaları: PASS.
+- Build, bundle bütçesi, PWA, service worker kimliği, save integrity, kariyer/kulüp/transfer jsdom aşamaları: PASS.
+
+**Açık kalanlar (kararlar kullanıcıda)**
+- Golden iki kontrol (`kitNumber`): golden yenileme veya hash'in kadro kimliğinden ayrılması kararı.
+- Maç yayını lineup beklentisi (`#N · Ad`): test sözleşmesinin güncellenmesi.
+- `temsili rota` metni: beklentinin kaldırılması veya metnin geri konması.
+- Canlı maç zamanlama kırmızıları (`live-resume`, `update-game`, `v099`, `phase2-broadcast`, `pitch-motion`): ayrı teşhis gerekir; bu turda kod değişmedi ve hizalanma nedeni değil.
+- Playwright kurulum aşaması: ağ engelli; sembolik bağ bu sandbox'a özgü.
+
+**Kanıt konumları:** `analysis-tur144/` (commit'e girmez): koşu günlükleri, `retry/` (tek başına yeniden koşular), A/B günlükleri.

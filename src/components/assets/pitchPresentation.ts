@@ -150,7 +150,7 @@ export function pitchPossessionSegmentMs(stepMs: number, verifiedBackpass = fals
 /** Player positioning and ball travel share one speed-adjustable budget. */
 export function pitchPossessionPhaseMs(stepMs: number, phase: 'align' | 'flight', verifiedBackpass = false): number {
   const total = pitchPossessionSegmentMs(stepMs, verifiedBackpass);
-  const align = Math.max(20, Math.round(total * 0.32));
+  const align = Math.max(20, Math.round(total * 0.45));
   return phase === 'align' ? align : Math.max(35, total - align);
 }
 
