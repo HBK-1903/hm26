@@ -3090,3 +3090,15 @@ Bu bölüm yukarıdaki Tur 138 paragrafındaki yatay düzen ayrıntılarının y
 - `e2e-ai-manager` "Gerçek sakatlıkta öneri…" kontrolü: test regex'i `/hücum/` ve `/savunma/` küçük harf arıyor; UI "Hücum"/"Savunma" büyük harfle yazıyor. Beklenti gevşetilmedi; karar bekleniyor.
 - Port 5180: dinleyen süreç yok (`ss`). Port 4173: dinleyen süreç yok.
 - Tam QA çalıştırılmadı.
+
+### Tur 143 (arena/4f2328a4-hm26): sanal saatle pas hareketi ölçümü (kod değişikliği yok)
+
+- Yöntem: Playwright `page.clock` ile sanal saat, `tools/pitch-motion-fixture.html` üzerinde pas (C-M → C-A, progressive, stepMs 900), `startMotionTrace` / `endMotionTrace` ile kare izi.
+- Bulgu: izdeki kare aralıkları eşit değil (ör. 2692 → 2960 ms, sonra 2992 ms). İki örnek arasında ~268 ms geçiyor ve bu aralıkta pasçı 175 birim, top 183 birim hareket ediyor. Hızlı bir tween, uzun bir karede tek adımda tamamlanıyor. Bu, ortamın render maliyetinden (~100–250 ms/kare) kaynaklanıyor; kodda ışınlanma yok.
+- Hizalanma tween'i: stepMs 900'de ~170 ms, ~1030 birim/s. Gerçek cihazda (60 fps) kare başına ~17 birim: hızlı ama tween. Bu bir tasarım adayı (hizalanma süresi/mesafesi), doğrulanmadan değiştirilmedi; `qa-possession-baseline` 24 taban çizgisi bu sürelere bağlı.
+- Sonuç: Bu ortamda hareketin akıcılığı ve hissi ölçülemiyor. Karar için gerçek cihazda kare hızı ölçümü ya da kare zamanlamasını sabitleyen ayrı bir teşhis gerekiyor.
+
+**Açık kalanlar (değişmedi)**
+- `e2e-ai-manager` "Gerçek sakatlıkta öneri…": `/hücum/` ve `/savunma/` regex'leri küçük harf; UI büyük harf yazıyor. Beklenti gevşetilmedi; karar bekleniyor.
+- Hizalanma süresi/mesafesi (yukarıda): tasarım kararı, onay bekliyor.
+- Tam QA çalıştırılmadı.
