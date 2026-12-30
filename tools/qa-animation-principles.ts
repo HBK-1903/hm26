@@ -115,5 +115,26 @@ check('penalty keeper lunges when saving',
 check('penalty taker runs in with a windup before the strike (lunge)',
   /pose="strike" label="Duran topu kullanan"[\s\S]{0,260}kind: 'lunge', from: -10, peak: 2/.test(scene));
 
+// 9. Shot close-up (Tur 140): the camera opens on the shot's end point and pulls back to the full strip.
+const subDesk = readFileSync('src/components/match/subDesk.css', 'utf8');
+const picker = readFileSync('src/components/match/LiveSubPicker.tsx', 'utf8');
+check('shot camera: scene class and per-shot origin (--cam-origin) are wired for goal, save, penalty and set pieces',
+  /className=\{shotCamera \? 'live-moment__shot' : undefined\}/.test(scene) && /'--cam-origin'/.test(scene) && /shotTarget = moment\.kind === 'goal'/.test(scene));
+check('shot camera: zoom starts at 1.3x and settles at 1 (no overshoot, transform only)',
+  /@keyframes moment-shot-cam \{ 0% \{ transform:scale\(1\.3\); \} 100% \{ transform:scale\(1\); \} \}/.test(css));
+check('shot camera: generic moment-camera no longer applies to goal, save, penalty or set pieces',
+  !/\.live-moment--(goal|save|penalty|setpiece) > svg[^{]*moment-camera/.test(css));
+check('shot camera: per-scene duration is <= 2s (--cam-dur)', /'--cam-dur': shotDuration/.test(scene) && !/shotDuration = [^;]*'(2\.[1-9]|[3-9])s'/.test(scene));
+// 10. Full-time line-up (Tur 140): our player, referee and opponent discs; the referee has no card.
+check('full-time: bench shows our kit, the referee and the opponent kit (three discs)',
+  /<FullTimeBench id=\{gid\} outcome=\{moment\.outcome\} kit=\{kit\} opponentKit=\{opponentKit\} \/>/.test(scene)
+  && /<RefereeArt id=\{id\} x=\{180\} \/>/.test(art) && /data-testid=\"moment-bench\"/.test(art));
+check('referee token renders no card when no card colour is given', /\{color && <g transform=\"translate\(-6 -32\)/.test(art) && /color\?: 'red' \| 'yellow' \| null/.test(art));
+// 11. Sub-desk focus (Tur 140): no scroll-margin-bottom on cards (it pushed a focused card above the scroller top),
+// the dock sits in the drawer's bottom padding, and the scroll padding is measured, not a fixed value.
+check('sub-desk focus: no scroll-margin-bottom on cards (large margin pushes focused cards under the top edge)', !/scroll-margin-bottom/.test(subDesk.replace(/\/\*[\s\S]*?\*\//g, '')));
+check('sub-desk focus: dock sticks into the drawer bottom padding (bottom:-24px)', /\.sub-desk__dock \{ position:sticky; bottom:-24px;/.test(subDesk));
+check('sub-desk focus: scroll-padding-bottom is measured from the dock (height + gap + 4px)', /Math\.ceil\(d\.height \+ gap\) \+ 4/.test(picker));
+
 console.log(`\n${pass}/${pass + fail} animasyon ilkesi kontrolü geçti.`);
 if (fail > 0) process.exit(1);

@@ -88,11 +88,11 @@ export const SubPickerFlow: React.FC<{
     while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
     if (!scroller) return;
     const target = scroller;
-    // Measured, not assumed: the sticky dock can sit above the scroller's bottom edge by a gap, so the padding is dock height + gap + a margin.
+    // Measured, not assumed: the sticky dock sits above the scroller's bottom edge by the safe-area gap, so the padding is dock height + gap + a 4 px focus margin.
     const apply = () => {
       const box = target.getBoundingClientRect(), d = dock.getBoundingClientRect();
       const gap = Math.max(0, box.bottom - d.bottom);
-      target.style.scrollPaddingBottom = `${Math.ceil(d.height + gap) + 16}px`;
+      target.style.scrollPaddingBottom = `${Math.ceil(d.height + gap) + 4}px`;
     };
     apply();
     if (typeof ResizeObserver === 'undefined') return () => { target.style.scrollPaddingBottom = ''; };

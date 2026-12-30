@@ -70,6 +70,14 @@ try {
     const cut = report.items.filter((item) => item.bottom > limit - 1 || item.top < 0);
     check(`${name}: figures above caption`, report.items.length > 0 && cut.length === 0,
       `caption ${report.captionTop.toFixed(1)}, safe ${SAFE_LINE}; lowest ${Math.max(...report.items.map((i) => i.bottom)).toFixed(1)}; n=${report.items.length}${cut.length ? `; cut: ${cut.map((c) => `${c.id}@${c.bottom.toFixed(1)}`).join(', ')}` : ''}`);
+    // Tur 140: shot close-ups carry the camera class; the full-time line-up is three discs (our player, referee, opponent).
+    const shape = await page.evaluate(() => ({
+      shot: !!document.querySelector('[data-testid="live-moment"] > svg.live-moment__shot'),
+      bench: document.querySelectorAll('[data-testid="moment-bench"] .live-moment__bench-person').length,
+      referee: document.querySelectorAll('[data-testid="moment-referee"]').length,
+    }));
+    if (name.startsWith('fulltime')) check(`${name}: son düdük üçlüsü (bizim oyuncu, hakem, rakip) ve kamera sınıfı yok`, shape.bench === 2 && shape.referee === 1 && !shape.shot, JSON.stringify(shape));
+    if (['goal', 'save', 'penalty-save', 'penalty-goal', 'corner', 'freekick'].includes(name)) check(`${name}: şut yakınlaştırması açık (live-moment__shot)`, shape.shot, JSON.stringify(shape));
   }
   await context.close();
 } finally {

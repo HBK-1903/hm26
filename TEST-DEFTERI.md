@@ -3033,3 +3033,42 @@ Bu bölüm yukarıdaki Tur 138 paragrafındaki yatay düzen ayrıntılarının y
 - Sub-band 4 odak kontrolü hâlâ açık (Tur 139 ile aynı); bu turda değişmedi.
 - Maç sonu sahnesinde rakip ve hakem diskleri için ayrı tarayıcı metin kontrolü yok; yalnızca çerçeve ve kare kontrolü yapıldı.
 - Kamera 1.3× odak ayarı ve süreler görsel kararlardır; kullanıcı izlemesi gerekebilir.
+
+### Tur 141 (arena/4f2328a4-hm26): alt karar masası odağı, QA kapsamı, normal maç sahası incelemesi
+
+**Düzeltme: `e2e-quick-sub-band` (önceki 4 odak kontrolü)**
+- Kök neden: `subDesk.css` içinde `.sub-card, .sub-suggest { scroll-margin-bottom: calc(17.5rem + 24px …) }` kuralı (üç medya sorgusunda) hâlâ duruyordu. Tur 139 defterinde bu kuralın kaldırıldığı yazıyordu; bu yanlıştı. Büyük marjin, odaklanan kartı kaydırma sırasında alt hizalar ve kartı üst kenarın (`.match-drawer__content` üst kenarı) altına, adı kesilecek şekilde iter. Teşhis: `tools/e2e-quick-sub-band.mjs` kopyasında odak döngüsü dökümü (kart üst kenarı 82–90 px, kaydırma kabı 128 px'ten başlıyor).
+- Kaldırıldı: üç `scroll-margin-bottom` kuralı. Kaydırma payı yalnızca `LiveSubPicker.tsx`'te ölçülüyor: dock yüksekliği + gerçek alt boşluk + 4 px (önce +16 px).
+- Dock: `.sub-desk__dock` `bottom:-24px` (önce `bottom:0`). Sticky `bottom`, çekmecenin alt dolgusunu (24 px + güvenli alan) zaten hesaba katıyor; dock alt dolgunun 24 px'lik kısmına iner, güvenli alanın üstünde kalır. Yatay 844×390'da odak bölgesi ~128 px'ten ~156 px'e çıktı; 146 px'lik kart artık sığıyor.
+- Denenip geri alınan: `bottom: var(--m26-safe-bottom)` (güvenli alanı ikinci kez saydırdı, dock 489 px'e çıktı; 390 px'te 4 kontrol bozuldu).
+- Sonuç: `node tools/e2e-quick-sub-band.mjs` → 54/54 (`/tmp/sub19d.log`). Önceki 50/54 idi; ölçüm kriteri gevşetilmedi (`covered ≤ 4`, `nameHidden === 0`).
+
+**Yan etki kontrolleri (aynı masa)**
+- `npx tsx tools/qa-sub-decision.ts` → 39/39 (`/tmp/sd19a.log`).
+- `node tools/e2e-substitution-continuity.mjs` → 51/51 (`/tmp/sc19a.log`).
+- `node tools/e2e-ai-manager.mjs` → 30/31 (`/tmp/ai19a.log`). Temel commit'te (değişiklikler saklanarak koşuldu, `/tmp/ai19base.log`) aynı 'sakatlık' kontrolü başarısız ve 'yatay yedek kaydırma' kontrolü de başarısızdı; bu turdaki değişiklik ikincisini geçirdi.
+- Başarısız kalan (önceki de): "Gerçek sakatlıkta öneri neden ve profil farklarıyla açıklanır". Teşhis: test `/hücum/` ve `/savunma/` küçük harf regex'i kullanıyor; UI metni `Hücum …` ve `Savunma …` olarak büyük harfle başlıyor. Bu bir test beklentisi sorunu olabilir; kural gereği beklenti gevşetilmedi, kararı sizde.
+
+**QA kapsamı (`tools/qa-all.mjs`, yalnızca tanım; tam koşu yapılmadı)**
+- Eklendi (çekirdek): `tools/qa-animation-principles.ts` (animasyon ilkeleri, gölge kamerası, son düdük üçlüsü, sub-desk odak kaydı).
+- Eklendi (UI): `tools/e2e-moment-framing.mjs`, `tools/e2e-animation-frames.mjs`. Önceden hiçbir listede değildi.
+- `node --check tools/qa-all.mjs` → geçti.
+
+**Geliştirilen QA betikleri**
+- `tools/qa-animation-principles.ts`: 10 yeni kaynak kontrolü (şut kamerası sınıfı ve `--cam-origin`, `moment-shot-cam` 1,3 → 1, genel kameranın şut sahnelerinden çıkarılması, `--cam-dur` ≤ 2 s, son düdük üçlüsü, hakemde kart yoksa kart çizilmemesi, sub-desk'te `scroll-margin-bottom` yokluğu, `bottom:-24px`, ölçülen `scroll-padding`). → 69/69 (`/tmp/qap19a.log`).
+- `tools/e2e-moment-framing.mjs`: her sahne için kamera sınıfı; son düdük için üç disk (`moment-bench` içinde 2 kişi + 1 hakem, kamera yok). → 22/22 (`/tmp/framing19a.log`).
+
+**Normal maç sahası: inceleme (açık, değişiklik yapılmadı)**
+- `tools/pitch-motion-fixture.html` üzerinde pas (C-M → C-A, progressive, 900 ms) sırasında canvas kareleri alındı: rest, 120, 300, 600, 1000 ms. Beş kare bayt bayt aynı (`md5` aynı), oysa fixture'ın top durumu 120 ms'de hareket ediyor (132,298 → 188,136).
+- Sonuç: kanvas ekran görüntüsü hattı top hareketini yansıtmıyor. Bu, render döngüsünün headless tek süreçte durması, yakalama zamanlaması ya da gerçek bir görüntüleme sorunu olabilir; bu turda ayırt edilemedi. Hareket kalitesi ve top görünürlüğü hakkında görsel bir değerlendirme yapılmadı; iyileştirme önerilmedi.
+- Sonraki adım: fixture'da `requestAnimationFrame` ile canlı kare sayısı ve `canvas.toDataURL` ile ardışık kareleri karşılaştıran bir teşhis; sonuç alınmadan pitch animasyonlarında değişiklik yapılmamalı.
+
+**Build ve tip kontrolü**
+- `npx tsc --noEmit -p .` → 0 (`/tmp/tsc19a.log`).
+- `npm run build` → 0 (`/tmp/build19a.log`).
+- Tam QA (`qa:all`) çalıştırılmadı (kullanıcı isteği).
+
+**Açık kalanlar**
+- Normal maç sahası: ekran görüntüsü hattı teşhisi (yukarıda).
+- `e2e-ai-manager` sakatlık metni kontrolü (test beklentisi, yukarıda).
+- Port 5180: bu turda kontrol edilmedi.

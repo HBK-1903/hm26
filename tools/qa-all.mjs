@@ -116,6 +116,7 @@ try {
     ['Offline crowd audio graph, controls and lifecycle', ['tsx', 'tools/qa-atmosphere-audio.ts']],
     ['Newsroom saved-evidence regression', ['tsx', 'tools/qa-newsroom-wave13.ts']],
     ['Market refresh, shortlist and press-room links', ['tsx', 'tools/qa-market-improvements.ts']],
+    ['Live moment animation principles: timing, easing, vertical ball, shot close-up camera, full-time discs, sub-desk focus', ['tsx', 'tools/qa-animation-principles.ts']],
   ];
   for (const [name, args] of core) run(name, 'npx', ['--yes', ...args], name.includes('simulation') ? 300_000 : 180_000);
 
@@ -271,6 +272,8 @@ try {
       ['Match walkout timeline, audio and motion controls E2E (dev fixture)', 'tools/e2e-match-walkout.mjs'],
       ['Live stadium, event scenes and trophy ceremony E2E (dev fixture)', 'tools/e2e-live-moments.mjs'],
       ['Themed animations and motion accessibility E2E (320px and 390px)', 'tools/e2e-animation-scenes.mjs'],
+      ['Live moment close-up framing, full-time discs and shot camera E2E (dev fixture)', 'tools/e2e-moment-framing.mjs'],
+      ['Live moment ball flight, continuity and motion frames E2E (dev fixture)', 'tools/e2e-animation-frames.mjs'],
       ['Market filters and live tactic flow E2E (390px)', 'tools/e2e-v099.mjs'],
       ['Market filters and live tactic flow E2E (320px)', 'tools/e2e-v099.mjs', { HM26_VIEWPORT_WIDTH: '320' }],
       ['Injury treatment and return E2E (320px home, 390px away)', 'tools/e2e-injury-decision.mjs'],
