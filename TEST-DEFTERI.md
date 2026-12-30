@@ -3072,3 +3072,21 @@ Bu bölüm yukarıdaki Tur 138 paragrafındaki yatay düzen ayrıntılarının y
 - Normal maç sahası: ekran görüntüsü hattı teşhisi (yukarıda).
 - `e2e-ai-manager` sakatlık metni kontrolü (test beklentisi, yukarıda).
 - Port 5180: bu turda kontrol edilmedi.
+
+### Tur 142 (arena/4f2328a4-hm26): normal maç sahası teşhisi (kod değişikliği yok)
+
+**Önceki "aynı kareler" bulgusu bir harness hatasıydı.** `tools/pitch-motion-fixture.html` iki sahne içerir: `update()` ve `event()` kontrollü sahneye (`#controlled-pitch`) gider; Tur 141'de `#react-pitch canvas` yakalandığı için kare hep React sarmalayıcısından geliyordu. Kontrollü kanvas yakalandığında her kare farklı (md5 farklı) ve top durumla birlikte hareket ediyor.
+
+**Ölçümler (headless Chromium, fixture)**
+- Sabit durum: top, pasçı `home-8`'in 13 birim yakınında (ayakta). Sabit durumda top sahibinde; konum hatası yok.
+- Pas (C-M → C-A, progressive, stepMs 900): hareket izi 10 kare, kare aralığı ~180 ms (headless kare hızı ~5–6 fps). Pasçı ve top (sinematik) ilk hareketli karede (75,360) → (160,198) konumuna geçiyor; sonra top hedefe (≈160,74 → 167,89) gidiyor.
+- Kod: hizalanma aşaması `drawPlayers()` çağırıyor; `instant`, `isNew` ya da `reduceMotion` değilse oyuncu `tweens.add` ile gider. Hizalanma süresi `pitchPossessionPhaseMs` ile toplam segmentin %32'si (stepMs 900'de ~170 ms). Gözlenen "sıçrama", 170 ms'lik tween'in 180 ms'lik örnekleme aralığına düşmesiyle tutarlı. Işınlanma olduğu kanıtlanmadı; kod değişmedi.
+
+**Sınırlama:** Bu ortamda kare hızı gerçek cihazdan çok düşük. Top ve oyuncu hareketinin "hissiyatı" (hız, yumuşaklık, süreklilik) bu ortamdan güvenilir biçimde değerlendirilemez. Gerçek hareket kalitesi için: kare zamanlamasını deterministik adımlayan (Phaser zamanı) bir teşhis ya da gerçek kare hızında kayıt gerekir.
+
+**Kamera ve kare kanıtı:** `analysis-tur141/frames/` (commit'e girmez): `rest.png`, `pass-120.png`, `pass-300.png`. Top ve oyuncu çizimleri okunur; top sahada ayrı bir daire olarak görünüyor; birbirine yakın oyuncularda top ile kırmızı/mavi token'lar ayırt edilebiliyor, ama küçük (yaklaşık 8 px). Görünürlük için kontrast iyileştirmesi aday olarak not edildi; uygulanmadı.
+
+**Diğer açık kalanlar**
+- `e2e-ai-manager` "Gerçek sakatlıkta öneri…" kontrolü: test regex'i `/hücum/` ve `/savunma/` küçük harf arıyor; UI "Hücum"/"Savunma" büyük harfle yazıyor. Beklenti gevşetilmedi; karar bekleniyor.
+- Port 5180: dinleyen süreç yok (`ss`). Port 4173: dinleyen süreç yok.
+- Tam QA çalıştırılmadı.
