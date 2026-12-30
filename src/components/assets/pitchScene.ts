@@ -529,7 +529,8 @@ export class PitchScene extends Phaser.Scene {
         if (!sprite) { sprite = this.makePlayerSprite(p, primary, secondary, swatch.number, team.side); this.spriteById.set(p.id, sprite); this.dotLayer.add(sprite); }
         // The match-day field is no longer capped at phone width. Scale the
         // presentation markers (not engine positions) with its actual canvas.
-        sprite.setScale(Phaser.Math.Clamp(this.logicalWidth() / 300, 1, 1.55));
+        // Tur 150: tokens start at 1.2 (≈25 px outer ring on a phone field, was ≈21 px) so they read at a glance.
+        sprite.setScale(Phaser.Math.Clamp(this.logicalWidth() / 200, 1.2, 1.55));
         const slot = formation[i] ?? { x: 50, y: 50 };
         const base = toStadiumPoint(team.side, slot);
         const onBall = !p.injured && team.side === this.runtime.owner && p.id === holderId;

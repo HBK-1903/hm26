@@ -71,7 +71,7 @@ try {
   check('"Neler yeni?" güncel sürüm notunu açar', /Tam sürüm|HM26|Kariyer|kulüp/i.test(await noteSheet.textContent()));
   await noteSheet.getByRole('button', { name: 'Anladım' }).click();
   const seenAfter = await page.evaluate(() => localStorage.getItem('m26-seen-version'));
-  check('sürüm notu kapatılınca güncel sürüm görüldü sayılır', seenAfter === '1.0.0', `seen=${seenAfter}`);
+  check('sürüm notu kapatılınca güncel sürüm görüldü sayılır', seenAfter === 'HM27', `seen=${seenAfter}`);
   check('uygulama hatası yok', errors.length === 0, errors.join(' | '));
 } catch (error) {
   failed++; console.error('❌ İlk plan özeti akışı:', error?.stack ?? error);

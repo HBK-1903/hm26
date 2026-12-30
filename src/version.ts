@@ -1,7 +1,17 @@
 // HM26 — Sürüm kimliği + sürüm notları (Dalga 7: PWA daveti/sürüm notu)
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = 'HM27';
 
 export const CHANGELOG: { v: string; lines: string[] }[] = [
+  {
+    v: 'HM27',
+    lines: [
+      '⚽ HM26 kariyerinde kulübünü yönetmeye devam et: canlı maç sahası yenilendi. Tam sürüm yükseltmesi, kulüp ekranları aynı kalır.',
+      '🏟 Canlı maç sahası ekranın büyük bölümünü kullanır: yalnız saha, tribün ve hava öğesi yok; kale ve çizgiler gerçek ölçülerde.',
+      '🧑‍🤝‍🧑 Saha jetonları telefonda daha büyük (≈25 px); kondisyon halkası yeşil/sarı/kırmızı olarak okunur.',
+      '🎬 Pozisyon sahneleri (gol, kart, sakatlık) tek tek oynar; saha olayı sahne açıkken oynamaz.',
+      '🧩 Canlı maçta saha kabuğu düzeni onarıldı: duraklatma etiketi ve sahne düğmeleri saha altında kalmaz.',
+    ],
+  },
   {
     v: '1.0.0',
     lines: [

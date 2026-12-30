@@ -3354,3 +3354,13 @@ Bu bölüm yukarıdaki Tur 138 paragrafındaki yatay düzen ayrıntılarının y
 - `tools/e2e-offline-live.mjs`: `live-stadium` kontrolü `live-phaser` ve `live-stadium` yokluğuna çevrildi; son düdük beklemesi 100 s → 420 s (bu ortamda 4× hızda maç 100 sn'de bitmiyordu; uygulama hatası değildi). Test `vite preview` ile `dist/` kullanır: önce `npm run build` gerekir (bu turda derlendi, `dist` güncel).
 - Doğrulama: `tsc` 0; `npm run build` 0; `e2e-live-moments` 68/68 (2 açık uyarı); `e2e-moment-framing` 22/22; `e2e-offline-live` 28/28; `qa-pitch-presentation` 19/19; `qa:pitch:motion` 27/27; `qa:pitch:possession` 13/13; `e2e-pitch-motion` 66/66; `e2e-critical-closeup` 5/5.
 - **Kapsam dürüstlüğü:** "tüm maç animasyonları baştan yeniden yazım" bu turda tamamlanmadı. Envanter ve sıra: `analysis-tur149/animation-audit.md`.
+
+## Tur 150 — Sürüm etiketi HM27, jeton boyutu ve kapsam notu
+
+**Kullanıcı kararı:** kapsam "tüm maç animasyonları" + karakter (jeton) boyutları; sürüm etiketi `HM27`.
+
+- **Sürüm (kontrat değişikliği):** `src/version.ts` `APP_VERSION` `'1.0.0'` → `'HM27'`; sürüm notuna `HM27` girişi eklendi (ilk satırda "HM26 kariyeri" ifadesi var; `e2e-first-plan-summary` bunu bekliyor). `package.json` ve motor sürümü (`match-core-1.0.0`, save/determinizm) değişmedi.
+- **Jeton boyutu:** `pitchScene.ts` satır 532 — jeton ölçeği `clamp(genişlik/300, 1, 1.55)` → `clamp(genişlik/200, 1.2, 1.55)`. Telefonda dış halka ≈21 px → ≈25 px. Top ve gölge ölçekleri değişmedi.
+- **Doğrulama:** `tsc` 0; `npm run build` 0; `qa-pitch-presentation` 19/19; `qa:pitch:motion` 27/27; `qa:pitch:possession` 13/13; `e2e-pitch-motion` 66/66; `e2e-critical-closeup` 5/5; `e2e-first-plan-summary` 11/11 (önizleme 4173 üzerinden); `qa-first-career-flow` 44/44; `e2e-live-moments` 68/68; `e2e-offline-live` 28/28.
+- **Ekran:** `analysis-tur150/shots2/goal-390-dark.png` — jetonlar belirgin büyüdü.
+- **Açık (değişmedi):** saha ekran oranı telefonda %49 (hedef %70): üst skor, istatistik, ticker, araç çubuğu, olay kartı ve alt menü dikey alanı paylaşıyor; bu içerik kararı gerektirir. "Tüm maç animasyonlarının yeniden yazımı" bu turda tamamlanmadı; envanter `analysis-tur149/animation-audit.md`. Gerçek WebGL rotası bu ortamda doğrulanmadı.
