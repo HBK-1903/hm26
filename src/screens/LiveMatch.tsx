@@ -43,7 +43,6 @@ import { buildLiveObservations } from '../engine/liveAnalysis';
 import { isConfirmedGoal } from '../engine/matchPresentation';
 import { finalWhistleMoment, momentForRevealedEvent, stadiumIdentity, type MatchMoment } from '../engine/liveMoments';
 import { LiveAtmosphere } from '../components/match/LiveAtmosphere';
-import { LiveStadium, LiveWeather } from '../components/match/LiveStadium';
 import { LiveMoment } from '../components/match/LiveMoment';
 import { MatchDrawer } from '../components/match/MatchDayUI';
 import { COMP_LABEL } from '../data/newsroom';
@@ -406,18 +405,28 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
     momentRemaining.current = { key, ms: duration };
     setActiveMoment({ key, value });
   }, []);
-  // Only a fresh cue in the revealed prefix may create a close-up. The rest of
-  // the batch is consulted solely to detect ambiguous matching identities.
-  useEffect(() => {
-    if (!activeCue || activeCue.sequence <= momentCueSeen.current || goalInFlight || cueIndex < 0 || phase !== 'live') return;
-    momentCueSeen.current = activeCue.sequence;
-    if (!momentsEnabled) return;
-    const next = momentForRevealedEvent(activeCue.raw, {
+  // Tek zaman çizelgesi (Tur 148): bir olayın moment kartı ile saha rotası aynı anda oynamaz.
+  // Moment kararı render anında verilir; böylece rota, kart açılmadan önce sahneye hiç gitmez.
+  // Kart açıkken (veya açılacakken) döngü ve saha bekler; kart bitince rota cue'nun tam süresiyle bir kez oynar.
+  const pendingMoment = useMemo<MatchMoment | null>(() => {
+    if (!momentsEnabled || !activeCue || activeCue.sequence <= momentCueSeen.current || goalInFlight || cueIndex < 0 || phase !== 'live') return null;
+    return momentForRevealedEvent(activeCue.raw, {
       homeId: fixture.homeId, awayId: fixture.awayId, players: momentPlayers,
       events: [...eventsShown, ...pendingBroadcast.current], coreEvents: session.getCoreEvents(), visibleScore: { home: gh, away: ga },
     });
-    if (next) showMoment(`cue-${activeCue.sequence}`, next, ['sub', 'penalty', 'setpiece'].includes(next.kind) ? 3200 : 2800);
-  }, [activeCue, cueIndex, goalInFlight, phase, momentsEnabled, fixture.homeId, fixture.awayId, momentPlayers, eventsShown, pendingCount, session, gh, ga, showMoment]);
+  }, [activeCue, cueIndex, goalInFlight, phase, momentsEnabled, fixture.homeId, fixture.awayId, momentPlayers, eventsShown, pendingCount, session, gh, ga]);
+  useEffect(() => {
+    if (!activeCue || activeCue.sequence <= momentCueSeen.current || goalInFlight || cueIndex < 0 || phase !== 'live') return;
+    momentCueSeen.current = activeCue.sequence;
+    if (pendingMoment) showMoment(`cue-${activeCue.sequence}`, pendingMoment, ['sub', 'penalty', 'setpiece'].includes(pendingMoment.kind) ? 3200 : 2800);
+  }, [activeCue, cueIndex, goalInFlight, phase, pendingMoment, showMoment]);
+
+  // Bu cue'nun moment'i bekliyor ya da açık: saha rotası verilmez (sahneyle çakışmaz).
+  // Tur 149: saha olayının çözülmesi kapıyı kapatmaz; sahne hâlâ açıksa olay sahaya geri verilmez (kapı sahneye bağlı).
+  const cueMomentOpen = momentsEnabled && !!activeCue
+    && (activeMoment?.key === `cue-${activeCue.sequence}` || (!!pendingMoment && momentCueSeen.current < activeCue.sequence));
+  // Açık her moment (gol, kart, sakatlık, değişiklik, duran top, VAR, kaleci) maçı ve sahayı sahne bitene kadar bekletir.
+  const holdsMatch = momentsEnabled && !!activeMoment;
 
   const finalCandidate = done && !terminalPending && !goalInFlight && finResult && gh === finResult.hg && ga === finResult.ag
     ? finalWhistleMoment({ home: finResult.hg, away: finResult.ag }, mySide) : null;
@@ -538,7 +547,8 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   // Any unresolved cue, not only a goal, must have a safe exit if the ready
   // canvas stalls. Pauses and unsaved boundaries stop the watchdog as well.
   useEffect(() => {
-    if (!pitchCueWaiting || paused || document.hidden || !checkpointReady || checkpointError || loopError !== null
+    // Açık moment sırasında rota bilerek beklediği için bekçi sayaç başlatmaz (sahne bitince rota başlar).
+    if (!pitchCueWaiting || paused || document.hidden || !checkpointReady || checkpointError || loopError !== null || holdsMatch
         || !!decision || showTeamTalk || showSubPicker || showTacticPicker || activeTab === 'subs' || phase !== 'live') return;
     const duration = Math.ceil(liveBroadcastDwellMs(activeCue?.raw, cueSpeed, session.getCoreEvents(), session.getElapsedSeconds()) / cueStrikeScale);
     const trace = silentPitchCue?.possession ?? activeCue?.possession;
@@ -554,12 +564,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
       Math.max(2500, duration * 3 + 500, chainBudget * 5 + actionCount * 150 + 750));
     return () => window.clearTimeout(watchdog);
   }, [pitchCueWaiting, activeCue, silentPitchCue, paused, checkpointReady, checkpointError, loopError, decision, showTeamTalk,
-    showSubPicker, showTacticPicker, activeTab, phase, speed, cueSpeed, cueStrikeScale, session]);
-
-  // Gol, VAR iptali ve kırmızı kart sahnesi açıkken maç sahne bitene kadar bekler. Sahneye odaklanmak (klavye) maçı durdurmaz.
-  const holdsMatch = momentsEnabled && !!activeMoment && !momentFocused && (activeMoment.value.kind === 'goal'
-    || (activeMoment.value.kind === 'var' && activeMoment.value.decision === 'overturned')
-    || (activeMoment.value.kind === 'card' && activeMoment.value.color === 'red'));
+    showSubPicker, showTacticPicker, activeTab, phase, speed, cueSpeed, cueStrikeScale, session, holdsMatch]);
 
   // Advance exactly one recorded cue at a time. The next engine step cannot
   // run until this batch has finished and the last boundary was saved. The
@@ -784,27 +789,22 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
 
   const narratedPitchEvent = activeCue && pitchCurrentEvent
     ? pitchCueForEvent(pitchCurrentEvent, activeCue.sequence, reducedMotion, session.getCoreEvents(), session.getElapsedSeconds()) : null;
-  const pitchEvent: PitchEvent | null = silentPitchCue ?? (narratedPitchEvent && activeCue?.possession
-    ? { ...narratedPitchEvent, possession: activeCue.possession } : narratedPitchEvent);
+  const pitchEvent: PitchEvent | null = cueMomentOpen ? null : (silentPitchCue ?? (narratedPitchEvent && activeCue?.possession
+    ? { ...narratedPitchEvent, possession: activeCue.possession } : narratedPitchEvent));
   const visualPaused = paused || !checkpointReady || checkpointError || loopError !== null
     || !!decision || showTeamTalk || showSubPicker || showTacticPicker || activeTab === 'subs';
   const pitchPaused = visualPaused || (done && !terminalPending);
+  // The pitch only: no stands, no team legend, no weather layer. The pause label sits above the pitch, not on it.
   const Pitch = (
     <div className="live-stadium-shell">
-      <LiveStadium home={home} away={away} identity={stadium} paused={visualPaused} reducedMotion={reducedMotion} />
+      {paused && (!done || terminalPending) && <div className="live-pitch-paused" role="status"><span><GameIcon id="pause" className="inline-block w-3 h-3 align-[-1px] mr-1.5" />DURAKLATILDI</span></div>}
       <div className="live-pitch-frame" data-testid="matchday-pitch-frame">
-        {/* Takım lejantı ve şematik etiket sahanın dışında, çerçevenin üst/alt şeridinde durur (oynanan alanı kapatmaz). */}
-        <div className="live-pitch__team-legend flex gap-2 rounded-md bg-[#102219]/85 px-1.5 py-1 text-[8px] font-black text-[#fff8e5] pointer-events-none" aria-label={`Sahadaki takım renkleri: ${home.name} ve ${away.name}${pitchColors.alternateAway ? ', deplasman ikinci forması' : ''}`}>
-          {([[home.name, pitchColors.home], [away.name, pitchColors.away]] as const).map(([name, color], index) => <span key={`${name}-${index}`} className="flex min-w-0 items-center gap-1"><i className="w-2.5 h-2.5 rounded-full border" style={{ background: color.fill, borderColor: color.outline }} /><b title={name} className="live-pitch__team-name">{name}</b></span>)}
-        </div>
         {pitchStalled ? <PitchFallback onReady={onPitchReady} onRetry={retryPitch} /> :
           <Suspense fallback={<div className={`w-full h-full rounded-2xl bg-[#234d32] ${reducedMotion ? '' : 'animate-pulse'}`} />}>
             <PhaserPitch event={pitchEvent} homeDots={homeDots} awayDots={awayDots} runtime={pitchRuntime} momentum={momentum} weather={stadium?.weather} heatPoints={heatSamples} heatEnabled={heatEnabled} heatTeam={heatTeam}
               paused={pitchPaused} completed={done && !terminalPending} reduceMotion={reducedMotion} stepMs={cueStepMs} criticalFocus={criticalSlowdown}
               onReady={onPitchReady} onEventPresented={onPitchPresented} onEventResolved={onPitchResolved} playOnReady={activePitchSequence > pitchDeliveredSequence.current} />
           </Suspense>}
-        <LiveWeather weather={stadium.weather} paused={visualPaused} reducedMotion={reducedMotion} />
-        {paused && (!done || terminalPending) && <div className="live-pitch-paused"><span><GameIcon id="pause" className="inline-block w-3 h-3 align-[-1px] mr-1.5" />DURAKLATILDI</span></div>}
       </div>
     </div>
   );
@@ -1073,7 +1073,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
             </div>
           </div>
           <div className="live-pitch-space">{Pitch}</div>
-          {holdsMatch && !blockingMatch && <p className="live-moment-hold" data-testid="moment-hold">Sahne bitince maç devam eder</p>}
+          {holdsMatch && !blockingMatch && <p className="live-moment-hold" data-testid="moment-hold">Sahne bitince maç ve saha devam eder</p>}
           {activeMoment && momentsEnabled && !blockingMatch && <div className="live-moment-layer">
             <LiveMoment moment={activeMoment.value} sceneKey={activeMoment.key} home={home} away={away} paused={visualPaused} reducedMotion={reducedMotion}
               onFocusChange={setMomentFocused} onSkip={(keyboard) => { setActiveMoment(null); setMomentFocused(false); if (keyboard) momentToggleRef.current?.focus(); }} />

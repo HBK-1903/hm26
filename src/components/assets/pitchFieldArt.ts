@@ -1,10 +1,19 @@
-// Pitch surface art: turf, chalk, goals, corner flags, surround and light.
+// Pitch surface: turf and chalk only. No surround, stands, boards, flags or light.
+// Dimensions follow the real pitch (68 m wide, 105 m long): the box is 40.3 m x 16.5 m, the six-yard box 18.3 m x 5.5 m,
+// the penalty spot 11 m from the goal line, the penalty arc and centre circle 9.15 m, the corner arc 1 m,
+// and the goal 7.32 m wide, standing on the goal line with a 2 m deep net.
 // Presentation only. Called once on create/resize; never per frame.
 import type Phaser from 'phaser';
 import { pitchGrainSpecks, type PitchGroundTone } from './pitchPresentation';
 
 export interface FieldDims { w: number; h: number; m: number }
+/** Colours of the two clubs are no longer drawn on the pitch surface; the options stay for callers. */
 export interface FieldArtOptions { tone: PitchGroundTone; homeColor?: number; awayColor?: number; chalk?: number }
+
+const PITCH_W_M = 68, PITCH_L_M = 105;
+const GOAL_W_M = 7.32, GOAL_DEPTH_M = 2;
+const BOX_W_M = 40.3, BOX_D_M = 16.5, SIX_W_M = 18.3, SIX_D_M = 5.5;
+const SPOT_M = 11, ARC_R_M = 9.15, CORNER_R_M = 1;
 
 /** Darken a 0xRRGGBB colour by a factor, used for mown-stripe contrast. */
 function shade(color: number, factor: number): number {
@@ -12,82 +21,66 @@ function shade(color: number, factor: number): number {
   return (r << 16) | (g << 8) | b;
 }
 
-export function drawPitchSurface(g: Phaser.GameObjects.Graphics, { w, h, m }: FieldDims, { tone, homeColor = 0xf29b4b, awayColor = 0x65b8da, chalk = 0xe5f0dc }: FieldArtOptions) {
+export function drawPitchSurface(g: Phaser.GameObjects.Graphics, { w, h, m }: FieldDims, { tone, chalk = 0xe5f0dc }: FieldArtOptions) {
   g.clear();
-  // Surround: the technical area beyond the touchlines, slightly darker than the turf.
-  g.fillStyle(0x12301f, 1).fillRect(0, 0, w, h);
-  // Mown stripes: ten bands in two organic tones (the band colour is the tone's base).
-  const bandH = (h - m * 2) / 10;
-  for (let i = 0; i < 10; i++) g.fillStyle(i % 2 ? shade(tone.base, 0.94) : tone.base, 1).fillRect(m, m + i * bandH, w - m * 2, bandH);
-  // Cached grain: a few hundred fixed specks replace a per-frame noise texture.
-  for (const speck of pitchGrainSpecks(7919, Math.round(((w - m * 2) * (h - m * 2)) / 380), w, h)) {
-    if (speck.x < m || speck.x > w - m || speck.y < m || speck.y > h - m) continue;
+  const iw = w - m * 2, ih = h - m * 2;
+  // Scale in pixels per metre, one per axis. The pitch fills the inner area, so the two can differ slightly.
+  const sx = iw / PITCH_W_M, sy = ih / PITCH_L_M;
+  const top = m, bottom = h - m, left = m, right = w - m;
+  const cx = w / 2;
+
+  // Turf: ten mown bands in two tones, plus a sheen and fixed grain. Nothing outside the pitch is painted.
+  const bandH = ih / 10;
+  for (let i = 0; i < 10; i++) g.fillStyle(i % 2 ? shade(tone.base, 0.94) : tone.base, 1).fillRect(left, top + i * bandH, iw, bandH);
+  for (const speck of pitchGrainSpecks(7919, Math.round((iw * ih) / 380), w, h)) {
+    if (speck.x < left || speck.x > right || speck.y < top || speck.y > bottom) continue;
     g.fillStyle(speck.light ? 0xdff3c8 : 0x0a1d12, speck.a).fillRect(speck.x, speck.y, speck.s, speck.s);
   }
-  // Sheen from the light source (top-left for sun, uniform otherwise).
-  g.fillStyle(tone.sheen, tone.sheenAlpha).fillRect(m, m, w - m * 2, h * 0.14);
-  if (tone.wet) {
-    // Rain-soaked turf: faint cold reflections in the mowing bands only.
-    for (let i = 0; i < 10; i += 3) g.fillStyle(0xbfe3ff, 0.05).fillRect(m, m + i * bandH + bandH * 0.35, w - m * 2, bandH * 0.12);
-  }
-  // Wear: darker worn patches in front of the boxes (more visible on poor pitches).
-  const boxW = (w - m * 2) * 0.58, boxH = (h - m * 2) * 0.16;
-  const wearAlpha = tone.worn ? 0.22 : 0.09;
-  g.fillStyle(0x163a26, wearAlpha).fillEllipse(w / 2, m + boxH + (h - m * 2) * 0.03, boxW * 0.7, (h - m * 2) * 0.05);
-  g.fillStyle(0x163a26, wearAlpha).fillEllipse(w / 2, h - m - boxH - (h - m * 2) * 0.03, boxW * 0.7, (h - m * 2) * 0.05);
-  // Soft end lighting and dark touchline vignette.
-  g.fillStyle(0xcbe8c8, 0.045).fillRect(m, m, w - m * 2, h * 0.13);
-  g.fillStyle(0x07170d, 0.13).fillRect(0, 0, m, h).fillRect(w - m, 0, m, h);
+  g.fillStyle(tone.sheen, tone.sheenAlpha).fillRect(left, top, iw, ih * 0.14);
+  if (tone.wet) for (let i = 0; i < 10; i += 3) g.fillStyle(0xbfe3ff, 0.05).fillRect(left, top + i * bandH + bandH * 0.35, iw, bandH * 0.12);
 
-  // Chalk. Strokes are kept soft by low alpha and 1px-ish widths.
-  g.lineStyle(1.35, chalk, 0.88).strokeRect(m, m, w - m * 2, h - m * 2);
-  g.lineStyle(1.15, chalk, 0.78).lineBetween(m, h / 2, w - m, h / 2);
-  g.strokeCircle(w / 2, h / 2, Math.min(w, h) * 0.105);
-  g.fillStyle(chalk, 0.88).fillCircle(w / 2, h / 2, 1.6);
-  const smallW = (w - m * 2) * 0.34, smallH = (h - m * 2) * 0.065;
-  g.lineStyle(1.1, chalk, 0.8).strokeRect((w - boxW) / 2, m, boxW, boxH).strokeRect((w - boxW) / 2, h - m - boxH, boxW, boxH);
-  g.strokeRect((w - smallW) / 2, m, smallW, smallH).strokeRect((w - smallW) / 2, h - m - smallH, smallW, smallH);
-  g.fillStyle(chalk, 0.9).fillCircle(w / 2, m + boxH * 0.68, 1.5).fillCircle(w / 2, h - m - boxH * 0.68, 1.5);
-  // Penalty arcs: symmetric partial circles centred on the spots.
-  g.lineStyle(1.0, chalk, 0.7);
-  g.beginPath(); g.arc(w / 2, m + boxH * 0.68, boxH * 0.35, 0.18 * Math.PI, 0.82 * Math.PI, false); g.strokePath();
-  g.beginPath(); g.arc(w / 2, h - m - boxH * 0.68, boxH * 0.35, 1.18 * Math.PI, 1.82 * Math.PI, false); g.strokePath();
-  // Four corner arcs, each inside the pitch corner.
-  const cr = Math.min(w, h) * 0.025;
-  g.lineStyle(1.0, chalk, 0.75);
-  g.beginPath(); g.arc(m, m, cr, 0, Math.PI / 2, false); g.strokePath();
-  g.beginPath(); g.arc(w - m, m, cr, Math.PI / 2, Math.PI, false); g.strokePath();
-  g.beginPath(); g.arc(m, h - m, cr, -Math.PI / 2, 0, false); g.strokePath();
-  g.beginPath(); g.arc(w - m, h - m, cr, Math.PI, Math.PI * 1.5, false); g.strokePath();
-  // Corner flags: thin pole and a pennant in the home colour (decorative only).
-  for (const [x, y] of [[m, m], [w - m, m], [m, h - m], [w - m, h - m]] as const) {
-    const up = y < h / 2 ? -1 : 1;
-    g.lineStyle(0.9, 0xf2f2ee, 0.9).lineBetween(x, y, x, y + up * 9);
-    g.fillStyle(homeColor, 0.95).fillTriangle(x, y + up * 9, x + 4.5 * (x < w / 2 ? 1 : -1), y + up * 7.2, x, y + up * 5.4);
+  // Chalk. Each line is placed from its real measurement, not a fraction of the screen.
+  const line = (alpha: number) => ({ width: 1.3, color: chalk, alpha });
+  const stroke = (s: { width: number; color: number; alpha: number }) => g.lineStyle(s.width, s.color, s.alpha);
+  stroke(line(0.9));
+  g.strokeRect(left, top, iw, ih);
+  g.lineBetween(left, h / 2, right, h / 2);
+  const centreR = ARC_R_M * sy;
+  g.strokeCircle(cx, h / 2, centreR);
+  g.fillStyle(chalk, 0.9).fillCircle(cx, h / 2, 1.8);
+
+  const boxW = BOX_W_M * sx, boxD = BOX_D_M * sy, sixW = SIX_W_M * sx, sixD = SIX_D_M * sy;
+  const spotTop = top + SPOT_M * sy, spotBottom = bottom - SPOT_M * sy;
+  stroke(line(0.85));
+  g.strokeRect(cx - boxW / 2, top, boxW, boxD).strokeRect(cx - boxW / 2, bottom - boxD, boxW, boxD);
+  g.strokeRect(cx - sixW / 2, top, sixW, sixD).strokeRect(cx - sixW / 2, bottom - sixD, sixW, sixD);
+  g.fillStyle(chalk, 0.92).fillCircle(cx, spotTop, 1.6).fillCircle(cx, spotBottom, 1.6);
+
+  // Penalty arcs: the part of the 9.15 m circle outside the box. The box edge sits at cos(a) = (boxD - spot) / r from the spot.
+  const arcR = ARC_R_M * sy;
+  const reach = Math.acos(Math.max(-1, Math.min(1, (boxD - SPOT_M * sy) / arcR)));
+  stroke(line(0.75));
+  g.beginPath(); g.arc(cx, spotTop, arcR, Math.PI / 2 - reach, Math.PI / 2 + reach, false); g.strokePath();
+  g.beginPath(); g.arc(cx, spotBottom, arcR, -Math.PI / 2 - reach, -Math.PI / 2 + reach, false); g.strokePath();
+
+  // Corner arcs, 1 m each, inside the pitch corners.
+  const cr = CORNER_R_M * Math.min(sx, sy);
+  stroke(line(0.7));
+  g.beginPath(); g.arc(left, top, cr, 0, Math.PI / 2, false); g.strokePath();
+  g.beginPath(); g.arc(right, top, cr, Math.PI / 2, Math.PI, false); g.strokePath();
+  g.beginPath(); g.arc(left, bottom, cr, -Math.PI / 2, 0, false); g.strokePath();
+  g.beginPath(); g.arc(right, bottom, cr, Math.PI, Math.PI * 1.5, false); g.strokePath();
+
+  // Goals: posts stand on the goal line and rise outward to the crossbar. The net is the 2 m depth between line and bar.
+  const goalW = GOAL_W_M * sx, depth = GOAL_DEPTH_M * sy;
+  for (const onTop of [true, false]) {
+    const lineY = onTop ? top : bottom, dir = onTop ? -1 : 1;
+    const barY = lineY + dir * depth;
+    const gl = cx - goalW / 2, gr = cx + goalW / 2;
+    g.fillStyle(0x0b1a14, 0.4).fillRect(gl, Math.min(lineY, barY), goalW, depth);
+    g.lineStyle(0.6, 0xe8f2e4, 0.3);
+    for (let x = gl + 3; x < gr; x += 4) g.lineBetween(x, lineY, x + 2.5, barY);
+    g.lineStyle(1.8, 0xffffff, 0.95);
+    g.lineBetween(gl, lineY, gl, barY).lineBetween(gr, lineY, gr, barY).lineBetween(gl, barY, gr, barY);
   }
-  // Goals: dark net interior, cross-hatching, white posts with a small depth tip.
-  for (const top of [true, false]) {
-    const goalW = w * 0.24, left = w / 2 - goalW / 2;
-    const gy = top ? m - 5 : h - m, dir = top ? -1 : 1;
-    g.fillStyle(0x0b1a14, 0.42).fillRect(left, gy, goalW, 5);
-    g.lineStyle(0.6, 0xe8f2e4, 0.28);
-    for (let x = left + 3; x < left + goalW; x += 4) g.lineBetween(x, gy, x + 2.5, gy + 5);
-    g.lineStyle(1.8, 0xffffff, 0.95).lineBetween(left, gy, left, gy + dir * 5).lineBetween(left + goalW, gy, left + goalW, gy + dir * 5);
-    g.lineStyle(1.8, 0xffffff, 0.95).lineBetween(left, gy, left + goalW, gy);
-    g.fillStyle(0xd7e4d2, 0.8).fillRect(left - 0.8, gy + (top ? 0 : 0), 0.8, 5);
-  }
-  // Touchline bench lines and tech-area markings outside the pitch.
-  g.lineStyle(1, 0xe5f0dc, 0.45);
-  g.lineBetween(m * 0.5, h * 0.22, m * 0.5, h * 0.36).lineBetween(w - m * 0.5, h * 0.64, w - m * 0.5, h * 0.78);
-  // LED board strip along the top margin in both club colours, alternating.
-  const dots = Math.max(8, Math.floor(w / 14));
-  for (let i = 0; i < dots; i++) {
-    const x = m + (i + 0.5) * ((w - m * 2) / dots);
-    g.fillStyle(i % 2 ? awayColor : homeColor, 0.5).fillRect(x - 1.6, m * 0.28, 3.2, 1.6);
-  }
-  // Floodlight glow: four soft concentric discs from the outer corners, cached.
-  const glow = (x: number, y: number) => { for (let r = 3; r >= 1; r--) g.fillStyle(0xfff3cf, 0.018 * (4 - r)).fillCircle(x, y, Math.min(w, h) * 0.28 * r / 3); };
-  glow(0, 0); glow(w, 0); glow(0, h); glow(w, h);
-  // Outer vignette.
-  g.lineStyle(m * 0.7, 0x07170d, 0.2).strokeRect(m * 0.35, m * 0.35, w - m * 0.7, h - m * 0.7);
 }

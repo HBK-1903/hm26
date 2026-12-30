@@ -141,15 +141,20 @@ export const AnonToken: React.FC<{ id: string; kit: ArtKit; x: number; y?: numbe
 export const RefereeArt: React.FC<{ id: string; x: number; color?: 'red' | 'yellow' | null; move?: TokenMove }> = ({ id, x, color = null, move }) => {
   const kit = { fill: '#1e2226', outline: '#f1d24b' };
   const card = color === 'red' ? { fill: '#e8473a', edge: '#7d1a12' } : { fill: '#f7d64f', edge: '#a77a12' };
+  // The card belongs to the referee: it sits in the moving group, so it arrives with him, and it is raised only after he has arrived
+  // (the slide starts at the move delay and lasts .8 s). Without a move the card is raised on the default timing.
+  const arrive = move ? (move.delay ?? 0.1) + 0.8 : 0.25;
   return <g data-testid="moment-referee" data-color={color ?? 'none'} transform={`translate(${x} ${TOKEN_ROW})`}>
-    <g className={moveClass[move?.kind ?? 'none']} style={moveStyle(move)}><PitchToken id={id} kit={kit} /></g>
-    {color && <g transform="translate(-6 -32) rotate(-8)">
-      <rect x="2" y="3" width="12" height="17" rx="2" fill="#05090a" opacity=".35" />
-      <g className="live-moment__card">
-        <rect x="0" y="0" width="12" height="17" rx="2" fill={card.fill} stroke={card.edge} strokeWidth="1.1" />
-        <rect className="live-moment__shine" x="0" y="0" width="2.4" height="17" fill="#ffffff" opacity="0" />
-      </g>
-    </g>}
+    <g className={moveClass[move?.kind ?? 'none']} style={moveStyle(move)}>
+      <PitchToken id={id} kit={kit} />
+      {color && <g transform="translate(-6 -32) rotate(-8)">
+        <rect x="2" y="3" width="12" height="17" rx="2" fill="#05090a" opacity=".35" />
+        <g className="live-moment__card" style={{ animationDelay: `${arrive}s` }}>
+          <rect x="0" y="0" width="12" height="17" rx="2" fill={card.fill} stroke={card.edge} strokeWidth="1.1" />
+          <rect className="live-moment__shine" x="0" y="0" width="2.4" height="17" fill="#ffffff" opacity="0" />
+        </g>
+      </g>}
+    </g>
   </g>;
 };
 

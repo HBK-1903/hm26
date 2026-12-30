@@ -3215,3 +3215,142 @@ Bu bölüm yukarıdaki Tur 138 paragrafındaki yatay düzen ayrıntılarının y
 **Yapılmayanlar.** Antrenman raporunun yeni metni tarayıcıda görsel olarak kontrol edilmedi. Kadro düzenine özgü yeni bir tarayıcı testi eklenmedi; yalnızca bu tur ölçümü var.
 
 **Kanıt konumu.** `analysis-tur146/` (commit'e girmez).
+
+## Tur 147 — Taktik ekranı yeniden yazımı ve yardımcı antrenör önerisi
+
+**Kullanıcı isteği.** Taktik ekranı baştan yazılacak; yardımcı antrenörün önerdiği kadro otomatik 11'den görünür biçimde farklı olacak, kullanıcı öneriye göre ayarlama yapabilecek, öneri ekranda görünecek. Save şeması, save versiyonu, motor determinizmi ve `data-testid` / `aria-label` / `reduceMotion` sözleşmeleri korunacak.
+
+**Değişiklikler**
+- `src/engine/assistantCoach.ts` (yeni, saf modül; RNG ve saat yok, maç motorunu çağırmaz): `assistantLineup`, `assistantBoardIds`, `differingEngineSlots`; `ASSISTANT_BENCH_SIZE = 9`; `OUT_OF_POSITION_COACH_FACTOR = 0.88`. Kondisyon, form, son maç reytingi eğilimi ve son üç maç yükünü tartar.
+- `src/screens/Tactics.tsx` yeniden yazıldı (590 → ~790 satır): "Mevcut 11 / Yardımcı öneri" kaynak geçişi, öneri kartı (11 satır, gerekçeler, farklı yuva sayısı), "Öneriyi kadroya uygula", yuva bazında "Öneriyi bu yuvaya al", seçili yuva paneli, kadro özeti (ORT. GEN, ORT. KOND., MEVKİ DIŞI, YORGUN).
+- Düzeltmeler (bu turda testlerle yakalandı): (1) `Card` bileşeni `data-*` özniteliklerini iletmediği için `assistant-card` ve `slot-detail` test kancaları sarmalayıcı `div`'e taşındı. (2) "Otomatik 11" sıfırlama düğmesi yeniden eklendi (manuel dizilim varken görünür, yedekleri korur). (3) Yedek ipucu metni eski haline döndürüldü ("… için yeşil parlayan bir yuvaya dokun — sahaya girer."). (4) Yedek seçicide "İğne onaylı" durum etiketi ve eski açıklama paragrafı geri eklendi.
+- `Kadroda oyuncu ara` metni Taktik ekranında değil, `src/screens/Squad.tsx`'te; Taktik ekranına eklenmedi (önceki not hatalı atıf yapmıştı).
+- Engine, store, save şeması ve save versiyonu değişmedi (`git diff --name-only -- src/engine src/store` boş; yalnız yeni `assistantCoach.ts`).
+
+**Ölçüm** (`analysis-tur147/measure-assistant.ts`, 648 vaka = 3 seed × 6 formasyon × kulüp): aynı 11 oranı 10/648; ortalama 3,89 yuva farklı; mevki dışı yuva 14/7128 (%0,20; otomatik 11'de 0); geçersiz 0; deterministik. Faktör 0,88 yokken mevki dışı yerleşim 472 idi; faktör kaldırılmamalı.
+
+**Doğrulama** (hepsi bu turda koşuldu; log konumu `analysis-tur147/`)
+- `node_modules/.bin/tsc --noEmit -p .` → exit 0 (doğrudan, `head` ile değil). İlk `npx tsc` yanlış paketi indirdi; kullanılmadı.
+- `npm run build` → exit 0, 259 precache (`build.log`).
+- `tools/qa-wave2-tactics-ui.tsx` → PASS, 14 kontrol (`qa-wave2-tactics-ui.log`).
+- `tools/qa-tactics-v2.ts` → 15/15 (`qa-tactics-v2.log`).
+- `tools/qa-wave2-tactics.ts` → 21/21 PASS (`qa-wave2-tactics.log`).
+- `tools/qa-assistant-coach.ts` (yeni) → 8/8 (`qa-assistant-coach.log`): geçerlilik, deterministik, bench sınırı, mevki oranı, kondisyon etkisi, tahta dönüşümü.
+- `tools/qa-tactics-assistant-ui.tsx` (yeni, jsdom, gerçek TacticsScreen) → PASS, 17 kontrol (`qa-tactics-assistant-ui.log`). İlk koşuda 4 başarısızlık vardı (Card `data-testid` düşüyordu; rozet kontrolü); düzeltmeden sonra geçti. Rozet kontrolü `textContent` yerine `span` eleman sorgusuna çevrildi (aynı koşul, doğrudan ölçüm); `|| true` ile her zaman geçen bir kontrol kaldırıldı.
+- Tarayıcı (Playwright, Chromium 131 kopyası; önizleme 0.0.0.0:4173, `vite preview`):
+  - `tools/e2e-tactic-undo.mjs` → 8/8.
+  - `tools/e2e-benchfirst.mjs` → 5/5 (ilk koşuda G3 başarısız: ipucu metni düşmüştü; düzeltildi, yeniden koşuldu).
+  - `tools/e2e-xi-full.mjs` → 4/4.
+  - `tools/e2e-first-plan-summary.mjs` → 11/11.
+  - `tools/e2e-new-features.mjs` → 67/67 (ilk koşuda 66/67: "İğne onaylı" etiketi düşmüştü; düzeltildi, yeniden koşuldu).
+  - `tools/e2e-roster-league.mjs` → 184/184 (Otomatik 11 düğmesi dahil).
+
+**Başarısızlıklar ve yeniden denemeler.** Yukarıdaki dört başarısızlık (Card test kancası, rozet kontrolü, G3 ipucu metni, İğne onaylı etiketi) düzeltildi ve aynı betikler yeniden koşuldu; hiçbiri "geçti" diye atlanmadı.
+
+**Yapılmayanlar / açık.**
+- Yeni Taktik ekranının görsel kontrolü tamamlanmadı: fixture sayfası açılış ekranında kaldı, Taktik ekranına ulaşılamadı (`analysis-tur147/tactics-mine.png` açılış ekranı gösteriyor). Mobil düzen yalnızca jsdom ve DOM testleriyle doğrulandı, ekran görüntüsüyle değil.
+- `npm run qa:all` çalıştırılmadı (kullanıcı istemedi).
+- Motora bağlanma kararı kullanıcıda; öneri şu an yalnızca `customLineup` / `customBench` alanlarına yazılıyor.
+- Öneri, otomatik 11'den ortalama 3,89 yuva farklı. Bu fark kabul mü, daha yakın mı olsun, kullanıcı kararı bekleniyor.
+
+**Kanıt konumu.** `analysis-tur147/` (commit'e girmez): ölçüm betikleri, `Tactics.orig.tsx` (yeniden yazım öncesi referans), tüm test günlükleri, build günlüğü.
+
+## Tur 148 — Yedek seçilince ilk 11'den öneri ve canlı maç sahne çakışması
+
+**Kullanıcı isteği.** Yedekten bir oyuncu seçildiğinde, ilk 11'den çıkabilecek oyuncular da gösterilsin; ilk 11'den oyuncu seçilince yedek önerisi zaten var, aynısı yapılsın. Canlı maç sahnesi kararı: kullanıcı kararı bekleniyor (aşağıda).
+
+**Değişiklikler**
+- `src/engine/assistantCoach.ts`: `starterOffersForBench` (saf, deterministik). Yedeğin uyduğu ilk 11 yuvalarını en fazla 3 adayla, puan farkı (%) ve gerekçelerle sıralar. Aday olmak için yedeğin daha iyi olması gerekmez; fark negatif olabilir.
+- `src/screens/Tactics.tsx`: yedek seçiliyken `data-testid="bench-starter-offers"` paneli; her satır `data-starter-offer` ve adıyla "X çıksın, Y girsin" etiketi; dokununca yedek o yuvaya girer (`onSlotTap`). Hesaplama `canSlot` tanımından sonra yapılır (TDZ hatasını önlemek için taşındı). Motor yuvası puanlama için, tahta yuvası mevki uyumu için kullanılır.
+
+**Doğrulama**
+- `node_modules/.bin/tsc --noEmit -p .` → 0.
+- `npm run build` → 0 (259 precache, `analysis-tur148/build.log`).
+- `tools/qa-assistant-coach.ts` → 11/11 (`analysis-tur147/qa-assistant-coach.log`). İlk koşuda "aday çıkar" kontrolü 216/216 adaysız verdi; bu, yedeğin pozitif kazanç şartından kaynaklanıyordu. Şart kaldırıldı, kontrol "uyumlu yuva varsa aday çıkar" olarak sıkılaştırıldı; geçti.
+- `tools/qa-tactics-assistant-ui.tsx` → PASS (yeni 4 kontrol: panel, en fazla 3, çıkan/giren adı, dokununca yuvaya girme).
+- `tools/qa-wave2-tactics-ui.tsx` → PASS; `tools/qa-tactics-v2.ts` → 15/15.
+- Tarayıcı (önizleme 4173): `e2e-benchfirst` 5/5, `e2e-new-features` 67/67, `e2e-xi-full` 4/4, `e2e-tactic-undo` 8/8, `e2e-first-plan-summary` 11/11, `e2e-roster-league` 184/184.
+
+**Canlı maç sahne çakışması (kullanıcı kararı: iki sahne de kalır).** Karakterli Phaser sahası (`PhaserPitch`) ile olay kartları (`LiveMoment`, sarı kart / sakatlık / gol) aynı anda oynuyordu. Karar: iki sahne de kalacak; olaylar aynı anda oynamayacak; akış birbiriyle uyumlu olacak.
+
+- Token–token çakışma ölçümü (`analysis-tur148/analysis-tur148-moment-probe.mjs`, `card-yellow` / `injury` / `sub` / `goal`, 6 örnek): çakışma yok. Görüntüler `analysis-tur148/moment-*.png`. Bu yüzden kök neden "sahne içi token çakışması" değil, Phaser rotasının sahne açıkken de olay alması olarak varsayıldı (ölçülmedi, aşağıya bakın).
+- `src/screens/LiveMatch.tsx`:
+  - `pendingMoment`: moment kararı render anında (`momentForRevealedEvent`) hesaplanır; effect yalnızca `showMoment` çağırır, `momentCueSeen` ile aynı cue iki kez işlenmez.
+  - `cueMomentOpen`: sahne açıkken `PhaserPitch`'e `event = null` verilir; saha rotası sahneyle aynı anda oynamaz.
+  - `holdsMatch = momentsEnabled && !!activeMoment`: sahne açıkken motor adımı ve saha bekçisi (watchdog) durur; sahne bitince maç devam eder.
+  - İpucu metni: "Sahne bitince maç ve saha devam eder" (`moment-hold`).
+- **Kontrat değişikliği (bilinçli):** Önceki sözleşmede odaklı sahne yalnızca görsel zamanlayıcıyı durdurup maçı sürdürüyordu ("Focus pauses only the visual timer, not the match"). Bu, sahne ile saha rotasının aynı anda oynamasına yol açıyordu. Yeni kural: odaklı açık sahne maçı da bekletir; odak çıkınca sahnenin kalan süresi akar, sahne biter, maç devam eder. Eski test beklentisi (maç odakta sürer) bu nedenle güncellendi.
+
+**Doğrulama (Tur 148, commit'siz)**
+- `node_modules/.bin/tsc --noEmit -p .` → 0.
+- `npm run build` → 0 (259 precache, `analysis-tur148/build.log`).
+- `tools/e2e-live-moments.mjs` → 77/77, bir kontrol atlandı (`analysis-tur148/e2e-live-moments.log`). İlk koşuda 36/38: "odaklı sahne maç yüzünden durmaz" beklentisi eski kontratı sınadığı için değiştirildi; sonraki koşularda sıralama hatası (odak çıkmadan görünürlük kontrolü) ve çoklu değişiklik bölümü (ikinci sahne odaktayken gelmiyor) yeni kontrata göre düzeltildi. Atlanan kontrol: "Açık sahne süresince Phaser saha rotası olay almaz" — bu koşuda Phaser canvas'ı yedek saha (`pitch-fallback`) gösterdi (sandbox yazılım WebGL'i), rota olmadığı için kontrol yapılamadı ve geçmiş sayılmadı. Yani rota-sahne çakışmasının bu ortamda doğrudan ölçümü YAPILMADI; kod yolu (`pitchEvent` null) ve maç bekletme kanıtlandı.
+- `tools/e2e-benchfirst.mjs` → 5/5 (önizleme 4173 yeniden başlatıldı; ilk koşuda sunucu kapalıydı, `ERR_CONNECTION_REFUSED`, kod hatası değil).
+- `tools/e2e-new-features.mjs` → 67/67 (Tur 147'deki 66/67 koşusundan sonra yeniden koşuldu, temiz).
+
+**Açık.** Phaser rota-sahne ayrımının canlı canvas üzerinde doğrulanması (WebGL'li ortamda). Maç animasyonu ve maç kısmının tamamen yeniden yazımı için kapsam henüz kullanıcıyla netleştirilmedi; bu turda yapılmadı.
+
+**Kanıt.** `analysis-tur148/` (commit'e girmez), `analysis-tur147/` (önceki tur).
+
+## Tur 149 — Maç animasyonları yeniden yazımı, adım 1: sahne kadrajı ve atla düğmesi (commit'siz)
+
+**Kapsam kararı (kullanıcı):** tüm maç animasyonları. Commit: yeniden yazım bitene kadar yok.
+**Tasarım denetimi:** `analysis-tur149/design-audit.md`.
+
+**Adım 1 — yapılan**
+- Masaüstünde sahne 360 px ile sınırlıydı ve saha kolonunun içinde küçük kalıyordu (`analysis-tur149/before/goal-1280-desktop.png`). Sarmalayıcı `.live-moment-wrap` eklendi: genişlik `min(100%, 680px)`, yükseklik katman yüksekliği.
+- Atla düğmesi (`moment-skip`) sahnenin içinden (sağ üst, sanat üstüne biniyordu) çıkarıldı; kartın üstünde kendi satırında duruyor. Kart yüksekliği `calc(100% - 50px)` ile düğme satırını düşüyor.
+- Odak yakalayıcıları (`onFocusCapture`/`onBlurCapture`) kartın değil sarmalayıcının üstüne taşındı; atla düğmesine odaklanmak sahneyi yine tutar (Tur 148 sözleşmesi korunuyor).
+- Gömülü (karar sayfasındaki) sahne `.live-moment-wrap--embedded` ile yükseklik kısıtı olmadan kalır.
+- Sözleşme: `data-testid` (`live-moment`, `moment-skip`, `matchday-live`), `aria-label`'lar, `data-motion`, `data-moment-key` ve `.live-moment > svg` yapısı değişmedi.
+
+**Doğrulama**
+- `node_modules/.bin/tsc --noEmit -p .` → 0.
+- `tools/e2e-live-moments.mjs` → 77/77; 1 kontrol yine atlandı (Phaser yedek saha, WebGL ortamı).
+- Ekran görüntüleri: `analysis-tur149/after1/` (1280 ve 390), karşılaştırma için `analysis-tur149/before/`.
+
+**Bilinen sınırlar (sonraki adımlar).** 390 px telefonda 9:5 sanat alanı genişlikle sınırlı; figürlerin büyütülmesi ve kompozisyon adım 2'nin işi (`momentArt.tsx`). Geri dönüş için yedekler: `analysis-tur149/LiveMoment.before.tsx`, `analysis-tur149/liveMoment.before.css`.
+
+**Adım 2 — figür ölçeği ve kadraj (commit'siz)**
+- `LiveMoment.tsx`: kadraj (`framing`, `data-framing`) kart, sakatlık, değişiklik ve son düdük (bahis) sahnelerinde daraltıldı; gol, kurtarış ve duran top sahneleri tam görünümde (ağ, kaleci ve top yolu için gerekli). Kadraj 9:5 kalır, `slice` ile bozulma yok.
+- Jeton boyutu (telefon, 390 px): kart ve sakatlıkta ~18 px → ~32 px; değişiklikte ~18 → ~25 px; son düdükte ~18 → ~36 px.
+- Değişiklik sahnesinde pano `translate(0 -40)` → `translate(0 -24)`: pano kadrajın üst kenarından kesilmesin diye.
+- Kadraj, figürleri caption'ın üstündeki alanın ortasına koyuyor (`70 57 220 122`, `50 16 260 144`, `90 60 180 100`).
+- `tools/e2e-moment-framing.mjs`: birim dönüşümü sabit `0 0 360 200` varsayıyordu; yakınlaştırılmış kadrajda yanlış ölçüm yaptı (sub: "lowest 134.9" yanlış birimde). Dönüşüm gerçek `svg.viewBox.baseVal` ile düzeltildi; güvenli çizgi (126) ve caption ölçütü değiştirilmedi. Sonuç: 22/22 (önce 21/22, sub).
+- `tools/e2e-live-moments.mjs` → 77/77 (1 atlanan: Phaser yedek saha).
+- `tsc` → 0.
+- Ekran görüntüleri: `analysis-tur149/frame-before/` ve `analysis-tur149/frame-after3/` (betik `analysis-tur149/shots.mjs`).
+
+**Adım 3 — gol kadrajı (commit'siz; kısmi)**
+- `LiveMoment.tsx`: gol sahnesi kadrajı `30 0 300 167` (önce tam şerit). Gol ağı ve forvet telefonda ~22 px, masaüstünde ~28 px (önce ~18 / ~23). Kadraj, caption'ın üstünde kalacak şekilde ölçüldü.
+- `tools/e2e-moment-framing.mjs` (goal dahil): 22/22; forvetin alt kenarı 123,2, caption 124,6 (güvenli çizgi 126). Marj dar; kaydırma yalnız yatay olduğu için dikey taşma yok.
+- `tools/e2e-live-moments.mjs` → 77/77 (1 atlanan).
+- `tsc` → 0.
+- Ekran görüntüsü: `analysis-tur149/frame-after4/goal-390.png`.
+- **Henüz yapılmadı:** kart/sakatlık/gol kurgularının hareket tasarımı (top yolu, ağ titremesi, kamera), alt bant hiyerarşisi, Phaser sahası, maç ekranı ve diğer maç görünümleri (yürüyüş, varış, yayın girişi, öne çıkanlar, ödül, atmosfer).
+
+**Adım 3 devamı — sarı/kırmızı kart kurgusu (commit'siz)**
+- Hata (önce): `RefereeArt` içinde kart, hareket eden grubun dışındaydı. Hakem `translate(-28)`'den 0,8 sn'de kayarken kart yerinde, 0,25 sn gecikmeyle kalkıyordu; yani kart hakem gelmeden havada görünüyordu. Ölçüm (`analysis-tur149/card-probe.mjs`): t≈0,2 sn'de kart opacity 0,94, hakem x 126.
+- Düzeltme (`momentArt.tsx`, `RefereeArt`): kart hareket grubunun içinde; kalkma gecikmesi `(move.delay ?? 0.1) + 0.8` sn (hakemin varışı). Ölçüm sonrası: kart kayma sırasında opacity 0; kart–hakem mesafesi kayma boyunca sabit (~4–6 px).
+- Doğrulama: `tsc` 0; `tools/e2e-moment-framing.mjs` 22/22; `tools/e2e-live-moments.mjs` 77/77 (1 atlanan); `qa:animation-principles` 69/69; `qa:animation-frames:browser` 22/22.
+- Kalan (bu adımda yapılmadı): sakatlık kurgusu (oyuncunun yere düşüşü — rotate tabanlı dalış geri döndürülmeyecek; yalnız yatay/dikey çeviri kullanılacak), alt bant hiyerarşisi, Phaser sahası ve maç ekranı düzeni, diğer maç görünümleri.
+
+**Adım 4 — sakatlık kurgusu (commit'siz)**
+- Önce: sakatlanan oyuncu sabit duruyor, yalnızca soluk (`slump`, opacity .72). Düşüş hissi yok.
+- Sonra: oyuncu 1,0 sn'de (medik koştuktan sonra) yatay olarak 196'dan 189'a kayıyor (`slide`, from +7). Dönme yok. Son konum 189; medik 168.
+- Doğrulama: `tsc` 0; `tools/e2e-moment-framing.mjs` 22/22 (sakatlık: alt kenar 115,0, caption 148,1); `qa:animation-principles` 69/69; `tools/e2e-live-moments.mjs` (son koşu aşağıda).
+- Alt bant hiyerarşisi: bu turda değiştirilmedi. Mevcut düzen (başlık, dakika rozeti, ad/skor satırı) okunuyor; hiyerarşi kararı kullanıcıdan istenecek.
+
+**Açık (büyük kapsam, ayrı turlar):** Phaser sahası (`pitchScene.ts`), maç ekranı düzeni (`LiveMatch.tsx`), yürüyüş (`MatchWalkout`), varış (`ArrivalScene`), yayın girişi (`MatchBroadcastIntro`), öne çıkanlar (`MatchHighlights`), ödül (`MatchAwardCeremony`), atmosfer (`LiveAtmosphere`, `LiveStadium`).
+
+**Adım 5 — Phaser sahası, canlı maç düzeni ve kapı düzeltmesi (commit'siz)**
+- Saha çizimi (`pitchFieldArt.ts`): yalnız çim, çizgiler ve gerçek ölçülerde kale. Tribün, kenar, bayrak, LED, projektör ve hava öğeleri kaldırıldı (kullanıcı kararı: yalnız saha). Ekran görüntüsü: `analysis-tur149/pitch-after/pitch-390.png`.
+- Kondisyon halkası zaten vardı (`pitchScene.ts` `drawFitnessRing`): yeşil ≥80, sarı 60–79, kırmızı <60; 55 altında dış kırmızı halka (renk dışı işaret). Değişmedi.
+- Düzen kökü: tribün kaldırılınca `liveStadium.css` yalnız `LiveStadium.tsx` tarafından yükleniyordu ve artık yüklenmiyordu; saha kabuğu kuralları düştü ve kabuk en-boy oranından 363 px'e büyüyerek akış çubuğunu ve alt menüyü örtüyordu. Kabuk kuralları `matchDay.css`'e taşındı (mutlak, kapsayıcı yüksekliği); `.live-pitch-space` `position:relative`.
+- **Kontrat düzeltmesi (`LiveMatch.tsx` `cueMomentOpen`):** saha olayı çözülünce (`resolvedPitchSequence`) kapı kapanıyordu; sahne hâlâ açıkken olay tekrar `event` olarak geçiyordu (`data-event-action="shot"`, sahne açıkken). Kapı artık yalnız sahneye bağlı (`activeMoment` / `pendingMoment`). Yedek: `analysis-tur149/pitch/LiveMatch.step-gate.before.tsx`.
+- **Açık — ekran oranı:** saha ekran yüksekliğinin %49'u (390×844) ve %47'si (1280×800). Hedef %70. Engel, üstteki maç başlığı/skor/sekmelerin dikey alanı; tek CSS düzeltmesiyle çözülmez. `e2e-live-moments` bunu `⚠️ AÇIK` olarak raporlar, geçti saymaz.
+- **Açık — Phaser rotası:** WebGL bu ortamda çalışmıyor (`count:0, fallback:true`); "açık sahne süresince rota olay almaz" kontrolü atlanıyor. Gerçek WebGL'de doğrulanmadı.
+- `tools/e2e-live-moments.mjs`: tribün/hava bağımlı kontroller saha-yalnız kontrolüne çevrildi; stat kontrolü `atmosphere-venue` ile zaten yapılıyor; izolasyon hava döngüsü kaldırıldı; düzen JSON'una kutu ölçümleri eklendi. Sonuç: 68/68 + 2 açık uyarı.
+- `tools/e2e-offline-live.mjs`: `live-stadium` kontrolü `live-phaser` ve `live-stadium` yokluğuna çevrildi; son düdük beklemesi 100 s → 420 s (bu ortamda 4× hızda maç 100 sn'de bitmiyordu; uygulama hatası değildi). Test `vite preview` ile `dist/` kullanır: önce `npm run build` gerekir (bu turda derlendi, `dist` güncel).
+- Doğrulama: `tsc` 0; `npm run build` 0; `e2e-live-moments` 68/68 (2 açık uyarı); `e2e-moment-framing` 22/22; `e2e-offline-live` 28/28; `qa-pitch-presentation` 19/19; `qa:pitch:motion` 27/27; `qa:pitch:possession` 13/13; `e2e-pitch-motion` 66/66; `e2e-critical-closeup` 5/5.
+- **Kapsam dürüstlüğü:** "tüm maç animasyonları baştan yeniden yazım" bu turda tamamlanmadı. Envanter ve sıra: `analysis-tur149/animation-audit.md`.

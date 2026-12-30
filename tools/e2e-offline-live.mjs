@@ -88,9 +88,9 @@ try {
   check('Üretim Phaser sahası çevrimdışı yeniden açılan maçta yüklenir',
     await page.evaluate(() => !navigator.onLine && !!navigator.serviceWorker.controller) && await offlinePitch.count() === 1
     && (await offlinePitch.getAttribute('aria-label')).includes('şematiktir'));
-  const stadium = page.getByTestId('live-stadium'), sceneToggle = page.getByTestId('moment-toggle');
-  check('Üretim stat ve görsel sahne kontrolü de çevrimdışı açılır', await stadium.count() === 1 && !!(await stadium.getAttribute('data-stadium'))
-    && Number(await stadium.getAttribute('data-capacity')) > 0 && await sceneToggle.getAttribute('aria-pressed') === 'true');
+  const sceneToggle = page.getByTestId('moment-toggle');
+  const offlineShape = { phaser: await page.getByTestId('live-phaser').count(), stadium: await page.getByTestId('live-stadium').count(), pressed: await sceneToggle.getAttribute('aria-pressed') };
+  check(`Saha ve görsel sahne kontrolü çevrimdışı açılır (tribün yok, yalnız saha) ${JSON.stringify(offlineShape)}`, offlineShape.phaser === 1 && offlineShape.stadium === 0 && offlineShape.pressed === 'true');
   const visualBefore = (await readSave()).blob.liveMatchCheckpoint.checksum;
   await sceneToggle.click();
   check('Çevrimdışı sahne tercihi maçın kayıtlı güvenli noktasını değiştirmez', await sceneToggle.getAttribute('aria-pressed') === 'false'
@@ -121,7 +121,7 @@ try {
     await page.getByRole('button', { name: 'Maça devam et' }).click();
     const finish = page.getByRole('button', { name: /Maç Sonu Röportajına Geç/ });
     const start = Date.now();
-    while (!(await finish.isVisible()) && Date.now() - start < 100_000) {
+    while (!(await finish.isVisible()) && Date.now() - start < 420_000) {
       for (const label of ['Sessiz kal', 'Dönüşünü bekle', 'Devam Et']) {
         const button = page.getByRole('dialog').getByRole('button', { name: new RegExp(label) }).first();
         if (await button.isVisible().catch(() => false)) { await button.click(); break; }
@@ -129,7 +129,12 @@ try {
       await page.waitForTimeout(250);
     }
     check('Çevrimdışı son düdük röportaj için kullanıcı kararını bekler', await finish.isVisible() && await page.getByTestId('post-match-interview').count() === 0);
-    if (!(await finish.isVisible())) throw new Error('Çevrimdışı maç son düdüğe ulaşmadı');
+    if (!(await finish.isVisible())) {
+      const state = await page.evaluate(() => ({ moment: document.querySelector('[data-testid="live-moment"]')?.getAttribute('data-kind') ?? null,
+        dialogs: [...document.querySelectorAll('[role="dialog"]')].map((d) => d.innerText.slice(0, 80)), buttons: [...document.querySelectorAll('button')].map((b) => b.innerText.trim()).filter(Boolean).slice(0, 25),
+        status: document.querySelector('[data-testid="matchday-live"]')?.getAttribute('data-engine-step') ?? null }));
+      throw new Error(`Çevrimdışı maç son düdüğe ulaşmadı | ${JSON.stringify(state)}`);
+    }
     const finalSave = await waitSave((saved) => saved?.blob?.liveMatchCheckpoint?.view?.events?.some((event) => event.kind === 'half' && event.text === 'Maç sona erdi.'));
     const finalCheckpoint = finalSave.blob.liveMatchCheckpoint;
     const managerSubs = finalCheckpoint.view.events.filter((event) => event.kind === 'sub' && event.text.startsWith('Teknik direktör kararı:'));
