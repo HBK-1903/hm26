@@ -3189,3 +3189,29 @@ Bu bölüm yukarıdaki Tur 138 paragrafındaki yatay düzen ayrıntılarının y
 **Açık kalanlar.** Maç yayını lineup beklentisi (kullanıcı kararı), canlı maç zamanlama kırmızıları (`live-resume`, `update-game`, `v099`, `phase2-broadcast`, `pitch-motion`), `qa:market-squad:ui` 7 kontrol.
 
 **Kanıt konumu.** `analysis-tur145/` (commit'e girmez): transfer harness günlükleri (ilk ve final), tutarlılık, wage, possession, save-integrity, determinism, build günlükleri.
+
+## Tur 146 — Kadro listesi düzeni ve antrenman raporu adları
+
+**Kullanıcı bulguları.** (1) Rotasyon masası kapalıyken kadro listesi küçük bir iç kaydırma alanına sıkışıyor; masa açılınca tam ekran oluyor. (2) Antrenman raporu "birkaç oyuncu etkilendi" diyor, ama hangi oyuncular olduğu yazmıyor.
+
+**Kök neden ve düzeltme**
+- Kadro: `src/screens/Squad.tsx` yalnızca bir veya iki panel açıkken `m26-squad--expanded` ekliyordu; kapalıyken liste sabit üst kısmın kalanına sıkışıyordu. `src/index.css` artık sayfayı her durumda tek kaydırma alanı yapıyor. Masa içeriği, `data-testid` ve `aria-expanded` değişmedi (commit `Tur 146: squad list…`).
+- Antrenman: `applyTrainingWeek` (`src/data/training.ts`) yalnızca sayı döndürüyordu. Artık `improvedPlayers` (ad, odak alanı, eski→yeni değer) ve `strainedPlayers` (ad, gün) döndürüyor; haftalık rapor gövdesi bu adları yazıyor. Sayılar değişmedi (commit `Tur 146: training report names…`).
+
+**Ölçüm** (`analysis-tur146/squad-measure.mjs`, `analysis-tur146/run3.txt`; Chromium 131, 320×720, 390×844, 360×640)
+- Önce, 390×844 kapalı: liste yüksekliği 262 px, liste içi kaydırma (içerik 2318 px), kök `overflow: visible`.
+- Sonra, aynı ekran kapalı: liste 2318 px (tam), kök `overflow: auto`, kaydırma tek alan. Açık durum da aynı.
+- 320×720 ve 360×640 için de liste tam yüksekliğe çıktı.
+- Ekran görüntüsü: `analysis-tur146/squad-390x844-closed.png`. İlk kare önceki ile aynıdır; fark kaydırma davranışındadır.
+
+**Doğrulama**
+- `npx tsc --noEmit -p .` → 0.
+- `npm run build` → 0 (259 precache, `analysis-tur146/build.log`).
+- `analysis-tur146/training-lists.ts`: 133/133 (her kombinasyonda `improvedPlayers.length === improved`, `strainedPlayers.length === strained`, artış 1–2).
+- `tools/qa-development-wave.ts` → 19/19.
+- `tools/qa-extended.ts` → 37 test, 0 başarısız, 2 uyarı.
+- `tools/e2e-market-squad-polish.mjs` (74 kontrol, rotasyon masası dahil): ilk koşu başlangıç ekranı "Başla" düğmesinde zaman aşımıyla düştü (`analysis-tur146/e2e-market-squad-polish.log`); yeniden koşuda 74/74 geçti (`…-retry.log`). Betik `--single-process` ile bu ortamda ikinci sayfada çöküyor; geçici kopyada yalnızca tarayıcı argümanı değiştirildi (betik dosyası değişmedi, kopya silindi).
+
+**Yapılmayanlar.** Antrenman raporunun yeni metni tarayıcıda görsel olarak kontrol edilmedi. Kadro düzenine özgü yeni bir tarayıcı testi eklenmedi; yalnızca bu tur ölçümü var.
+
+**Kanıt konumu.** `analysis-tur146/` (commit'e girmez).
