@@ -28,20 +28,27 @@ export const MomentDefs: React.FC<{ id: string }> = ({ id }) => <defs>
 </defs>;
 
 /**
- * Pitch strip seen from above, attacking to the right. `mirror` flips it so the attacking side always attacks
- * towards the goal drawn on the right of the caller's coordinates. Touchlines carry the team-coloured ad boards.
+ * The attacking half of the pitch, seen from above, with the goal at the top of the strip, so play runs vertically.
+ * Scale: 1 m = 5 scene units. Goal line at y 12, centre line x 180. Penalty area 40.3 m wide (x 79–281) and 16.5 m deep,
+ * six-yard box 18.3 m wide (x 134–226), penalty spot 11 m out (y 67), arc 9.15 m. Goal 7.32 m wide, drawn at the goal line.
+ * `home`/`away` colour the touchline ad boards; the run-off behind the goal line is darker so the net reads as outside play.
  */
-export const MomentStadium: React.FC<{ id: string; home: ArtKit; away: ArtKit; mirror?: boolean }> = ({ id, home, away, mirror = false }) => <g aria-hidden="true" transform={mirror ? `matrix(-1 0 0 1 ${PITCH_WIDTH} 0)` : undefined}>
+export const MomentStadium: React.FC<{ id: string; home: ArtKit; away: ArtKit }> = ({ id, home, away }) => <g aria-hidden="true">
   <rect width={PITCH_WIDTH} height="200" fill={`url(#${id}-grass)`} />
-  {[0, 1, 2, 3, 4, 5].map((i) => <rect key={i} x={i * 60 + 30} y="0" width="30" height="200" fill="#ffffff" opacity=".05" />)}
-  {Array.from({ length: 12 }, (_, i) => <rect key={`top-${i}`} x={i * 30} y="0" width="30" height="7" fill={i % 2 ? home.fill : away.fill} opacity=".9" />)}
-  {Array.from({ length: 12 }, (_, i) => <rect key={`bottom-${i}`} x={i * 30} y="193" width="30" height="7" fill={i % 2 ? away.fill : home.fill} opacity=".9" />)}
-  <path d="M0 7.5H360M0 192.5H360" stroke="#eef4e2" strokeWidth="1.4" fill="none" opacity=".9" />
-  <path d="M332 7.5V192.5" stroke="#eef4e2" strokeWidth="1.4" opacity=".9" />
-  <path d="M252 36H332V164H252" stroke="#eef5e4" strokeWidth="1.2" fill="none" opacity=".8" />
-  <path d="M300 70H332V130H300" stroke="#eef5e4" strokeWidth="1.2" fill="none" opacity=".8" />
-  <circle cx="306" cy="100" r="1.6" fill="#eef5e4" opacity=".9" />
-  <MomentGoal id={id} x={332} y={86} w={18} h={28} />
+  {[0, 1, 2, 3, 4, 5, 6].map((i) => <rect key={i} x="0" y={12 + i * 28} width={PITCH_WIDTH} height="14" fill="#ffffff" opacity=".045" />)}
+  <rect x="0" y="0" width={PITCH_WIDTH} height="12" fill="#1f4a33" />
+  {Array.from({ length: 8 }, (_, i) => <rect key={`l${i}`} x="0" y={i * 25} width="8" height="25" fill={i % 2 ? home.fill : away.fill} opacity=".9" />)}
+  {Array.from({ length: 8 }, (_, i) => <rect key={`r${i}`} x="352" y={i * 25} width="8" height="25" fill={i % 2 ? away.fill : home.fill} opacity=".9" />)}
+  <g fill="none" stroke="#eef4e2" strokeWidth="1.6" strokeLinecap="square" opacity=".92">
+    <path d="M10 12H350" />
+    <path d="M10 12V200M350 12V200" />
+    <path d="M79 12V94.5H281V12" />
+    <path d="M134 12V39.5H226V12" />
+    <path d="M143.5 94.5A45.75 45.75 0 0 0 216.5 94.5" />
+    <path d="M10 17A5 5 0 0 0 15 12M345 12A5 5 0 0 0 350 17" />
+  </g>
+  <circle cx="180" cy="67" r="1.9" fill="#eef5e4" opacity=".95" />
+  <MomentGoal id={id} x={161.7} y={0} w={36.6} h={12} />
 </g>;
 
 /** Goal with a net, on the goal line. */
@@ -173,11 +180,11 @@ export const SubBoardArt: React.FC = () => <g>
 
 /**
  * Ball on the pitch or in the net. `motion` picks a keyframe in CSS (`.live-moment__ball--<motion>`). The keyframes
- * move the ball horizontally from its origin (`--mv-dir` flips the direction for a mirrored scene). The base position
- * is the final resting spot, so reduced motion still shows where the play ended.
+ * move the ball from its origin to the resting spot (the goal, the keeper's hands, or the spot), so reduced motion
+ * still shows where the play ended.
  */
-export const BallArt: React.FC<{ id: string; x: number; y: number; r?: number; dir?: 1 | -1; motion?: 'goal' | 'save' | 'corner' | 'penalty-goal' | 'penalty-save' | 'penalty-miss' }> = ({ id, x, y, r = 6.5, dir = 1, motion }) => <g transform={`translate(${x} ${y})`} aria-hidden="true" data-testid="moment-ball">
-  <g className={motion ? `live-moment__ball live-moment__ball--${motion}` : undefined} style={{ '--mv-dir': dir } as React.CSSProperties}>
+export const BallArt: React.FC<{ id: string; x: number; y: number; r?: number; motion?: 'goal' | 'save' | 'corner' | 'penalty-goal' | 'penalty-save' | 'penalty-miss' }> = ({ id, x, y, r = 6.5, motion }) => <g transform={`translate(${x} ${y})`} aria-hidden="true" data-testid="moment-ball">
+  <g className={motion ? `live-moment__ball live-moment__ball--${motion}` : undefined}>
     <ellipse cx="0" cy={r * 0.95} rx={r * 1.05} ry={r * 0.34} fill={`url(#${id}-contact)`} />
     <circle r={r} fill={`url(#${id}-ball)`} stroke="#2a3a33" strokeWidth=".8" />
     <path d={`M0 ${-r * 0.42}L${r * 0.4} ${-r * 0.13}L${r * 0.25} ${r * 0.34}H${-r * 0.25}L${-r * 0.4} ${-r * 0.13}Z`} fill="#1d2a25" />
@@ -200,7 +207,8 @@ export const FullTimeBench: React.FC<{ id: string; outcome: 'win' | 'draw' | 'lo
   })}
 </g>;
 
-/** Defensive wall for a free kick: three anonymous tokens in a line, no testids (not tracked players). */
-export const WallArt: React.FC<{ id: string; kit: ArtKit; x: number }> = ({ id, kit, x }) => <g aria-hidden="true">
-  {[82, 98, 114].map((y) => <g key={y} transform={`translate(${x} ${y})`}><PitchToken id={id} kit={kit} /></g>)}
+
+/** Defensive wall for a free kick: three anonymous tokens across the line, about 9 m from the ball. No testids (not tracked players). */
+export const WallArt: React.FC<{ id: string; kit: ArtKit }> = ({ id, kit }) => <g aria-hidden="true">
+  {[160, 180, 200].map((x) => <g key={x} transform={`translate(${x} 50)`}><PitchToken id={id} kit={kit} /></g>)}
 </g>;

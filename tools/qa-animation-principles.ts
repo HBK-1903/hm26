@@ -76,14 +76,19 @@ check('no hashed shirt numbers in the moment scene (numbers come from the squad 
 check('moment token motion is passed as a horizontal move prop', /move=\{\{ kind: 'slide'/.test(scene) && /move=\{\{ kind: 'lunge'/.test(scene) && /move=\{\{ kind: 'sway' \}\}/.test(scene));
 
 // 4c. Ball flights: each has its own keyframe, uses only transform, and the ball is wrapped so the outer translate survives.
-for (const kind of ['goal', 'save', 'corner']) {
-  check(`ball flight .live-moment__ball--${kind} is wired to moment-ball-${kind}`,
-    new RegExp(`\\.live-moment__ball--${kind}\\s*\\{\\s*animation:\\s*moment-ball-${kind}\\b`).test(css) && frames.has(`moment-ball-${kind}`));
+// The pitch runs vertically, so the ball flies along Y. The old mirrored X offset (--mv-dir) is gone.
+for (const kind of ['goal', 'save', 'corner', 'penalty-goal', 'penalty-save', 'penalty-miss']) {
+  const name = `moment-ball-${kind}`;
+  check(`ball flight .live-moment__ball--${kind} is wired to ${name}`,
+    new RegExp(`\\.live-moment__ball--${kind}\\s*\\{\\s*animation:\\s*${name}\\b`).test(css) && frames.has(name));
 }
+check('ball flights no longer use the mirrored --mv-dir offset', !/mv-dir/.test(css) && !/mv-dir/.test(art));
 check('BallArt keeps its outer translate and puts the motion class on an inner group',
-  /<g transform=\{`translate\(\$\{x\} \$\{y\}\)`\} aria-hidden="true" data-testid="moment-ball">\s*<g className=\{motion \? `live-moment__ball live-moment__ball--\$\{motion\}` : undefined\} style=\{\{ '--mv-dir': dir \}/.test(art));
+  /<g transform=\{`translate\(\$\{x\} \$\{y\}\)`\} aria-hidden="true" data-testid="moment-ball">\s*<g className=\{motion \? `live-moment__ball live-moment__ball--\$\{motion\}` : undefined\}>/.test(art));
 check('corner kick: the ball waits (anticipation) before it moves',
-  /moment-ball-corner[\s\S]*?0%\s*\{[^}]*translate\(calc\(var\(--mv-dir,1\) \* 28px\),-74px\)[^}]*\}\s*30%\s*\{[^}]*translate\(calc\(var\(--mv-dir,1\) \* 28px\),-74px\)/.test(css));
+  /moment-ball-corner[\s\S]*?0%\s*\{[^}]*translate\(-162px,-28px\)[^}]*\}\s*30%\s*\{[^}]*translate\(-162px,-28px\)/.test(css));
+check('save and penalty flights move on Y (vertical pitch)',
+  /moment-ball-save\s*\{[^}]*translateY\(84px\)/.test(css) && /moment-ball-penalty-goal\s*\{[^}]*translateY\(61px\)/.test(css));
 
 // 5. Staging: one main motion at a time. The scorer's sway is the only celebration; the sub board swap stays the main sub motion.
 check('the goal scorer celebrates with the sway only (no hop, no raised arms)',
@@ -106,9 +111,9 @@ check('reduced-motion rule removes .live-moment animations',
 
 // 8. Scene wiring: the penalty keeper lunges when saving; the taker runs in with a windup (lunge) before the strike.
 check('penalty keeper lunges when saving',
-  /pose=\{setPiece\.outcome === 'save' \? 'dive' : 'sub'\}[\s\S]{0,400}kind: 'lunge', from: off\(-10\), peak: off\(3\)/.test(scene));
+  /pose=\{setPiece\.outcome === 'save' \? 'dive' : 'sub'\}[\s\S]{0,400}kind: 'lunge', from: -12, peak: 3/.test(scene));
 check('penalty taker runs in with a windup before the strike (lunge)',
-  /pose="strike" label="Duran topu kullanan"[\s\S]{0,260}kind: 'lunge', from: off\(-10\), peak: off\(2\)/.test(scene));
+  /pose="strike" label="Duran topu kullanan"[\s\S]{0,260}kind: 'lunge', from: -10, peak: 2/.test(scene));
 
 console.log(`\n${pass}/${pass + fail} animasyon ilkesi kontrolü geçti.`);
 if (fail > 0) process.exit(1);

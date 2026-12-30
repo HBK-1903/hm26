@@ -2892,3 +2892,41 @@ Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekra
 - Ana kadro GEN: derleme ve tip kontrolü geçti. Tarayıcıda GEN satırının görünürlüğü doğrulanmadı.
 - Motor sayaçları, kaleci dalış fiziği ve şutçu verisi (kurtarışta anonim) bu turda kapsam dışı.
 - `TEST-DEFTERI.md` dışındaki `analysis-tur138/` git'e eklenmedi.
+
+### Tur 138 ek: dikey saha, top hedefleri ve disk sahnesi (arena/4f2328a4-hm26)
+
+Bu bölüm yukarıdaki Tur 138 paragrafındaki yatay düzen ayrıntılarının yerini alır (`(324,60)` köşe düğmesi, yatay yay yolu ve yatay top keyframe'leri artık geçerli değil).
+
+**Değişiklikler**
+- Saha dikey yarı saha (`MomentStadium`, viewBox 360×200, kale üstte, goal line y 12, penaltı noktası (180,67), 1 m = 5 birim). `WallArt` imzası `{ id, kit }` oldu; üç anonim token (x 160/180/200, y 50) serbest vuruş duvarını çiziyor. `tsc` hatası kapandı (önceki `x` imzası kaldırıldı).
+- Top keyframe'leri dikey ofsetle yeniden yazıldı, `--mv-dir` kaldırıldı: gol topu penaltı noktasından ağa (y 98 → 6); kurtarış topu şutörden kalecinin ellerine (y 114 → 30); köşe topu köşe bayrağından (14,30) ceza sahasına (176,58); penaltı gol (y 67 → 6), kurtarış (y 67 → 30, geri sıçrama), ıska (sağ dışa, 214,6).
+- Gol sahnesinde top artık (180,6) noktasında, ağın içinde son duruyor.
+- Penaltı kurtarışında top kalecinin elması altında kalıyordu. Top, kaleci ve şutörden sonra çizilerek elmasın önüne alındı (`LiveMoment.tsx`, duran top bloğunun sonu).
+- `tools/qa-animation-principles.ts`: `--mv-dir` ve eski X ofseti kontrolleri yeni top ofsetlerine göre güncellendi; altı top uçuşu için kontrol eklendi; dikey Y hareketi kontrolü eklendi. İki kontrol (penaltı kullanan lunge `from: -10, peak: 2`; kaleci `from: -12, peak: 3`) koddaki gerçek değerlere hizalandı. Hareket davranışı değişmedi; bu kontroller önceki koşuda da kodla uyumsuzdu (eski `off(...)` sözdizimi).
+- Ölü figür kodu (`FigureBody`, `FigureHead`, `shirtNumber`, `useArtPortrait`) kaynakta yok; yalnızca QA regex'lerinde yasak-kontrol metni olarak geçiyor.
+
+**Disk sahnesi kareleri** (`analysis-tur138/frames/`, untracked, commit'e girmez)
+- `final-penalty-save.png`: top kalecinin elinde, elmasın önünde (yeniden üretildi; ilk karede top elmasın altındaydı, okundu ve düzeltildi).
+- `final-penalty-goal.png`: top ağın içinde.
+- `motion-penalty-save-900ms.png` ve `motion-penalty-goal-900ms.png` hareket karesi olarak eklendi (`analysis-tur138/moment-frames.mjs` penaltı golü hareket karesi listesine eklendi).
+
+**Doğrulama (bu turun son koşuları)**
+- `npx tsc --noEmit -p .` → 0 (`/tmp/tsc15e.log`).
+- `npm run build` → 0 (`/tmp/build15.log`; düzenlemeler 2 öncesi, z-sıralama değişikliği öncesi).
+- `npx tsx tools/qa-live-moments.ts` → 25/25 (`/tmp/qalm15b.log`).
+- `npx tsx tools/qa-animation-principles.ts` → 51/51 (`/tmp/qap15g.log`).
+- `node tools/e2e-animation-frames.mjs` → 22/22 (`/tmp/e2e-frames15b.log`); top sürekliliği ve yerleşme süreleri geçti.
+- `node tools/e2e-moment-framing.mjs` → 13/13 (`/tmp/e2e-framing15b.log`); figürler başlık kutusunun (caption 135–149) üstünde, güvenli çizgi 126.
+- `node tools/e2e-live-moments.mjs` → 76/76 (`/tmp/e2e-lm15b.log`), z-sıralama değişikliğinden sonra.
+- `node tools/e2e-broadcast-scenes.mjs` → 48/48 (`/tmp/e2e-bc15b.log`), z-sıralama değişikliğinden sonra.
+- Görsel: yukarıdaki kareler okundu. Gol kareside top ağda; kurtarış kareside top kalecinin elinde. Penaltı kurtarış karesinde (önceki kare) top elmas altındaydı; düzeltme sonrası yeniden okundu.
+
+**Hatalar, yeniden denemeler**
+- `qa-animation-principles` ilk koşuda 49/51: iki kontrol eski kod sözdizimine bakıyordu (yukarıda). Kontroller gerçek koda hizalandı, 51/51.
+- `analysis-tur138/moment-frames.mjs` penaltı kurtarış kaleci topu elmasın altında bıraktı; düzeltme sonrası yeniden üretildi.
+
+**Yapılmayanlar / açık maddeler**
+- `npm run qa:all` çalıştırılmadı (kullanıcı talimatı: tam QA hariç).
+- Forma numarası (karar bekliyor): `src/data/gen.ts` kadro üretiminde `kitNumber` atanmıyor. Moment tokenında numara görünmüyor (uydurma numara üretilmedi, kayıt şeması değişmedi). Seçenekler: (a) kadro üretimine onaylı `kitNumber` alanı eklemek (save şeması değişmez, onay gerekir), (b) yalnız görüntüde token numarasını gizlemek (mevcut durum). Karar kullanıcıda.
+- Ana kadro GEN satırının tarayıcıda görünürlüğü doğrulanmadı.
+- Motor sayaçları ve kurtarışta şutçu verisi (anonim) kapsam dışı.
