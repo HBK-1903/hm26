@@ -66,6 +66,40 @@ export function nextCupRoundDay(s: PersistedState, nominalDay: number, clubs: st
   return day;
 }
 
+const GK_KIT_NUMBERS = [1, 12, 13];
+const isKitNumber = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 99;
+
+/** Forma numaraları her kadroda benzersiz tutulur (Tur 144). Kadroda önce kalan oyuncular numarasını korur;
+ * sonradan gelenler (transfer, kiralık, satış, akademi, Bosman) çakışır ya da numarası yoksa en küçük boş
+ * numarayı alır (kaleci 1/12/13 öncelikli). Deterministiktir, RNG kullanmaz; çakışması olmayan kadroda
+ * hiçbir oyuncu değişmez. */
+export function normalizeSquadKits(players: Player[], incumbentIds: ReadonlySet<string>): Player[] {
+  const ordered = [...players.filter((p) => incumbentIds.has(p.id)), ...players.filter((p) => !incumbentIds.has(p.id))];
+  const used = new Set<number>();
+  const assigned = new Map<string, number>();
+  const pending: Player[] = [];
+  for (const player of ordered) {
+    if (isKitNumber(player.kitNumber) && !used.has(player.kitNumber)) {
+      used.add(player.kitNumber);
+      assigned.set(player.id, player.kitNumber);
+    } else pending.push(player);
+  }
+  const outfield = Array.from({ length: 98 }, (_, i) => i + 2).filter((n) => !GK_KIT_NUMBERS.includes(n));
+  const anyNumber = Array.from({ length: 99 }, (_, i) => i + 1);
+  for (const player of pending) {
+    const pool = player.group === 'GK' ? [...GK_KIT_NUMBERS, ...outfield, ...anyNumber] : [...outfield, ...anyNumber];
+    const number = pool.find((n) => !used.has(n));
+    if (number === undefined) continue;
+    used.add(number);
+    assigned.set(player.id, number);
+  }
+  return players.map((player) => {
+    const next = assigned.get(player.id);
+    if (next === undefined || next === player.kitNumber) return player;
+    return { ...player, kitNumber: next };
+  });
+}
+
 /** Resolve ownership from the current state, including legacy/academy players.
  * One player ID is one world record, even if an older save contains duplicates. */
 export function resolveWorldSquads(baseSquads: Record<string, Player[]>, state: PersistedState): Record<string, Player[]> {
@@ -79,6 +113,7 @@ export function resolveWorldSquads(baseSquads: Record<string, Player[]>, state: 
   state.extraPlayers.forEach((player) => record(player));
   // Legacy extraSquads are overrides, not additional copies of seeded players.
   Object.entries(state.extraSquads).forEach(([clubId, players]) => players.forEach((player) => record(player, clubId)));
+  const incumbents: Record<string, Set<string>> = {};
   for (const { base, originalClub } of records.values()) {
     const patch = state.playerPatch[base.id];
     let player = patch ? { ...base, ...patch } : base;
@@ -86,6 +121,12 @@ export function resolveWorldSquads(baseSquads: Record<string, Player[]>, state: 
     if (player.injuredDays <= 0 && player.injury) player = { ...player, injury: undefined };
     const clubId = state.playerClub[player.id] ?? originalClub;
     (merged[clubId] ??= []).push({ ...player, clubId });
+    if (clubId === originalClub) (incumbents[clubId] ??= new Set()).add(player.id);
+  }
+  // Tur 144: forma numaraları kulüp kadrosu içinde benzersiz; gelenler numaralarını kadroya göre alır.
+  for (const clubId of Object.keys(merged)) {
+    if (isFreeClub(clubId)) continue;
+    merged[clubId] = normalizeSquadKits(merged[clubId], incumbents[clubId] ?? new Set());
   }
   return merged;
 }
