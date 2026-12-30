@@ -44,12 +44,18 @@ export function ratingGainFactor(rating: number): number {
   return 1;
 }
 
+export interface TrainingGain { id: string; name: string; area: TrainingArea; from: number; to: number }
+export interface TrainingStrain { id: string; name: string; daysRemaining: number }
+
 export interface TrainingWeekResult {
   /** playerId → patch parçası (uygulanacak) */
   patches: Record<string, Partial<Player>>;
   noteLines: string[];
   improved: number;
   strained: number;
+  /** Tur 146: raporda ad olarak gösterilen gerçek değişimler (sayılar bu listelerden türer). */
+  improvedPlayers: TrainingGain[];
+  strainedPlayers: TrainingStrain[];
 }
 
 /**
@@ -69,6 +75,8 @@ export function applyTrainingWeek(
   const patches: Record<string, Partial<Player>> = {};
   const noteLines: string[] = [];
   let improved = 0, strained = 0;
+  const improvedPlayers: TrainingGain[] = [];
+  const strainedPlayers: TrainingStrain[] = [];
 
   const fac = Math.max(1, Math.min(5, trainingFacility));
   // Gelişim tabanı: sezonluk makul artış (genç +3-6/43hf, deneyimli ~+1, 29+ koruma)
@@ -94,7 +102,9 @@ export function applyTrainingWeek(
     const ratings = { ...p.ratings };
     if (doGain) {
       const mag = focus.intensity === 'yogun' && rng() < 0.3 ? 2 : 1;
-      ratings[k] = Math.min(96, (ratings[k] ?? 50) + mag);
+      const before = ratings[k] ?? 50;
+      ratings[k] = Math.min(96, before + mag);
+      improvedPlayers.push({ id: p.id, name: p.name, area: focus.area, from: before, to: ratings[k] ?? before });
       ratings.gen = calcGen(p.group, { tek: ratings.tek, att: ratings.att, def: ratings.def, fiz: ratings.fiz, men: ratings.men, kal: ratings.kal ?? 0 });
       if (p.ratings.gen <= p.potential && ratings.gen > p.potential) noteLines.push(`${p.name} potansiyelini aştı (${ratings.gen}).`);
       improved++;
@@ -103,7 +113,9 @@ export function applyTrainingWeek(
     const patch: Partial<Player> = { ratings, fitness };
     if (strainedNow) {
       strained++;
+      strainedPlayers.push({ id: p.id, name: p.name, daysRemaining: 0 });
       const injury: PlayerInjury = { type: 'yorgunluk', name: 'Antrenman zorlanması', daysRemaining: 3 + Math.floor(rng() * 5), severity: 'hafif', canPlayWithRisk: true };
+      strainedPlayers[strainedPlayers.length - 1].daysRemaining = injury.daysRemaining;
       patch.injuredDays = injury.daysRemaining;
       patch.injury = injury;
       noteLines.push(`${p.name}: yoğun antrenmanda zorlandı (${injury.daysRemaining} gün).`);
@@ -114,5 +126,5 @@ export function applyTrainingWeek(
   }
 
   if (!noteLines.length) noteLines.push(`${focus.area} odaklı hafta sakin geçti; kadro ritmini korudu.`);
-  return { patches, noteLines, improved, strained };
+  return { patches, noteLines, improved, strained, improvedPlayers, strainedPlayers };
 }

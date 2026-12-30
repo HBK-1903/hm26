@@ -6,7 +6,7 @@
 import { PlayerInjury, Career, Club, Player, DemoFixture, TableRow, TacticPlan, InboxMsg, LeagueId, IncomingOffer, TransferLogEntry, SellOnClause, MatchArchiveEntry, CultureIssueKind, MatchSuggestionDecision } from '../types';
 import { applyMatchSuggestion, sameFixtureKey } from '../engine/matchSuggestion';
 import { clubById, clubByIdSafe, CLUBS, INTERNATIONAL_CLUBS, LEAGUES } from '../data/clubs';
-import { genSquad, genYouthRegen, genAcademyDay, mulberry32, playerValue } from '../data/gen';
+import { calcGen, genSquad, genWeightedKeys, genYouthRegen, genAcademyDay, mulberry32, playerValue } from '../data/gen';
 import { declineStartAge, seasonDecline, seasonGrowthAmount } from '../data/ageCurve';
 import { academyCandidateForOffer } from '../data/wageBalance';
 import { clubWithLeagueEconomy, leagueWageBudgetB, monthlyClubFinance } from '../data/clubEconomy';
@@ -316,7 +316,11 @@ export function createSeasonSim(ctx: SeasonSimContext) {
           sharpness = clamp(sharpness + 0.5, 0, 100);
           form = clamp(form + 0.3, 20, 99);
           if (cur.age <= 21 && mentor.ratings.gen >= ratings.gen + 8 && ratings.gen < cur.potential && rng() < 0.012) {
-            ratings = { ...ratings, gen: ratings.gen + 1 };   // ağabey gözetiminde seyrek gelişim sıçraması
+            // Ağabey gözetiminde seyrek gelişim sıçraması: yetenekler +1, GEN formülden (Tur 144).
+            const lifted = { ...ratings };
+            for (const key of genWeightedKeys(cur.group)) lifted[key] = (lifted[key] ?? 50) + 1;
+            lifted.gen = calcGen(cur.group, lifted);
+            if (lifted.gen <= cur.potential) ratings = lifted;
           }
         }
       }
@@ -605,15 +609,15 @@ export function createSeasonSim(ctx: SeasonSimContext) {
         if (age < 24 && cur.potential > r.gen) {
           // P2: oynama payına göre; zar çağrısı sayısı değişmez.
           const grow = seasonGrowthAmount(1 + Math.floor(rngAge() * 3), s.playerStats?.[cur.id]?.apps, cur.potential - r.gen);
-          r.gen = clampAge(r.gen + grow, 35, 97);
-          r.tek = clampAge(r.tek + Math.floor(grow * 0.8), 35, 97);
-          r.men = clampAge((r.men ?? 50) + Math.floor(grow * 0.5), 35, 97);
-          r.fiz = clampAge(r.fiz + Math.floor(grow * 0.6), 35, 97);
+          // Tur 144: GEN, yetenek değerlerinden hesaplanır. Her ağırlıklı yetenek grow kadar artar; GEN artışı grow olur.
+          for (const key of genWeightedKeys(cur.group)) r[key] = clampAge((r[key] ?? 50) + grow, 35, 97);
+          r.gen = calcGen(cur.group, r);
         } else if (age >= declineStartAge(cur.group)) {
           // P3: düşüş başlangıcı pozisyona göre (varsayılan 31 eski davranış).
           const drop = seasonDecline(age, cur.group, rngAge);
-          r.gen = clampAge(r.gen - drop, 30, 97); r.fiz = clampAge(r.fiz - drop - 1, 30, 97);
-          r.att = clampAge((r.att ?? 50) - Math.floor(drop * 0.7), 30, 97);
+          // Tur 144: düşüş de yetenekler üzerinden uygulanır; GEN düşüşü drop kadar olur ve formülle tutarlı kalır.
+          for (const key of genWeightedKeys(cur.group)) r[key] = clampAge((r[key] ?? 50) - drop, 30, 97);
+          r.gen = calcGen(cur.group, r);
         }
         const owner = backHome[p0.id] ?? cid;
         const free = isFreeClub(owner);

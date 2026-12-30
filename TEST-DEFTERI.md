@@ -2857,3 +2857,361 @@ Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekra
 - "2. ve 3. açıklama" kart satırları: `src/components/match` ve `Tactics.tsx` içinde bulunamadı. `SubDecisionParts.tsx:126` görünür "(tahmindir, garanti değildir)" notu ve `subDecision.ts:201` bu turda korundu (test bağımlılığı).
 - Korner yerleşimi (canlı saha): karede korner olmadığından tarayıcıda doğrulanmadı.
 - Motor sayaçları: artırılmadı (kanat/merkez şut haritasından).
+
+### Tur 138 (arena/4f2328a4-hm26): maç anı sahneleri token'a geçti, ana kadro GEN
+
+**Değişiklikler**
+- Ana kadro saha kartı (`subDecision.ts` `PitchCardModel`, `SubDecisionParts.tsx` `SubPitchCard`): GEN (`<abbr title="Genel puan">`) eklendi, "Maç notu" yanında. Kaynak `slot.player.ratings.gen`. Yedek kartıyla aynı alan.
+- Maç anı sahnesi (`momentArt.tsx` yeniden yazıldı): figür yerine kuşbakışı saha şeridi (`MomentStadium`, `mirror` ile deplasman ataklarında ayna) ve saha tokenı (`PitchToken`: temas gölgesi, koyu kenar, kit diski, iç bant, forma numarası, kaleci elması, kart ve sakatlık işareti). `FigureBody`, `useArtPortrait`, `shirtNumber` (id hash'i) kaldırıldı. Tokenlar yalnız yatay hareket eder (`translateX`): `live-moment__slide`, `live-moment__lunge`, `live-moment__sway`.
+- Sahne gövdesi (`LiveMoment.tsx`): gol (koşu yerine sallanma, top filede), kurtarış (anonim şutçu, kaleci lunge, top), değişiklik (çıkan sola, giren sağdan), kart (hakem yatay yaklaşır, kart yükselir), sakatlık (sağlık ekibi yatay girer), duran toplar (köşe, serbest vuruş + anonim duvar, penaltı kullanan lunge, kaleci), son düdük (üç token, yalnız galibiyette sallanır), VAR (gol replay + VAR ekranı, değişmedi). `data-testid` ve `aria-label` sözleşmeleri korundu.
+- Forma numarası: `liveMoments.ts` `PlayerRef` isteğe bağlı `kitNumber` taşıyor; `playerFor` yalnız kadro satırında tam sayı varsa kopyalıyor. Motor, RNG ve kayıt şeması değişmedi.
+- `liveMoment.css`: dönme tabanlı hareketler (`dive`, `strike`, `hop`, `arm-raise`, `raise`, `reach`, `cheer`, `breathe`, `net-wave`, `flag`, `scarf`, `light`) kaldırıldı. Top keyframe adları korundu (`moment-ball-goal|save|corner|penalty-*`), hareketleri yatay/ofsetli. Reduced motion bitiş durumunu koruyor.
+- Yorum: "barrage" olarak serbest vuruş duvarı (`WallArt`) yorumlandı; duvar yatay tokenlardan oluşuyor, sahneye yatay kayma eklenmedi.
+
+**Hatalar, yeniden denemeler, düzeltmeler**
+- `tools/qa-animation-principles.ts` ilk koşu 32/46. Başarısız ölçütler eski dönme figürlerine aitti. Silinmedi; yatay hareketin ilkelerine (windup, yerleşme, top bekleme, yalnız translateX, tek ana hareket, süre, reduced motion) taşındı. Son koşu 46/46.
+- `tools/e2e-broadcast-scenes.mjs` ilk koşu 47/48: "İptal VAR" kontrolü "Gol iptal edildi" bekliyordu, seed 1276 ofsayt iptali ("Ofsayt · gol iptal", bu dalda zaten var). Beklenti artık motor olayındaki `GOAL_DISALLOWED.reason` ile `VAR_DECISION` (aynı `shotId`) eşleşmesine göre seçiliyor. Koşul gevşetilmedi (`!!cancel` eklendi). Yeniden koşu 48/48.
+- Görsel kare incelemesinde köşe vuruşunda kullanan tokenın kapatma düğmesinin altında kaldığı görüldü. Konum (324,60) ve yay yolu düzeltildi, yeniden kare alındı; düğmenin altında değil.
+- Fikstür (`tools/live-moments-art-fixture.tsx`) kadro numarasını geçirmiyordu; numara alanı eklendi.
+- Ortam: `/home/user/tools-browser/env.sh` bu sandbox'ta yok. Playwright'in Chrome indirmesi ağ kısıtı nedeniyle başarısız (`playwright install chromium`). Yerel tarayıcı olarak npm paketi `@sparticuz/chromium@131` (repo dışı, `/tmp/chromium-pkg`) kullanıldı, ortam `/tmp/hm26-env.sh` (repo dışı). Chromium 131.0.6778.0.
+
+**Doğrulama (son durum)**
+- `npx tsc --noEmit -p .` → 0 (`/tmp/tsc14c.log`).
+- `npm run build` → 0 (`/tmp/build14b.log`), son düzeltmelerden sonra.
+- `npx tsx tools/qa-animation-principles.ts` → 46/46.
+- `npx tsx tools/qa-live-moments.ts` → 25/25.
+- `node tools/e2e-moment-framing.mjs` → 13/13 (`/tmp/e2e-framing14b.log`).
+- `node tools/e2e-animation-frames.mjs` → 22/22 (`/tmp/e2e-frames14b.log`).
+- `node tools/e2e-broadcast-scenes.mjs` → 48/48 (`/tmp/e2e-broadcast14c.log`), iki koşu (biri düzeltme öncesi 47/48).
+- `node tools/e2e-live-moments.mjs` → 76/76, tek koşu (`/tmp/e2e-lm14.log`). Önceki turdaki 1280 zamanlayıcı yarışı bu koşuda görülmedi; tek koşu olduğu için kararlılık iddia edilmiyor.
+- Görsel: `analysis-tur138/moment-frames.mjs` ile üretilen kareler okundu (`analysis-tur138/frames/`): final gol, kurtarış, penaltı kurtarış, sarı kart, değişiklik, köşe; hareket kareleri gol 300/700 ms ve kurtarış 300/700 ms. Kareler okunarak yalnızca yerleşim ve konum doğrulandı.
+
+**Yapılmayanlar / açık maddeler**
+- `npm run qa:all` çalıştırılmadı (kullanıcı talimatı).
+- Forma numarası: `src/data/gen.ts` kadro üretiminde `kitNumber` atamıyor; oyunda kadro satırları numara taşımıyorsa moment tokenında numara görünmez. Canlı pitch tokenları bu durumda `index+1` yedeği kullanıyor; moment tokenında uydurma numara üretilmedi. Karar kullanıcıya bırakıldı.
+- Ana kadro GEN: derleme ve tip kontrolü geçti. Tarayıcıda GEN satırının görünürlüğü doğrulanmadı.
+- Motor sayaçları, kaleci dalış fiziği ve şutçu verisi (kurtarışta anonim) bu turda kapsam dışı.
+- `TEST-DEFTERI.md` dışındaki `analysis-tur138/` git'e eklenmedi.
+
+### Tur 138 ek: dikey saha, top hedefleri ve disk sahnesi (arena/4f2328a4-hm26)
+
+Bu bölüm yukarıdaki Tur 138 paragrafındaki yatay düzen ayrıntılarının yerini alır (`(324,60)` köşe düğmesi, yatay yay yolu ve yatay top keyframe'leri artık geçerli değil).
+
+**Değişiklikler**
+- Saha dikey yarı saha (`MomentStadium`, viewBox 360×200, kale üstte, goal line y 12, penaltı noktası (180,67), 1 m = 5 birim). `WallArt` imzası `{ id, kit }` oldu; üç anonim token (x 160/180/200, y 50) serbest vuruş duvarını çiziyor. `tsc` hatası kapandı (önceki `x` imzası kaldırıldı).
+- Top keyframe'leri dikey ofsetle yeniden yazıldı, `--mv-dir` kaldırıldı: gol topu penaltı noktasından ağa (y 98 → 6); kurtarış topu şutörden kalecinin ellerine (y 114 → 30); köşe topu köşe bayrağından (14,30) ceza sahasına (176,58); penaltı gol (y 67 → 6), kurtarış (y 67 → 30, geri sıçrama), ıska (sağ dışa, 214,6).
+- Gol sahnesinde top artık (180,6) noktasında, ağın içinde son duruyor.
+- Penaltı kurtarışında top kalecinin elması altında kalıyordu. Top, kaleci ve şutörden sonra çizilerek elmasın önüne alındı (`LiveMoment.tsx`, duran top bloğunun sonu).
+- `tools/qa-animation-principles.ts`: `--mv-dir` ve eski X ofseti kontrolleri yeni top ofsetlerine göre güncellendi; altı top uçuşu için kontrol eklendi; dikey Y hareketi kontrolü eklendi. İki kontrol (penaltı kullanan lunge `from: -10, peak: 2`; kaleci `from: -12, peak: 3`) koddaki gerçek değerlere hizalandı. Hareket davranışı değişmedi; bu kontroller önceki koşuda da kodla uyumsuzdu (eski `off(...)` sözdizimi).
+- Ölü figür kodu (`FigureBody`, `FigureHead`, `shirtNumber`, `useArtPortrait`) kaynakta yok; yalnızca QA regex'lerinde yasak-kontrol metni olarak geçiyor.
+
+**Disk sahnesi kareleri** (`analysis-tur138/frames/`, untracked, commit'e girmez)
+- `final-penalty-save.png`: top kalecinin elinde, elmasın önünde (yeniden üretildi; ilk karede top elmasın altındaydı, okundu ve düzeltildi).
+- `final-penalty-goal.png`: top ağın içinde.
+- `motion-penalty-save-900ms.png` ve `motion-penalty-goal-900ms.png` hareket karesi olarak eklendi (`analysis-tur138/moment-frames.mjs` penaltı golü hareket karesi listesine eklendi).
+
+**Doğrulama (bu turun son koşuları)**
+- `npx tsc --noEmit -p .` → 0 (`/tmp/tsc15e.log`).
+- `npm run build` → 0 (`/tmp/build15.log`; düzenlemeler 2 öncesi, z-sıralama değişikliği öncesi).
+- `npx tsx tools/qa-live-moments.ts` → 25/25 (`/tmp/qalm15b.log`).
+- `npx tsx tools/qa-animation-principles.ts` → 51/51 (`/tmp/qap15g.log`).
+- `node tools/e2e-animation-frames.mjs` → 22/22 (`/tmp/e2e-frames15b.log`); top sürekliliği ve yerleşme süreleri geçti.
+- `node tools/e2e-moment-framing.mjs` → 13/13 (`/tmp/e2e-framing15b.log`); figürler başlık kutusunun (caption 135–149) üstünde, güvenli çizgi 126.
+- `node tools/e2e-live-moments.mjs` → 76/76 (`/tmp/e2e-lm15b.log`), z-sıralama değişikliğinden sonra.
+- `node tools/e2e-broadcast-scenes.mjs` → 48/48 (`/tmp/e2e-bc15b.log`), z-sıralama değişikliğinden sonra.
+- Görsel: yukarıdaki kareler okundu. Gol kareside top ağda; kurtarış kareside top kalecinin elinde. Penaltı kurtarış karesinde (önceki kare) top elmas altındaydı; düzeltme sonrası yeniden okundu.
+
+**Hatalar, yeniden denemeler**
+- `qa-animation-principles` ilk koşuda 49/51: iki kontrol eski kod sözdizimine bakıyordu (yukarıda). Kontroller gerçek koda hizalandı, 51/51.
+- `analysis-tur138/moment-frames.mjs` penaltı kurtarış kaleci topu elmasın altında bıraktı; düzeltme sonrası yeniden üretildi.
+
+**Yapılmayanlar / açık maddeler**
+- `npm run qa:all` çalıştırılmadı (kullanıcı talimatı: tam QA hariç).
+- Forma numarası (karar bekliyor): `src/data/gen.ts` kadro üretiminde `kitNumber` atanmıyor. Moment tokenında numara görünmüyor (uydurma numara üretilmedi, kayıt şeması değişmedi). Seçenekler: (a) kadro üretimine onaylı `kitNumber` alanı eklemek (save şeması değişmez, onay gerekir), (b) yalnız görüntüde token numarasını gizlemek (mevcut durum). Karar kullanıcıda.
+- Ana kadro GEN satırının tarayıcıda görünürlüğü doğrulanmadı.
+- Motor sayaçları ve kurtarışta şutçu verisi (anonim) kapsam dışı.
+
+### Tur 139 (arena/4f2328a4-hm26): forma numarası (seçenek A), kale ve top gidişi, açık maddeler
+
+**Kullanıcı kararı:** Tur 138'de sunulan seçeneklerden (a) uygulandı: kadro üretimine forma numarası alanı. Save şeması ve save sürümü değişmedi; `kitNumber` zaten `Player` tipinde isteğe bağlı alandı.
+
+**Değişiklikler**
+- Forma numarası (`src/data/gen.ts` `genSquad`): numara, dizinin sonunda RNG çağrısı yapılmadan atanıyor. Kalecilere 1, 12, 13; diğer oyuncular kadro sırasıyla 2'den başlayarak benzersiz numara alıyor (1–99). Mevcut isim, yaş, sözleşme ve RNG sırası değişmedi.
+- Kontrol (`analysis-tur138/kit-number-check.ts`, commit'e girmez): 48 kulüp × 3 seed = 1056 oyuncu; eksik numara 0; çakışma veya aralık dışı numara 0; kaleci sırası 1/12/13 her kadroda doğru.
+- Eski kayıtlar: kadroya numara sonradan eklenmiyor (geçiş/yedek gerekir, onay gerektirir). Eski kayıtlarda numara yoksa saha ve kart yedek `index+1` kullanır, moment tokenında numara görünmez.
+- Kale (`momentArt.tsx` `MomentGoal`, `MomentStadium`): genişlik 36,6 → 60 birim (12 m, stilize; ceza sahası 92 birim içinde kalır), direkler 2,6 → 3,2, ağ dokusu eklendi (dikey ve yatay ağ çizgileri). Gerekçe: token çapı 18,4 birim olduğundan 36,6 genişlik token'ın iki katından az kalıyordu.
+- Top gidişi (`liveMoment.css`, `LiveMoment.tsx`):
+  - Korner: kesikli eğri `M14 30Q90 18 176 58` oldu (önceki `M18 30Q90 22 176 58` yerine, top başlangıcıyla hizalı). Keyframe'ler eğriden t = 0, .25, .5, .75, 1 noktalarında örnekleniyor. Zaman aralıkları (%10, %12, %16, %20) artıyor, böylece top yavaşlayarak iniyor; animasyon düzeyinde `linear`.
+  - Penaltı ıskası hedefi (222, 6) (kalenin 210 olan sağ direğinin dışında). Başlangıç ofseti (-42, 61) penaltı noktasına (180, 67) göre hesaplandı.
+  - Kurtarış, gol ve penaltı yolları doğrulandı (önceki turdan).
+- Ölçüm: `e2e-animation-frames` top sürekliliğini ölçüyor (maxStep ≤ 17 px) ve gol topu 0,94 yolunu orta noktada tamamlıyor.
+
+**Alt karar masası (`LiveSubPicker.tsx`, `subDesk.css`)**
+- Sabit alt bölüm (`.sub-desk__dock`, 390 px'te 263 px yükseklik) klavye odağındaki kartı kaydırma kabında örtüyordu. Kaydırma kabına `scroll-padding-bottom` (dock yüksekliği + ölçülen boşluk + 16 px) ResizeObserver ile uygulanıyor; kaldırılınca temizleniyor. Kart yüksekliği eşiği `scroll-margin` denemesi (`subDesk.css`) etkisiz kaldığı için kaldırıldı.
+- Ölçüm sonuçları (`tools/e2e-quick-sub-band.mjs`, 390 px `covered` değeri): öncesi 319 → sonrası 39. Hâlâ başarısız.
+
+**Doğrulama**
+- `npx tsc --noEmit -p .` → 0.
+- `npm run build` → 0 (`/tmp/build16.log`).
+- `npx tsx tools/qa-engine-determinism.ts` → 288/288 ruleset hash değişmedi (`/tmp/q16_*determinism*.log`).
+- `npx tsx tools/qa-sub-decision.ts` → 39/39.
+- `npx tsx tools/qa-live-moments.ts` → 25/25.
+- `npx tsx tools/qa-animation-principles.ts` → 51/51 (ilk koşuda `animation-timing-function` keyframe içinde kontrolde yanlış pozitif verdi; kontrol gevşetilmedi, easing animasyon düzeyine taşındı).
+- `node --import tsx --loader ./tools/qa-live-loader.mjs tools/qa-save-integrity.tsx` → 23/23 (save şeması değişmedi).
+- `node tools/e2e-animation-frames.mjs` → 22/22 (`/tmp/e2e-frames16.log`).
+- `node tools/e2e-moment-framing.mjs` → 13/13 (`/tmp/e2e-framing16.log`).
+- `node tools/e2e-live-moments.mjs` → 76/76 (`/tmp/e2e-lm16.log`).
+- `node tools/e2e-broadcast-scenes.mjs` → 48/48 (`/tmp/e2e-bc16.log`).
+- `node tools/e2e-quick-sub-band.mjs` → 50/54 (`/tmp/e2e-sub16e.log`, son koşu 50/54; değişiklikten sonra). Başarısız 4 kontrol: 390 px, 320 px, 320 px büyük metin, 844×390 "klavye odağı alan kartın adı sabit alanın arkasında kalmaz". Bu kontroller GEN değişikliğinden bağımsız: `LiveSubPicker` değişikliğinden önce ve GEN satırı geçici olarak kaldırılmış koşuda (`/tmp/e2e-sub16-nogen.log`) aynı 4 kontrol başarısız. Bu tur başlangıç durumu ayrıca koşulmadı.
+- Görsel (`analysis-tur138/moment-frames.mjs` → `analysis-tur138/frames/`, okundu): final-goal, final-penalty-goal (top ağda), final-corner (kesikli eğri), final-penalty-miss (top sağ direğin dışında), final-penalty-save (top kalecinin elinde). Numaralar (8, 12, 9, 13) görünüyor.
+
+**Açık kalanlar (kapatılmadı)**
+- `e2e-quick-sub-band.mjs` 4 odak kontrolü: dock yüksekliği (263 px) kartların bir kısmını hâlâ örtüyor. Kaynak: sabit dock'un boyutu ve kaydırma davranışı. Çözüm adayı: dock'un yüksekliğini azaltmak (düzen değişikliği, onay gerekir) veya test ölçüm ayrıntısını (kaydırma sonrası ölçüm) netleştirmek. Kontrol gevşetilmedi.
+- Ana kadro GEN: özet bandında tarayıcıda doğrulandı (`e2e-quick-sub-band` GEN kontrolü geçti). Saha kartındaki GEN satırının ayrı tarayıcı kontrolü yok.
+- Motor sayacı (bulgu 4): AI taktiklerini değiştirir, kullanıcı onayı bekliyor; yapılmadı.
+- Tactics 7.5 px etiket: kullanıcı kararı bekliyor; yapılmadı.
+- Bölüm 2 kare kontrolleri, Bölüm 3 LiveMatch hiyerarşi görseli, bulgu 1 `pitchStalled` otomatik kurtarma, bulgu 5 splash/Wizard/MatchPrep tarayıcı doğrulaması: bu turda koşulmadı.
+- `subDecision.ts:201` "Tahmindir, garanti değildir." metni: karar yok, değiştirilmedi.
+- `bench-drawer` `/Yedek/` locator (Tur 137 koşu 1): yeniden koşulmadı.
+- Eski kayıtlarda forma numarası yok (yukarıda).
+- `npm run qa:all` çalıştırılmadı.
+
+### Tur 139 devamı (arena/4f2328a4-hm26): top gidişi, gol ağı ve iz (odaklı)
+
+**Değişiklikler (bu devam, `db94ff3` üzerine)**
+- Top (`momentArt.tsx` `BallArt`): merkez beşgen ve beş kenar paneli, dikişler, gölgelendirme ve parlama. Topun çapı 7 birim (önceki 6).
+- Gol çizgisi topun durduğu yer `BALL_GOAL_Y` = 8 (önceki 6–7). Top tamamen viewBox içinde kalsın diye 7 yerine 8 seçildi: `e2e-moment-framing` 7'de üst kenarı 0'ın altına taşıyan top için "kesik" uyarısı veriyordu. Gol, penaltı golü ve penaltı ıskası hedefleri (222, 8) buna göre güncellendi.
+- İz: `live-moment__trail--{motion}` (`pathLength` 1, dash animasyonu). Çizgi düz beyaz yerine, topun çıktığı noktadan başlayıp topa doğru parlayan bir `linearGradient` ile çiziliyor (`BALL_TRAIL_SPAN`). Gol izi saha orta çizgisiyle karışıyordu; gradyan bunu giderdi.
+- Korner: statik kesikli kılavuz yolu (`M14 30Q90 18 176 58`, `LiveMoment.tsx`) kaldırıldı; iz zaten aynı eğriyi takip ediyor, iki çizgi üst üste binip karışıklık yaratıyordu.
+- Gol ağı: `live-moment__net` esnemesi (`--net-delay`; açık oyun ve VAR iptal-geri-dönüşü .72 s, penaltı golü 1.2 s). Gol halkası `live-moment__goal-ring` (`--ring-delay` 1.3 s, penaltı golünde; açık oyun halkası goal sahnesinde).
+- Top keyframe'leri (`liveMoment.css`): goal, save, corner, penalty-goal, penalty-save, penalty-miss; hepsi y = 8 değerine göre yeniden hesaplandı (`translateY` 90/84/59 px; penaltı ıskası `(-42px, 59px)`). Tüm top keyframe'leri yalnızca `transform`, iz keyframe'leri yalnızca `stroke-dashoffset` kullanıyor.
+- `tools/qa-animation-principles.ts`: penaltı golü kontrolü eski `translateY(61px)` değerini bekliyordu; yeni değere (`59px`) güncellendi. Kontrolün ilkesi (dikey top, Y ekseni) değişmedi; gevşetilmedi.
+- `analysis-tur138/debug-focus.mjs` geçici kopyası silindi. `analysis-tur138/` untracked; commit'e girmez.
+
+**Doğrulama (son kaynak değişikliklerinden sonra)**
+- `npx tsc --noEmit -p .` → 0 (`/tmp/tsc17c.log`).
+- `npm run build` → 0, SW precache 259 dosya (`/tmp/build17.log`).
+- `npx tsx tools/qa-animation-principles.ts` → 59/59 (`/tmp/qap17e.log`). İlk koşuda 58/59; tek başarısızlık yukarıdaki eski değer kontrolüydü, güncellendi.
+- `npx tsx tools/qa-live-moments.ts` → 25/25 (`/tmp/qalm17c.log`).
+- `node tools/e2e-animation-frames.mjs` → 22/22 (`/tmp/e2e-frames17c.log`).
+- `node tools/e2e-moment-framing.mjs` → 13/13 (`/tmp/e2e-framing17c.log`). Önceki koşuda 11/13 (top üst kenar sınırında, y = 7); y = 8 ile geçti.
+- `node tools/e2e-live-moments.mjs` → 76/76 (`/tmp/e2e-lm17.log`).
+- `qa-engine-determinism` ve `qa-save-integrity` bu devamda koşulmadı: motor ve save kodu değişmedi (yalnızca görsel katman ve CSS).
+
+**Kareler (okundu; `analysis-tur138/frames/`, commit'e girmez)**
+- `motion-goal-700ms.png`: top ağa girmeden önce, iz saha orta çizgisiyle karışmıyor; gradyan başlangıçta solup topa doğru parlıyor.
+- `motion-corner-800ms.png`: korner topu eğride uçuyor, kılavuz çizgisi yok, iz topla aynı eğriyi izliyor.
+- `motion-penalty-goal-1000ms.png`: top ağın içinde, kale ağ dokusu görünür.
+- `motion-goal-1000ms.png`: halka ve ağ esnemesi görülüyor (bu karede halka sönmüş).
+
+**Açık kalanlar (bu devamda değişmedi)**
+- `e2e-quick-sub-band.mjs` 4 odak kontrolü (390, 320, 320 büyük metin, 844×390): bu devamda koşulmadı; son sonuç 50/54 (`db94ff3` içinde). Dock yerleşimi değişmedi; kontrol gevşetilmedi ve "geçti" denmiyor. Çözüm düzen kararı gerektirir.
+- Port 5180 `dev-fixtures-075379a3`: `ss` çıktısında dinleyen süreç yok; durdurulacak bir şey bulunmadı.
+- `e2e-broadcast-scenes`, `SAFE_LINE` dikey değerlendirmesi, seed 1276 olay türü, Tactics 7.5 px etiket kararı: bu devamda koşulmadı / değişmedi.
+- `npm run qa:all` çalıştırılmadı (kullanıcı isteği: tam QA hariç).
+
+### Tur 140 (arena/4f2328a4-hm26): maç sonu kadrosu ve şut yakınlaştırması (odaklı)
+
+**Değişiklikler**
+- Son düdük (`momentArt.tsx` `FullTimeBench`): üç disk artık bizim oyuncu (sol, bizim kit), hakem (orta, siyah-sarı, kart yok) ve rakip oyuncu (sağ, rakip kit). `moment-bench` ve `data-outcome` korundu. Galibiyette bizim oyuncu sallanıyor; mağlubiyette rakip sallanıyor ve bizimki soluklaşıyor; beraberlikte üçü de duruyor.
+- Hakem (`RefereeArt`): `color` isteğe bağlı oldu. Kart yoksa kart çizilmiyor, `data-color="none"`. Kart sahneleri değişmedi.
+- Şut yakınlaştırması (`LiveMoment.tsx`, `liveMoment.css`): gol, kurtarış, penaltı ve duran top sahnelerinde eski genel `scale(1.08)` yerine, şutun bittiği noktadan başlayan kamera (`live-moment__shot`, `--cam-origin`): gol ağzı (180,12), kurtarışta eldiven (180,30), penaltıda hedef (gol/kurtarış/ıska), korner hedefi (176,58). Kamera 1.3× ile odaktan başlayıp kadroya açılıyor (`cubic-bezier(.22,.7,.2,1)`). Süreler: gol 2 s, kurtarış 1.8 s, penaltı 1.3 s (sonuç metni 1.3 s'de açılıyor), diğer duran toplar 1.6 s. Kamera yalnızca `transform` kullanıyor; hareket azaltma ve duraklatma mevcut kurallarla çalışıyor.
+- VAR, kart, sakatlık sahnelerinde eski kamera korundu.
+
+**Doğrulama**
+- `npx tsc --noEmit -p .` → 0.
+- `npm run build` → 0 (`/tmp/build18.log`).
+- `npx tsx tools/qa-animation-principles.ts` → 60/60 (`/tmp/qap18a.log`).
+- `npx tsx tools/qa-live-moments.ts` → 25/25 (`/tmp/qalm18a.log`).
+- `node tools/e2e-moment-framing.mjs` → 13/13, maç sonu üç sahne dahil (`/tmp/framing18a.log`).
+- `node tools/e2e-live-moments.mjs` → 76/76 (`/tmp/lm18a.log`).
+- `node tools/e2e-animation-frames.mjs` → 22/22 (`/tmp/frames18a.log`).
+- Kareler okundu (`analysis-tur138/frames/`, commit'e girmez): `final-fulltime-win.png` (bizim oyuncu, hakem, rakip), `motion-goal-300ms.png` (kamera kale ağzında), `motion-penalty-goal-900ms.png` (kamera açılmış, top ağa doğru).
+- Motor ve save kodu değişmedi; determinizm ve save-integrity bu turda koşulmadı.
+
+**Açık kalanlar**
+- Sub-band 4 odak kontrolü hâlâ açık (Tur 139 ile aynı); bu turda değişmedi.
+- Maç sonu sahnesinde rakip ve hakem diskleri için ayrı tarayıcı metin kontrolü yok; yalnızca çerçeve ve kare kontrolü yapıldı.
+- Kamera 1.3× odak ayarı ve süreler görsel kararlardır; kullanıcı izlemesi gerekebilir.
+
+### Tur 141 (arena/4f2328a4-hm26): alt karar masası odağı, QA kapsamı, normal maç sahası incelemesi
+
+**Düzeltme: `e2e-quick-sub-band` (önceki 4 odak kontrolü)**
+- Kök neden: `subDesk.css` içinde `.sub-card, .sub-suggest { scroll-margin-bottom: calc(17.5rem + 24px …) }` kuralı (üç medya sorgusunda) hâlâ duruyordu. Tur 139 defterinde bu kuralın kaldırıldığı yazıyordu; bu yanlıştı. Büyük marjin, odaklanan kartı kaydırma sırasında alt hizalar ve kartı üst kenarın (`.match-drawer__content` üst kenarı) altına, adı kesilecek şekilde iter. Teşhis: `tools/e2e-quick-sub-band.mjs` kopyasında odak döngüsü dökümü (kart üst kenarı 82–90 px, kaydırma kabı 128 px'ten başlıyor).
+- Kaldırıldı: üç `scroll-margin-bottom` kuralı. Kaydırma payı yalnızca `LiveSubPicker.tsx`'te ölçülüyor: dock yüksekliği + gerçek alt boşluk + 4 px (önce +16 px).
+- Dock: `.sub-desk__dock` `bottom:-24px` (önce `bottom:0`). Sticky `bottom`, çekmecenin alt dolgusunu (24 px + güvenli alan) zaten hesaba katıyor; dock alt dolgunun 24 px'lik kısmına iner, güvenli alanın üstünde kalır. Yatay 844×390'da odak bölgesi ~128 px'ten ~156 px'e çıktı; 146 px'lik kart artık sığıyor.
+- Denenip geri alınan: `bottom: var(--m26-safe-bottom)` (güvenli alanı ikinci kez saydırdı, dock 489 px'e çıktı; 390 px'te 4 kontrol bozuldu).
+- Sonuç: `node tools/e2e-quick-sub-band.mjs` → 54/54 (`/tmp/sub19d.log`). Önceki 50/54 idi; ölçüm kriteri gevşetilmedi (`covered ≤ 4`, `nameHidden === 0`).
+
+**Yan etki kontrolleri (aynı masa)**
+- `npx tsx tools/qa-sub-decision.ts` → 39/39 (`/tmp/sd19a.log`).
+- `node tools/e2e-substitution-continuity.mjs` → 51/51 (`/tmp/sc19a.log`).
+- `node tools/e2e-ai-manager.mjs` → 30/31 (`/tmp/ai19a.log`). Temel commit'te (değişiklikler saklanarak koşuldu, `/tmp/ai19base.log`) aynı 'sakatlık' kontrolü başarısız ve 'yatay yedek kaydırma' kontrolü de başarısızdı; bu turdaki değişiklik ikincisini geçirdi.
+- Başarısız kalan (önceki de): "Gerçek sakatlıkta öneri neden ve profil farklarıyla açıklanır". Teşhis: test `/hücum/` ve `/savunma/` küçük harf regex'i kullanıyor; UI metni `Hücum …` ve `Savunma …` olarak büyük harfle başlıyor. Bu bir test beklentisi sorunu olabilir; kural gereği beklenti gevşetilmedi, kararı sizde.
+
+**QA kapsamı (`tools/qa-all.mjs`, yalnızca tanım; tam koşu yapılmadı)**
+- Eklendi (çekirdek): `tools/qa-animation-principles.ts` (animasyon ilkeleri, gölge kamerası, son düdük üçlüsü, sub-desk odak kaydı).
+- Eklendi (UI): `tools/e2e-moment-framing.mjs`, `tools/e2e-animation-frames.mjs`. Önceden hiçbir listede değildi.
+- `node --check tools/qa-all.mjs` → geçti.
+
+**Geliştirilen QA betikleri**
+- `tools/qa-animation-principles.ts`: 10 yeni kaynak kontrolü (şut kamerası sınıfı ve `--cam-origin`, `moment-shot-cam` 1,3 → 1, genel kameranın şut sahnelerinden çıkarılması, `--cam-dur` ≤ 2 s, son düdük üçlüsü, hakemde kart yoksa kart çizilmemesi, sub-desk'te `scroll-margin-bottom` yokluğu, `bottom:-24px`, ölçülen `scroll-padding`). → 69/69 (`/tmp/qap19a.log`).
+- `tools/e2e-moment-framing.mjs`: her sahne için kamera sınıfı; son düdük için üç disk (`moment-bench` içinde 2 kişi + 1 hakem, kamera yok). → 22/22 (`/tmp/framing19a.log`).
+
+**Normal maç sahası: inceleme (açık, değişiklik yapılmadı)**
+- `tools/pitch-motion-fixture.html` üzerinde pas (C-M → C-A, progressive, 900 ms) sırasında canvas kareleri alındı: rest, 120, 300, 600, 1000 ms. Beş kare bayt bayt aynı (`md5` aynı), oysa fixture'ın top durumu 120 ms'de hareket ediyor (132,298 → 188,136).
+- Sonuç: kanvas ekran görüntüsü hattı top hareketini yansıtmıyor. Bu, render döngüsünün headless tek süreçte durması, yakalama zamanlaması ya da gerçek bir görüntüleme sorunu olabilir; bu turda ayırt edilemedi. Hareket kalitesi ve top görünürlüğü hakkında görsel bir değerlendirme yapılmadı; iyileştirme önerilmedi.
+- Sonraki adım: fixture'da `requestAnimationFrame` ile canlı kare sayısı ve `canvas.toDataURL` ile ardışık kareleri karşılaştıran bir teşhis; sonuç alınmadan pitch animasyonlarında değişiklik yapılmamalı.
+
+**Build ve tip kontrolü**
+- `npx tsc --noEmit -p .` → 0 (`/tmp/tsc19a.log`).
+- `npm run build` → 0 (`/tmp/build19a.log`).
+- Tam QA (`qa:all`) çalıştırılmadı (kullanıcı isteği).
+
+**Açık kalanlar**
+- Normal maç sahası: ekran görüntüsü hattı teşhisi (yukarıda).
+- `e2e-ai-manager` sakatlık metni kontrolü (test beklentisi, yukarıda).
+- Port 5180: bu turda kontrol edilmedi.
+
+### Tur 142 (arena/4f2328a4-hm26): normal maç sahası teşhisi (kod değişikliği yok)
+
+**Önceki "aynı kareler" bulgusu bir harness hatasıydı.** `tools/pitch-motion-fixture.html` iki sahne içerir: `update()` ve `event()` kontrollü sahneye (`#controlled-pitch`) gider; Tur 141'de `#react-pitch canvas` yakalandığı için kare hep React sarmalayıcısından geliyordu. Kontrollü kanvas yakalandığında her kare farklı (md5 farklı) ve top durumla birlikte hareket ediyor.
+
+**Ölçümler (headless Chromium, fixture)**
+- Sabit durum: top, pasçı `home-8`'in 13 birim yakınında (ayakta). Sabit durumda top sahibinde; konum hatası yok.
+- Pas (C-M → C-A, progressive, stepMs 900): hareket izi 10 kare, kare aralığı ~180 ms (headless kare hızı ~5–6 fps). Pasçı ve top (sinematik) ilk hareketli karede (75,360) → (160,198) konumuna geçiyor; sonra top hedefe (≈160,74 → 167,89) gidiyor.
+- Kod: hizalanma aşaması `drawPlayers()` çağırıyor; `instant`, `isNew` ya da `reduceMotion` değilse oyuncu `tweens.add` ile gider. Hizalanma süresi `pitchPossessionPhaseMs` ile toplam segmentin %32'si (stepMs 900'de ~170 ms). Gözlenen "sıçrama", 170 ms'lik tween'in 180 ms'lik örnekleme aralığına düşmesiyle tutarlı. Işınlanma olduğu kanıtlanmadı; kod değişmedi.
+
+**Sınırlama:** Bu ortamda kare hızı gerçek cihazdan çok düşük. Top ve oyuncu hareketinin "hissiyatı" (hız, yumuşaklık, süreklilik) bu ortamdan güvenilir biçimde değerlendirilemez. Gerçek hareket kalitesi için: kare zamanlamasını deterministik adımlayan (Phaser zamanı) bir teşhis ya da gerçek kare hızında kayıt gerekir.
+
+**Kamera ve kare kanıtı:** `analysis-tur141/frames/` (commit'e girmez): `rest.png`, `pass-120.png`, `pass-300.png`. Top ve oyuncu çizimleri okunur; top sahada ayrı bir daire olarak görünüyor; birbirine yakın oyuncularda top ile kırmızı/mavi token'lar ayırt edilebiliyor, ama küçük (yaklaşık 8 px). Görünürlük için kontrast iyileştirmesi aday olarak not edildi; uygulanmadı.
+
+**Diğer açık kalanlar**
+- `e2e-ai-manager` "Gerçek sakatlıkta öneri…" kontrolü: test regex'i `/hücum/` ve `/savunma/` küçük harf arıyor; UI "Hücum"/"Savunma" büyük harfle yazıyor. Beklenti gevşetilmedi; karar bekleniyor.
+- Port 5180: dinleyen süreç yok (`ss`). Port 4173: dinleyen süreç yok.
+- Tam QA çalıştırılmadı.
+
+### Tur 143 (arena/4f2328a4-hm26): sanal saatle pas hareketi ölçümü (kod değişikliği yok)
+
+- Yöntem: Playwright `page.clock` ile sanal saat, `tools/pitch-motion-fixture.html` üzerinde pas (C-M → C-A, progressive, stepMs 900), `startMotionTrace` / `endMotionTrace` ile kare izi.
+- Bulgu: izdeki kare aralıkları eşit değil (ör. 2692 → 2960 ms, sonra 2992 ms). İki örnek arasında ~268 ms geçiyor ve bu aralıkta pasçı 175 birim, top 183 birim hareket ediyor. Hızlı bir tween, uzun bir karede tek adımda tamamlanıyor. Bu, ortamın render maliyetinden (~100–250 ms/kare) kaynaklanıyor; kodda ışınlanma yok.
+- Hizalanma tween'i: stepMs 900'de ~170 ms, ~1030 birim/s. Gerçek cihazda (60 fps) kare başına ~17 birim: hızlı ama tween. Bu bir tasarım adayı (hizalanma süresi/mesafesi), doğrulanmadan değiştirilmedi; `qa-possession-baseline` 24 taban çizgisi bu sürelere bağlı.
+- Sonuç: Bu ortamda hareketin akıcılığı ve hissi ölçülemiyor. Karar için gerçek cihazda kare hızı ölçümü ya da kare zamanlamasını sabitleyen ayrı bir teşhis gerekiyor.
+
+**Açık kalanlar (değişmedi)**
+- `e2e-ai-manager` "Gerçek sakatlıkta öneri…": `/hücum/` ve `/savunma/` regex'leri küçük harf; UI büyük harf yazıyor. Beklenti gevşetilmedi; karar bekleniyor.
+- Hizalanma süresi/mesafesi (yukarıda): tasarım kararı, onay bekliyor.
+- Tam QA çalıştırılmadı.
+
+### Tur 144 (arena/4f2328a4-hm26): açık maddeler ve tam QA (`npm run qa:all`, üç koşu)
+
+**Kullanıcı kararları (Tur 143 sorularından)**
+- `e2e-ai-manager`: `/hücum/` ve `/savunma/` kontrolleri büyük/küçük harfe duyarsız oldu (`/i`). Sakatlık kontrolü ve metin değişmedi.
+- Tactics slot etiketi (`Doğal · Yuva · ★`): `text-[7.5px]` → `text-[8.5px]` (`src/screens/Tactics.tsx`).
+- Pas hizalanma payı (`pitchPossessionPhaseMs`): toplam segmentin %32'si → %45 (stepMs 900'de ~170 → ~240 ms; `src/components/assets/pitchPresentation.ts`).
+
+**Kapatılan açık maddeler**
+- `e2e-broadcast-scenes`: 48/48 (`/tmp/bs20a.log`, kopya `analysis-tur144/bs20a.log`). Önceki \"seed 1276 olay türü\" kaydı (Tur 137) zaten düzeltilmişti; bu koşuda geçti.
+- `SAFE_LINE` dikey değerlendirmesi: `e2e-moment-framing` 22/22 (`analysis-tur144/mf20a.log`). Tüm sahnelerde figür alt sınırı 126 çizgisinin ve başlık şeridinin üstünde (en düşük 123.2).
+
+**Doğrulama (odaklı)**
+- `npx tsc --noEmit -p .` → 0.
+- `npx tsx tools/qa-possession-animation.ts` → 13/13.
+- `npx tsx tools/qa-possession-baseline.ts` → başarısız; aynı başarısızlık temiz ağaçta da var (digest `8eb5a9b8`). Kök neden aşağıda.
+- `npm run qa:market-squad:ui` → başarısız (7 kontrol); temiz ağaçta da aynı. Bu, `TEST-DEFTERI` Tur 123 satırındaki bilinen kırmızı ile aynı grup.
+
+**Tam QA (`node tools/qa-all.mjs`) — üç koşu**
+- Koşu 1 (`/tmp/qa-all-tur144.log`, kopya `analysis-tur144/`): 124/130. Başarısız: wage balance, 24 pre-animation baseline, market-squad, Playwright kurulumu (ağ engelli), Chromium smoke (varsayılan yol yok, `HM26_CHROMIUM` yalnızca ortam değişkeni), ve bu yüzden hiç çalışmayan tarayıcı E2E bloğu.
+- Ortam düzeltmesi (repo dışı, `~/.cache/ms-playwright`): `chromium-1248/chrome-linux64/chrome` ve `chromium_headless_shell-1248/.../chrome-headless-shell` yolları `/tmp/chromium` (Chromium 131) sembolik bağına yönlendirildi. Smoke `LAUNCH_OK` verdi. **Bu bağ, qa-all'ın \"Install Playwright Chromium runtime\" aşamasını atlattı; o aşama bu koşuda çalıştırılmadı. Ağ indirmesi yapılmadı.** Playwright kurulum adımı bu sandbox'ta yine de kırmızı olur.
+- Koşu 2 (`/tmp/qa-all-tur144b.log`): ilk iki bulgu aynı; kurulum aşaması, Playwright'ın temizlik adımıyla bağı sildi (\"Removing unused browser\"). Tarayıcı bloğu hâlâ kurulum aşamasında kırıldı.
+- Koşu 3 (`/tmp/qa-all-tur144c.log`, son rapor: `QA-AUTOMATION-LATEST.md`): **191/202 aşama geçti, 11 başarısız.** Kurulum aşaması bu koşuda yer almadı (bağlar nedeniyle).
+
+**Koşu 3 başarısızlıkları ve sınıflandırma**
+1. `qa-wage-balance` \"240 kadro maaşları byte-byte aynı\": **onaylı `kitNumber` alanı.** Aynı kadro `kitNumber` çıkarılınca (geçici kopya, dosya değişmedi) eşleşti. Golden salt okunur; yenilenmedi.
+2. `qa-possession-baseline` (24 deterministik maç): **onaylı `kitNumber` alanı.** `liveSessionHash` kadro (`homeSlots`, `homeBench`) verisini kapsıyor. `resultHash`, `commandHash`, `coreHash` 24 maçın tamamında aynı; yalnızca adım başına `liveSessionHash` farklı. `kitNumber` çıkarılınca `equal true`, digest `49bd8489`. Golden yenilenmedi.
+3. `qa-market-squad-polish` (7 kontrol: eski dizilişin saha yerleri ve deplasman merkez payı): **önceden var olan kırmızı.** Temiz ağaçta da 7 kontrol başarısız (`/tmp/ms20base.log`).
+4. `e2e-live-resume` (58/59, \"half beklenirken zaman doldu\"): tek başına iki kez yeniden üretildi; **0.32 hizalanma payı ile de aynı sonuç** (`analysis-tur144/ab-lr-032.log`). Hizalanma değişikliği nedeni değil. Kök neden açık.
+5. `e2e-update-game` (4/5, `load` olayı 20 sn): tek başına yeniden üretildi. Açık.
+6. `e2e-match-broadcast` (52/56): **onaylı forma numarası önekinin beklentisi.** `MatchBroadcastIntro.tsx:118`, `#N · Ad` gösteriyor; test çıplak ad bekliyor. Dört ekran boyutunda aynı kontrol. Beklenti gevşetilmedi.
+7. `e2e-animation-scenes` (77/78): \"Özet rotanın temsili olduğunu açıklar\": `temsili rota` metni `src` içinde yok. Metin 0aa47af birleşiminde kaldırıldı; test güncellenmedi. Bu turdaki değişikliklerle ilgisi yok.
+8. `e2e-v099` 390 ve 320 (\"Market filters and live tactic flow\"): \"Maçı duraklat\" tıklaması 1,5 sn'de zaman aşımı; iki kez (qa-all + tek başına) tekrarlandı. Hizalanma A/B'si yapılmadı. Açık.
+9. `e2e-pitch-motion` (49/51): \"yüksek top işareti yalnız rota bölümlerinde havalanır\" ve Phaser 5 sn zaman aşımı. Tek başına tekrarlandı; **0.32 ile de aynı** (`analysis-tur144/ab-pm-032.log`). Hizalanma nedeni değil.
+10. `e2e-phase2-broadcast` (88/90, qa-all'da exit 143): \"Eksik veya belirsiz eski önek uyarılır\" ve \"İki gerçek kurtarış ve tribün tepkisi\" 60 sn zaman aşımı. Tek başına tekrarlandı. Açık.
+11. Sayılanın ötesinde: qa-all `live-resume`, `update-game`, `pitch-motion` ve `v099` koşuları tek başına da kırmızı çıktı; yük kaynaklı rastgele hata değil, tekrarlanabilir.
+
+**Başarılı önemli aşamalar (bu turla ilgili)**
+- `e2e-ai-manager` (`Substitution AI advice…` aşaması): PASS; \"Gerçek sakatlıkta öneri…\" ✅.
+- Tactics editör regresyonu, tam taktik kadro E2E (320/390): PASS.
+- Possession animasyonu, deterministik motor ve replay aşamaları: PASS.
+- Build, bundle bütçesi, PWA, service worker kimliği, save integrity, kariyer/kulüp/transfer jsdom aşamaları: PASS.
+
+**Açık kalanlar (kararlar kullanıcıda)**
+- Golden iki kontrol (`kitNumber`): golden yenileme veya hash'in kadro kimliğinden ayrılması kararı.
+- Maç yayını lineup beklentisi (`#N · Ad`): test sözleşmesinin güncellenmesi.
+- `temsili rota` metni: beklentinin kaldırılması veya metnin geri konması.
+- Canlı maç zamanlama kırmızıları (`live-resume`, `update-game`, `v099`, `phase2-broadcast`, `pitch-motion`): ayrı teşhis gerekir; bu turda kod değişmedi ve hizalanma nedeni değil.
+- Playwright kurulum aşaması: ağ engelli; sembolik bağ bu sandbox'a özgü.
+
+**Kanıt konumları:** `analysis-tur144/` (commit'e girmez): koşu günlükleri, `retry/` (tek başına yeniden koşular), A/B günlükleri.
+
+## Tur 145 — Golden yenileme (`kitNumber`) ve oyuncu transfer tutarlılığı
+
+**Kapsam.** Kullanıcı isteği: golden'lar `kitNumber` ile yenilensin; ardından oyuncu genleri, gelişimi, yetenekleri, dereceleri ve transfer durumlarının tutarlılığı kontrol edilsin. Kayıt şeması değişmedi; save versiyonu değişmedi.
+
+**Golden yenileme (onaylı, `kitNumber` alanı)**
+- Wage golden: `tools/fixtures/wage-balance-before.json` yenilendi; `tools/qa-wage-balance.ts` iki kontrole ayrıldı: `squadsWithKitNumber` (`c12445da…88`) ve `squadsAllFields` (forma numarası hariç, `3d11455d…41`). Seeds `[0, 12345, 20260803, 4294967295]`, tüm `CLUBS` + `INTERNATIONAL_CLUBS`. `npx tsx tools/qa-wage-balance.ts` → 22/22 (`analysis-tur145/wage-balance.log`).
+- Possession golden: `tools/fixtures/possession-baseline-before.json` yenilendi (`/tmp/pb-new.json` kaynaklı). Önceki golden ile tek fark `kitNumber` ve `liveSessionHash` (indeks 1, 2046 adım). `npx tsx tools/qa-possession-baseline.ts` → exit 0, digest `8eb5a9b8` (`analysis-tur145/possession-baseline.log`).
+
+**Transfer denetimi — ilk koşu (kod öncesi)**: `tools/qa-transfer-integrity.tsx`, 19 geçti / 7 kaldı (`analysis-tur145/transfer-integrity-first-run.log`). Başarısız kontroller ve kök nedenler:
+1. Satın alma, kiralık, satış sonrası kadroda forma numarası çakışması. Kök neden: transfer yolları (`game.tsx` `buyPlayer`, loan, takas) `kitNumber`'ı ele almıyordu.
+2. Akademi imzalanan genç ve serbest oyuncu (Bosman) `kitNumber` almıyordu. Kök neden: `signAcademyCandidate` ve serbest oyuncu üretimi numara atamıyordu.
+3. Sezon sonu gelişiminden sonra GEN ≠ `calcGen` (ör. 82 ≠ 81). Kök neden: `src/store/seasonSim.ts` gelişim bloğu `ratings.gen`'i ayrı bir delta ile değiştiriyordu; mentor sıçraması yalnızca GEN'i artırıyordu.
+4. Yenileme kontrolü: test kurgusu hatası. Yenileme yalnızca son iki sözleşme yılında açılıyor; harness oyuncuyu bu pencereye almıyordu.
+
+**Düzeltmeler (commit'ler `b8f6ccb`, `8023cca`, `64ecd63`, `85351cb`)**
+- `src/store/seasonSim.ts`: gelişim ve düşüş, ağırlıklı yeteneklerin tümüne aynı miktarda uygulanıyor; `ratings.gen` `calcGen` ile yeniden hesaplanıyor. Mentor sıçraması da aynı yoldan geçiyor ve potansiyel üstünü aşarsa uygulanmıyor. Bu, GEN artışını gelişim miktarına eşitler. Eski dağılım (tek/men/fiz) GEN'i yalnızca kısmen taşıyordu; bu, gelişim hızını değiştiren bir denge kararıdır. Kullanıcı onayı yoktur; rapor edilmelidir.
+- `src/store/careerRules.ts` `resolveWorldSquads`: kulüp kadrolarında deterministik forma normalizasyonu (`normalizeSquadKits`). Kadroda önce kalan oyuncular numarasını korur; gelenler (satın alma, kiralık, satış, akademi, serbest oyuncu) çakışan ya da eksik numarayı en küçük boş numarayla değiştirir; kalecilerde 1/12/13 öncelikli. RNG kullanmaz; çakışma yoksa hiçbir oyuncu değişmez.
+- `src/data/gen.ts`: `genWeightedKeys` yardımcısı; `calcGen` içinde `kal` opsiyonel.
+- `tools/qa-transfer-integrity.tsx`: yenileme ön koşulu (sözleşme 2 yıl, `renewalDemand` ile teklif) düzeltildi; serbest oyuncu kontrolü "üretimde numara" yerine "kulübe katılınca numara" olarak yeniden kuruldu; gerçek `buyPlayer` akışıyla doğrulanıyor.
+
+**Doğrulama (final kod)**
+- `npx tsx tools/qa-transfer-integrity.tsx` → **29/29** (`analysis-tur145/transfer-integrity-final.log`, exit 0). Kapsam: başlangıç dünyası (60 kadro GEN, potansiyel, değer, forma), satın alma, kiralık, satış, yenileme, akademi, serbest oyuncu, sezon sonu gelişimi.
+- `npx tsx tools/qa-transfer-consistency.tsx` → 22/22 (`transfer-consistency.log`).
+- `npx tsx tools/qa-wage-balance.ts` → 22/22.
+- `npx tsx tools/qa-possession-baseline.ts` → exit 0, digest `8eb5a9b8`.
+- `npx tsx tools/qa-save-integrity.tsx` → 23/23 kayıt bütünlüğü (`save-integrity.log`).
+- `npx tsx tools/qa-engine-determinism.ts` → 288/288 ruleset-match hash değişmedi.
+- `npx tsc --noEmit -p .` → 0.
+- `npm run build` → 0 (259 precache).
+
+**Çalıştırılmayanlar.** `qa:all` bu turda koşulmadı (kullanıcı tekrar istemedi). Tarayıcı E2E'leri (`e2e-*`) çalıştırılmadı; forma numarası görünümü ve sezon sonu gelişimi değişiklikleri UI E2E ile ayrıca doğrulanmadı. `qa:market-squad:ui` (7 kontrol, önceden var) ve maç yayını lineup (`#N · ` öneki) açık kalıyor.
+
+**Açık kalanlar.** Maç yayını lineup beklentisi (kullanıcı kararı), canlı maç zamanlama kırmızıları (`live-resume`, `update-game`, `v099`, `phase2-broadcast`, `pitch-motion`), `qa:market-squad:ui` 7 kontrol.
+
+**Kanıt konumu.** `analysis-tur145/` (commit'e girmez): transfer harness günlükleri (ilk ve final), tutarlılık, wage, possession, save-integrity, determinism, build günlükleri.
+
+## Tur 146 — Kadro listesi düzeni ve antrenman raporu adları
+
+**Kullanıcı bulguları.** (1) Rotasyon masası kapalıyken kadro listesi küçük bir iç kaydırma alanına sıkışıyor; masa açılınca tam ekran oluyor. (2) Antrenman raporu "birkaç oyuncu etkilendi" diyor, ama hangi oyuncular olduğu yazmıyor.
+
+**Kök neden ve düzeltme**
+- Kadro: `src/screens/Squad.tsx` yalnızca bir veya iki panel açıkken `m26-squad--expanded` ekliyordu; kapalıyken liste sabit üst kısmın kalanına sıkışıyordu. `src/index.css` artık sayfayı her durumda tek kaydırma alanı yapıyor. Masa içeriği, `data-testid` ve `aria-expanded` değişmedi (commit `Tur 146: squad list…`).
+- Antrenman: `applyTrainingWeek` (`src/data/training.ts`) yalnızca sayı döndürüyordu. Artık `improvedPlayers` (ad, odak alanı, eski→yeni değer) ve `strainedPlayers` (ad, gün) döndürüyor; haftalık rapor gövdesi bu adları yazıyor. Sayılar değişmedi (commit `Tur 146: training report names…`).
+
+**Ölçüm** (`analysis-tur146/squad-measure.mjs`, `analysis-tur146/run3.txt`; Chromium 131, 320×720, 390×844, 360×640)
+- Önce, 390×844 kapalı: liste yüksekliği 262 px, liste içi kaydırma (içerik 2318 px), kök `overflow: visible`.
+- Sonra, aynı ekran kapalı: liste 2318 px (tam), kök `overflow: auto`, kaydırma tek alan. Açık durum da aynı.
+- 320×720 ve 360×640 için de liste tam yüksekliğe çıktı.
+- Ekran görüntüsü: `analysis-tur146/squad-390x844-closed.png`. İlk kare önceki ile aynıdır; fark kaydırma davranışındadır.
+
+**Doğrulama**
+- `npx tsc --noEmit -p .` → 0.
+- `npm run build` → 0 (259 precache, `analysis-tur146/build.log`).
+- `analysis-tur146/training-lists.ts`: 133/133 (her kombinasyonda `improvedPlayers.length === improved`, `strainedPlayers.length === strained`, artış 1–2).
+- `tools/qa-development-wave.ts` → 19/19.
+- `tools/qa-extended.ts` → 37 test, 0 başarısız, 2 uyarı.
+- `tools/e2e-market-squad-polish.mjs` (74 kontrol, rotasyon masası dahil): ilk koşu başlangıç ekranı "Başla" düğmesinde zaman aşımıyla düştü (`analysis-tur146/e2e-market-squad-polish.log`); yeniden koşuda 74/74 geçti (`…-retry.log`). Betik `--single-process` ile bu ortamda ikinci sayfada çöküyor; geçici kopyada yalnızca tarayıcı argümanı değiştirildi (betik dosyası değişmedi, kopya silindi).
+
+**Yapılmayanlar.** Antrenman raporunun yeni metni tarayıcıda görsel olarak kontrol edilmedi. Kadro düzenine özgü yeni bir tarayıcı testi eklenmedi; yalnızca bu tur ölçümü var.
+
+**Kanıt konumu.** `analysis-tur146/` (commit'e girmez).

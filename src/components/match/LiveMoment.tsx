@@ -2,7 +2,7 @@ import React, { useId } from 'react';
 import type { Club } from '../../types';
 import type { MatchMoment } from '../../engine/liveMoments';
 import { pitchTeamColors } from '../assets/pitchPresentation';
-import { BallArt, CornerFlagArt, FullTimeBench, MedicArt, MomentDefs, MomentGoal, MomentPlayer, MomentStadium, RefereeArt, STAGE_BASE, SubBoardArt, VarScreenArt, WallArt } from './momentArt';
+import { AnonToken, BALL_GOAL_Y, BallArt, FullTimeBench, MedicArt, MomentDefs, MomentPlayer, MomentStadium, RefereeArt, SubBoardArt, VarScreenArt, WallArt } from './momentArt';
 import './liveMoment.css';
 
 const RESULT_LABELS: Record<'goal' | 'save' | 'blocked' | 'off_target' | 'woodwork' | 'no_shot', string> = {
@@ -35,17 +35,35 @@ export const LiveMoment: React.FC<{
         : moment.kind === 'setpiece' ? moment.restart === 'corner' ? 'KORNER' : 'SERBEST VURUŞ' : 'SON DÜDÜK';
   const score = 'score' in moment ? `${home.short} ${moment.score.home} – ${moment.score.away} ${away.short}` : null;
   const setPiece = moment.kind === 'penalty' || moment.kind === 'setpiece' ? moment : null;
-  // Where the restart ball rests, and which flight it takes. A penalty is only in flight once it is resolved:
-  // goal → into the net, save → off the keeper's glove, otherwise (miss, awarded, no shot) it stays on the spot.
-  // The flight starts at 0.73 s, the moment the taker's foot meets the ball (see `.live-moment__strike`).
-  const restartBall: { x: number; y: number; motion?: 'corner' | 'penalty-goal' | 'penalty-save' | 'penalty-miss' } = !setPiece ? { x: 182, y: 116 }
-    : setPiece.restart === 'corner' ? { x: 140, y: 100, motion: 'corner' }
-      : setPiece.restart !== 'penalty' ? { x: 182, y: 116 }
-        : setPiece.phase !== 'resolved' ? { x: 140, y: 116 }
-          : setPiece.outcome === 'goal' ? { x: 300, y: 100, motion: 'penalty-goal' }
-            : setPiece.outcome === 'save' ? { x: 262, y: 112, motion: 'penalty-save' }
-              : setPiece.outcome === 'off_target' || setPiece.outcome === 'woodwork' ? { x: 336, y: 118, motion: 'penalty-miss' }
-                : { x: 140, y: 116 };
+  // A save belongs to the keeper's side, so the shooter wears the other kit. Other scenes are the attacking side's own kit.
+  const attackerKit = moment.kind === 'save' ? opponentKit : kit;
+  const numberOf = (ref: { kitNumber?: number } | null | undefined) => ref?.kitNumber ?? null;
+  // Positions use the pitch scale in momentArt.tsx: goal line y 12, goal centre x 180, penalty spot (180, 67), 1 m = 5 units.
+  // The strip is the attacking half seen from above, so play runs vertically: the goal is at the top and attacks run up.
+  // Tokens move horizontally (lunge, slide, sway). The ball moves vertically, from the kick to the net, the keeper's hands, or the spot.
+  // Coordinates for each restart: a corner from the left corner flag (the right one sits under the skip button).
+  type BallMotion = 'corner' | 'penalty-goal' | 'penalty-save' | 'penalty-miss';
+  const restartBall: { x: number; y: number; motion?: BallMotion } = !setPiece ? { x: 180, y: 96 }
+    : setPiece.restart === 'corner' ? { x: 176, y: 58, motion: 'corner' }
+      : setPiece.restart !== 'penalty' ? { x: 180, y: 96 }
+        : setPiece.phase !== 'resolved' ? { x: 180, y: 67 }
+          : setPiece.outcome === 'goal' ? { x: 180, y: BALL_GOAL_Y, motion: 'penalty-goal' }
+            : setPiece.outcome === 'save' ? { x: 180, y: 30, motion: 'penalty-save' }
+              : setPiece.outcome === 'off_target' || setPiece.outcome === 'woodwork' ? { x: 222, y: BALL_GOAL_Y, motion: 'penalty-miss' }
+                : { x: 180, y: 67 };
+  // The net moves when the ball goes in: open-play and VAR-overturned goals at 0.72 s (ball lands at 0.75 s), penalty goals at 1.2 s (ball lands at 1.23 s).
+  const penaltyGoal = setPiece?.restart === 'penalty' && setPiece.phase === 'resolved' && setPiece.outcome === 'goal';
+  const netIn = moment.kind === 'goal' || (moment.kind === 'var' && moment.decision === 'overturned') || !!penaltyGoal;
+  const netDelay = penaltyGoal ? '1.2s' : '.72s';
+  // Shot close-up: the camera opens from the place the shot ends (goal mouth, keeper's hands, spot, or the corner's target) and
+  // pulls back to the full strip, so the viewer's eye starts where the ball goes. The origin is in % of the 360 x 200 box
+  // (the box is 9:5, so the slice crop is zero). Reduced motion and pause are handled in CSS.
+  const shotTarget = moment.kind === 'goal' ? { x: 180, y: 12 } : moment.kind === 'save' ? { x: 180, y: 30 }
+    : setPiece ? restartBall : null;
+  const shotDuration = moment.kind === 'goal' ? '2s' : moment.kind === 'save' ? '1.8s' : moment.kind === 'penalty' ? '1.3s' : '1.6s';
+  const shotCamera = shotTarget ? { style: { '--cam-origin': `${(shotTarget.x / 3.6).toFixed(1)}% ${(shotTarget.y / 2).toFixed(1)}%`, '--cam-dur': shotDuration } as React.CSSProperties } : null;
+  const takerAt = !setPiece ? { x: 180, y: 110 } : setPiece.restart === 'corner' ? { x: 14, y: 30 }
+    : setPiece.restart === 'penalty' ? { x: 180, y: 86 } : { x: 180, y: 110 };
   return <div className={`live-moment live-moment--${moment.kind}${embedded ? ' live-moment--embedded' : ''}${paused ? ' is-paused' : ''}${reducedMotion ? ' is-reduced' : ''}`}
     data-testid="live-moment" data-moment-key={sceneKey} data-kind={moment.kind} data-side={side ?? 'unknown'} data-motion={reducedMotion ? 'reduced' : paused ? 'paused' : 'full'}
     {...(moment.kind === 'fulltime' ? { 'data-outcome': moment.outcome } : {})}
@@ -54,68 +72,63 @@ export const LiveMoment: React.FC<{
     {...(setPiece ? { 'data-restart': setPiece.restart, 'data-phase': setPiece.phase, 'data-shot-outcome': setPiece.outcome ?? 'unrevealed' } : {})}
     role="region" aria-label={`${heading} canlandırması${moment.kind === 'fulltime' ? `, ${resultLabel}` : `, ${moment.minute}. dakika`}`}
     onFocusCapture={() => onFocusChange(true)} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) onFocusChange(false); }}>
-    <svg key={sceneKey} viewBox="0 0 360 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+    <svg key={sceneKey} className={shotCamera ? 'live-moment__shot' : undefined} style={shotCamera?.style} viewBox="0 0 360 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
       <MomentDefs id={gid} />
-      <MomentStadium id={gid} home={colors.home} away={colors.away} />
-      {(moment.kind === 'save' || moment.kind === 'penalty') && <MomentGoal id={gid} x={moment.kind === 'save' ? 118 : 222} y={moment.kind === 'save' ? 86 : 84} w={moment.kind === 'save' ? 124 : 104} h={moment.kind === 'save' ? 30 : 32} />}
+      <MomentStadium id={gid} home={colors.home} away={colors.away} ballIn={netIn} netDelay={netDelay} />
       {moment.kind === 'goal' && <g>
-        <MomentGoal id={gid} x={128} y={92} w={104} h={26} />
-        <path className="live-moment__net-wave" d="M128 110q26 9 52 0t52 0" fill="none" stroke="#fff4cf" strokeWidth="1.2" opacity=".6" />
-        {/* Floodlight flash and falling strips in the scorer's club colours. Presentation only; motion is removed by the CSS rules. */}
+        {/* Scorer stands inside the box and celebrates with a short sideways sway. The ball goes into the net. */}
+        <MomentPlayer id={gid} actor={moment.actor} x={180} y={114} kit={kit} pose="goal" label="Golü atan" number={numberOf(moment.actor)} move={{ kind: 'sway' }} />
         <rect className="live-moment__flash" width="360" height="200" fill="#fff4cf" opacity="0" />
         {Array.from({ length: 12 }, (_, i) => <rect key={i} className="live-moment__confetti" x={14 + i * 28 + (i % 3) * 3} y={-6} width="4" height="8" rx="1"
           fill={i % 2 ? kit.outline : kit.fill} style={{ animationDelay: `${(i % 6) * 0.14}s` }} />)}
+        <BallArt id={gid} x={180} y={BALL_GOAL_Y} motion="goal" />
+        <circle className="live-moment__goal-ring" cx="180" cy={BALL_GOAL_Y} r="6" fill="none" stroke="#fff4cf" strokeWidth="1.4" />
       </g>}
-      {moment.kind === 'goal' && <MomentPlayer id={gid} actor={moment.actor} x={180} kit={kit} pose="goal" label="Golü atan" />}
-      {moment.kind === 'goal' && <BallArt id={gid} x={182} y={112} r={5} motion="goal" />}
       {moment.kind === 'save' && <g>
-        <path d="M300 90Q272 98 240 110" fill="none" stroke="#f7f4e6" strokeWidth="1.4" strokeDasharray="3 4" opacity=".7" />
-        <BallArt id={gid} x={236} y={112} r={6} motion="save" />
-        <circle className="live-moment__save-ring" cx="236" cy="112" r="6" fill="none" stroke="#dff5ff" strokeWidth="1.6" />
+        {/* The shooter is not a named player in this event, so the token is anonymous. The ball stops at the keeper's hands. */}
+        <AnonToken id={gid} kit={attackerKit} x={180} y={114} label="Şutu çeken" />
+        <MomentPlayer id={gid} actor={moment.actor} x={180} y={28} kit={kit} pose="save" label="Kurtaran" number={numberOf(moment.actor)} keeper move={{ kind: 'lunge', from: -12, peak: 2 }} />
+        <BallArt id={gid} x={180} y={30} motion="save" />
+        <circle className="live-moment__save-ring" cx="180" cy="30" r="6" fill="none" stroke="#dff5ff" strokeWidth="1.6" />
       </g>}
-      {moment.kind === 'save' && <MomentPlayer id={gid} actor={moment.actor} x={180} kit={kit} pose="save" label="Kurtaran" />}
       {moment.kind === 'sub' && <g>
-        <SubBoardArt />
-        <MomentPlayer id={gid} actor={moment.outgoing} x={105} kit={kit} pose="slump" label="Çıkan" />
-        <MomentPlayer id={gid} actor={moment.incoming} x={255} kit={kit} pose="sub" label="Giren" />
+        <g transform="translate(0 -40)"><SubBoardArt /></g>
+        <MomentPlayer id={gid} actor={moment.outgoing} x={100} y={104} kit={kit} pose="slump" label="Çıkan" number={numberOf(moment.outgoing)} move={{ kind: 'slide', from: 40 }} />
+        <MomentPlayer id={gid} actor={moment.incoming} x={260} y={104} kit={kit} pose="sub" label="Giren" number={numberOf(moment.incoming)} move={{ kind: 'slide', from: 60, delay: 0.6 }} />
       </g>}
-      {moment.kind === 'fulltime' && <g>
-        <CornerFlagArt x={26} y={STAGE_BASE} color={colors.home.fill} />
-        <CornerFlagArt x={334} y={STAGE_BASE} color={colors.away.fill} />
-        <FullTimeBench id={gid} outcome={moment.outcome} kit={kit} />
-      </g>}
+      {moment.kind === 'fulltime' && <FullTimeBench id={gid} outcome={moment.outcome} kit={kit} opponentKit={opponentKit} />}
       {moment.kind === 'var' && moment.decision === 'overturned' && <g className="live-moment__phase live-moment__phase--goal">
-        <MomentGoal id={gid} x={128} y={92} w={104} h={26} />
-        <BallArt id={gid} x={182} y={112} r={5} motion="goal" />
+        <AnonToken id={gid} kit={attackerKit} x={180} y={114} label="Golü atan" />
+        <BallArt id={gid} x={180} y={BALL_GOAL_Y} motion="goal" />
+        <circle className="live-moment__goal-ring" cx="180" cy={BALL_GOAL_Y} r="6" fill="none" stroke="#fff4cf" strokeWidth="1.4" />
       </g>}
       {moment.kind === 'var' && <g className={moment.decision === 'overturned' ? 'live-moment__phase live-moment__phase--var' : undefined}>
         <VarScreenArt id={gid} confirmed={moment.decision === 'confirmed'} />
       </g>}
       {moment.kind === 'card' && <g>
-        <RefereeArt id={gid} x={70} color={moment.color} />
-        <MomentPlayer id={gid} actor={moment.actor} x={250} kit={kit} pose="card" label="Kart gören" />
+        <RefereeArt id={gid} x={150} color={moment.color} move={{ kind: 'slide', from: -28 }} />
+        <MomentPlayer id={gid} actor={moment.actor} x={190} y={104} kit={kit} pose="card" label="Kart gören" number={numberOf(moment.actor)} card={moment.color} />
       </g>}
       {moment.kind === 'injury' && <g>
-        <MomentPlayer id={gid} actor={moment.actor} x={120} kit={kit} pose="slump" label="Sakatlanan" />
-        <MedicArt id={gid} x={240} />
+        <MomentPlayer id={gid} actor={moment.actor} x={196} y={104} kit={kit} pose="slump" label="Sakatlanan" number={numberOf(moment.actor)} injured />
+        <MedicArt id={gid} x={168} move={{ kind: 'slide', from: -34 }} />
       </g>}
       {setPiece && <g data-testid="moment-restart-art">
-        {setPiece.restart === 'corner' && <g>
-          <CornerFlagArt x={30} y={124} color={kit.fill} />
-          <path d="M56 112Q96 62 140 100" fill="none" stroke="#f7f4e6" strokeWidth="1.4" strokeDasharray="3 4" opacity=".75" />
-        </g>}
         {setPiece.restart === 'free_kick' && <g>
-          <MomentGoal id={gid} x={140} y={92} w={80} h={22} />
-          <path d="M108 118Q140 96 182 116" fill="none" stroke="#f7f4e6" strokeWidth="1.2" strokeDasharray="3 4" opacity=".6" />
+          <path d="M180 90Q206 44 196 8" fill="none" stroke="#f7f4e6" strokeWidth="1.2" strokeDasharray="3 4" opacity=".6" />
           <WallArt id={gid} kit={opponentKit} />
         </g>}
-        {setPiece.restart === 'penalty' && <path d="M122 120h104" stroke="#f7f4e6" strokeWidth="1" opacity=".5" />}
-        <BallArt id={gid} x={restartBall.x} y={restartBall.y} r={6} motion={restartBall.motion} />
-        <MomentPlayer id={gid} actor={setPiece.taker} x={setPiece.restart === 'penalty' ? 118 : setPiece.restart === 'corner' ? 80 : 102} kit={kit} pose="strike" label="Duran topu kullanan" />
+        <MomentPlayer id={gid} actor={setPiece.taker} x={takerAt.x} y={takerAt.y} kit={kit} pose="strike" label="Duran topu kullanan" number={numberOf(setPiece.taker)}
+          move={{ kind: 'lunge', from: -10, peak: 2 }} />
         {setPiece.phase === 'resolved' && setPiece.restart === 'penalty' && setPiece.goalkeeper
-          && <MomentPlayer id={gid} actor={setPiece.goalkeeper} x={244} kit={opponentKit} pose={setPiece.outcome === 'save' ? 'dive' : 'sub'} label="Kaleci" />}
+          && <MomentPlayer id={gid} actor={setPiece.goalkeeper} x={180} y={28} kit={opponentKit} pose={setPiece.outcome === 'save' ? 'dive' : 'sub'} label="Kaleci" number={numberOf(setPiece.goalkeeper)} keeper
+            move={setPiece.outcome === 'save' ? { kind: 'lunge', from: -12, peak: 3 } : undefined} />}
         {setPiece.phase === 'resolved' && setPiece.restart !== 'penalty' && setPiece.shooter && setPiece.shooter.id !== setPiece.taker?.id
-          && <MomentPlayer id={gid} actor={setPiece.shooter} x={253} kit={kit} pose={setPiece.outcome === 'goal' ? 'goal' : 'sub'} label="Vuruşu yapan" />}
+          && <MomentPlayer id={gid} actor={setPiece.shooter} x={setPiece.restart === 'corner' ? 196 : 168} y={setPiece.restart === 'corner' ? 56 : 108} kit={kit} pose={setPiece.outcome === 'goal' ? 'goal' : 'sub'} label="Vuruşu yapan" number={numberOf(setPiece.shooter)}
+            move={setPiece.outcome === 'goal' ? { kind: 'sway' } : undefined} />}
+        {/* The ball is drawn last so it sits in front of the keeper's hands (save) or in the net (goal). */}
+        <BallArt id={gid} x={restartBall.x} y={restartBall.y} motion={restartBall.motion} />
+        {penaltyGoal && <circle className="live-moment__goal-ring" style={{ '--ring-delay': '1.3s' } as React.CSSProperties} cx="180" cy={BALL_GOAL_Y} r="6" fill="none" stroke="#fff4cf" strokeWidth="1.4" />}
       </g>}
     </svg>
     <button type="button" className="live-moment__skip" data-testid="moment-skip" aria-label="Bu sahneyi atla" onClick={(event) => onSkip(event.detail === 0)}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" /></svg></button>

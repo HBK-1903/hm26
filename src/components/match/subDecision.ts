@@ -103,7 +103,7 @@ export function initialSubSelection(input: {
 export interface PitchCardModel {
   id: string; name: string; shirt: number; roleLabel: string; naturalLabel: string; naturalDiffers: boolean;
   /** Canlı maç notu, tek ondalıkla ("6.8"). GEN ile aynı ölçü değildir. */
-  rating: string; fitness: number; band: FitnessBand;
+  rating: string; gen: number; fitness: number; band: FitnessBand;
   injured: boolean; yellow: boolean; red: boolean; queued: boolean;
   goals: number; assists: number; shots: number;
 }
@@ -113,7 +113,7 @@ export function pitchCardModel(slot: LineupSlot, index: number, playerRows: Matc
   return {
     id: slot.player.id, name: slot.player.name, shirt: slot.player.kitNumber ?? index + 1,
     roleLabel: positionLabel(slot.slotGroup), naturalLabel: positionLabel(slot.player.group), naturalDiffers: slot.player.group !== slot.slotGroup,
-    rating: liveMatchRating(slot, playerRows).toFixed(1), fitness: fitnessPercent(slot.liveFitness), band: fitnessBand(slot.liveFitness),
+    rating: liveMatchRating(slot, playerRows).toFixed(1), gen: slot.player.ratings.gen, fitness: fitnessPercent(slot.liveFitness), band: fitnessBand(slot.liveFitness),
     injured: !!slot.injured, yellow: slot.yellows > 0, red: !!slot.sentOff,
     queued: pending.some((request) => request.outId === slot.player.id),
     goals: row?.g ?? 0, assists: row?.a ?? 0, shots: row?.shots ?? 0,

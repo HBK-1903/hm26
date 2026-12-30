@@ -39,11 +39,17 @@ const W: Record<PositionGroup, { tek: number; att: number; def: number; fiz: num
   ST: { att: 45, tek: 20, fiz: 15, men: 15, def: 5, kal: 0 },
 };
 
-export function calcGen(group: PositionGroup, r: { tek: number; att: number; def: number; fiz: number; men: number; kal: number }): number {
+export function calcGen(group: PositionGroup, r: { tek: number; att: number; def: number; fiz: number; men: number; kal?: number }): number {
   const w = W[group];
   return Math.round(
-    (r.tek * w.tek + r.att * w.att + r.def * w.def + r.fiz * w.fiz + r.men * w.men + r.kal * w.kal) / 100
+    (r.tek * w.tek + r.att * w.att + r.def * w.def + r.fiz * w.fiz + r.men * w.men + (r.kal ?? 0) * w.kal) / 100
   );
+}
+
+/** GEN'e katkı veren yetenek anahtarları (ağırlığı 0 olanlar hariç). Ağırlıklar her grupta 100'e toplandığı için
+ * bu anahtarların hepsine aynı değer eklenmesi GEN'i tam o değer kadar değiştirir (Tur 144). */
+export function genWeightedKeys(group: PositionGroup): ('tek' | 'att' | 'def' | 'fiz' | 'men' | 'kal')[] {
+  return (Object.keys(W[group]) as ('tek' | 'att' | 'def' | 'fiz' | 'men' | 'kal')[]).filter((key) => W[group][key] > 0);
 }
 
 // §8.3 davranışı destekleyecek yaşa göre yaşam eğrisi (§8.4)
@@ -174,6 +180,21 @@ export function genSquad(club: Club, careerSeed: number): Player[] {
     target.form = clamp(target.form + 10, 35, 99);
     target.potential = Math.max(target.potential, target.ratings.gen);
     void idx;
+  });
+
+  // Forma numaraları: deterministik ve RNG tüketmeden atanır, böylece kadro, isim ve sözleşme sırası değişmez.
+  // Kaleciler 1, 12, 13; diğerleri kadro sırasıyla 2'den başlayarak benzersiz numara alır. Eski kayıtlarda alan yoktur (yedek index+1).
+  const GK_NUMBERS = [1, 12, 13];
+  const usedNumbers = new Set<number>(GK_NUMBERS);
+  let nextNumber = 2;
+  let gkIndex = 0;
+  players.forEach((p) => {
+    if (p.kitNumber !== undefined) return;
+    if (p.group === 'GK' && gkIndex < GK_NUMBERS.length) { p.kitNumber = GK_NUMBERS[gkIndex++]; return; }
+    while (usedNumbers.has(nextNumber) && nextNumber <= 99) nextNumber++;
+    if (nextNumber > 99) return;
+    usedNumbers.add(nextNumber);
+    p.kitNumber = nextNumber++;
   });
 
   return players;

@@ -751,7 +751,7 @@ export function GameProvider({ career: initialCareer, snapshot, initialUpdatedAt
       next = {
         ...next,
         playerPatch: patchAcc,
-        inbox: [{ id: `tr-${next.career.day}`, kind: 'kadro', title: `Haftalık antrenman raporu — ${focus.area} (${focus.intensity})`, body: `Tesis lev.${facs.training} · Gelişen: ${tr.improved} oyuncu${tr.strained ? ` · Zorlanan: ${tr.strained}` : ''}. ${tr.noteLines.slice(0, 2).join(' ')}`, day: next.career.day, read: false }, ...next.inbox],
+        inbox: [{ id: `tr-${next.career.day}`, kind: 'kadro', title: `Haftalık antrenman raporu — ${focus.area} (${focus.intensity})`, body: `Tesis lev.${facs.training} · Gelişen: ${tr.improved} oyuncu${tr.strained ? ` · Zorlanan: ${tr.strained}` : ''}. ${tr.improvedPlayers.length ? `Gelişenler: ${tr.improvedPlayers.map((g) => `${g.name} (${g.area} ${g.from}→${g.to})`).join(' · ')}. ` : ''}${tr.strainedPlayers.length ? `Zorlananlar: ${tr.strainedPlayers.map((g) => `${g.name} (${g.daysRemaining} gün)`).join(' · ')}. ` : ''}${tr.noteLines.slice(0, 2).join(' ')}`, day: next.career.day, read: false }, ...next.inbox],
       };
       summary.push(`Antrenman haftası işlendi: ${focus.area}/${focus.intensity} — ${tr.improved} gelişim${tr.strained ? `, ${tr.strained} zorlanma` : ''}.`);
 

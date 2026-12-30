@@ -29,7 +29,11 @@ const youth = seeds.flatMap((seed) => CLUBS.flatMap((club) => [2, 5].flatMap((se
 const academy = seeds.flatMap((seed) => CLUBS.flatMap((club) => [1, 5].map((level) =>
   ({ league: club.league, players: genAcademyDay(club, seed, 2, level) }))));
 
-check('Önceden oluşturulan 240 kadro maaşları dahil byte-byte aynı', digest(squads) === before.hash.squadsAllFields, `${squads.length} kadro`);
+// Tur 144: forma numarası (kitNumber) onaylı kadro alanıdır. Maaş ve diğer kadro alanları eski golden ile
+// aynı kalmalı (forma numarası hariç); forma numaralı kadro ise ayrı, yenilenmiş golden ile karşılaştırılır.
+const withoutKitNumber = (squad: { kitNumber?: number }[]) => squad.map(({ kitNumber, ...rest }) => rest);
+check('Önceden oluşturulan 240 kadro maaşları dahil byte-byte aynı (forma numarası hariç)', digest(squads.map(withoutKitNumber)) === before.hash.squadsAllFields, `${squads.length} kadro`);
+check('240 kadro forma numaralarıyla birlikte yenilenmiş golden ile aynı', digest(squads) === before.hash.squadsWithKitNumber, `${squads.length} kadro`);
 check('432 serbest adayın maaş dışı kimlik ve özellikleri aynı', digest(agents.map(({ player }) => stripWage(player))) === before.hash.freeExceptWage, `${agents.length} aday`);
 check('864 yeni sezon gencinin maaş dışı özellikleri aynı', digest(youth.map(({ player }) => stripWage(player))) === before.hash.youthExceptWage, `${youth.length} genç`);
 check('288 akademi grubunun maaş dışı özellikleri ve sırası aynı', digest(academy.map(({ players }) => players.map(stripWage))) === before.hash.academyExceptWage, `${academy.length} grup`);

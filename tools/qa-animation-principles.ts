@@ -43,51 +43,56 @@ for (const name of moment) {
   check(`@keyframes ${name}: animates only allowed properties`, bad.length === 0, bad.join(', '));
 }
 
-// 2. Anticipation: the arm-raise and reach keyframes start beyond their resting pose (a windup).
-const armStops = [...(frames.get('moment-arm-raise') ?? '').matchAll(/(\d+)%\s*\{\s*transform:\s*rotate\((-?\d+)deg\)/g)];
-check('moment-arm-raise has a windup hold before the sweep (>= 3 stops, first angle >= 40deg)',
-  armStops.length >= 3 && Number(armStops[0][2]) >= 40, `stops=${armStops.length}`);
-const reachFirst = /0%\s*\{\s*transform:\s*rotate\((-?\d+)deg\)/.exec(frames.get('moment-reach') ?? '');
-check('moment-reach starts from a windup angle (+10deg, drawn back)', reachFirst !== null && Number(reachFirst[1]) === 10);
+// Tur 138: tokens replaced the figures. Motion is horizontal only, so the checks below follow the new keyframes:
+// anticipation (a hold before the move), follow-through (the lunge settles without a rotation), ball waits, and one main motion.
 
-// 3. Follow-through: the arm-raise overshoots past rest (negative angle) and settles.
-check('moment-arm-raise overshoots past rest and settles (follow-through)',
-  /rotate\(-\d+deg\)/.test(frames.get('moment-arm-raise') ?? '') && /rotate\(2deg\)/.test(frames.get('moment-arm-raise') ?? ''));
+// 2. Anticipation: a lunge holds at its start offset before it reaches (windup), then settles at rest.
+const lunge = frames.get('moment-lunge') ?? '';
+check('moment-lunge has a windup hold before the reach (0% and 30% share the start offset)',
+  /0%\s*\{\s*transform:\s*translateX\(var\(--mv-from,0px\)\)\s*;?\s*\}\s*30%\s*\{\s*transform:\s*translateX\(var\(--mv-from,0px\)\)/.test(lunge));
+// 3. Follow-through: the lunge reaches the peak and settles at rest, with no overshoot past the layout spot.
+check('moment-lunge reaches its peak, then settles at rest (follow-through, no overshoot)',
+  /72%\s*\{\s*transform:\s*translateX\(var\(--mv-peak,0px\)\)/.test(lunge) && /100%\s*\{\s*transform:\s*none/.test(lunge));
+// 3b. Slide: a single ease-out move from the start offset to rest.
+const slide = frames.get('moment-slide') ?? '';
+check('moment-slide moves from its start offset to rest in one ease-out step',
+  /from\s*\{\s*transform:\s*translateX\(var\(--mv-from,0px\)\)\s*;?\s*\}\s*to\s*\{\s*transform:\s*none/.test(slide));
 
-// 4. Squash and stretch: the hop changes scale in both directions and returns to rest.
-const hop = frames.get('moment-hop') ?? '';
-check('moment-hop squashes before the jump and stretches in the air',
-  /scale\(1\.04,\s*\.94\)/.test(hop) && /scale\(\.97,\s*1\.05\)/.test(hop) && /100%\s*\{\s*transform:none/.test(hop));
+// 4. Tokens move horizontally only: no rotation, no vertical or scale change on any token keyframe.
+for (const name of ['moment-slide', 'moment-lunge', 'moment-sway']) {
+  const body = frames.get(name) ?? '';
+  check(`@keyframes ${name} is horizontal only (translateX, no rotate, translateY or scale)`,
+    /translateX/.test(body) && !/rotate|translateY|scale|translate\(/.test(body));
+}
+check('token motion classes are wired to their keyframes',
+  /\.live-moment__slide\s*\{\s*animation:\s*moment-slide\b/.test(css) && /\.live-moment__lunge\s*\{\s*animation:\s*moment-lunge\b/.test(css)
+  && /\.live-moment__sway\s*\{\s*animation:\s*moment-sway\b[^}]*infinite\s+alternate/.test(css));
+check('the figure lean and hop classes are gone (no rotate-based body motion left)',
+  !/live-moment__(hop|dive|strike|arm-raise|raise|reach|cheer|breathe)\b/.test(css) && !/live-moment__(hop|dive|strike)\b/.test(art + scene));
 
-// 4b. Keeper dive (Ö1): animated in CSS, windup first, base transform is the final pose (reduced motion keeps it).
-const dive = frames.get('moment-dive') ?? '';
-const diveBase = /\.live-moment__dive\s*\{[^}]*transform:\s*rotate\(56deg\)[^}]*animation:\s*moment-dive\s+[\d.]+s/.test(css);
-check('keeper dive is a CSS animation with a final-pose base transform (rotate 56deg)', diveBase);
-const diveFirst = /0%\s*\{\s*transform:\s*rotate\((-?\d+)deg\)/.exec(dive);
-check('moment-dive starts with a windup (lean back, negative angle)', diveFirst !== null && Number(diveFirst[1]) < 0);
-check('moment-dive ends at the final pose (56deg)', /100%\s*\{\s*transform:\s*rotate\(56deg\)/.test(dive));
-check('dive pivot is the hips: the rotated group sits inside translate(0 -22) and translate(0 22)',
-  /translate\(0 -22\)[\s\S]*className=\{leanClass\}[\s\S]*translate\(0 22\)/.test(art) && /leanClass = diving \? 'live-moment__dive'/.test(art));
-check('lean is a CSS class (dive and strike animated), no static rotate attribute on the body',
-  /live-moment__strike/.test(art) && !/rotate\(\$\{lean\}\)/.test(art));
+// 4b. The token is the on-pitch token: no figure body, no hashed shirt number, and each motion comes from the move prop.
+check('momentArt draws pitch tokens (PitchToken), not figures', /export const PitchToken/.test(art) && !/FigureBody|FigureHead|useArtPortrait/.test(art));
+check('no hashed shirt numbers in the moment scene (numbers come from the squad row)', !/shirtNumber|moment-shirt-number/.test(art + scene));
+check('moment token motion is passed as a horizontal move prop', /move=\{\{ kind: 'slide'/.test(scene) && /move=\{\{ kind: 'lunge'/.test(scene) && /move=\{\{ kind: 'sway' \}\}/.test(scene));
 
 // 4c. Ball flights: each has its own keyframe, uses only transform, and the ball is wrapped so the outer translate survives.
-for (const kind of ['goal', 'save', 'corner']) {
-  check(`ball flight .live-moment__ball--${kind} is wired to moment-ball-${kind}`,
-    new RegExp(`\\.live-moment__ball--${kind}\\s*\\{\\s*animation:\\s*moment-ball-${kind}\\b`).test(css) && frames.has(`moment-ball-${kind}`));
+// The pitch runs vertically, so the ball flies along Y. The old mirrored X offset (--mv-dir) is gone.
+for (const kind of ['goal', 'save', 'corner', 'penalty-goal', 'penalty-save', 'penalty-miss']) {
+  const name = `moment-ball-${kind}`;
+  check(`ball flight .live-moment__ball--${kind} is wired to ${name}`,
+    new RegExp(`\\.live-moment__ball--${kind}\\s*\\{\\s*animation:\\s*${name}\\b`).test(css) && frames.has(name));
 }
+check('ball flights no longer use the mirrored --mv-dir offset', !/mv-dir/.test(css) && !/mv-dir/.test(art));
 check('BallArt keeps its outer translate and puts the motion class on an inner group',
-  /<g transform=\{`translate\(\$\{x\} \$\{y\}\)`\} aria-hidden="true"(?: data-testid="moment-ball")?>\s*<g className=\{motion \? `live-moment__ball live-moment__ball--\$\{motion\}` : undefined\}>/.test(art));
+  /<g transform=\{`translate\(\$\{x\} \$\{y\}\)`\} aria-hidden="true" data-testid="moment-ball">\s*<g className=\{motion \? `live-moment__ball live-moment__ball--\$\{motion\}` : undefined\}>/.test(art));
 check('corner kick: the ball waits (anticipation) before it moves',
-  /moment-ball-corner[\s\S]*?0%\s*\{[^}]*translate\(-84px,12px\)[^}]*\}\s*30%\s*\{[^}]*translate\(-84px,12px\)/.test(css));
-check('celebration raise: each arm is pulled out to the side before it sweeps up (windup)',
-  /moment-raise-l \{\s*0%\s*\{\s*transform:\s*rotate\(-40deg\)[^}]*\}\s*28%[^}]*\}\s*72%\s*\{\s*transform:\s*rotate\(8deg\)/.test(css) && /moment-raise-r \{\s*0%\s*\{\s*transform:\s*rotate\(40deg\)/.test(css));
-check('penalty strike: leans back first, then into the ball at contact (lean forward, clockwise)',
-  /moment-strike \{\s*0%\s*\{\s*transform:\s*rotate\(-4deg\)[^}]*\}\s*40%[^}]*\}\s*70%\s*\{\s*transform:\s*rotate\(10deg\)/.test(css));
+  /moment-ball-corner[\s\S]*?0%\s*\{[^}]*translate\(-162px,-28px\)[^}]*\}\s*30%\s*\{[^}]*translate\(-162px,-28px\)/.test(css));
+check('save and penalty flights move on Y (vertical pitch)',
+  /moment-ball-save\s*\{[^}]*translateY\(84px\)/.test(css) && /moment-ball-penalty-goal\s*\{[^}]*translateY\(59px\)/.test(css));
 
-// 5. Staging: the hop is only used for the goal pose (one main motion at a time).
-check('live-moment__hop is applied only to the goal pose in momentArt.tsx',
-  /pose === 'goal' \? 'live-moment__hop' : undefined/.test(art) && (art.match(/live-moment__hop/g) ?? []).length === 1);
+// 5. Staging: one main motion at a time. The scorer's sway is the only celebration; the sub board swap stays the main sub motion.
+check('the goal scorer celebrates with the sway only (no hop, no raised arms)',
+  /kind: 'sway' \}\}/.test(scene) && (scene.match(/kind: 'sway'/g) ?? []).length >= 1);
 
 // 5b. Substitution: the board swap is the only main motion; no scene-wide camera move.
 check('substitution scene: no scene-wide camera move on top of the board swap',
@@ -104,10 +109,32 @@ check(`non-looping moment animations are <= 1.5s (${durations.length} checked)`,
 check('reduced-motion rule removes .live-moment animations',
   /prefers-reduced-motion:reduce\)\s*\{\s*\.live-moment \*\s*\{\s*animation:none/.test(css));
 
-// 8. Scene wiring: the penalty keeper uses the dive pose; the taker is always in the strike stance.
-check('penalty keeper uses the dive pose when saving',
-  /pose=\{setPiece\.outcome === 'save' \? 'dive' : 'sub'\}/.test(scene));
-check('penalty taker stands in the strike stance', /pose="strike" label="Duran topu kullanan"/.test(scene));
+// 8. Scene wiring: the penalty keeper lunges when saving; the taker runs in with a windup (lunge) before the strike.
+check('penalty keeper lunges when saving',
+  /pose=\{setPiece\.outcome === 'save' \? 'dive' : 'sub'\}[\s\S]{0,400}kind: 'lunge', from: -12, peak: 3/.test(scene));
+check('penalty taker runs in with a windup before the strike (lunge)',
+  /pose="strike" label="Duran topu kullanan"[\s\S]{0,260}kind: 'lunge', from: -10, peak: 2/.test(scene));
+
+// 9. Shot close-up (Tur 140): the camera opens on the shot's end point and pulls back to the full strip.
+const subDesk = readFileSync('src/components/match/subDesk.css', 'utf8');
+const picker = readFileSync('src/components/match/LiveSubPicker.tsx', 'utf8');
+check('shot camera: scene class and per-shot origin (--cam-origin) are wired for goal, save, penalty and set pieces',
+  /className=\{shotCamera \? 'live-moment__shot' : undefined\}/.test(scene) && /'--cam-origin'/.test(scene) && /shotTarget = moment\.kind === 'goal'/.test(scene));
+check('shot camera: zoom starts at 1.3x and settles at 1 (no overshoot, transform only)',
+  /@keyframes moment-shot-cam \{ 0% \{ transform:scale\(1\.3\); \} 100% \{ transform:scale\(1\); \} \}/.test(css));
+check('shot camera: generic moment-camera no longer applies to goal, save, penalty or set pieces',
+  !/\.live-moment--(goal|save|penalty|setpiece) > svg[^{]*moment-camera/.test(css));
+check('shot camera: per-scene duration is <= 2s (--cam-dur)', /'--cam-dur': shotDuration/.test(scene) && !/shotDuration = [^;]*'(2\.[1-9]|[3-9])s'/.test(scene));
+// 10. Full-time line-up (Tur 140): our player, referee and opponent discs; the referee has no card.
+check('full-time: bench shows our kit, the referee and the opponent kit (three discs)',
+  /<FullTimeBench id=\{gid\} outcome=\{moment\.outcome\} kit=\{kit\} opponentKit=\{opponentKit\} \/>/.test(scene)
+  && /<RefereeArt id=\{id\} x=\{180\} \/>/.test(art) && /data-testid=\"moment-bench\"/.test(art));
+check('referee token renders no card when no card colour is given', /\{color && <g transform=\"translate\(-6 -32\)/.test(art) && /color\?: 'red' \| 'yellow' \| null/.test(art));
+// 11. Sub-desk focus (Tur 140): no scroll-margin-bottom on cards (it pushed a focused card above the scroller top),
+// the dock sits in the drawer's bottom padding, and the scroll padding is measured, not a fixed value.
+check('sub-desk focus: no scroll-margin-bottom on cards (large margin pushes focused cards under the top edge)', !/scroll-margin-bottom/.test(subDesk.replace(/\/\*[\s\S]*?\*\//g, '')));
+check('sub-desk focus: dock sticks into the drawer bottom padding (bottom:-24px)', /\.sub-desk__dock \{ position:sticky; bottom:-24px;/.test(subDesk));
+check('sub-desk focus: scroll-padding-bottom is measured from the dock (height + gap + 4px)', /Math\.ceil\(d\.height \+ gap\) \+ 4/.test(picker));
 
 console.log(`\n${pass}/${pass + fail} animasyon ilkesi kontrolü geçti.`);
 if (fail > 0) process.exit(1);
