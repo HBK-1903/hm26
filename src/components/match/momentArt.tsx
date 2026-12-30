@@ -48,14 +48,21 @@ export const MomentStadium: React.FC<{ id: string; home: ArtKit; away: ArtKit }>
     <path d="M10 17A5 5 0 0 0 15 12M345 12A5 5 0 0 0 350 17" />
   </g>
   <circle cx="180" cy="67" r="1.9" fill="#eef5e4" opacity=".95" />
-  <MomentGoal id={id} x={161.7} y={0} w={36.6} h={12} />
+  <MomentGoal id={id} x={150} y={0} w={60} h={12} />
 </g>;
 
-/** Goal with a net, on the goal line. */
-export const MomentGoal: React.FC<{ id: string; x: number; y: number; w: number; h: number }> = ({ id, x, y, w, h }) => <g aria-hidden="true">
-  <rect x={x} y={y} width={w} height={h} fill={`url(#${id}-net)`} opacity=".92" />
-  <path d={`M${x} ${y + h}V${y}H${x + w}V${y + h}`} fill="none" stroke="#f7f4e6" strokeWidth="2.6" strokeLinejoin="round" />
-</g>;
+/** Goal on the goal line, 12 m wide (stylised: wider than a real 7.32 m goal so it reads next to the tokens). Thick posts, a crossbar and a net mesh. */
+export const MomentGoal: React.FC<{ id: string; x: number; y: number; w: number; h: number }> = ({ id, x, y, w, h }) => {
+  const mesh = [
+    ...Array.from({ length: Math.floor(w / 5) - 1 }, (_, i) => `M${x + (i + 1) * 5} ${y}V${y + h}`),
+    ...Array.from({ length: Math.floor(h / 4) - 1 }, (_, j) => `M${x} ${y + (j + 1) * 4}H${x + w}`),
+  ].join('');
+  return <g aria-hidden="true">
+    <rect x={x} y={y} width={w} height={h} fill={`url(#${id}-net)`} opacity=".92" />
+    <path d={mesh} fill="none" stroke="#eef4e2" strokeWidth=".5" opacity=".38" />
+    <path d={`M${x} ${y + h}V${y}H${x + w}V${y + h}`} fill="none" stroke="#f7f4e6" strokeWidth="3.2" strokeLinejoin="round" />
+  </g>;
+};
 
 /** Pitch-token ink: dark text on light kits, light text on dark kits. Falls back to light text for non-hex colours. */
 const numberInk = (hex: string): string => {

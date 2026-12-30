@@ -176,6 +176,21 @@ export function genSquad(club: Club, careerSeed: number): Player[] {
     void idx;
   });
 
+  // Forma numaraları: deterministik ve RNG tüketmeden atanır, böylece kadro, isim ve sözleşme sırası değişmez.
+  // Kaleciler 1, 12, 13; diğerleri kadro sırasıyla 2'den başlayarak benzersiz numara alır. Eski kayıtlarda alan yoktur (yedek index+1).
+  const GK_NUMBERS = [1, 12, 13];
+  const usedNumbers = new Set<number>(GK_NUMBERS);
+  let nextNumber = 2;
+  let gkIndex = 0;
+  players.forEach((p) => {
+    if (p.kitNumber !== undefined) return;
+    if (p.group === 'GK' && gkIndex < GK_NUMBERS.length) { p.kitNumber = GK_NUMBERS[gkIndex++]; return; }
+    while (usedNumbers.has(nextNumber) && nextNumber <= 99) nextNumber++;
+    if (nextNumber > 99) return;
+    usedNumbers.add(nextNumber);
+    p.kitNumber = nextNumber++;
+  });
+
   return players;
 }
 

@@ -49,7 +49,7 @@ export const LiveMoment: React.FC<{
         : setPiece.phase !== 'resolved' ? { x: 180, y: 67 }
           : setPiece.outcome === 'goal' ? { x: 180, y: 6, motion: 'penalty-goal' }
             : setPiece.outcome === 'save' ? { x: 180, y: 30, motion: 'penalty-save' }
-              : setPiece.outcome === 'off_target' || setPiece.outcome === 'woodwork' ? { x: 214, y: 6, motion: 'penalty-miss' }
+              : setPiece.outcome === 'off_target' || setPiece.outcome === 'woodwork' ? { x: 222, y: 6, motion: 'penalty-miss' }
                 : { x: 180, y: 67 };
   const takerAt = !setPiece ? { x: 180, y: 110 } : setPiece.restart === 'corner' ? { x: 14, y: 30 }
     : setPiece.restart === 'penalty' ? { x: 180, y: 86 } : { x: 180, y: 110 };
@@ -101,7 +101,7 @@ export const LiveMoment: React.FC<{
         <MedicArt id={gid} x={168} move={{ kind: 'slide', from: -34 }} />
       </g>}
       {setPiece && <g data-testid="moment-restart-art">
-        {setPiece.restart === 'corner' && <path d="M18 30Q90 22 176 58" fill="none" stroke="#f7f4e6" strokeWidth="1.2" strokeDasharray="3 4" opacity=".75" />}
+        {setPiece.restart === 'corner' && <path d="M14 30Q90 18 176 58" fill="none" stroke="#f7f4e6" strokeWidth="1.2" strokeDasharray="3 4" opacity=".75" />}
         {setPiece.restart === 'free_kick' && <g>
           <path d="M180 90Q206 44 196 8" fill="none" stroke="#f7f4e6" strokeWidth="1.2" strokeDasharray="3 4" opacity=".6" />
           <WallArt id={gid} kit={opponentKit} />

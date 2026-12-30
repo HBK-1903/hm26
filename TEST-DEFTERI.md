@@ -2930,3 +2930,48 @@ Bu bölüm yukarıdaki Tur 138 paragrafındaki yatay düzen ayrıntılarının y
 - Forma numarası (karar bekliyor): `src/data/gen.ts` kadro üretiminde `kitNumber` atanmıyor. Moment tokenında numara görünmüyor (uydurma numara üretilmedi, kayıt şeması değişmedi). Seçenekler: (a) kadro üretimine onaylı `kitNumber` alanı eklemek (save şeması değişmez, onay gerekir), (b) yalnız görüntüde token numarasını gizlemek (mevcut durum). Karar kullanıcıda.
 - Ana kadro GEN satırının tarayıcıda görünürlüğü doğrulanmadı.
 - Motor sayaçları ve kurtarışta şutçu verisi (anonim) kapsam dışı.
+
+### Tur 139 (arena/4f2328a4-hm26): forma numarası (seçenek A), kale ve top gidişi, açık maddeler
+
+**Kullanıcı kararı:** Tur 138'de sunulan seçeneklerden (a) uygulandı: kadro üretimine forma numarası alanı. Save şeması ve save sürümü değişmedi; `kitNumber` zaten `Player` tipinde isteğe bağlı alandı.
+
+**Değişiklikler**
+- Forma numarası (`src/data/gen.ts` `genSquad`): numara, dizinin sonunda RNG çağrısı yapılmadan atanıyor. Kalecilere 1, 12, 13; diğer oyuncular kadro sırasıyla 2'den başlayarak benzersiz numara alıyor (1–99). Mevcut isim, yaş, sözleşme ve RNG sırası değişmedi.
+- Kontrol (`analysis-tur138/kit-number-check.ts`, commit'e girmez): 48 kulüp × 3 seed = 1056 oyuncu; eksik numara 0; çakışma veya aralık dışı numara 0; kaleci sırası 1/12/13 her kadroda doğru.
+- Eski kayıtlar: kadroya numara sonradan eklenmiyor (geçiş/yedek gerekir, onay gerektirir). Eski kayıtlarda numara yoksa saha ve kart yedek `index+1` kullanır, moment tokenında numara görünmez.
+- Kale (`momentArt.tsx` `MomentGoal`, `MomentStadium`): genişlik 36,6 → 60 birim (12 m, stilize; ceza sahası 92 birim içinde kalır), direkler 2,6 → 3,2, ağ dokusu eklendi (dikey ve yatay ağ çizgileri). Gerekçe: token çapı 18,4 birim olduğundan 36,6 genişlik token'ın iki katından az kalıyordu.
+- Top gidişi (`liveMoment.css`, `LiveMoment.tsx`):
+  - Korner: kesikli eğri `M14 30Q90 18 176 58` oldu (önceki `M18 30Q90 22 176 58` yerine, top başlangıcıyla hizalı). Keyframe'ler eğriden t = 0, .25, .5, .75, 1 noktalarında örnekleniyor. Zaman aralıkları (%10, %12, %16, %20) artıyor, böylece top yavaşlayarak iniyor; animasyon düzeyinde `linear`.
+  - Penaltı ıskası hedefi (222, 6) (kalenin 210 olan sağ direğinin dışında). Başlangıç ofseti (-42, 61) penaltı noktasına (180, 67) göre hesaplandı.
+  - Kurtarış, gol ve penaltı yolları doğrulandı (önceki turdan).
+- Ölçüm: `e2e-animation-frames` top sürekliliğini ölçüyor (maxStep ≤ 17 px) ve gol topu 0,94 yolunu orta noktada tamamlıyor.
+
+**Alt karar masası (`LiveSubPicker.tsx`, `subDesk.css`)**
+- Sabit alt bölüm (`.sub-desk__dock`, 390 px'te 263 px yükseklik) klavye odağındaki kartı kaydırma kabında örtüyordu. Kaydırma kabına `scroll-padding-bottom` (dock yüksekliği + ölçülen boşluk + 16 px) ResizeObserver ile uygulanıyor; kaldırılınca temizleniyor. Kart yüksekliği eşiği `scroll-margin` denemesi (`subDesk.css`) etkisiz kaldığı için kaldırıldı.
+- Ölçüm sonuçları (`tools/e2e-quick-sub-band.mjs`, 390 px `covered` değeri): öncesi 319 → sonrası 39. Hâlâ başarısız.
+
+**Doğrulama**
+- `npx tsc --noEmit -p .` → 0.
+- `npm run build` → 0 (`/tmp/build16.log`).
+- `npx tsx tools/qa-engine-determinism.ts` → 288/288 ruleset hash değişmedi (`/tmp/q16_*determinism*.log`).
+- `npx tsx tools/qa-sub-decision.ts` → 39/39.
+- `npx tsx tools/qa-live-moments.ts` → 25/25.
+- `npx tsx tools/qa-animation-principles.ts` → 51/51 (ilk koşuda `animation-timing-function` keyframe içinde kontrolde yanlış pozitif verdi; kontrol gevşetilmedi, easing animasyon düzeyine taşındı).
+- `node --import tsx --loader ./tools/qa-live-loader.mjs tools/qa-save-integrity.tsx` → 23/23 (save şeması değişmedi).
+- `node tools/e2e-animation-frames.mjs` → 22/22 (`/tmp/e2e-frames16.log`).
+- `node tools/e2e-moment-framing.mjs` → 13/13 (`/tmp/e2e-framing16.log`).
+- `node tools/e2e-live-moments.mjs` → 76/76 (`/tmp/e2e-lm16.log`).
+- `node tools/e2e-broadcast-scenes.mjs` → 48/48 (`/tmp/e2e-bc16.log`).
+- `node tools/e2e-quick-sub-band.mjs` → 50/54 (`/tmp/e2e-sub16e.log`, son koşu 50/54; değişiklikten sonra). Başarısız 4 kontrol: 390 px, 320 px, 320 px büyük metin, 844×390 "klavye odağı alan kartın adı sabit alanın arkasında kalmaz". Bu kontroller GEN değişikliğinden bağımsız: `LiveSubPicker` değişikliğinden önce ve GEN satırı geçici olarak kaldırılmış koşuda (`/tmp/e2e-sub16-nogen.log`) aynı 4 kontrol başarısız. Bu tur başlangıç durumu ayrıca koşulmadı.
+- Görsel (`analysis-tur138/moment-frames.mjs` → `analysis-tur138/frames/`, okundu): final-goal, final-penalty-goal (top ağda), final-corner (kesikli eğri), final-penalty-miss (top sağ direğin dışında), final-penalty-save (top kalecinin elinde). Numaralar (8, 12, 9, 13) görünüyor.
+
+**Açık kalanlar (kapatılmadı)**
+- `e2e-quick-sub-band.mjs` 4 odak kontrolü: dock yüksekliği (263 px) kartların bir kısmını hâlâ örtüyor. Kaynak: sabit dock'un boyutu ve kaydırma davranışı. Çözüm adayı: dock'un yüksekliğini azaltmak (düzen değişikliği, onay gerekir) veya test ölçüm ayrıntısını (kaydırma sonrası ölçüm) netleştirmek. Kontrol gevşetilmedi.
+- Ana kadro GEN: özet bandında tarayıcıda doğrulandı (`e2e-quick-sub-band` GEN kontrolü geçti). Saha kartındaki GEN satırının ayrı tarayıcı kontrolü yok.
+- Motor sayacı (bulgu 4): AI taktiklerini değiştirir, kullanıcı onayı bekliyor; yapılmadı.
+- Tactics 7.5 px etiket: kullanıcı kararı bekliyor; yapılmadı.
+- Bölüm 2 kare kontrolleri, Bölüm 3 LiveMatch hiyerarşi görseli, bulgu 1 `pitchStalled` otomatik kurtarma, bulgu 5 splash/Wizard/MatchPrep tarayıcı doğrulaması: bu turda koşulmadı.
+- `subDecision.ts:201` "Tahmindir, garanti değildir." metni: karar yok, değiştirilmedi.
+- `bench-drawer` `/Yedek/` locator (Tur 137 koşu 1): yeniden koşulmadı.
+- Eski kayıtlarda forma numarası yok (yukarıda).
+- `npm run qa:all` çalıştırılmadı.

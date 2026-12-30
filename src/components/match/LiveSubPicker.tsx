@@ -1,7 +1,7 @@
 // HM26 — Oyuncu Değişikliği Karar Masası (canlı maç).
 // Seçim geçicidir: öneriye dokunmak ya da ön-seçim komut üretmez; motor komutunu yalnız `Onayla` gönderir.
 // Görünüm modelleri subDecision.ts'te, sunum parçaları SubDecisionParts.tsx'te, stiller subDesk.css'tedir.
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { Player } from '../../types';
 import type { MatchStats } from '../../engine/engine';
 import type { SubstitutionDecision } from '../../engine/substitutionAi';
@@ -77,8 +77,31 @@ export const SubPickerFlow: React.FC<{
   const cancel = (event: React.MouseEvent<HTMLButtonElement>) => { swallowRepeatTap(event); onCancel(); };
   const recFit = resolved ? subFit(resolved.incoming, resolved.out.slotGroup) : null;
   const recEntry = resolved ? benchCardModel(resolved.incoming, resolved.out, riskIds, ruleset, pending).entryFitness : 0;
+  // The dock is sticky at the bottom of the drawer and covers the scroller's lower edge. The browser only scrolls a focused card
+  // when it is outside the visible scrollport, so the scroller needs a scroll-padding as tall as the dock (plus its fade).
+  const deskRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const desk = deskRef.current;
+    const dock = desk?.querySelector<HTMLElement>('.sub-desk__dock');
+    if (!desk || !dock) return;
+    let scroller = desk.parentElement;
+    while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+    if (!scroller) return;
+    const target = scroller;
+    // Measured, not assumed: the sticky dock can sit above the scroller's bottom edge by a gap, so the padding is dock height + gap + a margin.
+    const apply = () => {
+      const box = target.getBoundingClientRect(), d = dock.getBoundingClientRect();
+      const gap = Math.max(0, box.bottom - d.bottom);
+      target.style.scrollPaddingBottom = `${Math.ceil(d.height + gap) + 16}px`;
+    };
+    apply();
+    if (typeof ResizeObserver === 'undefined') return () => { target.style.scrollPaddingBottom = ''; };
+    const observer = new ResizeObserver(apply);
+    observer.observe(dock);
+    return () => { observer.disconnect(); target.style.scrollPaddingBottom = ''; };
+  }, []);
   return (
-    <div className="sub-desk m26-in">
+    <div ref={deskRef} className="sub-desk m26-in">
       <div className="sub-desk__status">
         <div className="sub-desk__counts" data-testid="sub-availability"><b>{subsLeft}</b> Hak · <b>{windowsLeft}</b> Durak{pending.length > 0 ? <> · <b>{pending.length}</b> Sırada</> : ''}{windowsLeft === 0 && canSubstitute ? ' · Bu anda değişiklik yapılabilir.' : ''}</div>
         {hasMatchFlowV8(ruleset) && (

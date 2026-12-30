@@ -54,18 +54,19 @@
 @keyframes moment-ball-goal { 0% { transform:translateY(92px) rotate(0deg); } 60% { transform:translateY(0) rotate(420deg); } 100% { transform:translateY(0) rotate(430deg); } }
 .live-moment__ball--save { animation:moment-ball-save .65s cubic-bezier(.3,.6,.4,1) .2s both; }
 @keyframes moment-ball-save { 0% { transform:translateY(84px) rotate(0deg); } 55% { transform:translateY(0) rotate(200deg); } 100% { transform:translateY(0) rotate(260deg); } }
-/* Corner: the ball waits in the taker's hands at the corner flag (about 14,30), then crosses to the penalty area (176,58). */
-.live-moment__ball--corner { animation:moment-ball-corner 1.2s cubic-bezier(.25,.6,.35,1) .2s both; }
-@keyframes moment-ball-corner { 0% { transform:translate(-162px,-28px) rotate(0deg); } 30% { transform:translate(-162px,-28px) rotate(0deg); } 88% { transform:translate(0,0) rotate(720deg); } 100% { transform:translate(0,0) rotate(720deg); } }
+/* Corner: the ball waits in the taker's hands at (14,30) for the lead-in, then flies the dashed curve to (176,58). */
+.live-moment__ball--corner { animation:moment-ball-corner 1.2s linear .2s both; }
+/* Keyframes sample the dashed quadratic curve (control 90,18) at t = 0, .25, .5, .75, 1. Their time gaps grow (10, 12, 16, 20 %), so the ball slows as it lands, without per-keyframe easing. */
+@keyframes moment-ball-corner { 0% { transform:translate(-162px,-28px) rotate(0deg); } 30% { transform:translate(-162px,-28px) rotate(0deg); } 40% { transform:translate(-123.4px,-30.8px) rotate(120deg); } 52% { transform:translate(-83.5px,-27px) rotate(270deg); } 68% { transform:translate(-42.4px,-16.8px) rotate(480deg); } 88% { transform:translate(0,0) rotate(720deg); } 100% { transform:translate(0,0) rotate(720deg); } }
 /* Penalty ball: the shot leaves the spot (180,67) at the foot contact (0.73 s). Each rest point is the final spot. */
 .live-moment__ball--penalty-goal { animation:moment-ball-penalty-goal .5s cubic-bezier(.45,0,.25,1) .73s both; }
 @keyframes moment-ball-penalty-goal { 0% { transform:translateY(61px) rotate(0deg); } 100% { transform:translateY(0) rotate(540deg); } }
 /* Save: the glove turns the ball back up (hit at 60 %), then it drops to the keeper's hands at (180,30) (about 0.76 s). */
 .live-moment__ball--penalty-save { animation:moment-ball-penalty-save .62s cubic-bezier(.3,.6,.4,1) .76s both; }
 @keyframes moment-ball-penalty-save { 0% { transform:translateY(37px) rotate(0deg); } 60% { transform:translateY(-4px) rotate(200deg); } 80% { transform:translateY(-2px) rotate(280deg); } 100% { transform:translateY(0) rotate(330deg); } }
-/* Miss: the ball leaves the spot wide to the right and ends beside the goal at (214,6). */
+/* Miss: the ball leaves the spot (180,67) wide to the right and ends beside the right post at (222,6). */
 .live-moment__ball--penalty-miss { animation:moment-ball-penalty-miss .55s cubic-bezier(.4,0,.25,1) .73s both; }
-@keyframes moment-ball-penalty-miss { 0% { transform:translate(-34px,61px) rotate(0deg); } 100% { transform:translate(0,0) rotate(540deg); } }
+@keyframes moment-ball-penalty-miss { 0% { transform:translate(-42px,61px) rotate(0deg); } 100% { transform:translate(0,0) rotate(540deg); } }
 .live-moment__shine { animation:moment-shine 1.1s ease-in-out .9s both; }
 @keyframes moment-shine { 0% { transform:translateX(-2px); opacity:0; } 25%,75% { opacity:.85; } 100% { transform:translateX(14px); opacity:0; } }
 .live-moment__cross { animation:moment-cross 1.6s ease-in-out infinite alternate; }
