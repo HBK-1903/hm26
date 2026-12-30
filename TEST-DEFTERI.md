@@ -3153,3 +3153,39 @@ Bu bölüm yukarıdaki Tur 138 paragrafındaki yatay düzen ayrıntılarının y
 - Playwright kurulum aşaması: ağ engelli; sembolik bağ bu sandbox'a özgü.
 
 **Kanıt konumları:** `analysis-tur144/` (commit'e girmez): koşu günlükleri, `retry/` (tek başına yeniden koşular), A/B günlükleri.
+
+## Tur 145 — Golden yenileme (`kitNumber`) ve oyuncu transfer tutarlılığı
+
+**Kapsam.** Kullanıcı isteği: golden'lar `kitNumber` ile yenilensin; ardından oyuncu genleri, gelişimi, yetenekleri, dereceleri ve transfer durumlarının tutarlılığı kontrol edilsin. Kayıt şeması değişmedi; save versiyonu değişmedi.
+
+**Golden yenileme (onaylı, `kitNumber` alanı)**
+- Wage golden: `tools/fixtures/wage-balance-before.json` yenilendi; `tools/qa-wage-balance.ts` iki kontrole ayrıldı: `squadsWithKitNumber` (`c12445da…88`) ve `squadsAllFields` (forma numarası hariç, `3d11455d…41`). Seeds `[0, 12345, 20260803, 4294967295]`, tüm `CLUBS` + `INTERNATIONAL_CLUBS`. `npx tsx tools/qa-wage-balance.ts` → 22/22 (`analysis-tur145/wage-balance.log`).
+- Possession golden: `tools/fixtures/possession-baseline-before.json` yenilendi (`/tmp/pb-new.json` kaynaklı). Önceki golden ile tek fark `kitNumber` ve `liveSessionHash` (indeks 1, 2046 adım). `npx tsx tools/qa-possession-baseline.ts` → exit 0, digest `8eb5a9b8` (`analysis-tur145/possession-baseline.log`).
+
+**Transfer denetimi — ilk koşu (kod öncesi)**: `tools/qa-transfer-integrity.tsx`, 19 geçti / 7 kaldı (`analysis-tur145/transfer-integrity-first-run.log`). Başarısız kontroller ve kök nedenler:
+1. Satın alma, kiralık, satış sonrası kadroda forma numarası çakışması. Kök neden: transfer yolları (`game.tsx` `buyPlayer`, loan, takas) `kitNumber`'ı ele almıyordu.
+2. Akademi imzalanan genç ve serbest oyuncu (Bosman) `kitNumber` almıyordu. Kök neden: `signAcademyCandidate` ve serbest oyuncu üretimi numara atamıyordu.
+3. Sezon sonu gelişiminden sonra GEN ≠ `calcGen` (ör. 82 ≠ 81). Kök neden: `src/store/seasonSim.ts` gelişim bloğu `ratings.gen`'i ayrı bir delta ile değiştiriyordu; mentor sıçraması yalnızca GEN'i artırıyordu.
+4. Yenileme kontrolü: test kurgusu hatası. Yenileme yalnızca son iki sözleşme yılında açılıyor; harness oyuncuyu bu pencereye almıyordu.
+
+**Düzeltmeler (commit'ler `b8f6ccb`, `8023cca`, `64ecd63`, `85351cb`)**
+- `src/store/seasonSim.ts`: gelişim ve düşüş, ağırlıklı yeteneklerin tümüne aynı miktarda uygulanıyor; `ratings.gen` `calcGen` ile yeniden hesaplanıyor. Mentor sıçraması da aynı yoldan geçiyor ve potansiyel üstünü aşarsa uygulanmıyor. Bu, GEN artışını gelişim miktarına eşitler. Eski dağılım (tek/men/fiz) GEN'i yalnızca kısmen taşıyordu; bu, gelişim hızını değiştiren bir denge kararıdır. Kullanıcı onayı yoktur; rapor edilmelidir.
+- `src/store/careerRules.ts` `resolveWorldSquads`: kulüp kadrolarında deterministik forma normalizasyonu (`normalizeSquadKits`). Kadroda önce kalan oyuncular numarasını korur; gelenler (satın alma, kiralık, satış, akademi, serbest oyuncu) çakışan ya da eksik numarayı en küçük boş numarayla değiştirir; kalecilerde 1/12/13 öncelikli. RNG kullanmaz; çakışma yoksa hiçbir oyuncu değişmez.
+- `src/data/gen.ts`: `genWeightedKeys` yardımcısı; `calcGen` içinde `kal` opsiyonel.
+- `tools/qa-transfer-integrity.tsx`: yenileme ön koşulu (sözleşme 2 yıl, `renewalDemand` ile teklif) düzeltildi; serbest oyuncu kontrolü "üretimde numara" yerine "kulübe katılınca numara" olarak yeniden kuruldu; gerçek `buyPlayer` akışıyla doğrulanıyor.
+
+**Doğrulama (final kod)**
+- `npx tsx tools/qa-transfer-integrity.tsx` → **29/29** (`analysis-tur145/transfer-integrity-final.log`, exit 0). Kapsam: başlangıç dünyası (60 kadro GEN, potansiyel, değer, forma), satın alma, kiralık, satış, yenileme, akademi, serbest oyuncu, sezon sonu gelişimi.
+- `npx tsx tools/qa-transfer-consistency.tsx` → 22/22 (`transfer-consistency.log`).
+- `npx tsx tools/qa-wage-balance.ts` → 22/22.
+- `npx tsx tools/qa-possession-baseline.ts` → exit 0, digest `8eb5a9b8`.
+- `npx tsx tools/qa-save-integrity.tsx` → 23/23 kayıt bütünlüğü (`save-integrity.log`).
+- `npx tsx tools/qa-engine-determinism.ts` → 288/288 ruleset-match hash değişmedi.
+- `npx tsc --noEmit -p .` → 0.
+- `npm run build` → 0 (259 precache).
+
+**Çalıştırılmayanlar.** `qa:all` bu turda koşulmadı (kullanıcı tekrar istemedi). Tarayıcı E2E'leri (`e2e-*`) çalıştırılmadı; forma numarası görünümü ve sezon sonu gelişimi değişiklikleri UI E2E ile ayrıca doğrulanmadı. `qa:market-squad:ui` (7 kontrol, önceden var) ve maç yayını lineup (`#N · ` öneki) açık kalıyor.
+
+**Açık kalanlar.** Maç yayını lineup beklentisi (kullanıcı kararı), canlı maç zamanlama kırmızıları (`live-resume`, `update-game`, `v099`, `phase2-broadcast`, `pitch-motion`), `qa:market-squad:ui` 7 kontrol.
+
+**Kanıt konumu.** `analysis-tur145/` (commit'e girmez): transfer harness günlükleri (ilk ve final), tutarlılık, wage, possession, save-integrity, determinism, build günlükleri.
