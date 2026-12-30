@@ -55,6 +55,13 @@ export const LiveMoment: React.FC<{
   const penaltyGoal = setPiece?.restart === 'penalty' && setPiece.phase === 'resolved' && setPiece.outcome === 'goal';
   const netIn = moment.kind === 'goal' || (moment.kind === 'var' && moment.decision === 'overturned') || !!penaltyGoal;
   const netDelay = penaltyGoal ? '1.2s' : '.72s';
+  // Shot close-up: the camera opens from the place the shot ends (goal mouth, keeper's hands, spot, or the corner's target) and
+  // pulls back to the full strip, so the viewer's eye starts where the ball goes. The origin is in % of the 360 x 200 box
+  // (the box is 9:5, so the slice crop is zero). Reduced motion and pause are handled in CSS.
+  const shotTarget = moment.kind === 'goal' ? { x: 180, y: 12 } : moment.kind === 'save' ? { x: 180, y: 30 }
+    : setPiece ? restartBall : null;
+  const shotDuration = moment.kind === 'goal' ? '2s' : moment.kind === 'save' ? '1.8s' : moment.kind === 'penalty' ? '1.3s' : '1.6s';
+  const shotCamera = shotTarget ? { style: { '--cam-origin': `${(shotTarget.x / 3.6).toFixed(1)}% ${(shotTarget.y / 2).toFixed(1)}%`, '--cam-dur': shotDuration } as React.CSSProperties } : null;
   const takerAt = !setPiece ? { x: 180, y: 110 } : setPiece.restart === 'corner' ? { x: 14, y: 30 }
     : setPiece.restart === 'penalty' ? { x: 180, y: 86 } : { x: 180, y: 110 };
   return <div className={`live-moment live-moment--${moment.kind}${embedded ? ' live-moment--embedded' : ''}${paused ? ' is-paused' : ''}${reducedMotion ? ' is-reduced' : ''}`}
@@ -65,7 +72,7 @@ export const LiveMoment: React.FC<{
     {...(setPiece ? { 'data-restart': setPiece.restart, 'data-phase': setPiece.phase, 'data-shot-outcome': setPiece.outcome ?? 'unrevealed' } : {})}
     role="region" aria-label={`${heading} canlandırması${moment.kind === 'fulltime' ? `, ${resultLabel}` : `, ${moment.minute}. dakika`}`}
     onFocusCapture={() => onFocusChange(true)} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) onFocusChange(false); }}>
-    <svg key={sceneKey} viewBox="0 0 360 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+    <svg key={sceneKey} className={shotCamera ? 'live-moment__shot' : undefined} style={shotCamera?.style} viewBox="0 0 360 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
       <MomentDefs id={gid} />
       <MomentStadium id={gid} home={colors.home} away={colors.away} ballIn={netIn} netDelay={netDelay} />
       {moment.kind === 'goal' && <g>
@@ -89,7 +96,7 @@ export const LiveMoment: React.FC<{
         <MomentPlayer id={gid} actor={moment.outgoing} x={100} y={104} kit={kit} pose="slump" label="Çıkan" number={numberOf(moment.outgoing)} move={{ kind: 'slide', from: 40 }} />
         <MomentPlayer id={gid} actor={moment.incoming} x={260} y={104} kit={kit} pose="sub" label="Giren" number={numberOf(moment.incoming)} move={{ kind: 'slide', from: 60, delay: 0.6 }} />
       </g>}
-      {moment.kind === 'fulltime' && <FullTimeBench id={gid} outcome={moment.outcome} kit={kit} />}
+      {moment.kind === 'fulltime' && <FullTimeBench id={gid} outcome={moment.outcome} kit={kit} opponentKit={opponentKit} />}
       {moment.kind === 'var' && moment.decision === 'overturned' && <g className="live-moment__phase live-moment__phase--goal">
         <AnonToken id={gid} kit={attackerKit} x={180} y={114} label="Golü atan" />
         <BallArt id={gid} x={180} y={BALL_GOAL_Y} motion="goal" />

@@ -3,9 +3,11 @@
 .live-moment-layer { position:absolute; z-index:6; inset:48px 10px 6px; display:flex; align-items:center; justify-content:center; pointer-events:none; }
 .live-moment { position:relative; flex:none; width:min(100%, 360px); max-height:100%; aspect-ratio:9 / 5; overflow:hidden; isolation:isolate; pointer-events:auto; border:1px solid #e4d0a1; border-radius:11px; background:#234c3a; box-shadow:0 8px 25px #0009; color:#fff9e9; }
 .live-moment > svg { position:absolute; inset:0; display:block; width:100%; height:100%; }
-.live-moment--goal > svg,.live-moment--save > svg,.live-moment--fulltime > svg { animation:moment-camera 2.6s ease-out both; transform-origin:50% 56%; }
+.live-moment--fulltime > svg { animation:moment-camera 2.6s ease-out both; transform-origin:50% 56%; }
+/* Shot close-up: the camera opens on the shot's end point and pulls back to the full strip. Duration is set per scene (--cam-dur). */
+.live-moment__shot { transform-origin:var(--cam-origin,50% 50%); animation:moment-shot-cam var(--cam-dur,1.6s) cubic-bezier(.22,.7,.2,1) both; }
+@keyframes moment-shot-cam { 0% { transform:scale(1.3); } 100% { transform:scale(1); } }
 /* Substitution: one main motion (the board swap). No scene-wide camera move on top of it; the lamps stay as the only secondary motion. */
-.live-moment--save > svg { animation-duration:2.1s; }
 @keyframes moment-camera { 0% { transform:scale(1.08); } 100% { transform:scale(1); } }
 .live-moment__skip { position:absolute; z-index:2; top:2px; right:2px; display:grid; place-items:center; width:44px; height:44px; padding:0; border:0; border-radius:9px; background:#0d211ccf; color:#fff5df; cursor:pointer; }
 .live-moment__skip:focus-visible { outline:3px solid #ffdc8d; outline-offset:-4px; }
@@ -23,9 +25,8 @@
 @media(max-height:560px) and (min-width:560px) { .live-moment-layer { inset:0 268px 0 10px; } }
 /* Critical moments live inside the existing decision sheet, not behind it. */
 .live-moment--embedded { width:100%; max-width:360px; max-height:none; margin:0 auto 10px; }
-.live-moment--var > svg,.live-moment--card > svg,.live-moment--injury > svg,.live-moment--penalty > svg,.live-moment--setpiece > svg { animation:moment-camera 2.4s ease-out both; transform-origin:50% 55%; }
+.live-moment--var > svg,.live-moment--card > svg,.live-moment--injury > svg { animation:moment-camera 2.4s ease-out both; transform-origin:50% 55%; }
 /* Penalty: the framing settles by the time the ball lands (~1.3 s), and the result text opens only then, so the outcome never precedes the strike. Opacity only; reduced motion removes the animation and shows the final state. */
-.live-moment--penalty > svg { animation-duration:1.4s; }
 .live-moment__result--late { animation:moment-result-in .3s ease-out 1.3s both; }
 @keyframes moment-result-in { 0% { opacity:0; } 100% { opacity:1; } }
 .live-moment__caption .live-moment__details { display:flex; justify-content:space-between; gap:5px; margin-top:2px; color:#e5eddf; font:700 10px/1.2 system-ui,sans-serif; letter-spacing:0; }

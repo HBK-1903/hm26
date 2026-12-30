@@ -3009,3 +3009,27 @@ Bu bölüm yukarıdaki Tur 138 paragrafındaki yatay düzen ayrıntılarının y
 - Port 5180 `dev-fixtures-075379a3`: `ss` çıktısında dinleyen süreç yok; durdurulacak bir şey bulunmadı.
 - `e2e-broadcast-scenes`, `SAFE_LINE` dikey değerlendirmesi, seed 1276 olay türü, Tactics 7.5 px etiket kararı: bu devamda koşulmadı / değişmedi.
 - `npm run qa:all` çalıştırılmadı (kullanıcı isteği: tam QA hariç).
+
+### Tur 140 (arena/4f2328a4-hm26): maç sonu kadrosu ve şut yakınlaştırması (odaklı)
+
+**Değişiklikler**
+- Son düdük (`momentArt.tsx` `FullTimeBench`): üç disk artık bizim oyuncu (sol, bizim kit), hakem (orta, siyah-sarı, kart yok) ve rakip oyuncu (sağ, rakip kit). `moment-bench` ve `data-outcome` korundu. Galibiyette bizim oyuncu sallanıyor; mağlubiyette rakip sallanıyor ve bizimki soluklaşıyor; beraberlikte üçü de duruyor.
+- Hakem (`RefereeArt`): `color` isteğe bağlı oldu. Kart yoksa kart çizilmiyor, `data-color="none"`. Kart sahneleri değişmedi.
+- Şut yakınlaştırması (`LiveMoment.tsx`, `liveMoment.css`): gol, kurtarış, penaltı ve duran top sahnelerinde eski genel `scale(1.08)` yerine, şutun bittiği noktadan başlayan kamera (`live-moment__shot`, `--cam-origin`): gol ağzı (180,12), kurtarışta eldiven (180,30), penaltıda hedef (gol/kurtarış/ıska), korner hedefi (176,58). Kamera 1.3× ile odaktan başlayıp kadroya açılıyor (`cubic-bezier(.22,.7,.2,1)`). Süreler: gol 2 s, kurtarış 1.8 s, penaltı 1.3 s (sonuç metni 1.3 s'de açılıyor), diğer duran toplar 1.6 s. Kamera yalnızca `transform` kullanıyor; hareket azaltma ve duraklatma mevcut kurallarla çalışıyor.
+- VAR, kart, sakatlık sahnelerinde eski kamera korundu.
+
+**Doğrulama**
+- `npx tsc --noEmit -p .` → 0.
+- `npm run build` → 0 (`/tmp/build18.log`).
+- `npx tsx tools/qa-animation-principles.ts` → 60/60 (`/tmp/qap18a.log`).
+- `npx tsx tools/qa-live-moments.ts` → 25/25 (`/tmp/qalm18a.log`).
+- `node tools/e2e-moment-framing.mjs` → 13/13, maç sonu üç sahne dahil (`/tmp/framing18a.log`).
+- `node tools/e2e-live-moments.mjs` → 76/76 (`/tmp/lm18a.log`).
+- `node tools/e2e-animation-frames.mjs` → 22/22 (`/tmp/frames18a.log`).
+- Kareler okundu (`analysis-tur138/frames/`, commit'e girmez): `final-fulltime-win.png` (bizim oyuncu, hakem, rakip), `motion-goal-300ms.png` (kamera kale ağzında), `motion-penalty-goal-900ms.png` (kamera açılmış, top ağa doğru).
+- Motor ve save kodu değişmedi; determinizm ve save-integrity bu turda koşulmadı.
+
+**Açık kalanlar**
+- Sub-band 4 odak kontrolü hâlâ açık (Tur 139 ile aynı); bu turda değişmedi.
+- Maç sonu sahnesinde rakip ve hakem diskleri için ayrı tarayıcı metin kontrolü yok; yalnızca çerçeve ve kare kontrolü yapıldı.
+- Kamera 1.3× odak ayarı ve süreler görsel kararlardır; kullanıcı izlemesi gerekebilir.
