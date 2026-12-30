@@ -110,7 +110,7 @@ export const SquadScreen: React.FC<{ goXI: (p: Player) => void; goMarket?: () =>
   }, [squad]);
 
   return (
-    <div className={`m26-squad${planningOpen || rotationOpen ? ' m26-squad--expanded' : ''} h-full flex flex-col`}>
+    <div className="m26-squad h-full flex flex-col">
       <div className="px-4 pt-4 pb-2">
         <div className="mb-3 flex items-center justify-between gap-2">
           <div className="min-w-0"><h1 className="text-primary font-bold text-[22px] tracking-tight">Kadro</h1>

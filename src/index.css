@@ -114,14 +114,11 @@ html.m26-dark .m26-bg {
   .m26-sheet { max-height: min(82dvh, calc(100dvh - var(--m26-safe-top))); }
   .m26-sheet--tall { max-height: min(93dvh, calc(100dvh - var(--m26-safe-top))); }
 }
-/* Expanded squad desks and short screens must not squeeze the player list
-   behind navigation. Keep all headings and players in one scroll area. */
-.m26-squad--expanded { overflow-y: auto; overscroll-behavior-y: contain; }
-.m26-squad--expanded .m26-squad-list { flex: none; overflow-y: visible; }
-@media (max-height: 720px) {
-  .m26-squad { overflow-y: auto; overscroll-behavior-y: contain; }
-  .m26-squad-list { flex: none; overflow-y: visible; }
-}
+/* Squad: headings, desks and the player list share one scroll area in every
+   state. A nested list inside a fixed header left only ~260 px for players on
+   tall phones when the rotation desk was closed (Tur 146). */
+.m26-squad { overflow-y: auto; overscroll-behavior-y: contain; }
+.m26-squad-list { flex: none; overflow-y: visible; }
 /* On short landscape viewports, fixed market headings can leave less than a
    touch target for the player list. Scroll the entire market instead. */
 @media (max-height: 500px) {
