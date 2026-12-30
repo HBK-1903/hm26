@@ -45,6 +45,7 @@ export const SubPitchCard: React.FC<{ card: PitchCardModel; selected: boolean; m
     <span className="sub-card__name"><span className="sub-card__no">#{card.shirt}</span> {card.name}</span>
     <span className="sub-card__role">{card.roleLabel}{card.naturalDiffers ? ` · doğal mevki ${card.naturalLabel}` : ''}</span>
     <span className="sub-card__stats">
+      <span className="sub-card__stat"><span><abbr title="Genel puan">GEN</abbr></span><b>{card.gen}</b></span>
       <span className="sub-card__stat"><span>Maç notu</span><b>{card.rating}</b></span>
       <span className="sub-card__stat"><span>Kondisyon</span><b>%{card.fitness}</b></span>
     </span>

@@ -23,7 +23,8 @@ const career = { slot: 3, manager: { name: 'Görsel Test', portrait: 0, backgrou
   clubId: home.id, seed: 12345, day: 1, week: 1,
   settings: { goalPace: 'dengeli', randomness: 'normal', marketRefresh: 'dengeli', boardPressure: 'orta', injuryRate: 'normal', textSize: 'normal', highContrast: false, reduceMotion: reduce, matchSpeed: 'normal', suggestions: true },
   pending: { marketShortlist: [], activeProject: null } } as Career;
-const byId = (index: number) => ({ id: sample[index].id, name: sample[index].name });
+// Squad rows carry the real shirt number, as in the match (momentPlayers), so the token shows it.
+const byId = (index: number) => ({ id: sample[index].id, name: sample[index].name, kitNumber: sample[index].kitNumber });
 const kind = query.get('moment') ?? 'goal';
 const outcome = query.get('outcome') ?? 'win';
 const visual: MatchMoment = kind === 'save' ? { kind: 'save', minute: 32, side: 'home', actor: byId(0), score: { home: 1, away: 0 } }

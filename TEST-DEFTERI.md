@@ -2857,3 +2857,38 @@ Sınırlar: pas izinin çizgisi değiştirilmedi; halka ve patlama küçük ekra
 - "2. ve 3. açıklama" kart satırları: `src/components/match` ve `Tactics.tsx` içinde bulunamadı. `SubDecisionParts.tsx:126` görünür "(tahmindir, garanti değildir)" notu ve `subDecision.ts:201` bu turda korundu (test bağımlılığı).
 - Korner yerleşimi (canlı saha): karede korner olmadığından tarayıcıda doğrulanmadı.
 - Motor sayaçları: artırılmadı (kanat/merkez şut haritasından).
+
+### Tur 138 (arena/4f2328a4-hm26): maç anı sahneleri token'a geçti, ana kadro GEN
+
+**Değişiklikler**
+- Ana kadro saha kartı (`subDecision.ts` `PitchCardModel`, `SubDecisionParts.tsx` `SubPitchCard`): GEN (`<abbr title="Genel puan">`) eklendi, "Maç notu" yanında. Kaynak `slot.player.ratings.gen`. Yedek kartıyla aynı alan.
+- Maç anı sahnesi (`momentArt.tsx` yeniden yazıldı): figür yerine kuşbakışı saha şeridi (`MomentStadium`, `mirror` ile deplasman ataklarında ayna) ve saha tokenı (`PitchToken`: temas gölgesi, koyu kenar, kit diski, iç bant, forma numarası, kaleci elması, kart ve sakatlık işareti). `FigureBody`, `useArtPortrait`, `shirtNumber` (id hash'i) kaldırıldı. Tokenlar yalnız yatay hareket eder (`translateX`): `live-moment__slide`, `live-moment__lunge`, `live-moment__sway`.
+- Sahne gövdesi (`LiveMoment.tsx`): gol (koşu yerine sallanma, top filede), kurtarış (anonim şutçu, kaleci lunge, top), değişiklik (çıkan sola, giren sağdan), kart (hakem yatay yaklaşır, kart yükselir), sakatlık (sağlık ekibi yatay girer), duran toplar (köşe, serbest vuruş + anonim duvar, penaltı kullanan lunge, kaleci), son düdük (üç token, yalnız galibiyette sallanır), VAR (gol replay + VAR ekranı, değişmedi). `data-testid` ve `aria-label` sözleşmeleri korundu.
+- Forma numarası: `liveMoments.ts` `PlayerRef` isteğe bağlı `kitNumber` taşıyor; `playerFor` yalnız kadro satırında tam sayı varsa kopyalıyor. Motor, RNG ve kayıt şeması değişmedi.
+- `liveMoment.css`: dönme tabanlı hareketler (`dive`, `strike`, `hop`, `arm-raise`, `raise`, `reach`, `cheer`, `breathe`, `net-wave`, `flag`, `scarf`, `light`) kaldırıldı. Top keyframe adları korundu (`moment-ball-goal|save|corner|penalty-*`), hareketleri yatay/ofsetli. Reduced motion bitiş durumunu koruyor.
+- Yorum: "barrage" olarak serbest vuruş duvarı (`WallArt`) yorumlandı; duvar yatay tokenlardan oluşuyor, sahneye yatay kayma eklenmedi.
+
+**Hatalar, yeniden denemeler, düzeltmeler**
+- `tools/qa-animation-principles.ts` ilk koşu 32/46. Başarısız ölçütler eski dönme figürlerine aitti. Silinmedi; yatay hareketin ilkelerine (windup, yerleşme, top bekleme, yalnız translateX, tek ana hareket, süre, reduced motion) taşındı. Son koşu 46/46.
+- `tools/e2e-broadcast-scenes.mjs` ilk koşu 47/48: "İptal VAR" kontrolü "Gol iptal edildi" bekliyordu, seed 1276 ofsayt iptali ("Ofsayt · gol iptal", bu dalda zaten var). Beklenti artık motor olayındaki `GOAL_DISALLOWED.reason` ile `VAR_DECISION` (aynı `shotId`) eşleşmesine göre seçiliyor. Koşul gevşetilmedi (`!!cancel` eklendi). Yeniden koşu 48/48.
+- Görsel kare incelemesinde köşe vuruşunda kullanan tokenın kapatma düğmesinin altında kaldığı görüldü. Konum (324,60) ve yay yolu düzeltildi, yeniden kare alındı; düğmenin altında değil.
+- Fikstür (`tools/live-moments-art-fixture.tsx`) kadro numarasını geçirmiyordu; numara alanı eklendi.
+- Ortam: `/home/user/tools-browser/env.sh` bu sandbox'ta yok. Playwright'in Chrome indirmesi ağ kısıtı nedeniyle başarısız (`playwright install chromium`). Yerel tarayıcı olarak npm paketi `@sparticuz/chromium@131` (repo dışı, `/tmp/chromium-pkg`) kullanıldı, ortam `/tmp/hm26-env.sh` (repo dışı). Chromium 131.0.6778.0.
+
+**Doğrulama (son durum)**
+- `npx tsc --noEmit -p .` → 0 (`/tmp/tsc14c.log`).
+- `npm run build` → 0 (`/tmp/build14b.log`), son düzeltmelerden sonra.
+- `npx tsx tools/qa-animation-principles.ts` → 46/46.
+- `npx tsx tools/qa-live-moments.ts` → 25/25.
+- `node tools/e2e-moment-framing.mjs` → 13/13 (`/tmp/e2e-framing14b.log`).
+- `node tools/e2e-animation-frames.mjs` → 22/22 (`/tmp/e2e-frames14b.log`).
+- `node tools/e2e-broadcast-scenes.mjs` → 48/48 (`/tmp/e2e-broadcast14c.log`), iki koşu (biri düzeltme öncesi 47/48).
+- `node tools/e2e-live-moments.mjs` → 76/76, tek koşu (`/tmp/e2e-lm14.log`). Önceki turdaki 1280 zamanlayıcı yarışı bu koşuda görülmedi; tek koşu olduğu için kararlılık iddia edilmiyor.
+- Görsel: `analysis-tur138/moment-frames.mjs` ile üretilen kareler okundu (`analysis-tur138/frames/`): final gol, kurtarış, penaltı kurtarış, sarı kart, değişiklik, köşe; hareket kareleri gol 300/700 ms ve kurtarış 300/700 ms. Kareler okunarak yalnızca yerleşim ve konum doğrulandı.
+
+**Yapılmayanlar / açık maddeler**
+- `npm run qa:all` çalıştırılmadı (kullanıcı talimatı).
+- Forma numarası: `src/data/gen.ts` kadro üretiminde `kitNumber` atamıyor; oyunda kadro satırları numara taşımıyorsa moment tokenında numara görünmez. Canlı pitch tokenları bu durumda `index+1` yedeği kullanıyor; moment tokenında uydurma numara üretilmedi. Karar kullanıcıya bırakıldı.
+- Ana kadro GEN: derleme ve tip kontrolü geçti. Tarayıcıda GEN satırının görünürlüğü doğrulanmadı.
+- Motor sayaçları, kaleci dalış fiziği ve şutçu verisi (kurtarışta anonim) bu turda kapsam dışı.
+- `TEST-DEFTERI.md` dışındaki `analysis-tur138/` git'e eklenmedi.

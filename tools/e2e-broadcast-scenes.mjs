@@ -148,8 +148,11 @@ try {
       const dialog = page.getByRole('dialog', { name: 'VAR İncelemesi' }); await dialog.waitFor({ timeout: 45000 });
       const scene = dialog.getByTestId('live-moment'); await scene.waitFor();
       const row = sample.raw.find((event) => event.kind === 'var');
+      // Caption follows the engine's reason: an offside cancellation reads "Ofsayt · gol iptal" (LiveMoment), the rest "Gol iptal edildi".
+      const cancel = sample.core.find((f) => f.type === 'VAR_DECISION' && f.minute === row.minute && f.side === row.side && f.decision === 'overturned');
+      const offside = !!cancel && sample.core.some((f) => f.type === 'GOAL_DISALLOWED' && f.shotId === cancel.shotId && f.reason === 'offside');
       check('İptal VAR, yalnız gerçek karar satırında ve karar penceresinde görünür', row && await scene.getAttribute('data-decision') === 'overturned'
-        && (await scene.innerText()).includes('Gol iptal edildi') && sample.core.some((f) => f.type === 'VAR_DECISION' && f.minute === row.minute && f.side === row.side && f.decision === 'overturned')
+        && (await scene.innerText()).includes(offside ? 'Ofsayt · gol iptal' : 'Gol iptal edildi') && !!cancel
         && !(await sounds(page)).some((cue) => cue.kind === 'goal' || cue.kind === 'crowd:goal'), `seed=${sample.seed}`);
       await shot(page, 'real-var-overturned-390');
       await scene.getByTestId('moment-skip').click();

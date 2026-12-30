@@ -7,7 +7,8 @@ import type { CoreMatchEvent, ShotOutcome } from './core/types';
 import type { Weather } from './core/contracts';
 import { eventTeamSide, isConfirmedGoal, isRedCard, isYellowCard, type MatchSide } from './matchPresentation';
 
-type PlayerRef = { id: string; name: string };
+// kitNumber is copied from the squad row when present; the pitch-style token shows it. Never derived from the id.
+type PlayerRef = { id: string; name: string; kitNumber?: number };
 type Score = { home: number; away: number };
 type Shot = Extract<CoreMatchEvent, { type: 'SHOT' }>;
 type Resolution = Extract<CoreMatchEvent, { type: 'SHOT_RESOLVED' }>;
@@ -49,7 +50,8 @@ function playerFor(evidence: MomentEvidence, side: MatchSide, id?: string): Play
   // A corrupt/ambiguous input must not borrow an actor from the other side.
   if (matches.length !== 1 || evidence.players[otherSide(side)].some((player) => player.id === id)) return null;
   const name = matches[0].name.trim();
-  return name ? { id, name } : null;
+  const kitNumber = matches[0].kitNumber;
+  return name ? { id, name, ...(Number.isInteger(kitNumber) && kitNumber! > 0 ? { kitNumber: kitNumber! } : {}) } : null;
 }
 
 function uniqueResolution(core: readonly CoreMatchEvent[], shotId: string): Resolution | null {
