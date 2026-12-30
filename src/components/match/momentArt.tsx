@@ -21,7 +21,13 @@ export const TOKEN_ROW = 104;
 export const MomentDefs: React.FC<{ id: string }> = ({ id }) => <defs>
   <linearGradient id={`${id}-grass`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3b7a4c" /><stop offset="1" stopColor="#5aa365" /></linearGradient>
   <radialGradient id={`${id}-contact`}><stop offset="0" stopColor="#031009" stopOpacity=".62" /><stop offset="1" stopColor="#031009" stopOpacity="0" /></radialGradient>
-  <radialGradient id={`${id}-ball`} cx=".35" cy=".3" r=".8"><stop offset="0" stopColor="#ffffff" /><stop offset="1" stopColor="#b9c6bd" /></radialGradient>
+  <radialGradient id={`${id}-ball`} cx=".38" cy=".34" r=".78"><stop offset="0" stopColor="#ffffff" /><stop offset=".7" stopColor="#e6ece7" /><stop offset="1" stopColor="#aebcb3" /></radialGradient>
+  <radialGradient id={`${id}-ball-shade`} cx=".42" cy=".38" r=".72"><stop offset=".55" stopColor="#0b1a14" stopOpacity="0" /><stop offset="1" stopColor="#0b1a14" stopOpacity=".42" /></radialGradient>
+  {(Object.keys(BALL_TRAIL_SPAN) as BallMotion[]).map((m) => {
+    const [x1, y1, x2, y2] = BALL_TRAIL_SPAN[m];
+    return <linearGradient key={m} id={`${id}-trail-${m}`} gradientUnits="userSpaceOnUse" x1={x1} y1={y1} x2={x2} y2={y2}><stop offset="0" stopColor="#fff4cf" stopOpacity="0" /><stop offset="1" stopColor="#fff4cf" stopOpacity=".95" /></linearGradient>;
+  })}
+  <radialGradient id={`${id}-ball-spec`}><stop offset="0" stopColor="#ffffff" stopOpacity=".95" /><stop offset="1" stopColor="#ffffff" stopOpacity="0" /></radialGradient>
   <pattern id={`${id}-net`} width="7" height="7" patternUnits="userSpaceOnUse"><path d="M0 0H7M0 0V7" stroke="#eef5e6" strokeOpacity=".55" strokeWidth=".6" fill="none" /></pattern>
   <linearGradient id={`${id}-screen`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#24634f" /><stop offset="1" stopColor="#0f3a2e" /></linearGradient>
   <pattern id={`${id}-scan`} width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="2" fill="#000" fillOpacity=".22" /></pattern>
@@ -33,7 +39,7 @@ export const MomentDefs: React.FC<{ id: string }> = ({ id }) => <defs>
  * six-yard box 18.3 m wide (x 134–226), penalty spot 11 m out (y 67), arc 9.15 m. Goal 7.32 m wide, drawn at the goal line.
  * `home`/`away` colour the touchline ad boards; the run-off behind the goal line is darker so the net reads as outside play.
  */
-export const MomentStadium: React.FC<{ id: string; home: ArtKit; away: ArtKit }> = ({ id, home, away }) => <g aria-hidden="true">
+export const MomentStadium: React.FC<{ id: string; home: ArtKit; away: ArtKit; ballIn?: boolean; netDelay?: string }> = ({ id, home, away, ballIn, netDelay }) => <g aria-hidden="true">
   <rect width={PITCH_WIDTH} height="200" fill={`url(#${id}-grass)`} />
   {[0, 1, 2, 3, 4, 5, 6].map((i) => <rect key={i} x="0" y={12 + i * 28} width={PITCH_WIDTH} height="14" fill="#ffffff" opacity=".045" />)}
   <rect x="0" y="0" width={PITCH_WIDTH} height="12" fill="#1f4a33" />
@@ -48,16 +54,16 @@ export const MomentStadium: React.FC<{ id: string; home: ArtKit; away: ArtKit }>
     <path d="M10 17A5 5 0 0 0 15 12M345 12A5 5 0 0 0 350 17" />
   </g>
   <circle cx="180" cy="67" r="1.9" fill="#eef5e4" opacity=".95" />
-  <MomentGoal id={id} x={150} y={0} w={60} h={12} />
+  <MomentGoal id={id} x={150} y={0} w={60} h={12} ballIn={ballIn} netDelay={netDelay} />
 </g>;
 
 /** Goal on the goal line, 12 m wide (stylised: wider than a real 7.32 m goal so it reads next to the tokens). Thick posts, a crossbar and a net mesh. */
-export const MomentGoal: React.FC<{ id: string; x: number; y: number; w: number; h: number }> = ({ id, x, y, w, h }) => {
+export const MomentGoal: React.FC<{ id: string; x: number; y: number; w: number; h: number; ballIn?: boolean; netDelay?: string }> = ({ id, x, y, w, h, ballIn, netDelay }) => {
   const mesh = [
     ...Array.from({ length: Math.floor(w / 5) - 1 }, (_, i) => `M${x + (i + 1) * 5} ${y}V${y + h}`),
     ...Array.from({ length: Math.floor(h / 4) - 1 }, (_, j) => `M${x} ${y + (j + 1) * 4}H${x + w}`),
   ].join('');
-  return <g aria-hidden="true">
+  return <g aria-hidden="true" className={ballIn ? 'live-moment__net' : undefined} style={ballIn && netDelay ? { '--net-delay': netDelay } as React.CSSProperties : undefined}>
     <rect x={x} y={y} width={w} height={h} fill={`url(#${id}-net)`} opacity=".92" />
     <path d={mesh} fill="none" stroke="#eef4e2" strokeWidth=".5" opacity=".38" />
     <path d={`M${x} ${y + h}V${y}H${x + w}V${y + h}`} fill="none" stroke="#f7f4e6" strokeWidth="3.2" strokeLinejoin="round" />
@@ -190,17 +196,63 @@ export const SubBoardArt: React.FC = () => <g>
  * move the ball from its origin to the resting spot (the goal, the keeper's hands, or the spot), so reduced motion
  * still shows where the play ended.
  */
-export const BallArt: React.FC<{ id: string; x: number; y: number; r?: number; motion?: 'goal' | 'save' | 'corner' | 'penalty-goal' | 'penalty-save' | 'penalty-miss' }> = ({ id, x, y, r = 6.5, motion }) => <g transform={`translate(${x} ${y})`} aria-hidden="true" data-testid="moment-ball">
-  <g className={motion ? `live-moment__ball live-moment__ball--${motion}` : undefined}>
-    <ellipse cx="0" cy={r * 0.95} rx={r * 1.05} ry={r * 0.34} fill={`url(#${id}-contact)`} />
-    <circle r={r} fill={`url(#${id}-ball)`} stroke="#2a3a33" strokeWidth=".8" />
-    <path d={`M0 ${-r * 0.42}L${r * 0.4} ${-r * 0.13}L${r * 0.25} ${r * 0.34}H${-r * 0.25}L${-r * 0.4} ${-r * 0.13}Z`} fill="#1d2a25" />
-    {[0, 72, 144, 216, 288].map((a) => {
-      const rad = (a - 90) * Math.PI / 180;
-      return <path key={a} d={`M0 ${-r * 0.42}L${(Math.cos(rad) * r * 0.95).toFixed(2)} ${(Math.sin(rad) * r * 0.95).toFixed(2)}`} stroke="#2a3a33" strokeWidth=".6" opacity=".7" />;
-    })}
-  </g>
-</g>;
+/** Ball rest points for the goal line (y 8 keeps the whole ball, outline included, inside the viewBox at the net). */
+export const BALL_GOAL_Y = 8;
+/** Ball flight paths, drawn as the trail. Each matches the keyframes in liveMoment.css (start -> rest). */
+export const BALL_TRAILS = {
+  goal: `M180 98L180 ${BALL_GOAL_Y}`,
+  save: 'M180 114L180 30',
+  corner: 'M14 30Q90 18 176 58',
+  'penalty-goal': `M180 67L180 ${BALL_GOAL_Y}`,
+  'penalty-save': 'M180 67L180 30',
+  'penalty-miss': `M180 67L222 ${BALL_GOAL_Y}`,
+} as const;
+export type BallMotion = keyof typeof BALL_TRAILS;
+/** Start and end of each trail (x1 y1 x2 y2). The trail fades in from its kick, so it reads as a streak and not as a pitch line. */
+export const BALL_TRAIL_SPAN: Record<BallMotion, [number, number, number, number]> = {
+  goal: [180, 98, 180, BALL_GOAL_Y], save: [180, 114, 180, 30], corner: [14, 30, 176, 58],
+  'penalty-goal': [180, 67, 180, BALL_GOAL_Y], 'penalty-save': [180, 67, 180, 30], 'penalty-miss': [180, 67, 222, BALL_GOAL_Y],
+};
+
+/** Regular polygon points (n sides, radius rad, first vertex at angle rot), as an SVG path. */
+const polygon = (cx: number, cy: number, rad: number, n: number, rot: number): string =>
+  `M${Array.from({ length: n }, (_, k) => {
+    const a = rot + (k * 2 * Math.PI) / n;
+    return `${(cx + rad * Math.cos(a)).toFixed(2)} ${(cy + rad * Math.sin(a)).toFixed(2)}`;
+  }).join('L')}Z`;
+
+/**
+ * Match ball seen from above: white leather, a black centre pentagon with five seams, and five black pentagons on the rim.
+ * The pattern turns with the flight (class on the inner group); the contact shadow, shade and highlight stay put, so the
+ * light does not move while the ball spins. Trail: the flight path, drawn by stroke-dashoffset (pathLength 1) with the same
+ * timing as the ball, so the tip of the trail is always the ball.
+ */
+export const BallArt: React.FC<{ id: string; x: number; y: number; r?: number; motion?: BallMotion }> = ({ id, x, y, r = 7, motion }) => {
+  const top = -Math.PI / 2;
+  const seams = Array.from({ length: 5 }, (_, k) => {
+    const a = top + (k * 2 * Math.PI) / 5;
+    return `M${(Math.cos(a) * r * 0.34).toFixed(2)} ${(Math.sin(a) * r * 0.34).toFixed(2)}L${(Math.cos(a) * r * 1.05).toFixed(2)} ${(Math.sin(a) * r * 1.05).toFixed(2)}`;
+  }).join('');
+  const rim = Array.from({ length: 5 }, (_, k) => {
+    const a = top + ((k + 0.5) * 2 * Math.PI) / 5;
+    return polygon(Math.cos(a) * r * 0.98, Math.sin(a) * r * 0.98, r * 0.3, 5, a + Math.PI);
+  });
+  return <>
+    {motion && <path className={`live-moment__trail live-moment__trail--${motion}`} d={BALL_TRAILS[motion]} pathLength={1} fill="none" stroke={`url(#${id}-trail-${motion})`} strokeWidth={1.6} />}
+    <g transform={`translate(${x} ${y})`} aria-hidden="true" data-testid="moment-ball">
+      <g className={motion ? `live-moment__ball live-moment__ball--${motion}` : undefined}>
+        <ellipse cx="0" cy={r * 0.95} rx={r * 1.05} ry={r * 0.34} fill={`url(#${id}-contact)`} />
+        <circle r={r} fill={`url(#${id}-ball)`} />
+        <path d={seams} stroke="#1d2a25" strokeWidth={r * 0.1} strokeLinecap="round" opacity=".8" />
+        <path d={polygon(0, 0, r * 0.34, 5, top)} fill="#1d2a25" />
+        {rim.map((d, k) => <path key={k} d={d} fill="#1d2a25" />)}
+      </g>
+      <circle r={r} fill={`url(#${id}-ball-shade)`} />
+      <circle r={r} fill="none" stroke="#2a3a33" strokeWidth=".7" />
+      <ellipse cx={-r * 0.36} cy={-r * 0.42} rx={r * 0.34} ry={r * 0.2} transform={`rotate(-28 ${(-r * 0.36).toFixed(2)} ${(-r * 0.42).toFixed(2)})`} fill={`url(#${id}-ball-spec)`} />
+    </g>
+  </>;
+};
 
 /** Full-time bench: three tokens on the touchline. Only a win moves them (a small sway); the other outcomes stay still. */
 export const FullTimeBench: React.FC<{ id: string; outcome: 'win' | 'draw' | 'loss'; kit: ArtKit }> = ({ id, outcome, kit }) => <g data-testid="moment-bench" data-outcome={outcome}>

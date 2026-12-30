@@ -88,7 +88,7 @@ check('BallArt keeps its outer translate and puts the motion class on an inner g
 check('corner kick: the ball waits (anticipation) before it moves',
   /moment-ball-corner[\s\S]*?0%\s*\{[^}]*translate\(-162px,-28px\)[^}]*\}\s*30%\s*\{[^}]*translate\(-162px,-28px\)/.test(css));
 check('save and penalty flights move on Y (vertical pitch)',
-  /moment-ball-save\s*\{[^}]*translateY\(84px\)/.test(css) && /moment-ball-penalty-goal\s*\{[^}]*translateY\(61px\)/.test(css));
+  /moment-ball-save\s*\{[^}]*translateY\(84px\)/.test(css) && /moment-ball-penalty-goal\s*\{[^}]*translateY\(59px\)/.test(css));
 
 // 5. Staging: one main motion at a time. The scorer's sway is the only celebration; the sub board swap stays the main sub motion.
 check('the goal scorer celebrates with the sway only (no hop, no raised arms)',

@@ -2975,3 +2975,37 @@ Bu bölüm yukarıdaki Tur 138 paragrafındaki yatay düzen ayrıntılarının y
 - `bench-drawer` `/Yedek/` locator (Tur 137 koşu 1): yeniden koşulmadı.
 - Eski kayıtlarda forma numarası yok (yukarıda).
 - `npm run qa:all` çalıştırılmadı.
+
+### Tur 139 devamı (arena/4f2328a4-hm26): top gidişi, gol ağı ve iz (odaklı)
+
+**Değişiklikler (bu devam, `db94ff3` üzerine)**
+- Top (`momentArt.tsx` `BallArt`): merkez beşgen ve beş kenar paneli, dikişler, gölgelendirme ve parlama. Topun çapı 7 birim (önceki 6).
+- Gol çizgisi topun durduğu yer `BALL_GOAL_Y` = 8 (önceki 6–7). Top tamamen viewBox içinde kalsın diye 7 yerine 8 seçildi: `e2e-moment-framing` 7'de üst kenarı 0'ın altına taşıyan top için "kesik" uyarısı veriyordu. Gol, penaltı golü ve penaltı ıskası hedefleri (222, 8) buna göre güncellendi.
+- İz: `live-moment__trail--{motion}` (`pathLength` 1, dash animasyonu). Çizgi düz beyaz yerine, topun çıktığı noktadan başlayıp topa doğru parlayan bir `linearGradient` ile çiziliyor (`BALL_TRAIL_SPAN`). Gol izi saha orta çizgisiyle karışıyordu; gradyan bunu giderdi.
+- Korner: statik kesikli kılavuz yolu (`M14 30Q90 18 176 58`, `LiveMoment.tsx`) kaldırıldı; iz zaten aynı eğriyi takip ediyor, iki çizgi üst üste binip karışıklık yaratıyordu.
+- Gol ağı: `live-moment__net` esnemesi (`--net-delay`; açık oyun ve VAR iptal-geri-dönüşü .72 s, penaltı golü 1.2 s). Gol halkası `live-moment__goal-ring` (`--ring-delay` 1.3 s, penaltı golünde; açık oyun halkası goal sahnesinde).
+- Top keyframe'leri (`liveMoment.css`): goal, save, corner, penalty-goal, penalty-save, penalty-miss; hepsi y = 8 değerine göre yeniden hesaplandı (`translateY` 90/84/59 px; penaltı ıskası `(-42px, 59px)`). Tüm top keyframe'leri yalnızca `transform`, iz keyframe'leri yalnızca `stroke-dashoffset` kullanıyor.
+- `tools/qa-animation-principles.ts`: penaltı golü kontrolü eski `translateY(61px)` değerini bekliyordu; yeni değere (`59px`) güncellendi. Kontrolün ilkesi (dikey top, Y ekseni) değişmedi; gevşetilmedi.
+- `analysis-tur138/debug-focus.mjs` geçici kopyası silindi. `analysis-tur138/` untracked; commit'e girmez.
+
+**Doğrulama (son kaynak değişikliklerinden sonra)**
+- `npx tsc --noEmit -p .` → 0 (`/tmp/tsc17c.log`).
+- `npm run build` → 0, SW precache 259 dosya (`/tmp/build17.log`).
+- `npx tsx tools/qa-animation-principles.ts` → 59/59 (`/tmp/qap17e.log`). İlk koşuda 58/59; tek başarısızlık yukarıdaki eski değer kontrolüydü, güncellendi.
+- `npx tsx tools/qa-live-moments.ts` → 25/25 (`/tmp/qalm17c.log`).
+- `node tools/e2e-animation-frames.mjs` → 22/22 (`/tmp/e2e-frames17c.log`).
+- `node tools/e2e-moment-framing.mjs` → 13/13 (`/tmp/e2e-framing17c.log`). Önceki koşuda 11/13 (top üst kenar sınırında, y = 7); y = 8 ile geçti.
+- `node tools/e2e-live-moments.mjs` → 76/76 (`/tmp/e2e-lm17.log`).
+- `qa-engine-determinism` ve `qa-save-integrity` bu devamda koşulmadı: motor ve save kodu değişmedi (yalnızca görsel katman ve CSS).
+
+**Kareler (okundu; `analysis-tur138/frames/`, commit'e girmez)**
+- `motion-goal-700ms.png`: top ağa girmeden önce, iz saha orta çizgisiyle karışmıyor; gradyan başlangıçta solup topa doğru parlıyor.
+- `motion-corner-800ms.png`: korner topu eğride uçuyor, kılavuz çizgisi yok, iz topla aynı eğriyi izliyor.
+- `motion-penalty-goal-1000ms.png`: top ağın içinde, kale ağ dokusu görünür.
+- `motion-goal-1000ms.png`: halka ve ağ esnemesi görülüyor (bu karede halka sönmüş).
+
+**Açık kalanlar (bu devamda değişmedi)**
+- `e2e-quick-sub-band.mjs` 4 odak kontrolü (390, 320, 320 büyük metin, 844×390): bu devamda koşulmadı; son sonuç 50/54 (`db94ff3` içinde). Dock yerleşimi değişmedi; kontrol gevşetilmedi ve "geçti" denmiyor. Çözüm düzen kararı gerektirir.
+- Port 5180 `dev-fixtures-075379a3`: `ss` çıktısında dinleyen süreç yok; durdurulacak bir şey bulunmadı.
+- `e2e-broadcast-scenes`, `SAFE_LINE` dikey değerlendirmesi, seed 1276 olay türü, Tactics 7.5 px etiket kararı: bu devamda koşulmadı / değişmedi.
+- `npm run qa:all` çalıştırılmadı (kullanıcı isteği: tam QA hariç).
