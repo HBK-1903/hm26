@@ -3496,3 +3496,8 @@ Bu bölüm Tur 149 ve Tur 151 kararlarını birlikte kaydeder. Tur 149 `Adım 2/
 - Ödül töreni: sporcu figürü podyumun arkasında 4 px kalıyordu; `.match-award__winner` alt boşluğu 48→56 px. Başın başlıkla çakışmadığı ekran görüntüsüyle doğrulandı (`analysis-tur153/award-after/`).
 - Doğrulama: tsc 0; build 0; qa-animation-principles 67/67; qa-highlight-motion 13/13; e2e-renewal-highlights 40/40; e2e-career-scenes 60/60.
 - Açık (kod dışı): `e2e-animation-scenes` 77/78. "Özet rotanın temsili olduğunu açıklar" kontrolü, 0aa47af birleşiminde kaldırılmış "temsili rota" metnini bekliyor. Metnin geri konması ya da kontrolün kaldırılması kullanıcı kararı.
+
+## Tur 154 — Kullanıcı onayları (commit'li)
+- "temsili rota" metni geri konuldu: `MatchHighlights.tsx` içinde, rota çizilen anlarda (`highlights-route-note`): "Ekrandaki temsili rota, kayıtlı bölge noktalarından çizilir." `e2e-animation-scenes` 78/78 (önce 77/78).
+- Sakatlık kararı onaylandı: karar modalı yok; motor "bekle" kararını otomatik verir.
+- Doğrulama: tsc 0; build 0; e2e-phase1-highlights 28/28; e2e-renewal-highlights 40/40.
