@@ -122,7 +122,9 @@ if (faultMode || halftimeBatch || finalBatch || cancelledGoal || injuryDecisionT
     }
     if (halftimeBatch && events.some((e) => e.kind === 'half' && e.minute === 45)) {
       halftimeInjected = true;
-      events.push({ minute: 45, kind: halftimeBatch === 'decision' ? 'card' : 'info', text: 'QA: düdükten sonraki aynı adım olayı.' });
+      // Kart gerçek motorda bir oyuncuya bağlıdır; moment yalnız oyuncuyla kurulur (Tur 154).
+      const batchPlayer = this.getSlots('home')[0]?.player.id;
+      events.push({ minute: 45, kind: halftimeBatch === 'decision' ? 'card' : 'info', side: 'home', ...(batchPlayer ? { playerId: batchPlayer } : {}), text: 'QA: düdükten sonraki aynı adım olayı.' });
     }
     if (finalBatch && this.done && !finalInjected) {
       finalInjected = true;
@@ -267,8 +269,8 @@ function Harness({ done }: { done: (report: string[]) => void }) {
         let halftimeDialogs = 0;
         let batchDecisionSeen = false;
         let batchDecisionBeforeTalk = false;
-        // Tur 128: kritik-an yavaşlatması (Faz 3) maçı duvar saatinde uzatır; bu yalnız donma korumasıdır.
-        while (Date.now() - startedAt < 100000) {
+        // Tur 128: kritik-an yavaşlatması (Faz 3) maçı duvar saatinde uzatır; bu yalnız donma korumasıdır. Tur 154: tam maç harness'te ~150 sn sürer (donma yok, ölçüldü), bütçe 200 sn.
+        while (Date.now() - startedAt < 200000) {
           // arıza kurtarma paneli
           if (/Maç akışı beklenmedik bir sorun/.test(dom.window.document.body.textContent ?? '')) {
             log.push('Kurtarma paneli göründü');
@@ -295,9 +297,12 @@ function Harness({ done }: { done: (report: string[]) => void }) {
             log.push(handled ? '✅ İptal gol canlı sahada ve seslerde VAR kararıdır; gol kutlaması açılmaz' : `❌ İptal gol yanlış sunuldu: saha=${pitchKind}, ses=${cancelledAudio.join(',')}, sahte-banner=${falseGoalBanner}`);
             cancelledChecked = true;
           }
-          if (halftimeBatch && /QA: düdükten sonraki aynı adım olayı/.test(dialogText)) {
+          // Tur 151: kart karar penceresi açmaz. Kart sahnesi yalnız motorun gerçek kart kaydıyla (RED/YELLOW_CARD)
+          // kurulur. Bu harness'in enjekte ettiği kart çekirdek kaydı taşımaz; sahne üretmemesi beklenir (sahte kart yok).
+          const clockText = (dom.window.document.querySelector('[role="timer"]')?.textContent ?? '').replace(/\s+/g, ' ');
+          const cardMomentVisible = halftimeInjected && /DEVRE|^45:/.test(clockText) && !!dom.window.document.querySelector('[data-testid="live-moment"][data-kind="card"]');
+          if (halftimeBatch === 'decision' && cardMomentVisible && !batchDecisionSeen) {
             batchDecisionSeen = true;
-            if (!successfulTalks.length) batchDecisionBeforeTalk = true;
           }
           if (halftimeBatch && /Devre Arası · Soyunma Odası/.test(dialogText)) {
             halftimeDialogs++;
@@ -339,9 +344,9 @@ function Harness({ done }: { done: (report: string[]) => void }) {
           log.push(halftimeInjected && halftimeDialogs === 1 && successfulTalks.length === 1
             ? '✅ Aynı adımdaki sonraki olay devre konuşmasını gizlemedi; konuşma yalnız bir kez açıldı'
             : `❌ Devre kontrolü başarısız: enjekte=${halftimeInjected}, pencere=${halftimeDialogs}, tercih=${successfulTalks.length}`);
-          if (halftimeBatch === 'decision') log.push(batchDecisionSeen && !batchDecisionBeforeTalk
-            ? '✅ Düdükten sonra kaydedilen kart, devre konuşmasından sonra sırayla gösterildi'
-            : '❌ Düdük sonrası kart eksik veya kayıt sırası dışında gösterildi');
+          if (halftimeBatch === 'decision') log.push(!batchDecisionSeen
+            ? '✅ Çekirdek kaydı olmayan QA kartı kart sahnesi üretmedi (sahte kart yok)'
+            : '❌ Çekirdek kaydı olmayan QA kartı sahne üretti');
         }
         log.push(finished ? '✅ Maç tamamlandı, röportaja geçiş butonu belirdi (otomatik geçiş yok)' : '❌ 100 sn içinde maç tamamlanmadı (donmuş olabilir)');
         if (!finished) { done(log); return; }

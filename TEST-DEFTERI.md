@@ -3501,3 +3501,13 @@ Bu bölüm Tur 149 ve Tur 151 kararlarını birlikte kaydeder. Tur 149 `Adım 2/
 - "temsili rota" metni geri konuldu: `MatchHighlights.tsx` içinde, rota çizilen anlarda (`highlights-route-note`): "Ekrandaki temsili rota, kayıtlı bölge noktalarından çizilir." `e2e-animation-scenes` 78/78 (önce 77/78).
 - Sakatlık kararı onaylandı: karar modalı yok; motor "bekle" kararını otomatik verir.
 - Doğrulama: tsc 0; build 0; e2e-phase1-highlights 28/28; e2e-renewal-highlights 40/40.
+
+## Tur 154 — Kalan işler: kök neden düzeltmeleri (commit'li)
+- Pazar/kadro UI (`qa:market-squad:ui`): 89/96 → 96/96. İki kök neden, ürün kodu değişmedi:
+  - Eski dizilişler: tahta x değerini `[14,86]` aralığına sıkıştırır (`Tactics.tsx`, ana dalda da vardı). Beklenti artık aynı sıkıştırmayı uygular; engine yuva eşleşmesi kontrolü aynen duruyor.
+  - "RakipMerkez %86": koridor payı şut haritasından hesaplanır (`laneCountsFromShots`); test sahte `wideH/centralH` sayaçlarını yazıyordu. Test artık şut listesi kuruyor.
+- Canlı devre (`qa:live:halftime`): 100 sn → 200 sn. Donma yok; tam maç harness'te ~150 sn (ölçüldü: 45:05 DEVRE'den sonra kronometre ilerliyor). Geçici zaman damgalı ölçüm çalıştırıldı, geçici dosya silindi.
+- Devre senaryosu `decision`: enjekte kart çekirdek motor kaydı (RED/YELLOW_CARD) taşımadığı için `cardMoment` sahne üretmez. Bu doğru davranış (sahte kart yok); eski beklenti ("kart devre konuşmasından sonra gösterildi") yanlıştı ve güncellendi. `LiveMatch.tsx` değişikliği denendi ve geri alındı (doğrulanmış bir sorun yoktu).
+- Doğrulama: qa-live-finish plain 16 ✅ / 0 ❌; qa:live:halftime 39 ✅ / 0 ❌; qa:live-moments 25/25; qa:live:checkpoint 12/12; qa:live:wave10 5/5; qa:live-health:browser 14/14; qa:live-moments:browser 69/69; qa:match-broadcast 32/32; qa:squad-planning 26/26.
+- Açık (karar bekliyor): `qa:match-broadcast:browser` 52/56. Kırmızılar: kadro satırında "#9 · Ad" biçimi, test çıplak ad bekliyor. Çıplak ad beklentisi kullanıcı kuralı gereği gevşetilmez; ürün biçimi kullanıcı kararı.
+- Açık: Phaser rota çakışması (watchdog yedeği, kanıtlanmadı). 320×480 saha %24 ve 844×390 %55 (istisna).
