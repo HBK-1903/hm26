@@ -3511,3 +3511,10 @@ Bu bölüm Tur 149 ve Tur 151 kararlarını birlikte kaydeder. Tur 149 `Adım 2/
 - Doğrulama: qa-live-finish plain 16 ✅ / 0 ❌; qa:live:halftime 39 ✅ / 0 ❌; qa:live-moments 25/25; qa:live:checkpoint 12/12; qa:live:wave10 5/5; qa:live-health:browser 14/14; qa:live-moments:browser 69/69; qa:match-broadcast 32/32; qa:squad-planning 26/26.
 - Açık (karar bekliyor): `qa:match-broadcast:browser` 52/56. Kırmızılar: kadro satırında "#9 · Ad" biçimi, test çıplak ad bekliyor. Çıplak ad beklentisi kullanıcı kuralı gereği gevşetilmez; ürün biçimi kullanıcı kararı.
 - Açık: Phaser rota çakışması (watchdog yedeği, kanıtlanmadı). 320×480 saha %24 ve 844×390 %55 (istisna).
+
+## Tur 154 — Kullanıcı kararları ve kapanış (commit'li)
+- Maç yayını kadro satırı: kullanıcı kararı "forma numarası kalsın". Ürün `#N · Ad` biçimini korur. Test beklentisi bu biçime göre güncellendi: `live-resume-fixture` `introFacts` kadro girdisine `shirt` alanı ekledi; `e2e-match-broadcast` beklentiyi `#N · Ad` olarak kurar. Not: bu, daha önce kayıtlı "çıplak ad beklentisi gevşetilmez" kuralının kullanıcı kararıyla değişmesidir.
+- `e2e-match-walkout` yalnız id/group/name alanlarını karşılaştırır (fikstür `shirt` eklenince kırılmayı önlemek için).
+- 320×480 saha %24 (844×390 %55): kullanıcı kararı "istisna olarak kabul". Kompakt düzen yapılmadı.
+- Doğrulama: qa:match-broadcast:browser 56/56 (önce 52/56); e2e-match-walkout 101/101; tsc 0.
+- Açık: Phaser rota çakışması tarayıcıda kanıtlanmadı (watchdog yedeği). Sezon sonu gelişim dengesi onay bekliyor; değiştirilmedi.

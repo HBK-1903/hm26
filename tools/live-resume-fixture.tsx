@@ -62,7 +62,7 @@ function Shell() {
         userSide: side, challengeClubId: g.career.clubId, challengePoints: g.career.manager.challengePoints, riskIds: g.riskPlayIds ?? [] }));
       return { home: { name: home.name, stadium: home.stadium }, away: { name: away.name }, side,
         formation: tactic.formation, planName: tactic.name,
-        slots: session.getSlots(side).map((slot) => ({ id: slot.player.id, group: slot.slotGroup, name: slot.player.name })) };
+        slots: session.getSlots(side).map((slot) => ({ id: slot.player.id, group: slot.slotGroup, name: slot.player.name, shirt: slot.player.kitNumber ?? null })) };
     },
     setIntroPlan: () => g.updateTactic(1, { ...g.tactics[1], name: 'Yayın QA Planı', formation: '3-5-2',
       customLineup: g.mySquad.slice(0, 11).map((player) => player.id).reverse(), customBench: g.mySquad.slice(11, 15).map((player) => player.id) }),
