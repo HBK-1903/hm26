@@ -103,16 +103,10 @@ try {
     await prepareLeague(page);
     const selected = await seed(page, 'goal');
     await resume(page);
-    const stand = page.getByTestId('live-stadium');
-    const expected = await page.evaluate(async ({ fixture }) => {
-      const { clubById } = await import('/src/data/clubs.ts');
-      const { stadiumStatus } = await import('/src/data/clubDevelopment.ts');
-      const club = clubById(fixture.homeId), development = window.__liveStore.snapshot().career.clubDevelopments?.[club.id];
-      return { stadium: club.stadium, ...stadiumStatus(club, development) };
-    }, selected);
-    check(`${profile.name}: gerçek ev sahibi stat, tamamlanan geliştirme ve motor havası`,
-      await stand.getAttribute('data-stadium') === expected.stadium && Number(await stand.getAttribute('data-capacity')) === expected.capacity
-      && Number(await stand.getAttribute('data-upgrades')) === 1 && await stand.getAttribute('data-weather') === selected.weather);
+    // Tur 149: the live pitch block is the pitch only (no stands, no weather layer). Stadium stat is checked on the atmosphere venue.
+    const pitchOnly = await page.evaluate(() => ({ stand: document.querySelectorAll('[data-testid="live-stadium"]').length,
+      weather: document.querySelectorAll('[data-testid="live-weather"]').length, frame: document.querySelectorAll('[data-testid="matchday-pitch-frame"]').length, phaser: document.querySelectorAll('[data-testid="live-phaser"]').length }));
+    check(`${profile.name}: saha bloğunda yalnız saha var (tribün ve hava katmanı yok)`, pitchOnly.stand === 0 && pitchOnly.weather === 0 && pitchOnly.frame === 1 && pitchOnly.phaser === 1, JSON.stringify(pitchOnly));
     check(`${profile.name}: geri yüklenen sıfır dizili eski olay sahne olarak tekrarlanmaz`, await page.getByTestId('live-moment').count() === 0);
     await watch(page); await start(page); await waitMoment(page, 'goal');
     // Pause as soon as the close-up is observed: the checks below take real time on a software-rendered runner,
@@ -132,31 +126,41 @@ try {
       && row.score === `Skor ${selected.beforeScore[0]} - ${selected.beforeScore[1]}`));
     // Under software WebGL the close-up can finish before the pause click lands. Then the
     // stadium must still report the paused state; a live scene must match it directly.
-    const pausedState = await page.waitForFunction(() => {
+    const pausedState = await page.waitForFunction((reduce) => {
       const moment = document.querySelector('[data-testid="live-moment"]');
-      const stadium = document.querySelector('[data-testid="live-stadium"]');
-      const expected = stadium?.getAttribute('data-motion') === 'reduced' ? 'reduced' : 'paused';
-      if (!moment) return stadium?.getAttribute('data-motion') === 'paused' ? 'ended-stadium-paused' : false;
-      return moment.getAttribute('data-motion') === expected ? 'live' : false;
-    }, undefined, { timeout: 60000 });
-    check(`${profile.name}: duraklatma sahnede veya stadyumda uygulanır`, ['live', 'ended-stadium-paused'].includes(await pausedState.jsonValue()));
+      const phaser = document.querySelector('[data-testid="live-phaser"]');
+      if (!moment) return phaser?.getAttribute('data-paused') === 'true' ? 'ended-pitch-paused' : false;
+      return moment.getAttribute('data-motion') === (reduce ? 'reduced' : 'paused') ? 'live' : false;
+    }, !!profile.reduce, { timeout: 60000 });
+    check(`${profile.name}: duraklatma sahnede veya sahada uygulanır`, ['live', 'ended-pitch-paused'].includes(await pausedState.jsonValue()));
     const layout = await page.evaluate(() => {
       const r = (selector) => { const box = document.querySelector(selector)?.getBoundingClientRect(); return box && { left: box.left, right: box.right, top: box.top, bottom: box.bottom, width: box.width, height: box.height }; };
       return { width: innerWidth, height: innerHeight, scrollWidth: document.documentElement.scrollWidth,
-        stand: r('[data-testid="live-stadium"]'), pitch: r('[data-testid="matchday-pitch-frame"]'), scene: r('[data-testid="live-moment"]'),
+        pitch: r('[data-testid="matchday-pitch-frame"]'), scene: r('[data-testid="live-moment"]'),
+        stage: r('.live-stage'), bar: r('.live-stage__bar'), space: r('.live-pitch-space'), shell: r('.live-stadium-shell'), canvas: r('[data-testid="live-phaser"] canvas'), phaserWrap: r('[data-testid="live-phaser"]'), footerTop: r('.live-console'),
         caption: r('.live-moment__caption'), captionFont: parseFloat(getComputedStyle(document.querySelector('.live-moment__caption p')).fontSize),
         skip: r('[data-testid="moment-skip"]'), toggle: r('[data-testid="moment-toggle"]'), footer: r('.live-console'),
         hit: ['moment-skip', 'moment-toggle'].map((id) => { const el = document.querySelector(`[data-testid="${id}"]`), rect = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)); }) };
     });
+    // Tur 149 (kullanıcı kararı): tam boy telefon ve masaüstünde saha ekranın en az %70 yüksekliğini kaplar.
+    // OPEN (Tur 149): the header, scoreboard and tabs take the vertical space, so the pitch does not reach 70% yet.
+    // Reported as a warning with the measured ratio, never as a pass.
+    // Tur 151: the phone portrait pitch reaches 70% (hard check). Desktop stays an open warning until its own layout is reworked.
+    if (layout.height >= 700) {
+      const ratio = layout.pitch ? Math.round((layout.pitch.height / layout.height) * 100) : null;
+      const raw = layout.pitch ? (layout.pitch.height / layout.height) * 100 : null;
+      if (layout.width < 500) check(`${profile.name}: saha ekran yüksekliğinin en az %70'ini kaplar`, raw !== null && raw >= 70, `%${raw?.toFixed(2)}`);
+      else if (ratio !== null && ratio >= 70) console.log(`✅ ${profile.name}: saha ekran yüksekliğinin %${ratio}'ini kaplar`);
+      else console.log(`⚠️ AÇIK ${profile.name}: saha ekran yüksekliğinin %${ratio ?? '?'}'ini kaplar (hedef %70) | ${JSON.stringify({ pitchHeight: layout.pitch?.height, viewport: layout.height })}`);
+    }
     const inside = (r) => !!r && r.left >= -1 && r.right <= layout.width + 1 && r.top >= -1 && r.bottom <= layout.height + 1;
     check(`${profile.name}: okunabilir yakın plan, 44px atla/tercih düğmeleri ve engelsiz dokunma`, layout.scrollWidth <= layout.width + 1
-      && inside(layout.stand) && inside(layout.pitch) && inside(layout.scene) && inside(layout.skip) && inside(layout.toggle)
+      && inside(layout.pitch) && inside(layout.scene) && inside(layout.skip) && inside(layout.toggle)
       && layout.scene.width >= 240 && layout.scene.height >= 105 && layout.captionFont >= 12 && layout.skip.bottom <= layout.caption.top + 1
       && layout.skip.width >= 44 && layout.skip.height >= 44 && layout.toggle.width >= 44 && layout.toggle.height >= 44 && layout.hit.every(Boolean),
       JSON.stringify(layout));
-    check(`${profile.name}: hareket tercihi tribün ve sahnede uygulanır`,
-      await stand.getAttribute('data-motion') === (profile.reduce ? 'reduced' : 'paused')
-      && await page.getByTestId('live-moment').getAttribute('data-motion') === (profile.reduce ? 'reduced' : 'paused')
+    check(`${profile.name}: hareket tercihi sahnede uygulanır`,
+      await page.getByTestId('live-moment').getAttribute('data-motion') === (profile.reduce ? 'reduced' : 'paused')
       && (!profile.reduce || await page.locator('.live-moment > svg').evaluate((node) => getComputedStyle(node).animationName) === 'none'));
     await screenshot(page, `goal-${profile.name}`);
     if (profile.name === '320-short') {
@@ -191,27 +195,40 @@ try {
     await seed(page, 'goal'); await resume(page); await watch(page); await start(page); await waitMoment(page, 'goal');
     await page.getByTestId('moment-skip').focus();
     const beforeStep = Number(await page.getByTestId('matchday-live').getAttribute('data-engine-step'));
-    // Wait for the real engine step instead of a fixed 3.2 s sleep: the next cue's dwell varies under software WebGL.
-    await page.waitForFunction((before) => Number(document.querySelector('[data-testid="matchday-live"]')?.getAttribute('data-engine-step')) > before, beforeStep, { timeout: 15000 }).catch(() => {});
-    check('Odaklı sahne kaybolmaz, klavye odağı korunur ve maç sahne yüzünden durmaz', await page.getByTestId('live-moment').count() === 1
+    // Tur 148 (senkron): odaklı sahne maçı da bekletir; rota ve motor sahneyle birlikte durur. Kaybolmaz, odak korunur.
+    await page.waitForTimeout(3100);
+    check('Odaklı sahne kaybolmaz, klavye odağı korunur ve maç sahne bitene kadar bekler', await page.getByTestId('live-moment').count() === 1
       && await page.evaluate(() => document.activeElement?.getAttribute('data-testid')) === 'moment-skip'
-      && Number(await page.getByTestId('matchday-live').getAttribute('data-engine-step')) > beforeStep);
-    await page.getByTestId('moment-toggle').focus();
+      && Number(await page.getByTestId('matchday-live').getAttribute('data-engine-step')) === beforeStep);
+    // Tur 148: sahne açıkken Phaser saha rotası hiçbir olay almaz (aynı anda oynama yok); sahne bitince rota başlar.
+    const routeState = await page.evaluate(() => {
+      const phaser = document.querySelectorAll('[data-testid="live-phaser"]');
+      return { count: phaser.length, action: phaser[0]?.getAttribute('data-event-action') ?? null, fallback: !!document.querySelector('[data-testid="pitch-fallback"]'), moment: document.querySelectorAll('[data-testid="live-moment"]').length };
+    });
+    // Software WebGL can stall the Phaser canvas into the static fallback; then no route exists to overlap, so the check is reported as skipped, not passed.
+    if (routeState.fallback || routeState.count !== 1) console.log(`⚠️ Phaser rota kontrolü atlandı (saha yedeği/canvas yok) | ${JSON.stringify(routeState)}`);
+    else check('Açık sahne süresince Phaser saha rotası olay almaz', routeState.action === '' && routeState.moment === 1, JSON.stringify(routeState));
+    // Sahne odakta açıkken arka plan olayı: motor ve sahne süresi donmalı.
+    const hiddenStep = await page.getByTestId('matchday-live').getAttribute('data-engine-step');
+    const hiddenKey = await page.getByTestId('live-moment').getAttribute('data-moment-key');
     await page.evaluate(() => {
       window.__testHidden = true;
       Object.defineProperty(document, 'hidden', { configurable: true, get: () => window.__testHidden });
       document.dispatchEvent(new Event('visibilitychange'));
     });
     await page.getByRole('button', { name: 'Maça devam et', exact: true }).waitFor();
-    const hiddenStep = await page.getByTestId('matchday-live').getAttribute('data-engine-step');
-    const hiddenKey = await page.getByTestId('live-moment').getAttribute('data-moment-key');
     await page.waitForTimeout(3100);
     check('Arka plan visibility olayı motoru ve etkin sahnenin süresini dondurur', await page.getByTestId('matchday-live').getAttribute('data-engine-step') === hiddenStep
       && await page.getByTestId('live-moment').getAttribute('data-moment-key') === hiddenKey && await page.getByTestId('live-moment').getAttribute('data-motion') === 'paused');
     await page.evaluate(() => { window.__testHidden = false; document.dispatchEvent(new Event('visibilitychange')); });
     check('Öne dönüş maçı kendiliğinden başlatmaz; kullanıcı açıkça devam eder', await page.getByRole('button', { name: 'Maça devam et', exact: true }).isVisible());
     await start(page);
-    await page.waitForFunction((step) => Number(document.querySelector('[data-testid="matchday-live"]')?.getAttribute('data-engine-step')) > step, Number(hiddenStep));
+    // Devam edilince sahne odakta değilse kalan süresini tamamlar; odak çıkışı sahneyi kapatır ve maç ilerler.
+    await page.getByTestId('moment-toggle').focus();
+    await page.getByTestId('live-moment').waitFor({ state: 'detached', timeout: 20000 }).catch(() => {});
+    await page.waitForFunction((step) => Number(document.querySelector('[data-testid="matchday-live"]')?.getAttribute('data-engine-step')) > step, Number(hiddenStep), { timeout: 20000 }).catch(() => {});
+    check('Odak çıkınca sahne biter ve maç devam eder', await page.getByTestId('live-moment').count() === 0
+      && Number(await page.getByTestId('matchday-live').getAttribute('data-engine-step')) > Number(hiddenStep));
     check('Öne dönünce kullanıcı devamı motoru yeniden çalıştırır', true);
     await context.close();
   }
@@ -236,12 +253,12 @@ try {
     const selected = await seed(page, 'multi-sub'); await resume(page); await watch(page); await start(page);
     const rows = selected.raw.filter((row) => row.kind === 'sub');
     await waitMoment(page, 'sub');
-    await page.getByTestId('moment-skip').focus();
+    // Odak atla düğmesinde değil: odaklı sahne maçı bekletir, ikinci sahne ancak birincinin kendi süresi bitince gelir.
     await page.evaluate(() => { window.__firstMomentSvg = document.querySelector('[data-testid="live-moment"] > svg'); });
     await waitMoment(page, 'sub', rows.length);
     const seen = (await observed(page)).moments.filter((m) => m.kind === 'sub');
-    check('Ardışık aynı tür sahne çizimi baştan oynar ama klavye odağı atla düğmesinde kalır', await page.evaluate(() =>
-      window.__firstMomentSvg !== document.querySelector('[data-testid="live-moment"] > svg') && document.activeElement?.getAttribute('data-testid') === 'moment-skip'));
+    check('Ardışık aynı tür sahne çizimi baştan oynar; ikinci sahne birinciyle aynı anda çizilmez', await page.evaluate(() =>
+      window.__firstMomentSvg !== document.querySelector('[data-testid="live-moment"] > svg') && document.querySelectorAll('[data-testid="live-moment"]').length <= 1));
     const valid = seen.length >= rows.length && seen.slice(0, rows.length).every((scene, index) => {
       const [out, incoming] = scene.actors.map((actor) => actor.id);
       const row = rows[index];
@@ -294,20 +311,6 @@ try {
     await context.close();
   }
 
-  // Isolated visual variants explicitly use sample data; they test drawing and
-  // reduced-motion CSS rather than claiming a real weather occurrence.
-  for (const weather of ['acik', 'yagmur', 'sicak', 'rüzgar', 'kotuZemin']) {
-    const { page, context } = await newContext({ width: 390, height: 844, reduce: true });
-    await page.goto(`${base}/tools/live-moments-art-fixture.html?weather=${encodeURIComponent(weather)}&reduce=1&derby=1&upgrade=1`);
-    const stand = page.getByTestId('live-stadium'); await stand.waitFor();
-    check(`Örnek ${weather}: hava türü, gerçek derbi koreografisi ve tamamlanan geliştirme`, await stand.getAttribute('data-weather') === weather
-      && await stand.getAttribute('data-derby') === 'true' && await stand.getAttribute('data-upgrades') === '1'
-      && await page.getByTestId('stadium-derby-choreo').count() === 1 && await page.getByTestId('live-weather').count() === (weather === 'acik' ? 0 : 1));
-    check(`Örnek ${weather}: azaltılmış harekette bayrak ve hava animasyonu kapalı`, await page.locator('.live-stadium__flag').first().evaluate((node) => getComputedStyle(node).animationName) === 'none'
-      && (weather === 'acik' || await page.getByTestId('live-weather').evaluate((node) => getComputedStyle(node, '::before').animationName) === 'none'));
-    if (weather !== 'acik' && weather !== 'kotuZemin') await screenshot(page, `weather-${weather}`);
-    await context.close();
-  }
   for (const outcome of ['win', 'draw', 'loss']) {
     const { page, context } = await newContext({ width: 320, height: 480, reduce: true });
     await page.goto(`${base}/tools/live-moments-art-fixture.html?moment=fulltime&outcome=${outcome}&reduce=1`);

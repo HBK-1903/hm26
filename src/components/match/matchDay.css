@@ -186,15 +186,17 @@
 .live-stage__tools button { min-height:44px; min-width:48px; display:flex; align-items:center; justify-content:center; gap:4px; padding:0 9px; border:1px solid #566b59; border-radius:8px; background:#183329; color:#e8ecdb; font:800 .6875rem/1 system-ui,sans-serif; }
 .live-stage__tools button.is-active { border-color:#e6c87d; background:#5e4b2b; color:#fff1cc; }
 .live-stage__tools button > i { color:#f3cf7d; font-size:.5rem; font-style:normal; }
-.live-pitch-space { flex:1; min-height:0; display:flex; align-items:center; justify-content:center; }
+.live-pitch-space { flex:1; min-height:0; display:flex; align-items:center; justify-content:center; position:relative; }
 .live-pitch-frame { display:flex; flex-direction:column; align-items:stretch; }
 .live-pitch-frame > [data-testid="live-phaser"], .live-pitch-frame > [data-testid="pitch-fallback"] { flex:1 1 0; min-height:0; height:auto !important; }
-.live-pitch-frame > .live-pitch__team-legend { flex:none; align-self:flex-start; margin:4px 0 0 8px; max-width:calc(100% - 16px); }
 .live-pitch-frame > [data-testid="live-phaser"] + div { flex:none; }
 .live-pitch-frame { position:relative; flex:none; height:min(100%, calc(137.5vw - 33px)); width:auto; max-width:100%; aspect-ratio:8 / 11; overflow:hidden; border:1px solid #78947a; border-radius:15px; box-shadow:0 14px 38px rgba(0,0,0,.34); background:#245438; }
-.live-pitch__team-legend { max-width:calc(100% - 1rem); }
+/* Tur 149: the pitch shell is sized by its space (the stand is gone, so no aspect-ratio drives it), and the frame fills what the pause label leaves. */
+/* Shell rules were in liveStadium.css, which is no longer imported after the stand was removed. */
+.live-stadium-shell { position:absolute; top:0; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; height:100%; width:auto; max-width:100%; min-height:0; aspect-ratio:8 / 11; filter:drop-shadow(0 12px 17px #0006); }
+.live-stadium-shell .live-pitch-frame { flex:1 1 0; min-height:0; width:100%; height:auto; aspect-ratio:auto; border-radius:0 0 13px 13px; box-shadow:none; }
 .live-pitch__team-name { display:block; max-width:clamp(56px, 28vw, 122px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.live-pitch-paused { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(3,15,8,.3); pointer-events:none; }
+.live-pitch-paused { display:flex; justify-content:center; flex:none; padding:0 0 6px; pointer-events:none; }
 .live-pitch-paused > span { padding:8px 13px; border:1px solid #e3c584; border-radius:8px; background:#152a1f; color:#fff2cd; font:900 .625rem/1 system-ui,sans-serif; letter-spacing:.1em; }
 /* A stable band height prevents longer text or a new reaction from resizing
    the Phaser pitch and cancelling an in-flight recorded route. */
@@ -464,3 +466,45 @@ html.m26-rm .live-score__digit.is-bumped, html.m26-rm .live-status-dot, html.m26
 
 /* The ball symbol is drawn dark for light surfaces; on the dark goal banner it is inverted to stay visible. */
 .live-match__goal .live-match__goal-ball { filter:invert(1) brightness(1.15); }
+
+/* Tur 151: phone portrait gives the pitch the vertical space (target ≥70% of the screen).
+   - The goal ticker stays in the DOM as a live status for assistive tech; the visible copy is the event card and the Günlük tab.
+   - The pause label moves into the stage bar (right side), so it never sits on the pitch or pushes it down.
+   - The event card is a compact strip; its commentary scrolls inside it. */
+.live-stage__bar > .live-pitch-paused { margin-left:auto; padding:0; }
+@media (max-width: 480px) and (min-height: 600px) {
+  .live-match__goal[data-visual="sr-only-phone"] { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; padding:0; border:0; }
+  .live-stage__event { height:48px; min-height:0; }
+  /* The four live metrics stay in the Analiz tab and the DOM; the strip itself yields its height to the pitch. */
+  .live-match__metrics[data-visual="sr-only-phone"] { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0; }
+}
+
+/* Tur 151 step 6: the hold note sits at the bottom edge of the pitch area, never over the stage bar. */
+.live-pitch-space > .live-moment-hold { top:auto; bottom:10px; }
+@media (max-width: 480px) {
+  .live-stage__bar { gap:4px; }
+  .live-stage__tools button { min-width:44px; padding:0 6px; }
+  .live-stage__bar > .live-pitch-paused > span { padding:6px 8px; font-size:.5625rem; letter-spacing:.06em; white-space:nowrap; }
+}
+
+/* Tur 152: at 360px and below the four tool icons (44px touch targets) and the pause label share one line. Tighter gaps and label padding keep the label inside the screen; the pause label never reaches the edge. */
+@media (max-width: 360px) {
+  .live-stage__tools { gap:2px; }
+  .live-stage__bar { gap:4px; }
+  .live-stage__bar > .live-pitch-paused > span { padding:6px 6px; letter-spacing:.02em; }
+}
+
+/* Tur 152 (kullanıcı kararı C): Atla sits in the stage bar beside Sahne while a scene is open; it is outside the pitch and the scene art. */
+.live-stage__skip { min-height:44px; min-width:44px; display:inline-flex; align-items:center; justify-content:center; gap:4px; padding:0 9px; border:1px solid #e9ce8c; border-radius:8px; background:#5e4b2b; color:#fff1cc; font:800 .6875rem/1 system-ui,sans-serif; letter-spacing:.04em; cursor:pointer; }
+.live-stage__skip:focus-visible { outline:3px solid #ffdc8d; outline-offset:2px; }
+@media (max-width: 360px) { .live-stage__skip > span { display:none; } }
+
+/* Tur 151 step 7 (desktop): the same 70% rule as the phone. The ticker stays in the DOM for assistive tech;
+   the event card is compact so the pitch takes the stage height. Metrics stay visible on desktop. */
+@media (min-width: 1050px) and (min-height: 700px) {
+  .live-match__goal[data-visual="sr-only-phone"] { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; padding:0; border:0; }
+  .live-match__metrics[data-visual="sr-only-phone"] { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0; }
+  .live-stage { padding-bottom:0; }
+  .live-stage__bar { min-height:40px; }
+  .live-stage__event { height:60px; min-height:0; margin-top:0; }
+}

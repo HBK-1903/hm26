@@ -1,6 +1,4 @@
-/* The stand is a permanent, fixed-height part of the pitch frame: event changes
-   must not resize Phaser while a recorded route is in flight. */
-.live-stadium-shell { display:flex; flex-direction:column; flex:none; width:auto; height:min(100%, calc(150vw - 36px)); max-width:100%; min-height:0; aspect-ratio:2 / 3; filter:drop-shadow(0 12px 17px #0006); }
+/* Tur 149: the pitch shell rules moved to matchDay.css (this file is no longer imported by the live match). */
 .live-stadium { position:relative; flex:0 0 8.333%; min-height:22px; max-height:46px; width:100%; overflow:hidden; border:1px solid #95ac95; border-bottom:0; border-radius:12px 12px 0 0; background:#294c40; }
 .live-stadium > svg { display:block; width:100%; height:100%; }
 .live-stadium__ribbon { position:absolute; inset:auto 0 0; display:flex; align-items:center; justify-content:center; gap:5px; min-width:0; padding:1px 4px; background:#0b211cdd; color:#fff5df; font:800 clamp(5px,1.1vw,8px)/1.05 system-ui,sans-serif; white-space:nowrap; }
@@ -13,8 +11,6 @@
 @keyframes stadium-fan { from { transform:rotate(-2deg); } to { transform:rotate(3deg) translateY(-1px); } }
 @keyframes stadium-flag { from { transform:skewY(-4deg); } to { transform:skewY(6deg); } }
 @keyframes stadium-choreo { from { opacity:.82; } to { opacity:1; } }
-.live-stadium-shell { min-width:min(320px, 100%); }
-.live-stadium-shell .live-pitch-frame { flex:1 1 auto; min-height:0; width:100%; height:auto; aspect-ratio:auto; border-radius:0 0 13px 13px; box-shadow:none; }
 .live-weather { position:absolute; inset:0; z-index:2; overflow:hidden; pointer-events:none; }
 .live-weather--yagmur { background:linear-gradient(140deg,#8cb6cc16,#0b26340c); }
 .live-weather--yagmur::before,.live-weather--yagmur::after { content:''; position:absolute; inset:-35%; background:repeating-linear-gradient(105deg,transparent 0 20px,#d7ecf077 21px 22px,transparent 23px 39px); opacity:.26; animation:weather-rain 1.15s linear infinite; }

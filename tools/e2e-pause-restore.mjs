@@ -70,11 +70,10 @@ try {
     // A decision is always saved paused by the live flow; restoring it must keep play paused.
     await page.evaluate(() => window.__liveStore.seedDecision('injury'));
     await resume(page);
-    const dialog = page.getByRole('dialog', { name: 'Sakatlık Kararı' });
-    await dialog.waitFor();
-    check('Geri yüklenen sakatlık kararı duraklı açılır', (await cp(page)).view.paused === true);
-    await dialog.getByRole('button', { name: /Dönüşünü bekle/ }).tap();
-    await dialog.waitFor({ state: 'detached' });
+    // Tur 151: no decision window. The restored injury is answered by the engine default (WAIT_INJURED), without a sheet.
+    await page.waitForFunction(() => (window.__liveStore.snapshot().liveMatchCheckpoint?.commands ?? []).some((c) => c.type === 'WAIT_INJURED'), null, { timeout: 60000 }).catch(() => {});
+    check('Geri yüklenen sakatlık kararı pencere açmadan tedavi komutu olarak işlenir', await page.getByRole('dialog', { name: /Sakatlık Kararı/ }).count() === 0
+      && (await cp(page)).commands.some((c) => c.type === 'WAIT_INJURED') && (await cp(page)).view.paused === true);
     const stepAfterClose = (await cp(page)).step;
     await page.waitForTimeout(1500);
     const idle = await cp(page);

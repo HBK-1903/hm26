@@ -58,7 +58,8 @@ try {
       check(`${width}px: yerleşim yatay taşmaz ve aşamalar erişilebilir`, await fits(page) && await scene.getByRole('list', { name: 'Geliş aşamaları' }).count() === 1 && await scene.getByRole('slider', { name: 'Geliş sahnesi zamanı' }).count() === 1);
       check(`${width}px: dört aşamanın adı kesilmeden okunur`, await scene.locator('.arrival__chapters li b').evaluateAll((nodes) => nodes.length === 4 && nodes.every((node) => node.scrollWidth <= node.clientWidth + 1)));
       const before = await snap(page); await page.waitForTimeout(700); const moving = await snap(page);
-      check(`${width}px: otobüs, tekerlekler, taraftarlar ve kamera aynı anda gerçekten hareket eder`, Number(moving.bus) > Number(before.bus) + 2 && Number(moving.wheel) > Number(before.wheel) && moving.fan !== before.fan && moving.camera !== before.camera);
+      // Wave 2 (Tur 151): the camera is a fixed wide shot; only the bus, wheels and fans move.
+      check(`${width}px: otobüs, tekerlekler ve taraftarlar aynı anda gerçekten hareket eder; kamera sabit geniş kadrajdır`, Number(moving.bus) > Number(before.bus) + 2 && Number(moving.wheel) > Number(before.wheel) && moving.fan !== before.fan && moving.camera === before.camera && before.camera === '0.00 0.00 640.00 340.00');
       await scene.getByRole('button', { name: 'Durdur', exact: true }).click();
       const frozen = await snap(page); await page.waitForTimeout(400); const still = await snap(page);
       check(`${width}px: duraklatma otobüs, kamera, taraftar ve flaş dahil her katmanı dondurur`, await scene.getAttribute('data-motion') === 'paused' && JSON.stringify(frozen) === JSON.stringify(still));

@@ -57,11 +57,9 @@ export function walkoutFrame(milliseconds: number, playerCount: number) {
     : linedUp === count ? 'Takım sahada dizildi' : 'Takım sahaya çıkıyor';
   const chapter = !count ? 0 : linedUp === count ? 2 : entered ? 1 : 0;
 
-  // The camera begins near the tunnel and pulls back for the entire line.
-  const pullBack = count ? smooth((time - 4_000) / Math.max(1, duration - 5_000)) : 1;
-  const zoom = 1.25 - .25 * pullBack;
-  const viewWidth = 640 / zoom, viewHeight = 420 / zoom;
-  const cameraX = (640 - viewWidth) / 2;
-  const cameraY = Math.max(0, Math.min(420 - viewHeight, 250 - viewHeight / 2));
+  // Wave 2 (Tur 151): a fixed wide shot. The camera never zooms or pans; the whole tunnel and line are in view from the first frame.
+  const zoom = 1;
+  const viewWidth = 640, viewHeight = 420;
+  const cameraX = 0, cameraY = 0;
   return { time, duration, progress: time / duration, gate, players, entered, linedUp, phase, chapter, zoom, cameraX, cameraY, viewWidth, viewHeight };
 }

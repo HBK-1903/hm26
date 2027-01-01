@@ -372,7 +372,7 @@ for (const formation of Object.keys(oldBoardIndices) as Formation[]) {
   }));
   const homeIds = makeSession(false).getSlots('home').map((slot) => slot.player.id);
   const awayIds = makeSession(true).getSlots('away').map((slot) => slot.player.id);
-  const visualOk = buttons.length === 11 && buttons.every((button, i) => (button.getAttribute('aria-label') ?? '').startsWith(g.playerOf(legacyPlayers[i])?.name ?? 'yanlış') && button.style.left === `${oldBoardX[formation][i]}%`);
+  const visualOk = buttons.length === 11 && buttons.every((button, i) => (button.getAttribute('aria-label') ?? '').startsWith(g.playerOf(legacyPlayers[i])?.name ?? 'yanlış') && button.style.left === `${Math.min(86, Math.max(14, oldBoardX[formation][i]))}%`);
   check(`Eski ${formation} dizilişi sahadaki yerlerini korur, ev/deplasman maçına doğru aktarılır`, visualOk && JSON.stringify(homeIds) === JSON.stringify(expectedEngine) && JSON.stringify(awayIds) === JSON.stringify(expectedEngine) && JSON.stringify(engineToBoard(formation, boardToEngine(formation, legacyPlayers))) === JSON.stringify(legacyPlayers));
   if (formation === '4-4-2') legacy442 = legacy;
 }
@@ -411,7 +411,13 @@ const mapped = matchEventsToDemo(raw);
 const compact = compactMatchEvents(mapped);
 check('Olay dönüşümü golcü, asist, animasyon ve görsel ipuçlarını korur', mapped[0].scorerId === 'p' && mapped[0].assisterId === 'a' && mapped[0].visualEvent === 'volley' && mapped[0].visualActors?.[1] === 'a' && mapped[0].path?.length === 2);
 check('Arşiv golü ve kırmızı kartı kimlik ve taraflarıyla korur', compact[0][1] === EV_GOAL && compact[0][2] === 0 && compact[0][3] === 'p' && compact[1][1] === EV_RED && compact[1][2] === 1 && compact[1][3] === 'q');
-fakeReport = { ...quickAway, events: [], wideH: 3, centralH: 18, wideA: 10, centralA: 10 };
+// Koridor payı şut haritasından hesaplanır (laneCountsFromShots); sahte sayaçlar artık okunmaz.
+const shotTemplate = quickAway.shotsLog?.[0];
+const laneShots = shotTemplate ? [
+  ...Array.from({ length: 18 }, () => ({ ...shotTemplate, side: 'home' as const, x: 50 })), ...Array.from({ length: 3 }, () => ({ ...shotTemplate, side: 'home' as const, x: 10 })),
+  ...Array.from({ length: 10 }, () => ({ ...shotTemplate, side: 'away' as const, x: 10 })), ...Array.from({ length: 10 }, () => ({ ...shotTemplate, side: 'away' as const, x: 50 })),
+] : [];
+fakeReport = { ...quickAway, events: [], shotsLog: laneShots };
 fakeFixture = { homeId: 'sakarya_vadi', awayId: career.clubId, day: 1, played: true, comp: 'lig', league: 'kok' } as DemoFixture;
 await mount('report', manual);
 await click(textButton('Analiz'), 'Analiz');

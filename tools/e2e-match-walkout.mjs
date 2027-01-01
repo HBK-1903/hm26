@@ -112,7 +112,7 @@ try {
       const scene = page.getByTestId('walkout-scene');
       const players = (await snap(page)).players;
       check(`${profile.name}: sahnede gerçek seçili oyuncular, sıra, mevkiler ve canlı maçtaki forma renkleri var`,
-        JSON.stringify(players.map(({ id, group, name }) => ({ id, group, name }))) === JSON.stringify(facts.slots)
+        JSON.stringify(players.map(({ id, group, name }) => ({ id, group, name }))) === JSON.stringify(facts.slots.map(({ id, group, name }) => ({ id, group, name })))
         && players.length === 11 && players.every((p) => p.kit === facts.teamColor && p.trim === facts.teamTrim)
         && await ceremony.getAttribute('data-kit') === (facts.alternateKit ? 'alternate' : 'primary')
         && (await ceremony.innerText()).includes('Alternatif forma') === facts.alternateKit);

@@ -47,7 +47,7 @@ const MetricBar: React.FC<{ home: number; away: number; colors?: { home: string;
 };
 
 export const LiveMetricsStrip: React.FC<{ stats: MatchStats; colors?: { home: string; away: string } }> = ({ stats, colors }) => (
-        <div className="live-match__metrics" aria-label="Canlı maç istatistikleri">
+        <div className="live-match__metrics" data-visual="sr-only-phone" aria-label="Canlı maç istatistikleri">
           {([['BEKLENEN GOL (xG)', stats.xgH.toFixed(2), stats.xgA.toFixed(2)], ['ŞUT', stats.shotsH, stats.shotsA], ['İSABETLİ ŞUT', stats.onH, stats.onA], ['KORNER', stats.cornersH, stats.cornersA]] as const).map(([label, hVal, aVal]) => <div key={label} title={label === 'BEKLENEN GOL (xG)' ? 'Beklenen gol (xG)' : undefined}><span>{label}</span><strong className="num">{hVal} <i>—</i> {aVal}</strong><MetricBar home={Number(hVal)} away={Number(aVal)} colors={colors} /></div>)}
         </div>
 

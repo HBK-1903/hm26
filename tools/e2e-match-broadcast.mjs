@@ -80,7 +80,7 @@ try {
       check(`${profile.name}: önceki çift tıklama kadro aşamasına yanlışlıkla ilerlemez`, await intro.getAttribute('data-stage') === 'fixture');
       await page.getByTestId('broadcast-lineup-open').click();
       const shown = await page.getByTestId('broadcast-player').evaluateAll((nodes) => nodes.map((node) => ({ id: node.dataset.playerId, group: node.dataset.slotGroup, name: node.querySelector('strong')?.textContent })));
-      check(`${profile.name}: 11 oyuncu kimliği, sırası ve mevkisi gerçek motorla aynı`, JSON.stringify(shown) === JSON.stringify(facts.slots) && shown.length === 11, JSON.stringify(shown));
+      check(`${profile.name}: 11 oyuncu kimliği, sırası ve mevkisi gerçek motorla aynı`, JSON.stringify(shown) === JSON.stringify(facts.slots.map(({ id, group, shirt, name }) => ({ id, group, name: shirt ? `#${shirt} · ${name}` : name }))) && shown.length === 11, JSON.stringify(shown));
       const lineupLayout = await inViewport(page, ['[data-testid="broadcast-back"]', '[data-testid="broadcast-start"]']);
       check(`${profile.name}: kadro listesi kendi panelinde kaydırılır, eylemler erişilebilir`, lineupLayout.noOverflow && lineupLayout.rects.every((r) => r.inside)
         && await page.getByTestId('broadcast-lineup').getAttribute('aria-label') === `${facts.side === 'home' ? facts.home.name : facts.away.name} seçili ilk 11`, JSON.stringify(lineupLayout));

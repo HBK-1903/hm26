@@ -53,10 +53,12 @@ try {
       const svg = document.querySelector('[data-testid="live-moment"] > svg');
       const caption = document.querySelector('[data-testid="live-moment"] .live-moment__caption');
       const r = svg.getBoundingClientRect();
-      // preserveAspectRatio="xMidYMid slice" on a 360x200 viewBox: uniform scale, centred overflow.
-      const s = Math.max(r.width / 360, r.height / 200);
-      const ox = (r.width - 360 * s) / 2, oy = (r.height - 200 * s) / 2;
-      const toUnits = (y) => (y - r.top - oy) / s;
+      // preserveAspectRatio="xMidYMid slice": uniform scale, centred overflow, on the scene's own viewBox.
+      // Tur 149: close scenes crop to their own viewBox (framing), so read the real one; scene units stay the same.
+      const vb = svg.viewBox.baseVal;
+      const s = Math.max(r.width / vb.width, r.height / vb.height);
+      const ox = (r.width - vb.width * s) / 2, oy = (r.height - vb.height * s) / 2;
+      const toUnits = (y) => (y - r.top - oy) / s + vb.y;
       const captionTop = toUnits(caption.getBoundingClientRect().top);
       const items = [...document.querySelectorAll(figureSelector)].map((el) => {
         // Drawn shapes only: halos and contact ellipses are atmosphere, not the figure.
@@ -77,7 +79,7 @@ try {
       referee: document.querySelectorAll('[data-testid="moment-referee"]').length,
     }));
     if (name.startsWith('fulltime')) check(`${name}: son düdük üçlüsü (bizim oyuncu, hakem, rakip) ve kamera sınıfı yok`, shape.bench === 2 && shape.referee === 1 && !shape.shot, JSON.stringify(shape));
-    if (['goal', 'save', 'penalty-save', 'penalty-goal', 'corner', 'freekick'].includes(name)) check(`${name}: şut yakınlaştırması açık (live-moment__shot)`, shape.shot, JSON.stringify(shape));
+    if (['goal', 'save', 'penalty-save', 'penalty-goal', 'corner', 'freekick'].includes(name)) check(`${name}: şut yakınlaştırması yok (sabit kadraj, live-moment__shot yok)`, !shape.shot, JSON.stringify(shape));
   }
   await context.close();
 } finally {

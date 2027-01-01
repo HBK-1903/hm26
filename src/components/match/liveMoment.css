@@ -1,15 +1,19 @@
+/* Scene column: the skip control sits on its own row above the card, so the card and the control never share pixels.
+   The card height is bounded by the column (definite height from the layer), minus that row. Desktop gets a broadcast-sized frame. */
+.live-moment-wrap { position:relative; flex:none; width:min(100%, 680px); height:100%; display:flex; flex-direction:column; justify-content:center; align-items:stretch; gap:6px; pointer-events:none; }
+.live-moment-wrap > * { pointer-events:auto; }
+.live-moment-wrap > .live-moment { width:100%; max-height:calc(100% - 50px); }
+.live-moment-wrap--embedded { height:auto; }
+.live-moment-wrap--embedded > .live-moment { max-height:none; }
 /* The moment is over the stage, not confined to the tiny pitch on short
    phones. The layer leaves playback, scene preference and console usable. */
 .live-moment-layer { position:absolute; z-index:6; inset:48px 10px 6px; display:flex; align-items:center; justify-content:center; pointer-events:none; }
 .live-moment { position:relative; flex:none; width:min(100%, 360px); max-height:100%; aspect-ratio:9 / 5; overflow:hidden; isolation:isolate; pointer-events:auto; border:1px solid #e4d0a1; border-radius:11px; background:#234c3a; box-shadow:0 8px 25px #0009; color:#fff9e9; }
 .live-moment > svg { position:absolute; inset:0; display:block; width:100%; height:100%; }
-.live-moment--fulltime > svg { animation:moment-camera 2.6s ease-out both; transform-origin:50% 56%; }
-/* Shot close-up: the camera opens on the shot's end point and pulls back to the full strip. Duration is set per scene (--cam-dur). */
-.live-moment__shot { transform-origin:var(--cam-origin,50% 50%); animation:moment-shot-cam var(--cam-dur,1.6s) cubic-bezier(.22,.7,.2,1) both; }
-@keyframes moment-shot-cam { 0% { transform:scale(1.3); } 100% { transform:scale(1); } }
+/* Tur 151: no camera zoom in moment scenes. Framing is static; zoom-ins read as random. */
+.live-moment--fulltime > svg { transform-origin:50% 56%; }
 /* Substitution: one main motion (the board swap). No scene-wide camera move on top of it; the lamps stay as the only secondary motion. */
-@keyframes moment-camera { 0% { transform:scale(1.08); } 100% { transform:scale(1); } }
-.live-moment__skip { position:absolute; z-index:2; top:2px; right:2px; display:grid; place-items:center; width:44px; height:44px; padding:0; border:0; border-radius:9px; background:#0d211ccf; color:#fff5df; cursor:pointer; }
+.live-moment__skip { position:relative; z-index:2; align-self:flex-end; display:grid; place-items:center; width:44px; height:44px; padding:0; border:0; border-radius:9px; background:#0d211ccf; color:#fff5df; cursor:pointer; }
 .live-moment__skip:focus-visible { outline:3px solid #ffdc8d; outline-offset:-4px; }
 .live-moment__caption { position:absolute; z-index:1; bottom:0; left:0; right:0; padding:clamp(4px,1.4vw,9px) clamp(6px,1.8vw,12px); background:linear-gradient(90deg,#0b201bee,#17392deb); border-top:1px solid #e9ce8c8a; text-shadow:0 1px 2px #0008; }
 .live-moment__caption > div { display:flex; justify-content:space-between; gap:5px; align-items:center; font:900 11px/1.15 system-ui,sans-serif; letter-spacing:.05em; }
@@ -25,18 +29,17 @@
 @media(max-height:560px) and (min-width:560px) { .live-moment-layer { inset:0 268px 0 10px; } }
 /* Critical moments live inside the existing decision sheet, not behind it. */
 .live-moment--embedded { width:100%; max-width:360px; max-height:none; margin:0 auto 10px; }
-.live-moment--var > svg,.live-moment--card > svg,.live-moment--injury > svg { animation:moment-camera 2.4s ease-out both; transform-origin:50% 55%; }
+.live-moment--var > svg,.live-moment--card > svg,.live-moment--injury > svg { transform-origin:50% 55%; }
 /* Penalty: the framing settles by the time the ball lands (~1.3 s), and the result text opens only then, so the outcome never precedes the strike. Opacity only; reduced motion removes the animation and shows the final state. */
-.live-moment__result--late { animation:moment-result-in .3s ease-out 1.3s both; }
+.live-moment__result--late { animation:moment-result-in .3s ease-out var(--moment-result-delay,1.3s) both; }
 @keyframes moment-result-in { 0% { opacity:0; } 100% { opacity:1; } }
 .live-moment__caption .live-moment__details { display:flex; justify-content:space-between; gap:5px; margin-top:2px; color:#e5eddf; font:700 10px/1.2 system-ui,sans-serif; letter-spacing:0; }
 .live-moment__details span { min-width:0; overflow-wrap:anywhere; }
 .live-moment__details span:last-child { text-align:right; }
-.live-moment__card { animation:moment-card-raise .6s cubic-bezier(.2,.8,.3,1) .25s both; }
+.live-moment__card { animation:moment-card-raise .6s cubic-bezier(.2,.8,.3,1) var(--moment-card-delay,.25s) both; }
 @keyframes moment-card-raise { from { transform:translateY(22px) scale(.7); opacity:0; } to { transform:none; opacity:1; } }
-.live-moment__lamp { animation:moment-lamp 1.1s steps(2,end) infinite; }
+/* Wave 1: indicator lamps are static (secondary blinking removed). */
 @keyframes moment-lamp { 50% { opacity:.25; } }
-.live-moment__stamp { animation:moment-stamp .45s cubic-bezier(.2,.9,.3,1.2) .5s both; transform-origin:180px 92px; }
 @keyframes moment-stamp { from { transform:scale(1.35); opacity:0; } to { transform:scale(1); opacity:1; } }
 /* Token motion. Every rule is horizontal (translateX) and sits under .live-moment, so reduced motion and paused playback remove it.
    Offsets come from inline custom properties: --mv-from is the start offset, --mv-peak the lunge peak, --mv-delay the start. */
@@ -52,62 +55,60 @@
 /* Ball flight. The pitch runs vertically (goal at the top, goal line y 12). Offsets are vertical from the resting spot, so each ball
    travels from its kick towards the net, the keeper's hands or the wide spot. Rest points: goal line y 8 (ball centre inside the net),
    keeper's hands y 30, penalty spot y 67. The ball spins about its centre (the inner group only). */
-.live-moment__ball--goal { animation:moment-ball-goal .6s cubic-bezier(.2,.7,.3,1) .15s both; }
+.live-moment__ball--goal { animation:moment-ball-goal var(--ball-goal-dur,.6s) cubic-bezier(.2,.7,.3,1) var(--ball-goal-delay,.15s) both; }
 @keyframes moment-ball-goal { 0% { transform:translateY(90px) rotate(0deg); } 60% { transform:translateY(0) rotate(420deg); } 100% { transform:translateY(0) rotate(430deg); } }
-.live-moment__ball--save { animation:moment-ball-save .65s cubic-bezier(.3,.6,.4,1) .2s both; }
+.live-moment__ball--save { animation:moment-ball-save var(--ball-save-dur,.65s) cubic-bezier(.3,.6,.4,1) var(--ball-save-delay,.2s) both; }
 @keyframes moment-ball-save { 0% { transform:translateY(84px) rotate(0deg); } 55% { transform:translateY(0) rotate(200deg); } 100% { transform:translateY(0) rotate(260deg); } }
 /* Corner: the ball waits in the taker's hands at (14,30) for the lead-in, then flies the dashed quadratic curve to (176,58).
    Keyframes sample the curve at t = 0, .25, .5, .75, 1; the time gaps grow (10, 12, 16, 20 %), so the ball slows as it lands. */
-.live-moment__ball--corner { animation:moment-ball-corner 1.2s linear .2s both; }
+.live-moment__ball--corner { animation:moment-ball-corner var(--ball-corner-dur,1.2s) linear var(--ball-corner-delay,.2s) both; }
 @keyframes moment-ball-corner { 0% { transform:translate(-162px,-28px) rotate(0deg); } 30% { transform:translate(-162px,-28px) rotate(0deg); } 40% { transform:translate(-123.4px,-30.8px) rotate(120deg); } 52% { transform:translate(-83.5px,-27px) rotate(270deg); } 68% { transform:translate(-42.4px,-16.8px) rotate(480deg); } 88% { transform:translate(0,0) rotate(720deg); } 100% { transform:translate(0,0) rotate(720deg); } }
 /* Penalty ball: the shot leaves the spot (180,67) at the foot contact (0.73 s). */
-.live-moment__ball--penalty-goal { animation:moment-ball-penalty-goal .5s cubic-bezier(.45,0,.25,1) .73s both; }
+.live-moment__ball--penalty-goal { animation:moment-ball-penalty-goal var(--ball-penalty-goal-dur,.5s) cubic-bezier(.45,0,.25,1) var(--ball-penalty-goal-delay,.73s) both; }
 @keyframes moment-ball-penalty-goal { 0% { transform:translateY(59px) rotate(0deg); } 100% { transform:translateY(0) rotate(540deg); } }
 /* Save: the glove turns the ball back up (hit at 60 %), then it drops to the keeper's hands at (180,30) (about 0.76 s). */
-.live-moment__ball--penalty-save { animation:moment-ball-penalty-save .62s cubic-bezier(.3,.6,.4,1) .76s both; }
+.live-moment__ball--penalty-save { animation:moment-ball-penalty-save var(--ball-penalty-save-dur,.62s) cubic-bezier(.3,.6,.4,1) var(--ball-penalty-save-delay,.76s) both; }
 @keyframes moment-ball-penalty-save { 0% { transform:translateY(37px) rotate(0deg); } 60% { transform:translateY(-4px) rotate(200deg); } 80% { transform:translateY(-2px) rotate(280deg); } 100% { transform:translateY(0) rotate(330deg); } }
 /* Miss: the ball leaves the spot (180,67) wide to the right and ends beside the right post at (222,8). */
-.live-moment__ball--penalty-miss { animation:moment-ball-penalty-miss .55s cubic-bezier(.4,0,.25,1) .73s both; }
+.live-moment__ball--penalty-miss { animation:moment-ball-penalty-miss var(--ball-penalty-miss-dur,.55s) cubic-bezier(.4,0,.25,1) var(--ball-penalty-miss-delay,.73s) both; }
 @keyframes moment-ball-penalty-miss { 0% { transform:translate(-42px,59px) rotate(0deg); } 100% { transform:translate(0,0) rotate(540deg); } }
 
 /* Ball trail: the flight path (BALL_TRAILS in momentArt.tsx), pathLength 1. Dash 1 with offset 1 hides the path, offset 0 shows it all.
    Base style is the full path, so reduced motion shows the finished trail. Each trail reuses its ball's delay, duration and easing
    and the same keyframe percentages, so the tip of the trail stays on the ball. */
 .live-moment__trail { stroke-dasharray:1; stroke-dashoffset:0; opacity:.78; stroke-linecap:butt; }
-.live-moment__trail--goal { animation:moment-trail-goal .6s cubic-bezier(.2,.7,.3,1) .15s both; }
+.live-moment__trail--goal { animation:moment-trail-goal var(--ball-goal-dur,.6s) cubic-bezier(.2,.7,.3,1) var(--ball-goal-delay,.15s) both; }
 @keyframes moment-trail-goal { 0% { stroke-dashoffset:1; } 60% { stroke-dashoffset:0; } 100% { stroke-dashoffset:0; } }
-.live-moment__trail--save { animation:moment-trail-save .65s cubic-bezier(.3,.6,.4,1) .2s both; }
+.live-moment__trail--save { animation:moment-trail-save var(--ball-save-dur,.65s) cubic-bezier(.3,.6,.4,1) var(--ball-save-delay,.2s) both; }
 @keyframes moment-trail-save { 0% { stroke-dashoffset:1; } 55% { stroke-dashoffset:0; } 100% { stroke-dashoffset:0; } }
-.live-moment__trail--corner { animation:moment-trail-corner 1.2s linear .2s both; }
+.live-moment__trail--corner { animation:moment-trail-corner var(--ball-corner-dur,1.2s) linear var(--ball-corner-delay,.2s) both; }
 @keyframes moment-trail-corner { 0% { stroke-dashoffset:1; } 30% { stroke-dashoffset:1; } 40% { stroke-dashoffset:.768; } 52% { stroke-dashoffset:.528; } 68% { stroke-dashoffset:.274; } 88% { stroke-dashoffset:0; } 100% { stroke-dashoffset:0; } }
-.live-moment__trail--penalty-goal { animation:moment-trail-penalty-goal .5s cubic-bezier(.45,0,.25,1) .73s both; }
+.live-moment__trail--penalty-goal { animation:moment-trail-penalty-goal var(--ball-penalty-goal-dur,.5s) cubic-bezier(.45,0,.25,1) var(--ball-penalty-goal-delay,.73s) both; }
 @keyframes moment-trail-penalty-goal { 0% { stroke-dashoffset:1; } 100% { stroke-dashoffset:0; } }
-.live-moment__trail--penalty-save { animation:moment-trail-penalty-save .62s cubic-bezier(.3,.6,.4,1) .76s both; }
+.live-moment__trail--penalty-save { animation:moment-trail-penalty-save var(--ball-penalty-save-dur,.62s) cubic-bezier(.3,.6,.4,1) var(--ball-penalty-save-delay,.76s) both; }
 @keyframes moment-trail-penalty-save { 0% { stroke-dashoffset:1; } 60% { stroke-dashoffset:0; } 100% { stroke-dashoffset:0; } }
-.live-moment__trail--penalty-miss { animation:moment-trail-penalty-miss .55s cubic-bezier(.4,0,.25,1) .73s both; }
+.live-moment__trail--penalty-miss { animation:moment-trail-penalty-miss var(--ball-penalty-miss-dur,.55s) cubic-bezier(.4,0,.25,1) var(--ball-penalty-miss-delay,.73s) both; }
 @keyframes moment-trail-penalty-miss { 0% { stroke-dashoffset:1; } 100% { stroke-dashoffset:0; } }
 
 /* Goal net: when the ball goes in, the mesh bulges down into play and settles. Top edge is the anchor (the crossbar). */
-.live-moment__net { transform-box:fill-box; transform-origin:50% 0%; animation:moment-net .7s ease-out var(--net-delay,.72s) both; }
+.live-moment__net { transform-box:fill-box; transform-origin:50% 0%; animation:moment-net .7s ease-out var(--net-delay,.75s) both; }
 @keyframes moment-net { 0% { transform:scaleY(1); } 35% { transform:scaleY(1.08); } 100% { transform:scaleY(1); } }
 /* Impact ring where the ball lands in the net. Hidden until its delay; reduced motion removes it (base opacity 0). */
-.live-moment__goal-ring { transform-box:fill-box; transform-origin:center; opacity:0; animation:moment-goal-ring .8s ease-out var(--ring-delay,.8s) both; }
+.live-moment__goal-ring { transform-box:fill-box; transform-origin:center; opacity:0; animation:moment-goal-ring .8s ease-out var(--ring-delay,var(--moment-ring-open-delay,.8s)) both; }
 @keyframes moment-goal-ring { 0% { transform:scale(.4); opacity:0; } 15% { opacity:.9; } 100% { transform:scale(2.4); opacity:0; } }
-.live-moment__shine { animation:moment-shine 1.1s ease-in-out .9s both; }
+/* Wave 1: card shine removed (secondary motion). The rect stays at opacity 0. */
 @keyframes moment-shine { 0% { transform:translateX(-2px); opacity:0; } 25%,75% { opacity:.85; } 100% { transform:translateX(14px); opacity:0; } }
-.live-moment__cross { animation:moment-cross 1.6s ease-in-out infinite alternate; }
+/* Wave 1: the medic's cross is static; the pulse was secondary motion. */
 @keyframes moment-cross { from { opacity:.55; } to { opacity:1; } }
-.live-moment__sweep { animation:moment-sweep 2.4s ease-in-out infinite alternate; }
+.live-moment__sweep { display:none; }
 @keyframes moment-sweep { from { transform:translateY(0); } to { transform:translateY(104px); } }
-.live-moment__sub-out { animation:moment-sub .55s ease-out .2s both; }
-.live-moment__sub-in { animation:moment-sub .55s ease-out 1s both; }
+.live-moment__sub-out { animation:moment-sub .55s ease-out var(--moment-sub-out-delay,.2s) both; }
+.live-moment__sub-in { animation:moment-sub .55s ease-out var(--moment-sub-in-delay,0.8s) both; }
 @keyframes moment-sub { from { opacity:.3; } to { opacity:1; } }
-.live-moment__flash { animation:moment-flash .9s ease-out .1s both; }
+.live-moment__flash { animation:moment-flash .9s ease-out var(--moment-flash-delay,.1s) both; }
 @keyframes moment-flash { from { opacity:.38; } to { opacity:0; } }
 .live-moment__confetti { animation:moment-confetti 1.5s cubic-bezier(.25,.6,.4,1) both; }
 @keyframes moment-confetti { 0% { transform:translateY(0) rotate(0); opacity:0; } 15% { opacity:.95; } 100% { transform:translateY(215px) rotate(260deg); opacity:0; } }
-.live-moment__save-ring { transform-box:fill-box; transform-origin:center; animation:moment-ring .9s ease-out .35s both; }
-@keyframes moment-ring { from { transform:scale(.4); opacity:.9; } to { transform:scale(2.6); opacity:0; } }
 
 /* Yayın alt bandı: takım renginde dikey vurgu, keskin olay başlığı ve sağda dakika rozeti. */
 .live-moment__caption { border-left:4px solid var(--moment-accent,#e9ce8c); }
@@ -118,9 +119,9 @@
 @keyframes moment-strip { from { transform:translateY(-10px); opacity:0; } to { transform:translateY(0); opacity:1; } }
 
 /* VAR iptali: önce gol anı, sonra VAR ekranı ve "GOL İPTAL" damgası. Hareket kapalıyken gol anı gizlenir, son hal (VAR ekranı + damga) gösterilir. */
-.live-moment__phase--goal { animation:moment-phase-out .35s ease-in 1.2s both; }
-.live-moment__phase--var { animation:moment-phase-in .35s ease-out 1.3s both; }
-.live-moment__stamp { animation:moment-stamp .32s cubic-bezier(.2,.8,.2,1) 1.9s both; transform-box:fill-box; transform-origin:center; }
+.live-moment__phase--goal { animation:moment-phase-out .35s ease-in var(--moment-phase-out-delay,1s) both; }
+.live-moment__phase--var { animation:moment-phase-in .35s ease-out var(--moment-phase-in-delay,1.1s) both; }
+.live-moment__stamp { animation:moment-stamp .32s cubic-bezier(.2,.8,.2,1) var(--moment-stamp-delay,1.6s) both; transform-box:fill-box; transform-origin:center; }
 @keyframes moment-phase-out { from { opacity:1; } to { opacity:0; } }
 @keyframes moment-phase-in { from { opacity:0; } to { opacity:1; } }
 .live-moment.is-reduced .live-moment__phase--goal, html.m26-rm .live-moment__phase--goal { display:none; }

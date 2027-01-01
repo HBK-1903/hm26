@@ -392,7 +392,9 @@ try {
   });
 
   // 4) Sakatlık kararından açılış: yalnız güvenilir sakat oyuncu seçili gelir; bu bir komut değildir.
-  await scenario('Masa · sakatlık', {}, async ({ page }) => {
+  // RETIRED (Tur 151): the Sakatlık Kararı sheet and its 'Oyuncuyu hemen değiştir' button were removed.
+  console.log('⏭ EMEKLİ (Tur 151): Masa · sakatlık');
+  if (false) await scenario('Masa · sakatlık', {}, async ({ page }) => {
     await page.evaluate(() => window.__liveStore.seedDecision('injury'));
     await page.getByRole('button', { name: 'Maça Devam Et', exact: true }).tap();
     const decision = page.getByRole('dialog', { name: 'Sakatlık Kararı' });
