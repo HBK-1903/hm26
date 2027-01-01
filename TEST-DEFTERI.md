@@ -3484,3 +3484,9 @@ Bu bölüm Tur 149 ve Tur 151 kararlarını birlikte kaydeder. Tur 149 `Adım 2/
 - Tek çizelge (`momentTiming.ts`): netOpen 0,72→0,75; injuryDelay 1,0→0,6; varPhaseOut 1,2→1,0; varPhaseIn 1,3→1,1; varStamp 1,9→1,6; subInBoard 1,0→0,8. CSS yedekleri eşitlendi.
 - Yeni `tools/qa-moment-timeline.ts` 33/33. Eski testler: qa-animation-principles 66/66; e2e-animation-frames 22/22; e2e-moment-framing 22/22; e2e-live-moments 68/68.
 - Penaltı en uzun sahne (2,1 sn); oturma sınırı 2,2 sn olarak belirlendi.
+
+## Tur 153 — Dalga 3 başlangıcı ve Atla konum taslağı (commit'siz)
+- Ödül töreni ışığı (`award-light`) sonsuz değil, 3 tur; `qa-animation-principles` 67/67 (yeni kontrol: tören CSS'inde sonsuz animasyon yok).
+- `qa-highlight-motion` 13/13.
+- Atla konumu için taslak: `analysis-tur153/atla-konum-onerileri.svg` (A kart içinde, B olay şeridi, C üst şerit). Karar bekleniyor.
+- Ortam: sandbox sıfırlandı; dal yeniden `7ff9ffe`'ye hizalandı; `npm ci` yeniden çalıştırıldı (tsc 0). Tarayıcı araçları yeniden kurulmadı.

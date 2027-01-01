@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="800" viewBox="0 0 1000 800" font-family="system-ui,sans-serif">
+  <rect width="1000" height="800" fill="#f5f1e6"/>
+  <text x="500" y="38" text-anchor="middle" font-size="22" font-weight="700" fill="#1d2b22">Atla düğmesi: konum önerileri (390 × 844 telefon)</text>
+  <text x="500" y="62" text-anchor="middle" font-size="14" fill="#4a5a50">Ölçek 0,7. Yeşil alan saha, koyu kutu olay kartı, sarı nokta Atla düğmesi.</text>
+  <defs>
+    <g id="phone">
+      <rect x="0" y="0" width="390" height="844" rx="38" fill="#0e1a14"/>
+      <rect x="10" y="10" width="370" height="824" rx="30" fill="#183329"/>
+      <!-- top bar: tools + pause label -->
+      <rect x="10" y="88" width="370" height="44" fill="#22402f"/>
+      <text x="22" y="115" font-size="13" fill="#d9e6dc">Isı · Tribün · Sahne · Yavaşlat</text>
+      <rect x="262" y="96" width="116" height="27" rx="8" fill="#152a1f" stroke="#e3c584"/>
+      <text x="320" y="114" text-anchor="middle" font-size="11" font-weight="700" fill="#fff2cd">DURAKLATILDI</text>
+      <!-- pitch -->
+      <rect x="10" y="132" width="370" height="591" fill="#2f7047"/>
+      <rect x="40" y="170" width="310" height="520" fill="none" stroke="#cfe9d4" stroke-opacity=".5" stroke-width="2"/>
+      <text x="195" y="420" text-anchor="middle" font-size="13" fill="#cfe9d4" opacity=".7">SAHA</text>
+      <!-- event card -->
+      <rect x="10" y="380" width="370" height="205" rx="10" fill="#0b201b" stroke="#e9ce8c" stroke-opacity=".5"/>
+      <text x="26" y="404" font-size="13" font-weight="700" fill="#fff2cd">GOL · 37′</text>
+      <text x="26" y="560" font-size="12" fill="#cfe3d4">Alt satır: başlık ve skor</text>
+      <!-- hint at pitch bottom -->
+      <text x="195" y="716" text-anchor="middle" font-size="11" fill="#ffe2a0">Sahne bitince maç ve saha devam eder</text>
+      <!-- event strip and tabs -->
+      <rect x="10" y="723" width="370" height="46" fill="#102820"/>
+      <text x="22" y="750" font-size="12" fill="#cfe3d4">Olay şeridi</text>
+      <rect x="10" y="769" width="370" height="65" fill="#0b1712"/>
+      <text x="22" y="806" font-size="12" fill="#8fa598">Sekmeler</text>
+    </g>
+  </defs>
+  <!-- Option A: inside card, top-right corner of caption row -->
+  <g transform="translate(30,110) scale(0.7)">
+    <use href="#phone"/>
+    <rect x="312" y="386" width="60" height="44" rx="8" fill="#ffd36b" opacity=".0"/>
+  </g>
+  <g transform="translate(30,110) scale(0.7)">
+    <circle cx="340" cy="408" r="22" fill="#ffd36b" stroke="#2a1d00" stroke-width="2"/>
+    <text x="340" y="413" text-anchor="middle" font-size="12" font-weight="800" fill="#2a1d00">Atla</text>
+  </g>
+  <!-- Option B: event strip, right side, outside pitch -->
+  <g transform="translate(330,110) scale(0.7)">
+    <use href="#phone"/>
+  </g>
+  <g transform="translate(330,110) scale(0.7)">
+    <circle cx="340" cy="746" r="22" fill="#ffd36b" stroke="#2a1d00" stroke-width="2"/>
+    <text x="340" y="751" text-anchor="middle" font-size="12" font-weight="800" fill="#2a1d00">Atla</text>
+  </g>
+  <!-- Option C: tool bar, beside Sahne (visible only during a scene) -->
+  <g transform="translate(630,110) scale(0.7)">
+    <use href="#phone"/>
+  </g>
+  <g transform="translate(630,110) scale(0.7)">
+    <circle cx="240" cy="110" r="22" fill="#ffd36b" stroke="#2a1d00" stroke-width="2"/>
+    <text x="240" y="115" text-anchor="middle" font-size="12" font-weight="800" fill="#2a1d00">Atla</text>
+  </g>
+  <!-- labels -->
+  <text x="225" y="742" text-anchor="middle" font-size="17" font-weight="700" fill="#1d2b22">A · Kartın içinde, sağ üst</text>
+  <text x="225" y="766" text-anchor="middle" font-size="13" fill="#4a5a50">Sahne kutusunun içinde, resmin dışında.</text>
+  <text x="525" y="742" text-anchor="middle" font-size="17" font-weight="700" fill="#1d2b22">B · Olay şeridinde, sağda</text>
+  <text x="525" y="766" text-anchor="middle" font-size="13" fill="#4a5a50">Saha dışında; sahne açıkken şeritte belirir.</text>
+  <text x="825" y="742" text-anchor="middle" font-size="17" font-weight="700" fill="#1d2b22">C · Üst şeritte, Sahne yanında</text>
+  <text x="825" y="766" text-anchor="middle" font-size="13" fill="#4a5a50">Sahneyle birlikte açılır; en küçük ekranda yer açmak için sekme yazıları gizlenir.</text>
+</svg>

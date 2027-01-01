@@ -127,6 +127,9 @@ check('save: no impact ring (live-moment__save-ring removed; goal ring stays)', 
 
 const subDesk = readFileSync('src/components/match/subDesk.css', 'utf8');
 const picker = readFileSync('src/components/match/LiveSubPicker.tsx', 'utf8');
+// 9c. Wave 3 (Tur 152): the award ceremony loops a few times and rests; no endless animation remains.
+const awardCss = readFileSync('src/components/match/matchAward.css', 'utf8');
+check('award ceremony: no infinite animation (every loop is finite and rests at its start pose)', !/infinite/.test(awardCss));
 // 10. Full-time line-up (Tur 140): our player, referee and opponent discs; the referee has no card.
 check('full-time: bench shows our kit, the referee and the opponent kit (three discs)',
   /<FullTimeBench id=\{gid\} outcome=\{moment\.outcome\} kit=\{kit\} opponentKit=\{opponentKit\} \/>/.test(scene)

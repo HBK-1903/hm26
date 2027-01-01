@@ -494,6 +494,11 @@ html.m26-rm .live-score__digit.is-bumped, html.m26-rm .live-status-dot, html.m26
   .live-stage__bar > .live-pitch-paused > span { padding:6px 6px; letter-spacing:.02em; }
 }
 
+/* Tur 152 (kullanıcı kararı C): Atla sits in the stage bar beside Sahne while a scene is open; it is outside the pitch and the scene art. */
+.live-stage__skip { min-height:44px; min-width:44px; display:inline-flex; align-items:center; justify-content:center; gap:4px; padding:0 9px; border:1px solid #e9ce8c; border-radius:8px; background:#5e4b2b; color:#fff1cc; font:800 .6875rem/1 system-ui,sans-serif; letter-spacing:.04em; cursor:pointer; }
+.live-stage__skip:focus-visible { outline:3px solid #ffdc8d; outline-offset:2px; }
+@media (max-width: 360px) { .live-stage__skip > span { display:none; } }
+
 /* Tur 151 step 7 (desktop): the same 70% rule as the phone. The ticker stays in the DOM for assistive tech;
    the event card is compact so the pitch takes the stage height. Metrics stay visible on desktop. */
 @media (min-width: 1050px) and (min-height: 700px) {

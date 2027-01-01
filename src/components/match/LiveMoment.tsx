@@ -19,9 +19,11 @@ export const LiveMoment: React.FC<{
   reducedMotion: boolean;
   /** Critical decisions use the same optional scene inside their sheet. */
   embedded?: boolean;
+  /** Tur 152: the skip control lives in the match stage bar instead of over the pitch (main match view). */
+  skipOutside?: boolean;
   onSkip: (keyboard: boolean) => void;
   onFocusChange: (focused: boolean) => void;
-}> = ({ moment, sceneKey, home, away, paused, reducedMotion, embedded = false, onSkip, onFocusChange }) => {
+}> = ({ moment, sceneKey, home, away, paused, reducedMotion, embedded = false, skipOutside = false, onSkip, onFocusChange }) => {
   // Gradyan kimlikleri örnek başına benzersiz; iki sahne aynı anda açıksa referanslar karışmaz.
   const gid = useId().replace(/:/g, '');
   const colors = pitchTeamColors(home, away);
@@ -71,7 +73,7 @@ export const LiveMoment: React.FC<{
   // The skip control sits above the card, not on the pitch art, and belongs to the same focus region as the scene.
   return <div className={`live-moment-wrap${embedded ? ' live-moment-wrap--embedded' : ''}`}
     onFocusCapture={() => onFocusChange(true)} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) onFocusChange(false); }}>
-  <button type="button" className="live-moment__skip" data-testid="moment-skip" aria-label="Bu sahneyi atla" onClick={(event) => onSkip(event.detail === 0)}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" /></svg></button>
+  {!skipOutside &&   <button type="button" className="live-moment__skip" data-testid="moment-skip" aria-label="Bu sahneyi atla" onClick={(event) => onSkip(event.detail === 0)}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" /></svg></button>}
   <div className={`live-moment live-moment--${moment.kind}${embedded ? ' live-moment--embedded' : ''}${paused ? ' is-paused' : ''}${reducedMotion ? ' is-reduced' : ''}`} style={momentTimingVars() as React.CSSProperties}
     data-testid="live-moment" data-moment-key={sceneKey} data-kind={moment.kind} data-side={side ?? 'unknown'} data-motion={reducedMotion ? 'reduced' : paused ? 'paused' : 'full'}
     {...(moment.kind === 'fulltime' ? { 'data-outcome': moment.outcome } : {})}

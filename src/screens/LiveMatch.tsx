@@ -1083,6 +1083,11 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
                   try { localStorage.setItem('m26_match_moments', next ? 'on' : 'off'); } catch { /* optional preference */ }
                   if (!next) { setActiveMoment(null); setMomentFocused(false); }
                 }}><GameIcon id="scene" className="inline-block w-3.5 h-3.5 align-[-2px]" /> <span>Sahne</span></button>
+              {activeMoment && momentsEnabled && !blockingMatch && <button type="button" className="live-stage__skip" data-testid="moment-skip" aria-label="Bu sahneyi atla"
+                onFocus={() => setMomentFocused(true)} onBlur={() => setMomentFocused(false)}
+                onClick={(event) => { setActiveMoment(null); setMomentFocused(false); if (event.detail === 0) momentToggleRef.current?.focus(); }}>
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" /></svg> <span>Atla</span>
+              </button>}
               <button type="button" data-testid="critical-slowdown-toggle" aria-label="Kritik anlarda yavaşlat" aria-pressed={criticalSlowdown} title="Kritik anlarda yavaşlat" className={criticalSlowdown ? 'is-active' : ''}
                 onClick={() => {
                   const next = !criticalSlowdown;
@@ -1094,7 +1099,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
           </div>
           <div className="live-pitch-space">{Pitch}{holdsMatch && !blockingMatch && <p className="live-moment-hold" data-testid="moment-hold">Sahne bitince maç ve saha devam eder</p>}</div>
           {activeMoment && momentsEnabled && !blockingMatch && <div className="live-moment-layer">
-            <LiveMoment moment={activeMoment.value} sceneKey={activeMoment.key} home={home} away={away} paused={visualPaused} reducedMotion={reducedMotion}
+            <LiveMoment moment={activeMoment.value} sceneKey={activeMoment.key} home={home} away={away} paused={visualPaused} reducedMotion={reducedMotion} skipOutside
               onFocusChange={setMomentFocused} onSkip={(keyboard) => { setActiveMoment(null); setMomentFocused(false); if (keyboard) momentToggleRef.current?.focus(); }} />
           </div>}
           <div className="live-stage__event" aria-label="Son maç gelişmesi" data-broadcast-sequence={activeCue?.sequence ?? 0} data-broadcast-kind={currentEvent?.kind ?? ''} data-kind-tone={currentMarker?.tone}>
