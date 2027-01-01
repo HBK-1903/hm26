@@ -115,16 +115,18 @@ check('penalty keeper lunges when saving',
 check('penalty taker runs in with a windup before the strike (lunge)',
   /pose="strike" label="Duran topu kullanan"[\s\S]{0,260}kind: 'lunge', from: -10, peak: 2/.test(scene));
 
-// 9. Shot close-up (Tur 140): the camera opens on the shot's end point and pulls back to the full strip.
+// 9. No camera zoom (Tur 151): match scenes never zoom or pan the camera; the framing is fixed per scene.
+check('no zoom: the shot close-up class, its origin and its keyframes are removed from the scene and CSS',
+  !/live-moment__shot|--cam-origin|--cam-dur|moment-shot-cam|moment-camera/.test(scene + css));
+check('no zoom: the scene never sets a per-shot camera style on the svg',
+  !/shotCamera|shotTarget|shotDuration/.test(scene));
+check('no zoom: the goal, save and penalty scenes keep their ball and token motion only',
+  /BallArt id=\{gid\} x=\{180\} y=\{BALL_GOAL_Y\} motion="goal"/.test(scene) && /motion="save"/.test(scene));
+// 9b. Save ring (Tur 151 wave 1): a keeper save is not a goal or a final whistle, so it has no impact ring.
+check('save: no impact ring (live-moment__save-ring removed; goal ring stays)', !/save-ring/.test(scene + css) && /live-moment__goal-ring/.test(scene));
+
 const subDesk = readFileSync('src/components/match/subDesk.css', 'utf8');
 const picker = readFileSync('src/components/match/LiveSubPicker.tsx', 'utf8');
-check('shot camera: scene class and per-shot origin (--cam-origin) are wired for goal, save, penalty and set pieces',
-  /className=\{shotCamera \? 'live-moment__shot' : undefined\}/.test(scene) && /'--cam-origin'/.test(scene) && /shotTarget = moment\.kind === 'goal'/.test(scene));
-check('shot camera: zoom starts at 1.3x and settles at 1 (no overshoot, transform only)',
-  /@keyframes moment-shot-cam \{ 0% \{ transform:scale\(1\.3\); \} 100% \{ transform:scale\(1\); \} \}/.test(css));
-check('shot camera: generic moment-camera no longer applies to goal, save, penalty or set pieces',
-  !/\.live-moment--(goal|save|penalty|setpiece) > svg[^{]*moment-camera/.test(css));
-check('shot camera: per-scene duration is <= 2s (--cam-dur)', /'--cam-dur': shotDuration/.test(scene) && !/shotDuration = [^;]*'(2\.[1-9]|[3-9])s'/.test(scene));
 // 10. Full-time line-up (Tur 140): our player, referee and opponent discs; the referee has no card.
 check('full-time: bench shows our kit, the referee and the opponent kit (three discs)',
   /<FullTimeBench id=\{gid\} outcome=\{moment\.outcome\} kit=\{kit\} opponentKit=\{opponentKit\} \/>/.test(scene)

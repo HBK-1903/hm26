@@ -163,8 +163,8 @@ export function pitchBadgeMs(stepMs: number): number {
  * Non-finite input is treated as tired so a missing value never looks healthy. */
 export function pitchFitnessBand(fitness: number): 'healthy' | 'watch' | 'tired' {
   if (!Number.isFinite(fitness)) return 'tired';
-  if (fitness >= 75) return 'healthy';
-  if (fitness >= 55) return 'watch';
+  if (fitness >= 80) return 'healthy';
+  if (fitness >= 60) return 'watch';
   return 'tired';
 }
 
@@ -249,7 +249,7 @@ export function pitchRenderScale(raw: unknown): number {
 /**
  * Ground tone for the schematic pitch. Weather is a read-only presentation input
  * (the engine's `Weather` value); it only tints the turf and never changes motion
- * or any recorded fact. Rain/wind/heat particles stay in the stadium overlay.
+ * or any recorded fact. Rain and wind strokes are drawn by pitchWeatherStreaks, behind the players (Tur 152).
  */
 export interface PitchGroundTone { base: number; sheen: number; sheenAlpha: number; wet: boolean; worn: boolean }
 export function pitchGroundTone(weather?: string): PitchGroundTone {
@@ -267,4 +267,27 @@ export function pitchGrainSpecks(seed: number, count: number, w: number, h: numb
   let state = seed >>> 0;
   const next = () => { state = (state + 0x6d2b79f5) >>> 0; let t = state; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   return Array.from({ length: count }, () => ({ x: next() * w, y: next() * h, s: 0.6 + next() * 1.4, a: 0.025 + next() * 0.05, light: next() > 0.5 }));
+}
+
+/** One faint weather stroke drawn on the pitch, behind the players and the ball. */
+export interface WeatherStroke { x1: number; y1: number; x2: number; y2: number; alpha: number }
+
+/**
+ * Low-intensity weather for the pitch (Tur 152). Static strokes only: no motion, no engine input.
+ * Rain: a few slanted streaks. Wind: short horizontal dashes. Clear, hot, and poor-pitch weather draw nothing extra.
+ * Deterministic from the field size, so resizes and tests see the same marks.
+ */
+export function pitchWeatherStreaks(weather: string | undefined, w: number, h: number): WeatherStroke[] {
+  const plan = weather === 'yagmur' ? { count: 16, len: 0.035, slant: 0.22, lo: 0.08, hi: 0.14 }
+    : weather === 'rüzgar' ? { count: 6, len: 0.05, slant: 0, lo: 0.06, hi: 0.1 }
+      : null;
+  if (!plan || w <= 0 || h <= 0) return [];
+  let state = 1543 >>> 0;
+  const next = () => { state = (state + 0x6d2b79f5) >>> 0; let t = state; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  return Array.from({ length: plan.count }, () => {
+    const x1 = next() * w, y1 = next() * h, len = w * plan.len;
+    // Rain falls diagonally (dx = slant * len, dy = len); wind runs flat (dx = len, dy = 0).
+    const dx = plan.slant ? len * plan.slant : len, dy = plan.slant ? len : 0;
+    return { x1, y1, x2: x1 + dx, y2: y1 + dy, alpha: plan.lo + next() * (plan.hi - plan.lo) };
+  });
 }

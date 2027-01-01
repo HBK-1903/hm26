@@ -20,7 +20,7 @@ check('Oyuncular sırayla iner, aynı anda ışınlanmaz', at(.5).passengers.len
 check('İnen oyuncuların her biri kapıdan girişe yol alır', boarding.passengers[0].x > at(.44).passengers[0].x && end.passengers[0].x > boarding.passengers[0].x && end.passengers.every((p) => p.progress === 1));
 check('Oyuncular kapıda birden belirmek yerine görünür hâle gelir', at(.431).passengers[0].opacity < at(.44).passengers[0].opacity && at(.5).passengers[0].opacity === 1);
 check('Oyuncuların bacak hareketi yürürken var, girişte sabittir', boarding.passengers.some((p) => Math.abs(p.stride) > 1) && end.passengers.every((p) => p.stride === 0 && p.bounce === 0));
-check('Kamera yaklaşır ve her kare sahnenin sınırları içinde kalır', approach.zoom > 1 && end.zoom > 1 && [first, approach, boarding, end].every((f) => f.cameraX >= 0 && f.cameraY >= 0 && f.cameraX + f.viewWidth <= 640.000001 && f.cameraY + f.viewHeight <= 340.000001));
+check('Kamera sabit geniş kadraj: her karede zoom 1 ve kaydırma yok', [first, approach, boarding, end].every((f) => f.zoom === 1 && f.cameraX === 0 && f.cameraY === 0 && f.viewWidth === 640 && f.viewHeight === 340));
 check('Aşamalar yol, karşılama, iniş ve giriş sırasındadır', [first, approach, doors, end].map((f) => f.chapter).join(',') === '0,1,2,3');
 check('Son durum kullanıcının seçim yapmasını bekler', end.phase === 'Takım stadyum girişinde' && /sen karar verirsin/.test(end.detail));
 check('Altıdan fazla isim için yalnız altı gerçek oyuncu gösterilir', end.passengers.length === ARRIVAL_PASSENGERS && end.passengers.map((p) => p.index).join(',') === '0,1,2,3,4,5');

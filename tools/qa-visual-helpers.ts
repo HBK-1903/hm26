@@ -4,9 +4,9 @@ import { pitchArrowHead, pitchCurveSamples, pitchFitnessBand, pitchInjuryPresent
 let passed = 0, failed = 0;
 const check = (name: string, ok: boolean) => { ok ? passed++ : failed++; console.log(`${ok ? '✅' : '❌'} ${name}`); };
 
-check('Kondisyon ≥75 sağlıklı', pitchFitnessBand(75) === 'healthy' && pitchFitnessBand(100) === 'healthy');
-check('Kondisyon 55–74 dikkat', pitchFitnessBand(74.9) === 'watch' && pitchFitnessBand(55) === 'watch');
-check('Kondisyon <55 yorgun', pitchFitnessBand(54.9) === 'tired' && pitchFitnessBand(0) === 'tired');
+check('Kondisyon ≥80 yeşil (sağlıklı)', pitchFitnessBand(80) === 'healthy' && pitchFitnessBand(100) === 'healthy');
+check('Kondisyon 60–79 sarı (dikkat)', pitchFitnessBand(79.9) === 'watch' && pitchFitnessBand(60) === 'watch');
+check('Kondisyon <60 kırmızı (yorgun)', pitchFitnessBand(59.9) === 'tired' && pitchFitnessBand(0) === 'tired');
 check('Eksik kondisyon yorgun sayılır, sağlıklı görünmez', pitchFitnessBand(Number.NaN) === 'tired');
 
 check('Sakat oyuncu soluk ve rozetli çizilir', (() => { const r = pitchInjuryPresentation({ injured: true }); return r.drawn && r.badge && r.alpha < 1 && r.alpha > 0; })());

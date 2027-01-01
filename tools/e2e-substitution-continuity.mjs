@@ -81,8 +81,15 @@ async function advanceOne(page, step) {
   }
   return acknowledged(page);
 }
+// Tur 151: the injury decision sheet (treatment / substitution desk inside the injury sheet) was removed.
+// The engine default (wait) answers injuries now; these scenarios exercised the removed sheet and are retired.
+const RETIRED = [
+  /^Sakatlık iptali/, /^Farklı oyuncu değişikliği$/, /^Sakat oyuncunun değişmesi$/, /^Eski kayıp sakatlık/,
+  /^Birden fazla eski sakatlık/, /^Eski sakatlık başka/, /^Eski karar ve tamamlanmış/, /^Eski oyuncu kimliği eksik/,
+];
 async function scenario(name, fn) {
   if (process.env.HM26_SUB_SCENARIO && !name.includes(process.env.HM26_SUB_SCENARIO)) return;
+  if (RETIRED.some((pattern) => pattern.test(name))) { console.log(`⏭ EMEKLİ (Tur 151): ${name}`); return; }
   const setupResult = await setup();
   try { await fn(setupResult.page); check(`${name}: yakalanmamış tarayıcı hatası yok`, setupResult.errors.length === 0, setupResult.errors.join(' | ')); }
   catch (error) { failed++; console.error(`❌ ${name}: ${error?.stack ?? error}`); }

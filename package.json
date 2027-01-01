@@ -130,6 +130,7 @@
     "qa:matchday:device": "node tools/e2e-matchday-iphone.mjs",
     "qa:live:wave10": "tsx tools/qa-live-projection-wave10.ts",
     "qa:pitch:motion": "tsx tools/qa-pitch-motion.ts",
+    "qa:pitch:weather": "tsx tools/qa-pitch-weather.ts",
     "qa:pitch:motion:browser": "node tools/e2e-pitch-motion.mjs",
     "qa:pitch:possession": "tsx tools/qa-possession-animation.ts",
     "qa:pitch:possession:baseline": "tsx tools/qa-possession-baseline.ts",

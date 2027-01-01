@@ -145,9 +145,12 @@ try {
     // Tur 149 (kullanıcı kararı): tam boy telefon ve masaüstünde saha ekranın en az %70 yüksekliğini kaplar.
     // OPEN (Tur 149): the header, scoreboard and tabs take the vertical space, so the pitch does not reach 70% yet.
     // Reported as a warning with the measured ratio, never as a pass.
+    // Tur 151: the phone portrait pitch reaches 70% (hard check). Desktop stays an open warning until its own layout is reworked.
     if (layout.height >= 700) {
       const ratio = layout.pitch ? Math.round((layout.pitch.height / layout.height) * 100) : null;
-      if (ratio !== null && ratio >= 70) console.log(`✅ ${profile.name}: saha ekran yüksekliğinin %${ratio}'ini kaplar`);
+      const raw = layout.pitch ? (layout.pitch.height / layout.height) * 100 : null;
+      if (layout.width < 500) check(`${profile.name}: saha ekran yüksekliğinin en az %70'ini kaplar`, raw !== null && raw >= 70, `%${raw?.toFixed(2)}`);
+      else if (ratio !== null && ratio >= 70) console.log(`✅ ${profile.name}: saha ekran yüksekliğinin %${ratio}'ini kaplar`);
       else console.log(`⚠️ AÇIK ${profile.name}: saha ekran yüksekliğinin %${ratio ?? '?'}'ini kaplar (hedef %70) | ${JSON.stringify({ pitchHeight: layout.pitch?.height, viewport: layout.height })}`);
     }
     const inside = (r) => !!r && r.left >= -1 && r.right <= layout.width + 1 && r.top >= -1 && r.bottom <= layout.height + 1;

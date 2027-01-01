@@ -25,7 +25,7 @@ check('Bir oyuncu merkezde; üç oyuncu yalnız üç gerçek yerde durur', walko
 check('Kısa kadroda süre de kısalır ve son oyuncu gelince sahada aşaması açılır', walkoutDuration(3) < duration && walkoutFrame(WALKOUT_FIRST_STEP + 2 * WALKOUT_STAGGER + WALKOUT_WALK_TIME, 3).chapter === 2);
 check('Boş kadro oyuncu üretmez ve açık boş durum verir', walkoutFrame(walkoutDuration(0), 0).players.length === 0 && walkoutFrame(walkoutDuration(0), 0).phase === 'Sahaya çıkacak oyuncu yok');
 check('Aşamalar tünel, çıkış ve sahada sırasındadır', first.chapter === 0 && moving.chapter === 1 && end.chapter === 2);
-check('Kamera tünelden tüm sırayı gösteren geniş kadraja döner', first.zoom > 1 && end.zoom === 1 && end.cameraX === 0 && end.cameraY === 0 && end.viewWidth === 640 && end.viewHeight === 420);
+check('Kamera sabit geniş kadraj: zoom ve kaydırma yok, tünel ve tüm sıra ilk karede de görünür', first.zoom === 1 && end.zoom === 1 && first.viewWidth === 640 && end.viewWidth === 640 && first.cameraX === 0 && first.cameraY === 0 && end.cameraX === 0 && end.cameraY === 0 && end.viewHeight === 420);
 const samples = [0, 1, 3, 11].flatMap((count) => Array.from({ length: 101 }, (_, index) => walkoutFrame(walkoutDuration(count) * index / 100, count)));
 check('Bütün karelerde kamera saha sınırındadır; konum ve hareket sayıları sonludur', samples.every((f) => f.cameraX >= 0 && f.cameraY >= 0 && f.cameraX + f.viewWidth <= 640.00001 && f.cameraY + f.viewHeight <= 420.00001
   && [f.time, f.gate, f.zoom, f.cameraX, f.cameraY, ...f.players.flatMap((p) => [p.progress, p.opacity, p.x, p.y, p.scale, p.stride, p.bounce])].every(Number.isFinite)));

@@ -28,10 +28,10 @@ export function arrivalFrame(milliseconds: number, playerCount: number) {
   const barrier = smooth((t - .11) / .13);
   const door = smooth((t - .34) / .07);
   const gate = smooth((t - .48) / .12);
-  const zoom = 1 + .09 * smooth(t / .35) - .04 * smooth((t - .78) / .22);
-  const viewWidth = 640 / zoom, viewHeight = 340 / zoom;
-  const cameraX = Math.max(0, Math.min(640 - viewWidth, 320 + 20 * smooth((t - .25) / .5) - viewWidth / 2));
-  const cameraY = Math.max(0, Math.min(340 - viewHeight, 175 - viewHeight / 2));
+  // Wave 2 (Tur 151): fixed wide shot; the approach zoom is removed, so every frame shows the whole scene.
+  const zoom = 1;
+  const viewWidth = 640, viewHeight = 340;
+  const cameraX = 0, cameraY = 0;
   const count = Number.isFinite(playerCount) ? Math.min(ARRIVAL_PASSENGERS, Math.max(0, Math.floor(playerCount))) : 0;
   const passengers: ArrivalPassengerFrame[] = [];
   for (let index = 0; index < count; index++) {

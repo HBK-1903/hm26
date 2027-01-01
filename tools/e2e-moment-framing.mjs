@@ -79,7 +79,7 @@ try {
       referee: document.querySelectorAll('[data-testid="moment-referee"]').length,
     }));
     if (name.startsWith('fulltime')) check(`${name}: son düdük üçlüsü (bizim oyuncu, hakem, rakip) ve kamera sınıfı yok`, shape.bench === 2 && shape.referee === 1 && !shape.shot, JSON.stringify(shape));
-    if (['goal', 'save', 'penalty-save', 'penalty-goal', 'corner', 'freekick'].includes(name)) check(`${name}: şut yakınlaştırması açık (live-moment__shot)`, shape.shot, JSON.stringify(shape));
+    if (['goal', 'save', 'penalty-save', 'penalty-goal', 'corner', 'freekick'].includes(name)) check(`${name}: şut yakınlaştırması yok (sabit kadraj, live-moment__shot yok)`, !shape.shot, JSON.stringify(shape));
   }
   await context.close();
 } finally {

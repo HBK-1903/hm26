@@ -5,7 +5,7 @@ import { ZoneId, ZONE_XY } from '../../engine/zones';
 import { leadPassPoint, packBoxTargets, pitchCarryRhythmMs, pitchSetPieceMs, pitchShotPrepMs, spacePresentationTargets, subZoneFor, subZonePoint, supportTrianglePoint, toStadiumPoint, type PitchPoint } from '../../engine/pitch-ai';
 import { validPossessionTrace, type PossessionAction, type PossessionTrace } from '../../engine/possessionTrace';
 import { drawPitchSurface } from './pitchFieldArt';
-import { pitchGroundTone, pitchArrowHead, pitchBadgeMs, pitchCarriedBallPosition, pitchCurveSamples, pitchFitnessBand, pitchFormationSlots, pitchInjuryPresentation, pitchPlayerTarget, pitchRenderScale, pitchPossessionActorPosition, pitchPossessionPhaseMs, pitchPossessionSegmentMs, pitchRepositionMs, pitchRouteSegmentMs, pitchTeamColors, pitchTransitionMs, pitchTerminalCue } from './pitchPresentation';
+import { pitchGroundTone, pitchWeatherStreaks, pitchArrowHead, pitchBadgeMs, pitchCarriedBallPosition, pitchCurveSamples, pitchFitnessBand, pitchFormationSlots, pitchInjuryPresentation, pitchPlayerTarget, pitchRenderScale, pitchPossessionActorPosition, pitchPossessionPhaseMs, pitchPossessionSegmentMs, pitchRepositionMs, pitchRouteSegmentMs, pitchTeamColors, pitchTransitionMs, pitchTerminalCue } from './pitchPresentation';
 import type { MatchAnimationType } from '../../engine/engine';
 import type { PositionGroup } from '../../types';
 
@@ -122,6 +122,7 @@ export class PitchScene extends Phaser.Scene {
   private presentationPaused = false;
   private completed = false;
   private weather: string | undefined;
+  private weatherLayer?: Phaser.GameObjects.Graphics;
   private surfaceKey = '';
   private reduceMotion = false;
   private stepMs = 260;
@@ -176,6 +177,8 @@ export class PitchScene extends Phaser.Scene {
 
   create() {
     this.field = this.add.graphics().setDepth(0);
+    // Weather strokes sit above the turf and below the heat, trail, players and ball (Tur 152).
+    this.weatherLayer = this.add.graphics().setDepth(0.4);
     // Honest micro label: the pitch is an illustrative schematic, not tracked player data.
     this.heatOverlay = this.add.graphics().setDepth(0.6);
     this.trail = this.add.graphics().setDepth(1);
@@ -350,6 +353,10 @@ export class PitchScene extends Phaser.Scene {
     if (!this.field) return;
     const d = this.dims();
     const { w, h, m } = d;
+    if (this.weatherLayer) {
+      this.weatherLayer.clear();
+      for (const stroke of pitchWeatherStreaks(this.weather, w, h)) this.weatherLayer.lineStyle(1, 0xdfeeff, stroke.alpha).lineBetween(stroke.x1, stroke.y1, stroke.x2, stroke.y2);
+    }
     drawPitchSurface(this.field, d, { tone: pitchGroundTone(this.weather), homeColor: this.homeDots ? Phaser.Display.Color.HexStringToColor(this.homeDots.color1).color : undefined, awayColor: this.awayDots ? Phaser.Display.Color.HexStringToColor(this.awayDots.color1).color : undefined });
   }
 

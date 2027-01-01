@@ -466,3 +466,40 @@ html.m26-rm .live-score__digit.is-bumped, html.m26-rm .live-status-dot, html.m26
 
 /* The ball symbol is drawn dark for light surfaces; on the dark goal banner it is inverted to stay visible. */
 .live-match__goal .live-match__goal-ball { filter:invert(1) brightness(1.15); }
+
+/* Tur 151: phone portrait gives the pitch the vertical space (target ≥70% of the screen).
+   - The goal ticker stays in the DOM as a live status for assistive tech; the visible copy is the event card and the Günlük tab.
+   - The pause label moves into the stage bar (right side), so it never sits on the pitch or pushes it down.
+   - The event card is a compact strip; its commentary scrolls inside it. */
+.live-stage__bar > .live-pitch-paused { margin-left:auto; padding:0; }
+@media (max-width: 480px) and (min-height: 600px) {
+  .live-match__goal[data-visual="sr-only-phone"] { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; padding:0; border:0; }
+  .live-stage__event { height:48px; min-height:0; }
+  /* The four live metrics stay in the Analiz tab and the DOM; the strip itself yields its height to the pitch. */
+  .live-match__metrics[data-visual="sr-only-phone"] { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0; }
+}
+
+/* Tur 151 step 6: the hold note sits at the bottom edge of the pitch area, never over the stage bar. */
+.live-pitch-space > .live-moment-hold { top:auto; bottom:10px; }
+@media (max-width: 480px) {
+  .live-stage__bar { gap:4px; }
+  .live-stage__tools button { min-width:44px; padding:0 6px; }
+  .live-stage__bar > .live-pitch-paused > span { padding:6px 8px; font-size:.5625rem; letter-spacing:.06em; white-space:nowrap; }
+}
+
+/* Tur 152: at 360px and below the four tool icons (44px touch targets) and the pause label share one line. Tighter gaps and label padding keep the label inside the screen; the pause label never reaches the edge. */
+@media (max-width: 360px) {
+  .live-stage__tools { gap:2px; }
+  .live-stage__bar { gap:4px; }
+  .live-stage__bar > .live-pitch-paused > span { padding:6px 6px; letter-spacing:.02em; }
+}
+
+/* Tur 151 step 7 (desktop): the same 70% rule as the phone. The ticker stays in the DOM for assistive tech;
+   the event card is compact so the pitch takes the stage height. Metrics stay visible on desktop. */
+@media (min-width: 1050px) and (min-height: 700px) {
+  .live-match__goal[data-visual="sr-only-phone"] { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; padding:0; border:0; }
+  .live-match__metrics[data-visual="sr-only-phone"] { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0; }
+  .live-stage { padding-bottom:0; }
+  .live-stage__bar { min-height:40px; }
+  .live-stage__event { height:60px; min-height:0; margin-top:0; }
+}

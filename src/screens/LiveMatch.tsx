@@ -701,6 +701,18 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
 
   useEffect(() => { feedRef.current?.scrollTo?.({ top: feedRef.current.scrollHeight, behavior: reducedMotion ? 'auto' : 'smooth' }); }, [eventsShown.length, activeTab, reducedMotion]);
 
+  // Tur 151: no decision window. Any decision that reaches state (for example a restored older save) is resolved here:
+  // an injury takes the engine's default answer (wait for treatment) and the window never opens; card and VAR are dropped.
+  useEffect(() => {
+    if (!decision) return;
+    if (decision.kind === 'injury' && decision.playerId && !done && session.waitForInjuredPlayer(decision.playerId)) {
+      setEventsShown((ev) => [...ev, { minute: session.getMinute(), side: decision.side, kind: 'info', playerId: decision.playerId, text: 'Tedavi: iki maç dakikası 10 kişi beklenecek.' }]);
+    }
+    setActiveMoment(null); setMomentFocused(false); setInjuryError(null);
+    setDecision(null);
+    setTick((v) => v + 1);
+  }, [decision, done, session, mySide]);
+
   // Decisions belong to the current cue, not the final line of a step. Each
   // sequence is handled once; identical cards in one step are distinct. An
   // existing checkpoint's lastDecisionShown still prevents a duplicate prompt.
@@ -718,7 +730,15 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
       const key = `${source.minute}:${source.kind}:${source.text}`;
       if (needsDecision && (sequence > 0 || lastDecisionShown.current !== key)) {
         lastDecisionShown.current = key;
-        setInjuryError(null); setDecision(source); return;
+        setInjuryError(null);
+        // Tur 151: no decision sheet. Card and VAR stay as information in the moment scene.
+        // An injury takes the engine's default answer (wait for treatment), so play resumes without a choice.
+        const injuredId = currentEvent.playerId;
+        if (injuredSlot?.injured && injuredId && session.waitForInjuredPlayer(injuredId)) {
+          setEventsShown((ev) => [...ev, { minute: session.getMinute(), side: mySide, kind: 'info', playerId: injuredId, text: 'Tedavi: iki maç dakikası 10 kişi beklenecek.' }]);
+          setTick((v) => v + 1);
+        }
+        return;
       }
       if (!done && currentEvent.kind === 'half' && currentEvent.minute === 45 && !teamTalkPromptShown.current) {
         teamTalkPromptShown.current = true; legacyHalfPending.current = false;
@@ -797,7 +817,6 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
   // The pitch only: no stands, no team legend, no weather layer. The pause label sits above the pitch, not on it.
   const Pitch = (
     <div className="live-stadium-shell">
-      {paused && (!done || terminalPending) && <div className="live-pitch-paused" role="status"><span><GameIcon id="pause" className="inline-block w-3 h-3 align-[-1px] mr-1.5" />DURAKLATILDI</span></div>}
       <div className="live-pitch-frame" data-testid="matchday-pitch-frame">
         {pitchStalled ? <PitchFallback onReady={onPitchReady} onRetry={retryPitch} /> :
           <Suspense fallback={<div className={`w-full h-full rounded-2xl bg-[#234d32] ${reducedMotion ? '' : 'animate-pulse'}`} />}>
@@ -1035,7 +1054,7 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
           </div>
         </div>
       )}
-      {lastGoal && <div role="status" aria-live="polite" className="live-match__goal">
+      {lastGoal && <div role="status" aria-live="polite" className="live-match__goal" data-visual="sr-only-phone">
         <b><GameIcon id="ball" className="live-match__goal-ball inline-block w-3.5 h-3.5 align-[-2px] mr-1" />GOL · {lastGoal.minute}′</b><span>{scorerName ?? lastGoal.text}{assisterName ? ` · Asist: ${assisterName}` : ''}</span>
       </div>}
       {!done && tiredAny && canSubstitute && <button type="button" className="live-match__fitness-alert" onClick={() => openConsole('subs')}><GameIcon id="alert" className="inline-block w-3.5 h-3.5 align-[-2px] mr-1" />Yorgunluk ({clockMinute}′) <span>· Değişiklik Önerisi <GameIcon id="external" className="inline-block w-3 h-3 align-[-1px]" /></span></button>}
@@ -1071,9 +1090,9 @@ export const LiveMatch: React.FC<{ fixture: DemoFixture; tacticIdx?: number; che
                   try { localStorage.setItem('m26_critical_slowdown', next ? 'on' : 'off'); } catch { /* optional preference */ }
                 }}><span>Yavaşlat</span></button>
             </div>
+            {paused && (!done || terminalPending) && <div className="live-pitch-paused" role="status"><span><GameIcon id="pause" className="inline-block w-3 h-3 align-[-1px] mr-1.5" />DURAKLATILDI</span></div>}
           </div>
-          <div className="live-pitch-space">{Pitch}</div>
-          {holdsMatch && !blockingMatch && <p className="live-moment-hold" data-testid="moment-hold">Sahne bitince maç ve saha devam eder</p>}
+          <div className="live-pitch-space">{Pitch}{holdsMatch && !blockingMatch && <p className="live-moment-hold" data-testid="moment-hold">Sahne bitince maç ve saha devam eder</p>}</div>
           {activeMoment && momentsEnabled && !blockingMatch && <div className="live-moment-layer">
             <LiveMoment moment={activeMoment.value} sceneKey={activeMoment.key} home={home} away={away} paused={visualPaused} reducedMotion={reducedMotion}
               onFocusChange={setMomentFocused} onSkip={(keyboard) => { setActiveMoment(null); setMomentFocused(false); if (keyboard) momentToggleRef.current?.focus(); }} />

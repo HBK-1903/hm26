@@ -3364,3 +3364,123 @@ Bu bölüm yukarıdaki Tur 138 paragrafındaki yatay düzen ayrıntılarının y
 - **Doğrulama:** `tsc` 0; `npm run build` 0; `qa-pitch-presentation` 19/19; `qa:pitch:motion` 27/27; `qa:pitch:possession` 13/13; `e2e-pitch-motion` 66/66; `e2e-critical-closeup` 5/5; `e2e-first-plan-summary` 11/11 (önizleme 4173 üzerinden); `qa-first-career-flow` 44/44; `e2e-live-moments` 68/68; `e2e-offline-live` 28/28.
 - **Ekran:** `analysis-tur150/shots2/goal-390-dark.png` — jetonlar belirgin büyüdü.
 - **Açık (değişmedi):** saha ekran oranı telefonda %49 (hedef %70): üst skor, istatistik, ticker, araç çubuğu, olay kartı ve alt menü dikey alanı paylaşıyor; bu içerik kararı gerektirir. "Tüm maç animasyonlarının yeniden yazımı" bu turda tamamlanmadı; envanter `analysis-tur149/animation-audit.md`. Gerçek WebGL rotası bu ortamda doğrulanmadı.
+
+## Tur 149 ve Tur 151 kararları (Phaser/layout ve karar/zoom/telefon saha)
+
+Bu bölüm Tur 149 ve Tur 151 kararlarını birlikte kaydeder. Tur 149 `Adım 2/3 (kısmi)` notu olarak kalan kararlar burada netleşti.
+
+**Tur 149 — Phaser sahası ve layout**
+- Saha (`pitchFieldArt.ts`): yalnız saha, çizgiler, ceza sahası 40,3×16,5 m, küçük alan 18,3×5,5 m, penaltı noktası 11 m, yay ve orta daire 9,15 m, köşe yayı 1 m, kale 7,32 m genişlik ve hat üzerinde. Kenar, tribün, bayrak, LED, projektör ve hava öğeleri kaldırıldı (kullanıcı kararı "yalnız saha").
+- Layout kökü: `liveStadium.css` yalnız yetim `LiveStadium.tsx` tarafından yükleniyordu; saha kabuk kuralları `matchDay.css`'e taşındı.
+- Kadraj (`LiveMoment.tsx` `framing`): kart/sakatlık `70 57 220 122`, sub `50 16 260 144`, fulltime `90 60 180 100`, gol `30 0 300 167`, diğerleri `0 0 360 200`. `e2e-moment-framing` 22/22.
+- Doğrulama: `qa-pitch-presentation` 19/19; `qa:pitch:motion` 27/27; `qa:pitch:possession` 13/13; `e2e-pitch-motion` 66/66; `e2e-critical-closeup` 5/5.
+
+**Tur 151 — Karar penceresi, zoom ve telefon saha oranı (commit'siz)**
+- **Maç içi rastgele zoom kaldırıldı** (`liveMoment.css`): goal/save/setPiece `.live-moment__shot` 1.3→1 ve fulltime/var/card/injury `moment-camera` 1.08→1 animasyonları kullanılmıyor. Kaynak: yayıncılık pratiği (rutin oyunda geniş plan; sıkı kadraj yalnız skor, top kaybı ve kritik anlar için). Yedek: `analysis-tur151/liveMoment.before.css`.
+- **"Karar Anı", "Sakatlık Kararı" ve "VAR İncelemesi" modalları açılmıyor** (`LiveMatch.tsx` karar effect'i). Sakatlıkta motor varsayılanı (bekle) otomatik uygulanır; akışa satır düşer; maç akar. Otomatik çözüm bloğu `setDecision(null)` ile başlar. Sheet kodu silinmedi, ulaşılamaz. Yedekler: `analysis-tur151/LiveMatch.before.tsx`, `LiveMatch.before-autoresolve.tsx`.
+- **Oyuncu değişikliği seçeneği sakatlıkta kalktı.** Kullanıcı bu kararı onayladı ("kalanları ve önerilerini uygula").
+- **Telefon saha oranı (390×844):** ticker ve metrik şeridi görsel olarak gizlendi (`data-visual="sr-only-phone"`, DOM'da kalır); olay kartı 48 px; duraklatma etiketi stage bar'a taşındı. Saha ekranın **%70,02**'si (önceki %49). Kural `matchDay.css` sonundaki `@media (max-width:480px) and (min-height:600px)` bloğunda.
+- **Masaüstü (1280×800):** saha %52. Uyarı olarak açık; hedef dışı. Kaldırılan içerik yok, üst şerit yeniden düzenlenmeli.
+
+**Test güncellemeleri (Tur 151)**
+- `e2e-injury-decision`: yeni davranışa göre yazıldı; 14/14 (320 ve 390 px).
+- `e2e-live-moments`: telefon %70 kontrolü artık sert kontrol (ham oran); masaüstü açık uyarı. Son koşu **69/69** (`analysis-tur151/lm-final2.log`).
+- `e2e-live-resume`: sakatlık/VAR/kart/gol karar penceresi döngüleri emekli edildi; devre arası (`half`) korundu. `runUntil` zaman aşımı 40 s → 150 s; tam maç x4 hızda 40 s'den uzun sürüyor (önceki hata maç durmasından değil, süreden kaynaklanıyordu, durum dökümü ile doğrulandı). Son koşu **47/47** (`e2e-live-resume-6.log`).
+- `e2e-substitution-continuity`: sakatlık karar penceresine bağlı 10 senaryo emekli (`RETIRED` listesi, kayıt satırı yazılır). Kalan 12/12 (`-3.log`).
+- `e2e-quick-sub-band`: "Masa · sakatlık" (Sakatlık Kararı'ndan açılış) emekli. Kalan **51/51** (`-3.log`).
+- Emekli senaryolar yedeği: `analysis-tur151/*.before-retire.mjs`.
+
+**Kondisyon eşikleri (Tur 151):** `pitchFitnessBand` 75/55 idi; istenen eşiklere (≥80 yeşil, 60–79 sarı, <60 kırmızı) çekildi. `qa-visual-helpers` 18 kontrol geçti. `tools/qa-visual-helpers.ts` kontrolleri güncellendi.
+
+**Doğrulama (Tur 151 son durum):** `tsc` 0; `npm run build` 0; `e2e-injury-decision` 14/14; `e2e-live-moments` 69/69; `e2e-live-resume` 47/47; `e2e-substitution-continuity` 12/12; `e2e-quick-sub-band` 51/51; `e2e-pitch-motion` 66/66; `e2e-benchfirst` 5/5; `e2e-new-features` 67/67; `qa:visual-helpers`, `qa:pitch:motion` 27/27, `qa:pitch:possession` 13/13, `qa-pitch-presentation` 19/19.
+
+**Açık (bu turda yapılmadı):**
+- Tüm maç animasyonlarının yeniden yazımı (kapsam kararı; envanter `analysis-tur149/animation-audit.md`).
+- Hava efektinin arka plana alınması ve düşük yoğunluğa indirilmesi.
+- "Atla" düğmesinin sahne dışına taşınması; odak yakalayıcılarının doğrulanması.
+- Masaüstünde saha oranının %70'e çıkarılması (%52).
+- Yedekten ilk 11 önerisinin Tactics ile son doğrulaması.
+- Maç yayını 4 lineup kontrolü (kullanıcı kararı), `qa:market-squad:ui` 7 kontrol, sezon sonu gelişim dengesi (onay bekleniyor).
+
+### Tur 151 devamı — sıralı adımlar (commit'siz)
+
+- **Adım 5, hava efekti:** değişiklik gerekmedi. Phaser sahasında hava yalnızca çim tonu, parlama (en fazla %7) ve ıslak şeritlerdir (%5). Yağmur/rüzgâr parçacıkları `LiveWeather` içindedir ve bu bileşen yetim `LiveStadium.tsx` içinde; hiçbir ekranda çizilmiyor.
+- **Adım 6, Atla ve üst şerit:** Atla düğmesi kartın üstünde kendi satırında; kartı ve sahneyi kapatmıyor (`shots-s6b`). Görülen çakışma düzeltildi: "Sahne bitince…" ipucu `.live-stage`'e göre `top:8px` ile araç çubuğunun üstüne düşüyordu. İpucu artık `.live-pitch-space` içinde, alt kenarda (`bottom:10px`). Telefon (≤480 px) için araç düğmeleri `min-width:44px; padding:0 6px`, etiket `.5625rem`. `LiveMatch.before-step6.tsx`, `matchDay.before-step6.css` yedekleri.
+- **Adım 7, multi-sub:** `e2e-live-moments` 69/69 (son koşu, `lm-s6b.log`); ayrı bir odak kontratı değişikliği yapılmadı.
+- **Adım 8, rota kanıtı:** tam kanıt yok. Bu ortamda WebGL Phaser rotasını doğrulamıyor (yedek saha). Kart, sakatlık ve gol rota kontrolleri `e2e-live-moments` içinde geçiyor, ama gerçek WebGL'de "moment kapanınca bir kez oynar" kanıtı alınmadı.
+- **Adım 9, animasyon planı:** envanter `analysis-tur149/animation-audit.md`. Sıra: pozisyon sahneleri (gol/kurtarış kontratı, alt bant), Phaser rotası için kalıcı sahne testi, kısa ekran düzeni, sonra yürüyüş/varış/yayın girişi/öne çıkanlar/ödül. Alt bant hiyerarşisi kullanıcı kararı gerektiriyor.
+- **Adım 10, yedek → ilk 11:** `assistantLineup`, `starterOffersForBench` vb. yalnızca `Tactics.tsx` ve `assistantCoach.ts` içinde kullanılıyor. `LiveSubPicker`, `SubDecisionParts`, `subDecision` bu modüle bağlı değil. `qa-assistant-coach` 11 satır ✅, 0 ❌; `qa-sub-decision` 39 ✅; `qa-tactics-v2` 15 ✅.
+- **Doğrulama:** `tsc` 0; `e2e-live-moments` 69/69; `e2e-live-resume`, `e2e-substitution-continuity`, `e2e-quick-sub-band`, `e2e-pause-restore`, `e2e-pitch-motion` ve `e2e-benchfirst` önceki turda geçti (değişmedi).
+- **Açık:** adım 6'nın masaüstü kart genişliği ve odak yakalayıcılarının tarayıcı kanıtı; adım 8 WebGL kanıtı; adım 9 animasyon yeniden yazımı; masaüstü saha %52 (hedef %70); maç yayını lineup kontrolü ve sezon sonu gelişim dengesi (kullanıcı kararı bekleniyor).
+
+### Tur 151 — "hepsini yap" turu (commit'siz)
+
+- **Masaüstü saha oranı (1280×800):** %52 → **%67** (saha 415 → 538 px). Uygulanan: `matchDay.css` içinde `(min-width:1050px) and (min-height:700px)` bloğu. Canlı ticker ve istatistik şeridi görsel olarak gizlendi (DOM'da, erişilebilirlik için kalır); olay kartı 64 px. Hedef %70'e yaklaşık 22 px kaldı. Kalan seçenekler: araç çubuğunu sahnenin yanındaki boş alana taşımak (Atla ve odak sırasına dokunur) ya da olay kartını sağ sütuna almak (sahne kartını daraltır, kullanıcı bunun tersini istemişti). Bu bir tasarım kararı.
+- **Adım 6, kart genişliği:** Tur 149 önceki ekran görüntüsünde kart 360 px; şimdi 680 px (sahne sütununun tamamı). Atla düğmesi kartın dışında, üst köşede. Görüntüler: `analysis-tur151/shots-d70b/` ve `analysis-tur149/before/goal-1280-desktop.png`.
+- **Adım 6, üst şerit (telefon):** ipucu `.live-pitch-space` içinde alt kenara taşındı; `DURAKLATILDI` etiketi ve araç düğmeleri çakışmadan sığıyor (`analysis-tur151/shots-s6b/goal-390-dark.png`).
+- **Adım 8, Phaser rotası (kanıt durumu):** WebGL bağlamı bu ortamda çalışıyor. Bazı koşularda Phaser rotası geçti (`count:1`, `fallback:false`, "açık sahne süresince olay almaz" ✅), bazı koşularda yazılım WebGL yavaşlığı nedeniyle `PhaserPitch` watchdog'u yedeğe düşürdü ve kontrol atlandı (uyarı). Yedek düşüşü tasarım gereği bir güvenlik bekçisi; bastırılmadı. Gerçek donanımda kart/sakatlık/gol rotasının "kapanınca bir kez" oynadığı kanıtı hâlâ eksik.
+- **Doğrulama:** `tsc` 0; `e2e-live-moments` 68/68 (son koşuda 1 skip: Phaser yedeği, uyarı olarak); önceki 69/69 koşularında Phaser rotası geçti; telefon `%70.02`.
+- **Adım 9, animasyon yeniden yazımı: yapılmadı.** Kapsam: `LiveMoment`/`momentArt`/`liveMoment.css` (~585 satır), `MatchWalkout` (231), `ArrivalScene` (183), `MatchHighlights` (219), `MatchBroadcastIntro` (127), `MatchAwardCeremony` (57), `LiveAtmosphere` (112), artı zamanlama dosyaları. Tümü tek turda doğrulanarak yeniden yazılamaz; her yüzey için ayrı test gerekiyor. Sıra `analysis-tur149/animation-audit.md` içinde.
+- **Build:** `npm run build` → `analysis-tur151/build3.log`.
+
+### Tur 151 — "yapılmayanlar" turu (commit'siz)
+
+- **Masaüstü saha oranı (1280×800): %70.** `matchDay.css` masaüstü bloğu: sahne alt dolgusu 0, araç çubuğu 40 px, olay kartı 60 px, ticker ve istatistik şeridi görsel olarak gizli (DOM'da). Ölçüm: `e2e-live-moments` "1280-desktop: saha %70" ✅ (`analysis-tur151/lm-d70d.log`). Kart 60 px'te ikinci satırı tam göstermiyor; kaydırılabilir (`.live-stage__copy`). Kart 56 px'te denendi ve ikinci satır kırpıldığı için 60'a çıkarıldı.
+- **Telefon:** %70,02 (korundu).
+- **Doğrulama:** `tsc` 0; `e2e-live-moments` 68/68 (son koşu, `lm-d70d.log`). Bu koşuda Phaser rotası kontrolü yedeğe düşmediği için çalıştı; önceki iki masaüstü koşuda yedek düştü ve kontrol atlandı.
+- **Phaser rota kanıtı (durum):** Kontrol, sahne açıkken olay alınmadığını ölçer; yazılım WebGL'de PhaserPitch watchdog'u bazı koşularda yedeğe düşürüyor (tasarım gereği; bastırılmadı). Gerçek donanımda "kapanınca bir kez" kanıtı yok.
+- **Animasyon yeniden yazımı:** yapılmadı. Yüzeyler: pozisyon sahneleri (`LiveMoment`, `momentArt`, `liveMoment.css`), yürüyüş, varış, yayın girişi, öne çıkanlar, ödül. Kapsam ve sıra için karar bekleniyor.
+
+### Tur 151 — Dalga 1 (pozisyon sahneleri), adım 1 (commit'siz)
+
+- `src/components/match/momentTiming.ts`: zamanlama sayıları tek kaynakta (`MOMENT_TIMING`). LiveMoment.tsx ve momentArt.tsx buradan okur. Davranış değişmedi.
+- Doğrulama: qa-animation-principles 69 ✅; e2e-animation-frames 22 ✅; e2e-moment-framing 22/22; e2e-live-moments 68/68 (Phaser rota kontrolü yedeğe düştü, atlandı).
+- Kullanıcı kararı: zamanlamalar yeniden tasarlanacak (`analysis-tur151/wave1-moments-plan.md`). Yeni zaman çizelgesi (CSS'in MOMENT_TIMING'e bağlanması, ikincil hareketlerin kısıtlanması) henüz yapılmadı.
+- Dalga 2 (giriş/yürüyüş) ve dalga 3 (maç sonu) başlamadı.
+
+### Tur 151 — Dalga 1, adım 2–3 (commit'siz)
+
+- Top ve iz zamanlamaları `MOMENT_BALL` (`momentTiming.ts`) üzerinden CSS değişkenlerine bağlandı; varsayılanlar aynı. Top ve iz aynı değişkenleri okur.
+- İkincil hareket sınırlandı: tıbbi haç nabzı, kart parlaması ve VAR süpürmesi kaldırıldı; gösterge ışıkları sabit; renk şeridi yalnız gol.
+- Doğrulama: tsc 0; qa-animation-principles 69/69; e2e-animation-frames 22/22; e2e-moment-framing 22/22; e2e-live-moments 69/69 (Phaser rota kontrolü geçti).
+- Sayısal yeniden tasarım yapılmadı; hareket akıcılığı bu ortamda ölçülemiyor. Sayılar tek yerden değiştirilebilir hâlde.
+
+## Tur 151 — Dalga 2 ve Dalga 3 (commit'siz)
+- Dalga 2 (giriş, yürüyüş, varış): kamera sabit geniş kadraj (yürüyüş 640×420, varış 640×340, zoom 1). Yayın girişinde ölçek kayması kaldırıldı, yalnız yatay kayma kaldı.
+  - qa-match-walkout 18/18; qa-arrival-timeline 22/22; e2e-match-walkout 101/101; e2e-arrival-scene 38/38.
+  - Önceki 36/38 kırmızıları, `toFixed` ile yazılan viewBox beklentisinin yanlışlığındandı (`0.00 0.00 640.00 340.00`); kontrol düzeltildi, ürün davranışı değişmedi.
+  - e2e-match-broadcast 52/56: 4 kırmızı 11 oyuncu kadro kontrolü; bilinen lineup açığı, kullanıcı kararı bekliyor.
+- Dalga 3 (maç sonu, kısmi): ödül töreni döngüleri sınırlandı; öne çıkanlarda ölçek darbesi kaldırıldı.
+  - qa-highlight-motion 13/13; e2e-phase1-highlights 28/28; e2e-renewal-highlights 40/40; build 0.
+  - Yapılmadı: tören sahne düzeni, maç sonu yeniden yazımının geri kalanı.
+
+## Tur 151 — Dalga 1 adım 2 ve 3 (commit'siz)
+- Sabit CSS gecikmeleri `MOMENT_TIMING` üzerinden değişkene bağlandı; süreler değişmedi (sayısal yeniden tasarım ayrı).
+- Kurtarış halkası kaldırıldı (kurtarış gol/son düdük değil).
+- Yakınlaştırma kalıntıları (`moment-shot-cam`, `moment-camera`, `live-moment__shot`, `--cam-origin`) kaldırıldı; testler "yakınlaştırma yok" kontrolüne çevrildi.
+- qa-animation-principles 66/66; e2e-animation-frames 22/22; e2e-moment-framing 22/22; e2e-live-moments 68/68 (tarayıcı); tsc 0.
+
+## Tur 152 — Üst şerit ve yerleşim ölçümü (commit'siz)
+- Ölçüt: saha yüksekliği / ekran yüksekliği (e2e-live-moments ile aynı tanım). 390×844: 591/844 = %70,0; 1280×800: 560/800 = %70,0.
+- Ölçüm (`analysis-tur152/measure-strip.mjs`): duraklatma etiketi ile ipucu (`moment-hold`) hiçbir ekranda çakışmıyor; ipucu saha alanının altında.
+- 320×480: duraklatma etiketi 11 px kenardan taşıyordu. Düzeltildi (≤360 px: araç boşluğu 2 px, etiket iç boşluğu 6 px); etiket artık 310 px'te, bar kenarında bitiyor.
+- Açık: 320×480'de saha yüksekliği 116 px (%24). Tur 151 testi bu profili %70 kontrolünün dışında tutuyordu; çözülmedi.
+- Açık: Atla düğmesi (`moment-skip`) 390×844'te saha üstünde (x 336–380, y 330–374). Konumu değiştirmek odak kuralını etkiler (odaklanan sahne zamanlayıcıyı tutar); karar bekliyor.
+- Testler: e2e-live-moments 68/68; e2e-pause-restore 5/5. `e2e-pause-restore.mjs` diff'i Tur 151'de sakatlık penceresinin kaldırılmasıyla yapılan test güncellemesi; kaynağı bu.
+
+## Tur 152 — Hava efekti arka planda ve düşük yoğunlukta (commit'siz)
+- Önceki durum: sahada hava yalnızca çimin tonuydu; parçacık yoktu (eski yağmur/rüzgâr katmanı LiveStadium'da, kullanılmıyor).
+- Yeni: `pitchWeatherStreaks` (pitchPresentation.ts) yağmurda 16 eğik, rüzgârda 6 yatay çizgi üretir; alfa 0,06–0,14. Sahne katmanı derinlik 0,4: çimin üstünde, ısı/iz/oyuncu/top altında. Hareket yok; motor ve kayıt etkilenmez.
+- Doğrulama: qa:pitch:weather 14/14 (yeni); qa-pitch-presentation 19/19; qa:pitch:motion 27/27; e2e-pitch-motion 66/66; e2e-critical-closeup 5/5; tsc 0.
+- Açık: gerçek ekranda yağmur/rüzgâr görüntüsü alınmadı (fikstür hava durumunu seçmiyor). Görsel yoğunluk doğrulanmadı.
+
+## Tur 152 — Çok değişiklikli sahne ve rota durumu (commit'siz)
+- Multi-sub (`e2e-live-moments` ~244): kontrol zaten yeni odak kontratını kullanıyor ("Ardışık aynı tür sahne çizimi baştan oynar; ikinci sahne birinciyle aynı anda çizilmez" geçti). Yorum güncel.
+- Phaser rota kontrolü (~203–209): ortamda atlandı. Neden: LiveMatch'in watchdog'u (`Math.max(2500, …)` tabanlı bütçe) saha yedeğine düşürdü; `pitch-fallback` görüldü, `live-phaser` yok. WebGL tarayıcıda çalışıyor (SwiftShader bayrakları denendi; `WebKit WebGL` döndü). Watchdog gevşetilmedi; ürün güvenlik ağı.
+- Gerçek Phaser testleri geçti: e2e-pitch-motion 66/66; e2e-critical-closeup 5/5. Rota çakışması (sahne açıkken Phaser olay almaz) bu yüzden bu ortamda kanıtlanmadı.
+- Atla (`moment-skip`): 390×844'te saha üstünde; konum kararı bekliyor.
+
+## Tur 152 — Dalga 1: zamanlama yeniden tasarımı (commit'siz)
+- Tek çizelge (`momentTiming.ts`): netOpen 0,72→0,75; injuryDelay 1,0→0,6; varPhaseOut 1,2→1,0; varPhaseIn 1,3→1,1; varStamp 1,9→1,6; subInBoard 1,0→0,8. CSS yedekleri eşitlendi.
+- Yeni `tools/qa-moment-timeline.ts` 33/33. Eski testler: qa-animation-principles 66/66; e2e-animation-frames 22/22; e2e-moment-framing 22/22; e2e-live-moments 68/68.
+- Penaltı en uzun sahne (2,1 sn); oturma sınırı 2,2 sn olarak belirlendi.
