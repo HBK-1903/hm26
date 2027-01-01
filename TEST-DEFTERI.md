@@ -3490,3 +3490,9 @@ Bu bölüm Tur 149 ve Tur 151 kararlarını birlikte kaydeder. Tur 149 `Adım 2/
 - `qa-highlight-motion` 13/13.
 - Atla konumu için taslak: `analysis-tur153/atla-konum-onerileri.svg` (A kart içinde, B olay şeridi, C üst şerit). Karar bekleniyor.
 - Ortam: sandbox sıfırlandı; dal yeniden `7ff9ffe`'ye hizalandı; `npm ci` yeniden çalıştırıldı (tsc 0). Tarayıcı araçları yeniden kurulmadı.
+
+## Tur 154 — Dalga 3: ödül töreni düzeni ve kurtarma (commit'li)
+- Sandbox sıfırlanmıştı: yerel dal `0a6ad43`'e hizalandı (`reset --mixed`, çalışma ağacı korundu, yedek `/tmp/bk/wt-backup.tgz`); `npm ci`; Chromium yeniden açıldı.
+- Ödül töreni: sporcu figürü podyumun arkasında 4 px kalıyordu; `.match-award__winner` alt boşluğu 48→56 px. Başın başlıkla çakışmadığı ekran görüntüsüyle doğrulandı (`analysis-tur153/award-after/`).
+- Doğrulama: tsc 0; build 0; qa-animation-principles 67/67; qa-highlight-motion 13/13; e2e-renewal-highlights 40/40; e2e-career-scenes 60/60.
+- Açık (kod dışı): `e2e-animation-scenes` 77/78. "Özet rotanın temsili olduğunu açıklar" kontrolü, 0aa47af birleşiminde kaldırılmış "temsili rota" metnini bekliyor. Metnin geri konması ya da kontrolün kaldırılması kullanıcı kararı.
